@@ -968,6 +968,210 @@ describe("web markdown page links", () => {
   });
 });
 
+describe("web markdown canvas card links", () => {
+  it("renders standard and @-prefixed canvas links as clickable chips and rejects malformed targets", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const openCanvasCard = vi.fn();
+    const markdown =
+      "见 [封面方案](canvas:proj-1/card-abc) 与 @[细节卡片](canvas:default/basic-text-1)，拦截 [bad](canvas:../evil/javascript:alert(1))。";
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(<ChatMarkdown onOpenCanvasCard={openCanvasCard}>{markdown}</ChatMarkdown>);
+    });
+
+    const chips = container.querySelectorAll<HTMLButtonElement>("button.rk-chat-canvas-chip");
+    expect([...chips].map((chip) => chip.textContent)).toEqual(["封面方案", "细节卡片"]);
+    expect(container.textContent).not.toContain("@细节卡片");
+    expect(container.querySelector("a")).toBeNull();
+
+    await act(async () => {
+      chips[0]!.click();
+      chips[1]!.click();
+    });
+    expect(openCanvasCard).toHaveBeenNthCalledWith(1, {
+      projectId: "proj-1",
+      cardId: "card-abc",
+    });
+    expect(openCanvasCard).toHaveBeenNthCalledWith(2, {
+      projectId: "default",
+      cardId: "basic-text-1",
+    });
+
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("does not rewrite @-prefixed canvas syntax inside inline code or fenced code blocks", () => {
+    const html = renderToStaticMarkup(
+      <ChatMarkdown onOpenCanvasCard={vi.fn()}>
+        {"Inline `@[A](canvas:proj-1/card-1)` and:\n\n```\n@[B](canvas:proj-1/card-2)\n```"}
+      </ChatMarkdown>,
+    );
+    expect(html).toContain("@[A](canvas:proj-1/card-1)");
+    expect(html).toContain("@[B](canvas:proj-1/card-2)");
+    expect(html).not.toContain("rk-chat-canvas-chip");
+  });
+
+  it("lets renderCanvasCard replace default canvas chips with rich inline previews", () => {
+    const html = renderToStaticMarkup(
+      <ChatMarkdown
+        renderCanvasCard={(ref, label) => (
+          <span data-testid="custom-canvas" data-ref={`${ref.projectId}/${ref.cardId}`}>
+            {label}
+          </span>
+        )}
+      >
+        {"看这张图：[一只狗](canvas:proj-1/image-123)"}
+      </ChatMarkdown>,
+    );
+    expect(html).toContain('data-testid="custom-canvas"');
+    expect(html).toContain('data-ref="proj-1/image-123"');
+    expect(html).toContain("一只狗");
+    expect(html).not.toContain("rk-chat-canvas-chip");
+  });
+
+  it("splits paragraphs around block canvas cards and strips orphan trailing punctuation for symmetrical spacing", () => {
+    for (const source of [
+      "卡片已放到当前画布：[一只猫](canvas:proj-1/img-1)。\n\n成图还在生成中。",
+      "卡片已放到当前画布：[一只猫](canvas:proj-1/img-1)。\n成图还在生成中。",
+    ]) {
+      const container = document.createElement("div");
+      container.innerHTML = renderToStaticMarkup(
+        <ChatMarkdown
+          renderCanvasCard={(ref, label) => (
+            <span data-testid="custom-canvas" data-ref={`${ref.projectId}/${ref.cardId}`}>
+              {label}
+            </span>
+          )}
+        >
+          {source}
+        </ChatMarkdown>,
+      );
+
+      const children = [...(container.querySelector(".rk-chat-markdown")?.children ?? [])];
+      expect(children.map((el) => `${el.tagName}:${el.className}`)).toEqual([
+        "P:",
+        "DIV:rk-chat-canvas-card-block",
+        "P:",
+      ]);
+      expect(children[0]?.textContent).toBe("卡片已放到当前画布：");
+      expect(children[1]?.querySelector('[data-testid="custom-canvas"]')?.textContent).toBe(
+        "一只猫",
+      );
+      expect(children[2]?.textContent).toBe("成图还在生成中。");
+    }
+  });
+
+  it("promotes tight list item canvas cards into block wrappers and strips leading caption separators", () => {
+    const source = [
+      "- [NEMO博物馆](canvas:proj-1/img-1)：阿姆斯特丹，船形屋顶靠在水边。",
+      "- [夜间竖向立面](canvas:proj-1/img-2): 夜景，竖向构件。",
+      "- [Turnova塔楼](canvas:proj-1/img-3) — 比利时，现代立面。",
+    ].join("\n");
+
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(
+      <ChatMarkdown
+        renderCanvasCard={(ref, label) => (
+          <span data-testid="custom-canvas" data-ref={`${ref.projectId}/${ref.cardId}`}>
+            {label}
+          </span>
+        )}
+      >
+        {source}
+      </ChatMarkdown>,
+    );
+
+    const items = [...container.querySelectorAll(".rk-chat-markdown > ul > li")];
+    expect(items).toHaveLength(3);
+
+    expect(items.map((li) => li.className)).toEqual([
+      "rk-chat-canvas-card-item",
+      "rk-chat-canvas-card-item",
+      "rk-chat-canvas-card-item",
+    ]);
+
+    expect([...items[0]!.children].map((el) => `${el.tagName}:${el.className}`)).toEqual([
+      "DIV:rk-chat-canvas-card-block",
+      "P:rk-chat-canvas-card-caption",
+    ]);
+    expect(items[0]!.querySelector('[data-testid="custom-canvas"]')?.textContent).toBe("NEMO博物馆");
+    expect(items[0]!.querySelector(".rk-chat-canvas-card-caption")?.textContent).toBe(
+      "阿姆斯特丹，船形屋顶靠在水边。",
+    );
+    expect(items[1]!.querySelector(".rk-chat-canvas-card-caption")?.textContent).toBe(
+      "夜景，竖向构件。",
+    );
+    expect(items[2]!.querySelector(".rk-chat-canvas-card-caption")?.textContent).toBe(
+      "比利时，现代立面。",
+    );
+  });
+
+  it("handles loose list items and nested sub-lists alongside canvas cards", () => {
+    const loose = [
+      "- [NEMO博物馆](canvas:proj-1/img-1)：阿姆斯特丹，船形屋顶靠在水边。",
+      "",
+      "  补充一句说明。",
+    ].join("\n");
+
+    const looseContainer = document.createElement("div");
+    looseContainer.innerHTML = renderToStaticMarkup(
+      <ChatMarkdown
+        renderCanvasCard={(ref, label) => (
+          <span data-testid="custom-canvas" data-ref={`${ref.projectId}/${ref.cardId}`}>
+            {label}
+          </span>
+        )}
+      >
+        {loose}
+      </ChatMarkdown>,
+    );
+
+    const looseChildren = [
+      ...(looseContainer.querySelector(".rk-chat-markdown > ul > li")?.children ?? []),
+    ];
+    expect(looseChildren.map((el) => `${el.tagName}:${el.className}`)).toEqual([
+      "DIV:rk-chat-canvas-card-block",
+      "P:",
+      "P:",
+    ]);
+    expect(looseChildren[1]?.textContent).toBe("阿姆斯特丹，船形屋顶靠在水边。");
+    expect(looseChildren[2]?.textContent).toBe("补充一句说明。");
+
+    const nested = [
+      "- [主卡片](canvas:proj-1/img-1)：主说明",
+      "  - 子项内容",
+    ].join("\n");
+    const nestedContainer = document.createElement("div");
+    nestedContainer.innerHTML = renderToStaticMarkup(
+      <ChatMarkdown
+        renderCanvasCard={(ref, label) => (
+          <span data-testid="custom-canvas" data-ref={`${ref.projectId}/${ref.cardId}`}>
+            {label}
+          </span>
+        )}
+      >
+        {nested}
+      </ChatMarkdown>,
+    );
+
+    const nestedChildren = [
+      ...(nestedContainer.querySelector(".rk-chat-markdown > ul > li")?.children ?? []),
+    ];
+    expect(nestedChildren.map((el) => `${el.tagName}:${el.className}`)).toEqual([
+      "DIV:rk-chat-canvas-card-block",
+      "P:rk-chat-canvas-card-caption",
+      "UL:",
+    ]);
+    expect(nestedChildren[1]?.textContent).toBe("主说明");
+    expect(nestedChildren[2]?.querySelector("li")?.textContent).toBe("子项内容");
+  });
+});
+
 describe("web markdown parser failure", () => {
   it("shows a message the parser cannot handle as plain text", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -991,5 +1195,68 @@ describe("web markdown parser failure", () => {
     });
     container.remove();
     vi.restoreAllMocks();
+  });
+});
+
+describe("HTML preview fences", () => {
+  it("renders a sandboxed live preview iframe and toggles between preview and source code", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const htmlCard =
+      '```html\n<section class="demo-card"><h2>春季视觉提案</h2><button type="button">查看详情</button></section>\n```';
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(<ChatMarkdown>{htmlCard}</ChatMarkdown>);
+    });
+
+    const iframe = container.querySelector<HTMLIFrameElement>(
+      'iframe[data-testid="chat-html-preview"]',
+    );
+    expect(iframe).not.toBeNull();
+    expect(iframe?.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(iframe?.getAttribute("srcdoc")).toContain("春季视觉提案");
+    expect(container.querySelector("pre")).toBeNull();
+
+    const codeTab = [
+      ...container.querySelectorAll<HTMLButtonElement>("button.rk-chat-markdown-html-tab"),
+    ].find((btn) => btn.textContent === "Code" || btn.textContent === "代码");
+    expect(codeTab).toBeDefined();
+    await act(async () => {
+      codeTab?.click();
+    });
+
+    expect(container.querySelector('iframe[data-testid="chat-html-preview"]')).toBeNull();
+    expect(container.querySelector("pre code")?.textContent).toContain("春季视觉提案");
+
+    const previewTab = [
+      ...container.querySelectorAll<HTMLButtonElement>("button.rk-chat-markdown-html-tab"),
+    ].find((btn) => btn.textContent === "Preview" || btn.textContent === "预览");
+    await act(async () => {
+      previewTab?.click();
+    });
+    expect(container.querySelector('iframe[data-testid="chat-html-preview"]')).not.toBeNull();
+
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("keeps tiny snippets and unclosed streaming html fences as plain code blocks", () => {
+    const tinyHtml = renderToStaticMarkup(
+      <ChatMarkdown>{"```html\n<div>hi</div>\n```"}</ChatMarkdown>,
+    );
+    expect(tinyHtml).not.toContain("chat-html-preview");
+    expect(tinyHtml).toContain("<pre");
+
+    const streamingOpen = renderToStaticMarkup(
+      <ChatMarkdown streaming>
+        {'```html\n<section class="hero"><h1>正在生成预览页面...</h1></section>'}
+      </ChatMarkdown>,
+    );
+    expect(streamingOpen).not.toContain("chat-html-preview");
+    expect(streamingOpen).toContain("<pre");
   });
 });

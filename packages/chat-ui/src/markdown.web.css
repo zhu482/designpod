@@ -28,6 +28,18 @@
   margin: 0.65em 0;
 }
 
+.rk-chat-markdown .rk-chat-canvas-card-block {
+  margin: 12px 0;
+}
+
+.rk-chat-markdown > .rk-chat-canvas-card-block:first-child {
+  margin-top: 0;
+}
+
+.rk-chat-markdown > .rk-chat-canvas-card-block:last-child {
+  margin-bottom: 0;
+}
+
 .rk-chat-markdown h1,
 .rk-chat-markdown h2,
 .rk-chat-markdown h3,
@@ -78,6 +90,48 @@
 
 .rk-chat-markdown li > p {
   margin: 0.2em 0;
+}
+
+.rk-chat-markdown ul:has(> li .rk-chat-canvas-card-block) {
+  list-style: none;
+  padding-left: 0;
+  margin: 14px 0;
+}
+
+.rk-chat-markdown ol:has(> li .rk-chat-canvas-card-block) {
+  margin: 14px 0;
+}
+
+.rk-chat-markdown > ul:first-child:has(> li .rk-chat-canvas-card-block),
+.rk-chat-markdown > ol:first-child:has(> li .rk-chat-canvas-card-block) {
+  margin-top: 0;
+}
+
+.rk-chat-markdown > ul:last-child:has(> li .rk-chat-canvas-card-block),
+.rk-chat-markdown > ol:last-child:has(> li .rk-chat-canvas-card-block) {
+  margin-bottom: 0;
+}
+
+.rk-chat-markdown li:has(.rk-chat-canvas-card-block) + li,
+.rk-chat-markdown li + li:has(.rk-chat-canvas-card-block) {
+  margin-top: 16px;
+}
+
+.rk-chat-markdown li > .rk-chat-canvas-card-block {
+  margin: 0;
+}
+
+.rk-chat-markdown li > p + .rk-chat-canvas-card-block {
+  margin-top: 8px;
+}
+
+.rk-chat-markdown li > .rk-chat-canvas-card-block + p,
+.rk-chat-markdown li > .rk-chat-canvas-card-caption {
+  margin: 8px 0 0;
+  padding-left: 4px;
+  font-size: 0.93em;
+  line-height: 1.55;
+  color: var(--muted-foreground);
 }
 
 .rk-chat-markdown .contains-task-list,
@@ -245,6 +299,91 @@
 .rk-chat-markdown-copy:hover {
   background: var(--accent);
   color: var(--foreground);
+}
+
+.rk-chat-markdown-html-preview {
+  margin: 0.75em 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.9em;
+  background: var(--card);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.rk-chat-markdown-html-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+  padding: 0.45em 0.65em;
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
+}
+
+.rk-chat-markdown-html-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0.15em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--background) 70%, transparent);
+  border: 1px solid var(--border);
+}
+
+.rk-chat-markdown-html-tab {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 0.78em;
+  font-weight: 500;
+  line-height: 1;
+  padding: 0.35em 0.75em;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+
+.rk-chat-markdown-html-tab:hover {
+  color: var(--foreground);
+}
+
+.rk-chat-markdown-html-tab[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.rk-chat-markdown-html-preview .rk-chat-markdown-html-toolbar .rk-chat-markdown-copy {
+  position: static;
+  opacity: 1;
+}
+
+.rk-chat-markdown-html-iframe {
+  display: block;
+  width: 100%;
+  height: 360px;
+  min-height: 200px;
+  max-height: 680px;
+  resize: vertical;
+  border: 0;
+  background: #ffffff;
+}
+
+.rk-chat-markdown-html-code .rk-chat-markdown-pre-wrap {
+  margin: 0;
+}
+
+.rk-chat-markdown-html-preview .rk-chat-markdown-html-code .rk-chat-markdown-copy {
+  display: none;
+}
+
+.rk-chat-markdown .rk-chat-markdown-html-code pre {
+  border-radius: 0;
+  border: 0;
 }
 
 .rk-chat-markdown blockquote {

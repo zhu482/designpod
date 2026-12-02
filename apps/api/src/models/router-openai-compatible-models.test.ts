@@ -1339,3 +1339,120 @@ describe("openai-compatible enabled models", () => {
     ).toEqual({ status: 400, message: "Unknown model for that provider" });
   });
 });
+
+describe("models.testConnection", () => {
+  const actor = {
+    spaceId: "workspace-1",
+    userId: "user-1",
+    email: "user@rakazo.test",
+    isDeploymentOwner: true,
+  } satisfies Actor;
+
+  afterEach(() => vi.restoreAllMocks());
+
+  function buildClient(options: {
+    credentialRow?: { id: string; userId: string; provider: string; secretId: string } | null;
+    plaintext?: string;
+    modelConnectionFetch?: typeof globalThis.fetch;
+  }) {
+    const fetchCompat = vi.fn<typeof globalThis.fetch>(async () =>
+      Response.json({ data: [{ id: "qwen-plus" }, { id: "qwen-max" }] }),
+    );
+    const probe = adapters.probeOpenAiCompatibleModels;
+    vi.spyOn(adapters, "probeOpenAiCompatibleModels").mockImplementation((input, _, signal, opts) =>
+      probe(input, options.modelConnectionFetch ?? fetchCompat, signal, opts),
+    );
+    const deps = {
+      prisma: {
+        userModelCredential: {
+          findFirst: vi.fn().mockResolvedValue(options.credentialRow ?? null),
+          findMany: vi.fn().mockResolvedValue(options.credentialRow ? [options.credentialRow] : []),
+        },
+        secret: {
+          findFirst: vi
+            .fn()
+            .mockResolvedValue(
+              options.plaintext ? { id: "secret-1", ciphertext: "cipher-1" } : null,
+            ),
+          findMany: vi
+            .fn()
+            .mockResolvedValue(
+              options.plaintext ? [{ id: "secret-1", ciphertext: "cipher-1" }] : [],
+            ),
+        },
+      },
+      secrets: {
+        load: vi.fn().mockResolvedValue(options.plaintext ?? ""),
+      },
+      modelConnectionFetch: options.modelConnectionFetch,
+      env: { sandboxProvider: "fake", mcpAllowPrivateEndpoint: true },
+    } as unknown as RouterDeps;
+
+    return createRouterClient(createRouter(deps), { context: { actor } as never });
+  }
+
+  it("tests a saved openai-compatible connection and returns model count and latency", async () => {
+    const client = buildClient({
+      credentialRow: {
+        id: "cred-compat",
+        userId: actor.userId,
+        provider: "openai-compatible",
+        secretId: "secret-1",
+      },
+      plaintext: JSON.stringify({
+        kind: "openai_compatible",
+        baseUrl: "https://127.0.0.1:8000/v1",
+        apiKey: "sk-compat-secret",
+      }),
+    });
+
+    const res = await client.models.testConnection({
+      provider: "openai-compatible",
+      credentialId: "cred-compat",
+    });
+    expect(res.ok).toBe(true);
+    expect(res.modelCount).toBe(2);
+    expect(res.message).toContain("2 个可用模型");
+    expect(res.latencyMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("redacts api keys when a catalog provider rejects the key", async () => {
+    const client = buildClient({
+      modelConnectionFetch: vi.fn(async () => new Response("unauthorized", { status: 401 })),
+    });
+
+    const res = await client.models.testConnection({
+      provider: "deepseek",
+      apiKey: "sk-leak-check-secret-999",
+    });
+    expect(res.ok).toBe(false);
+    expect(res.message).not.toContain("sk-leak-check-secret-999");
+  });
+
+  it("checks saved oauth token expiry cleanly", async () => {
+    const client = buildClient({
+      credentialRow: {
+        id: "cred-oauth",
+        userId: actor.userId,
+        provider: "anthropic",
+        secretId: "secret-1",
+      },
+      plaintext: serializeModelSecret({
+        kind: "oauth",
+        credential: {
+          type: "oauth",
+          access: "tok",
+          refresh: "ref",
+          expires: Date.now() - 10_000,
+        },
+      }),
+    });
+
+    const res = await client.models.testConnection({
+      provider: "anthropic",
+      credentialId: "cred-oauth",
+    });
+    expect(res.ok).toBe(false);
+    expect(res.message).toContain("已过期");
+  });
+});

@@ -1,0 +1,349 @@
+import "@xyflow/react/dist/style.css";
+import "@loom/workbench-ui/styles.css";
+import "@loom/canvas-workbench/styles.css";
+import "./blocksuite/blocksuite.css";
+import "./loom-figma-import-modal.css";
+import "./project-files-drawer.css";
+import "./loom-canvas.css";
+
+import {
+  CanvasWorkbenchSurface,
+  setCanvasTransport,
+  type TextDocumentOpenRequest,
+  type TextDocumentOpenResult,
+  type TimelineOpenRequest,
+} from "@loom/canvas-workbench";
+import {
+  PERSONAL_ASSET_DROP_EVENT,
+  PROJECT_FILE_ADD_TO_CANVAS_EVENT,
+  type ProjectFileDragPayload,
+  type ProjectFileKind,
+} from "@loom/contracts";
+import React from "react";
+import { createIpcCanvasTransport } from "./ipc-transport";
+import { createLoomCanvasUiHost, LoomDialog, LoomTabs } from "./LoomCanvasUiHost";
+import { LoomTextReferenceModal } from "./LoomUnifiedResourcePicker";
+import { isWhiteboardPersonalAsset, materializeWhiteboardAssetFile } from "./PersonalAssetsTab";
+import {
+  ASSETS_DRAWER_DEFAULT_WIDTH,
+  ASSETS_DRAWER_MAX_WIDTH,
+  ASSETS_DRAWER_MIN_WIDTH,
+  ProjectFilesDrawer,
+} from "./ProjectFilesDrawer";
+import type { LoomCanvasHostProps } from "./types";
+import {
+  isTimelineManifestPath,
+  type LoomTimelineManifest,
+  timelineManifestPathForNode,
+} from "./video/runtime";
+
+export { PROJECT_FILE_ADD_TO_CANVAS_EVENT };
+export { buildLoomFileUrl } from "./ipc-transport";
+export { LoomFigmaImportModalView } from "./panels/FigmaImportModal";
+export { LoomProjectArchiveDrawer } from "./panels/ProjectArchiveDrawer";
+export * from "./types";
+export { isTimelineManifestPath };
+
+export function isReasoningFilePath(filePath: string): boolean {
+  return /\.(?:reasoning|sketch)\.json$/i.test(filePath.trim());
+}
+
+const ASSETS_DRAWER_WIDTH_STORAGE_KEY = "loom:canvas-assets-sidebar-width";
+
+function readSavedAssetsDrawerWidth(): number {
+  try {
+    const raw = window.localStorage?.getItem(ASSETS_DRAWER_WIDTH_STORAGE_KEY);
+    const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN;
+    if (Number.isFinite(parsed)) {
+      return Math.max(ASSETS_DRAWER_MIN_WIDTH, Math.min(ASSETS_DRAWER_MAX_WIDTH, parsed));
+    }
+  } catch {
+    // storage may be unavailable in restricted contexts
+  }
+  return ASSETS_DRAWER_DEFAULT_WIDTH;
+}
+
+export function LoomCanvasHost(props: LoomCanvasHostProps) {
+  const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [drawerWidth, setDrawerWidth] = React.useState<number>(() => readSavedAssetsDrawerWidth());
+  const [referenceTargetId, setReferenceTargetId] = React.useState<string | null>(null);
+  const referenceSeqRef = React.useRef(0);
+  const activeReferenceSeqRef = React.useRef(0);
+
+  const handleDrawerWidthChange = React.useCallback((nextWidth: number) => {
+    const clamped = Math.max(
+      ASSETS_DRAWER_MIN_WIDTH,
+      Math.min(ASSETS_DRAWER_MAX_WIDTH, Math.round(nextWidth)),
+    );
+    setDrawerWidth(clamped);
+    try {
+      window.localStorage?.setItem(ASSETS_DRAWER_WIDTH_STORAGE_KEY, String(clamped));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const clearReferenceSelection = React.useCallback(() => {
+    activeReferenceSeqRef.current = 0;
+    setReferenceTargetId(null);
+  }, []);
+
+  const closeDrawer = React.useCallback(() => {
+    setDrawerOpen(false);
+  }, []);
+
+  const effectiveProjectId = props.projectId || "default";
+  const effectiveServerId = props.serverId || "local";
+  const surfaceKey = `${effectiveServerId}::${props.agentId}::${effectiveProjectId}`;
+  const prevSurfaceKeyRef = React.useRef(surfaceKey);
+  React.useEffect(() => {
+    if (prevSurfaceKeyRef.current === surfaceKey) return;
+    prevSurfaceKeyRef.current = surfaceKey;
+    clearReferenceSelection();
+  }, [clearReferenceSelection, surfaceKey]);
+
+  React.useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("loom:project-assets-state", { detail: { open: drawerOpen } }),
+    );
+  }, [drawerOpen]);
+
+  React.useEffect(() => {
+    const handleToggle = () => {
+      setDrawerOpen((open) => {
+        if (open) {
+          activeReferenceSeqRef.current = 0;
+          setReferenceTargetId(null);
+          return false;
+        }
+        return true;
+      });
+    };
+    window.addEventListener("loom:toggle-project-assets", handleToggle);
+    return () => window.removeEventListener("loom:toggle-project-assets", handleToggle);
+  }, []);
+
+  React.useEffect(() => {
+    const handlePersonalAssetDrop = (event: Event) => {
+      const detail = (event as CustomEvent<{ id?: string; projectId?: string }>).detail;
+      if (
+        !detail?.id ||
+        detail.projectId !== props.agentId ||
+        !props.backend.usePersonalAssetInWorkspace
+      ) {
+        return;
+      }
+      void props.backend
+        .usePersonalAssetInWorkspace({ assetId: detail.id, agentId: props.agentId })
+        .then(async ({ asset, file: rawFile }) => {
+          const whiteboard = isWhiteboardPersonalAsset(asset);
+          const file = whiteboard
+            ? await materializeWhiteboardAssetFile(props.backend, props.agentId, asset, rawFile)
+            : rawFile;
+          props.onFilesMutated?.();
+          const kind: ProjectFileKind = whiteboard
+            ? "sketch"
+            : asset.kind === "image" ||
+                asset.kind === "video" ||
+                asset.kind === "audio" ||
+                asset.kind === "text"
+              ? asset.kind
+              : asset.kind === "webpage"
+                ? "html"
+                : asset.kind === "slides"
+                  ? "presentation"
+                  : "document";
+          const payload: ProjectFileDragPayload = {
+            projectId: props.agentId,
+            name: file.path,
+            size: file.size,
+            mtime: file.mtimeMs,
+            kind,
+            mime: file.mimeType,
+          };
+          window.dispatchEvent(
+            new CustomEvent(PROJECT_FILE_ADD_TO_CANVAS_EVENT, { detail: payload }),
+          );
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener(PERSONAL_ASSET_DROP_EVENT, handlePersonalAssetDrop);
+    return () => window.removeEventListener(PERSONAL_ASSET_DROP_EVENT, handlePersonalAssetDrop);
+  }, [props.agentId, props.backend, props.onFilesMutated]);
+
+  const selectTextReference = React.useCallback((nodeId: string) => {
+    const seq = ++referenceSeqRef.current;
+    activeReferenceSeqRef.current = seq;
+    setReferenceTargetId(nodeId);
+    return () => {
+      if (activeReferenceSeqRef.current !== seq) return;
+      activeReferenceSeqRef.current = 0;
+      setReferenceTargetId(null);
+    };
+  }, []);
+
+  const pickerContext = React.useMemo(
+    () => ({
+      agentId: props.agentId,
+      serverId: props.serverId,
+      locale: props.locale,
+      backend: props.backend,
+      renderDialog: (dialogProps: Parameters<typeof LoomDialog>[0]) => (
+        <LoomDialog {...dialogProps} />
+      ),
+      renderTabs: (tabsProps: Parameters<typeof LoomTabs>[0]) => <LoomTabs {...tabsProps} />,
+      onFilesMutated: props.onFilesMutated,
+    }),
+    [props.agentId, props.backend, props.locale, props.onFilesMutated, props.serverId],
+  );
+
+  const uiHost = React.useMemo(
+    () =>
+      createLoomCanvasUiHost(props.backend, {
+        agentId: props.agentId,
+        serverId: props.serverId,
+        locale: props.locale,
+        selectTextReference,
+        onFilesMutated: props.onFilesMutated,
+        ...(props.onOpenArtifact ? { onOpenArtifact: props.onOpenArtifact } : {}),
+      }),
+    [
+      props.agentId,
+      props.backend,
+      props.locale,
+      props.onFilesMutated,
+      props.onOpenArtifact,
+      props.serverId,
+      selectTextReference,
+    ],
+  );
+
+  React.useMemo(() => {
+    setCanvasTransport(createIpcCanvasTransport(props.backend, effectiveProjectId, props.serverId));
+  }, [effectiveProjectId, props.backend, props.serverId]);
+
+  const handleOpenTextDocument = React.useCallback(
+    async (request: TextDocumentOpenRequest): Promise<TextDocumentOpenResult> => {
+      let resolvedContent = request.content;
+      if (!request.preferContent) {
+        const stat = await props.backend.statFile(props.agentId, request.path);
+        if (stat.exists) {
+          const existing = await props.backend.readTextFile(props.agentId, request.path);
+          resolvedContent = existing.content;
+        }
+      }
+      await props.backend.writeFile({
+        agentId: props.agentId,
+        path: request.path,
+        text: resolvedContent,
+      });
+      await props.onOpenArtifact?.({
+        kind: "project-file",
+        path: request.path,
+        mimeType: "text/markdown",
+      });
+      return { content: resolvedContent };
+    },
+    [props.agentId, props.backend, props.onOpenArtifact],
+  );
+
+  const handleOpenTimeline = React.useCallback(
+    async (request: TimelineOpenRequest): Promise<void> => {
+      const manifestPath = timelineManifestPathForNode(request.nodeId);
+      const manifest: LoomTimelineManifest = {
+        kind: "loom-timeline-manifest",
+        version: 1,
+        nodeId: request.nodeId,
+        title: request.title,
+        width: request.timeline.width || 1280,
+        height: request.timeline.height || 720,
+        clips: request.timeline.clips.map((clip) => ({
+          id: clip.id,
+          kind: clip.kind,
+          name: clip.name,
+          path: clip.path,
+          mimeType: clip.mimeType,
+          start: clip.start,
+          sourceIn: clip.sourceIn,
+          duration: clip.duration,
+          ...(clip.sourceDuration !== undefined ? { sourceDuration: clip.sourceDuration } : {}),
+          ...(clip.volume !== undefined ? { volume: clip.volume } : {}),
+          ...(clip.muted !== undefined ? { muted: clip.muted } : {}),
+          ...(clip.fit !== undefined ? { fit: clip.fit } : {}),
+          ...(clip.track !== undefined ? { track: clip.track } : {}),
+          ...(clip.playbackRate !== undefined ? { playbackRate: clip.playbackRate } : {}),
+          ...(clip.loop !== undefined ? { loop: clip.loop } : {}),
+        })),
+        ...(request.timeline.trackStates ? { trackStates: request.timeline.trackStates } : {}),
+        ...(request.autoAction ? { autoAction: request.autoAction } : {}),
+      };
+      await props.backend.writeFile({
+        agentId: props.agentId,
+        path: manifestPath,
+        text: JSON.stringify(manifest, null, 2),
+      });
+      await props.onOpenArtifact?.({
+        kind: "project-file",
+        path: manifestPath,
+        mimeType: "application/json",
+      });
+    },
+    [props.agentId, props.backend, props.onOpenArtifact],
+  );
+
+  const shouldApplyReference = React.useCallback(() => activeReferenceSeqRef.current !== 0, []);
+
+  return (
+    <div className="loom-canvas-shell">
+      <div
+        className={`loom-assets-drawer-slot${drawerOpen ? " is-open" : ""}`}
+        data-loom-assets-slot="true"
+        style={{ ["--loom-assets-drawer-width" as string]: `${drawerWidth}px` }}
+        aria-hidden={!drawerOpen || undefined}
+      >
+        <ProjectFilesDrawer
+          open={drawerOpen}
+          agentId={props.agentId}
+          serverId={props.serverId}
+          projectName={props.projectName}
+          backend={props.backend}
+          width={drawerWidth}
+          onWidthChange={handleDrawerWidthChange}
+          onClose={closeDrawer}
+          onOpenArtifact={props.onOpenArtifact}
+          onRevealFile={props.onRevealFile}
+          onFilesMutated={props.onFilesMutated}
+        />
+      </div>
+      <div className="loom-canvas-stage">
+        <CanvasWorkbenchSurface
+          key={surfaceKey}
+          projectId={props.agentId}
+          activeAgentId={props.agentId}
+          locale={props.locale ?? "zh-CN"}
+          uiHost={uiHost}
+          workflowBridge={props.workflowBridge}
+          clipEditor={{ onOpenTimeline: handleOpenTimeline }}
+          onInteractionActiveChange={props.onInteractionActiveChange}
+          onSubmitAgentTask={props.onSubmitAgentTask}
+          onStageChatAttachments={props.onStageChatAttachments}
+          onStageCanvasObject={props.onStageCanvasObject}
+          readHostConversation={props.readHostConversation}
+          onOpenArtifact={props.onOpenArtifact}
+          onOpenTextDocument={handleOpenTextDocument}
+          textDocumentChange={props.textDocumentChange}
+          textGenerationResults={props.textGenerationResults}
+          artifactGenerationResults={props.artifactGenerationResults}
+          artifactGenerationProgress={props.artifactGenerationProgress}
+        />
+      </div>
+      <LoomTextReferenceModal
+        open={Boolean(referenceTargetId)}
+        targetNodeId={referenceTargetId}
+        shouldApply={shouldApplyReference}
+        onClose={clearReferenceSelection}
+        ctx={pickerContext}
+      />
+    </div>
+  );
+}

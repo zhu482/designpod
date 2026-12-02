@@ -84,9 +84,65 @@ type Desktop = { [Key in keyof RakazoDesktop]-?: NonNullable<RakazoDesktop[Key]>
  * copies the preloads unbundled. `ipc-channels.test.ts` fails when the three disagree.
  */
 export const ipcChannels = {
+  "desktop.agentDock.get": appPage<Desktop["agentDock"]["get"]>({
+    enabled: false,
+    side: "right",
+    trigger: "click",
+    autoHideOnBlur: true,
+    shortcut: "Alt+D",
+  }),
+  "desktop.agentDock.openInMain": appPage<Desktop["agentDock"]["openInMain"]>(false),
+  "desktop.agentDock.set": appPage<Desktop["agentDock"]["set"]>({
+    enabled: false,
+    side: "right",
+    trigger: "click",
+    autoHideOnBlur: true,
+    shortcut: "Alt+D",
+  }),
+  "desktop.agentDock.setExpanded": appPage<Desktop["agentDock"]["setExpanded"]>(false),
+  "desktop.appBehavior.get": appPage<Desktop["appBehavior"]["get"]>({
+    launchAtLogin: false,
+    closeToTray: true,
+    globalShortcut: "",
+  }),
+  "desktop.appBehavior.set": appPage<Desktop["appBehavior"]["set"]>({
+    launchAtLogin: false,
+    closeToTray: true,
+    globalShortcut: "",
+  }),
+  "desktop.screenshot.get": appPage<Desktop["screenshot"]["get"]>({
+    enabled: true,
+    shortcut: "CommandOrControl+Shift+X",
+    hideWindowOnCapture: false,
+    autoCopy: false,
+    autoAiSummary: true,
+  }),
+  "desktop.screenshot.set": appPage<Desktop["screenshot"]["set"]>({
+    enabled: true,
+    shortcut: "CommandOrControl+Shift+X",
+    hideWindowOnCapture: false,
+    autoCopy: false,
+    autoAiSummary: true,
+  }),
+  "desktop.screenshot.capture": appPage<Desktop["screenshot"]["capture"]>({
+    ok: false,
+    error: "Screenshot capture unavailable",
+  }),
+  "desktop.screenshot.copyImage": appPage<Desktop["screenshot"]["copyImage"]>(false),
+  "desktop.screenshot.permissionStatus": appPage<Desktop["screenshot"]["permissionStatus"]>("unknown"),
+  "desktop.screenshot.openPermissionSettings": appPage<
+    Desktop["screenshot"]["openPermissionSettings"]
+  >(false),
   "desktop.appIcon.get": appPageLive<Desktop["appIcon"]["get"]>(),
   "desktop.appIcon.set": appPage<Desktop["appIcon"]["set"]>(false),
   "desktop.badge.set": appPage<Desktop["badge"]["set"]>(false),
+  "desktop.browser.capture": appPage<Desktop["browser"]["capture"]>(null),
+  "desktop.browser.close": appPage<Desktop["browser"]["close"]>(false),
+  "desktop.browser.extract": appPage<Desktop["browser"]["extract"]>(null),
+  "desktop.browser.fetchImage": appPage<Desktop["browser"]["fetchImage"]>(null),
+  "desktop.browser.navigate": appPage<Desktop["browser"]["navigate"]>(null),
+  "desktop.browser.setGrid": appPage<Desktop["browser"]["setGrid"]>(false),
+  "desktop.browser.sync": appPage<Desktop["browser"]["sync"]>(null),
   "desktop.clipboard.write": appPage<Desktop["clipboard"]["writeText"]>(false),
   "desktop.computer.requestAccess": appPage<Desktop["computer"]["requestAccess"]>(REJECTS),
   "desktop.computer.revokeAccess": appPage<Desktop["computer"]["revokeAccess"]>(undefined),

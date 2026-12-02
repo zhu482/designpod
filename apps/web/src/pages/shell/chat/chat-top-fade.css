@@ -8,7 +8,8 @@
   background: linear-gradient(
     to bottom,
     var(--background) 0%,
-    color-mix(in srgb, var(--background) 60%, transparent) 35%,
+    color-mix(in srgb, var(--background) 85%, transparent) 24%,
+    color-mix(in srgb, var(--background) 48%, transparent) 55%,
     transparent 100%
   );
 }
@@ -17,8 +18,10 @@
   content: "";
   position: absolute;
   inset: 0;
-  backdrop-filter: blur(20px);
-  mask-image: linear-gradient(to bottom, #000, transparent 50%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.5) 40%, transparent 82%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.5) 40%, transparent 82%);
 }
 
 @media (prefers-reduced-transparency: reduce) {

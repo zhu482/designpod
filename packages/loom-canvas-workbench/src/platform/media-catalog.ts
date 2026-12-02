@@ -1,0 +1,108 @@
+import { useEffect, useSyncExternalStore } from 'react';
+import { platformFetch } from './api-base';
+import { isCanvasMediaProviderEnabled } from './media-policy';
+import { cr } from '../locales/canvas-remainder';
+
+export type CanvasMediaModel = {
+  id: string;
+  label: string;
+  hint?: string;
+  provider: string;
+  caps: string[];
+  default?: boolean;
+  imageCapabilities?: { imageEdit?: boolean; transparentBackground?: boolean };
+};
+type Catalog = { aspects?: string[]; videoLengthsSec?: number[]; image?: CanvasMediaModel[]; video?: CanvasMediaModel[]; providers?: Array<{ id: string; integrated?: boolean; capabilities?: string[] }> };
+type Config = { defaultImageModel?: string | null; defaultVideoModel?: string | null; providers?: Record<string, { configured?: boolean; model?: string }> };
+export type CanvasMediaSnapshot = { aspects?: string[]; videoLengthsSec?: number[]; image: CanvasMediaModel[]; video: CanvasMediaModel[]; ready: boolean };
+
+const legacyImages: CanvasMediaModel[] = [];
+
+/** Configuration is discovery, not proof that an upstream request will succeed. */
+export function configuredCanvasModels(catalog: Catalog, config: Config, codexInstalled: boolean): CanvasMediaSnapshot {
+  const configuredDefault = config.defaultImageModel?.trim();
+  const normalizedDefault = configuredDefault === 'codex-gpt-image-2' ? 'codex-gpt2' : configuredDefault;
+  const configuredVideoDefault = config.defaultVideoModel?.trim();
+  const select = (surface: 'image' | 'video') => (catalog[surface] ?? []).filter(model => {
+    const provider = catalog.providers?.find(item => item.id === model.provider);
+    if (!isCanvasMediaProviderEnabled(model.provider) || model.provider === 'hyperframes') return false;
+    if (model.provider === 'codex') return surface === 'image' && (codexInstalled || config.providers?.codex?.configured === true);
+    if (model.provider === 'grok-cli') {
+      return (provider?.capabilities?.includes(surface) ?? surface === 'image')
+        && config.providers?.['grok-cli']?.configured === true;
+    }
+    return provider?.integrated === true && provider.capabilities?.includes(surface) && config.providers?.[model.provider]?.configured === true;
+  }).map(model => {
+    const mappedId = model.id === 'codex-gpt-image-2' ? 'codex-gpt2' : model.id;
+    return {
+      ...model,
+      id: mappedId,
+      label: (model.provider === 'custom-image' || model.provider === 'midjourney') && config.providers?.[model.provider]?.model
+        ? cr().modelCustom(config.providers[model.provider]!.model!) : model.label,
+    };
+  });
+  let images = select('image');
+  if (normalizedDefault && images.some(item => item.id === normalizedDefault)) {
+    images = images.map(item => ({ ...item, default: item.id === normalizedDefault }));
+  }
+  let videos = select('video');
+  if (configuredVideoDefault && videos.some(item => item.id === configuredVideoDefault)) {
+    videos = videos.map(item => ({ ...item, default: item.id === configuredVideoDefault }));
+  }
+  return { image: [...legacyImages.filter(model => isCanvasMediaProviderEnabled(model.provider)), ...images], video: videos, ready: true, ...(catalog.aspects ? { aspects: catalog.aspects } : {}), ...(catalog.videoLengthsSec ? { videoLengthsSec: catalog.videoLengthsSec } : {}) };
+}
+
+let snapshot: CanvasMediaSnapshot = { image: legacyImages, video: [], ready: false };
+const listeners = new Set<() => void>();
+let pending: Promise<void> | undefined;
+let refreshAgain = false;
+export function refreshCanvasMediaCatalog(): Promise<void> {
+  if (pending) { refreshAgain = true; return pending; }
+  pending = (async () => {
+    try {
+      const [models, config, agents] = await Promise.all([
+        platformFetch('/api/media/models'), platformFetch('/api/media/config'), platformFetch('/api/agents').catch(() => null),
+      ]);
+      if (!models.ok || !config.ok) throw new Error('Media configuration unavailable');
+      const agentData = agents?.ok ? await agents.json().catch(() => []) : [];
+      const agentList = Array.isArray(agentData) ? agentData : agentData.agents ?? [];
+      snapshot = configuredCanvasModels(await models.json(), await config.json(), agentList.some((agent: { id: string; available?: boolean }) => agent.id === 'codex' && agent.available));
+    } catch {
+      // Fail closed for configured APIs; never substitute another paid provider.
+      snapshot = { image: legacyImages.filter(model => isCanvasMediaProviderEnabled(model.provider)), video: [], ready: true };
+    }
+    listeners.forEach(listener => listener());
+  })().finally(() => {
+    pending = undefined;
+    if (refreshAgain) { refreshAgain = false; void refreshCanvasMediaCatalog(); }
+  });
+  return pending;
+}
+const subscribe = (listener: () => void) => {
+  if (!listeners.size && typeof window !== 'undefined') {
+    window.addEventListener('focus', refreshOnFocus);
+    window.addEventListener('loom:media-config-saved', refreshOnSave);
+  }
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size && typeof window !== 'undefined') {
+      window.removeEventListener('focus', refreshOnFocus);
+      window.removeEventListener('loom:media-config-saved', refreshOnSave);
+    }
+  };
+};
+function refreshOnFocus() { if (!pending) void refreshCanvasMediaCatalog(); }
+function refreshOnSave() { void refreshCanvasMediaCatalog(); }
+export function getCanvasMediaSnapshot(): CanvasMediaSnapshot { return snapshot; }
+export function useCanvasMediaCatalog(): CanvasMediaSnapshot {
+  const result = useSyncExternalStore(subscribe, getCanvasMediaSnapshot, getCanvasMediaSnapshot);
+  useEffect(() => {
+    if (listeners.size === 1 || !snapshot.ready) { if (!pending) void refreshCanvasMediaCatalog(); }
+  }, []);
+  return result;
+}
+
+export function useCanvasImageModels() {
+  return useCanvasMediaCatalog().image.map(model => ({ value: model.id, label: model.label }));
+}

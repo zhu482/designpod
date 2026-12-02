@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import type { AgentInputImage, AgentRunRequest } from "@rakazo/adapter-kit";
+import type {
+  AgentInputImage,
+  AgentRunRequest,
+  AgentSteeringMessage,
+} from "@rakazo/adapter-kit";
+import { STEERING_CONTINUATION_PROMPT } from "@rakazo/core";
 import type { AgentSession } from "./acp-sessions.js";
 import {
   conversationClose,
@@ -59,13 +64,20 @@ export function turnText(
   fresh: boolean,
   includeOwn: boolean,
   withImages: boolean,
+  initialSteering: readonly AgentSteeringMessage[] = [],
 ): { blocks: Block[]; leftOut: number } {
+  const steeringMessageIds = new Set(initialSteering.map((item) => item.messageId));
   const lines: Array<{ line: string; images: readonly AgentInputImage[]; id?: string }> = [];
   const late: Array<{ line: string; images: readonly AgentInputImage[] }> = [];
   for (const item of request.history) {
     const content = item.content.trim();
-    // The new message itself goes last, as the prompt.
-    if (!content || (item.id && item.id === request.sourceMessageId)) continue;
+    // The new message (and any claimed steering delivered below) goes last, as the prompt.
+    if (
+      !content ||
+      (item.id && (item.id === request.sourceMessageId || steeringMessageIds.has(item.id)))
+    ) {
+      continue;
+    }
     const own = item.role === "assistant" && !item.speaker;
     if (item.id) {
       if (session.seen.has(item.id)) {
@@ -95,6 +107,7 @@ export function turnText(
     });
   }
   if (request.sourceMessageId) session.seen.add(request.sourceMessageId);
+  for (const id of steeringMessageIds) session.seen.add(id);
   // As with ids: only summaries and recall still in this turn's history can come up again.
   const inContext = new Set(
     request.history.filter((item) => !item.id).map((item) => contentHash(item.content.trim())),
@@ -103,10 +116,14 @@ export function turnText(
   // Only ids still in the chat's history window can come up again, so the rest are let go.
   const inWindow = new Set(request.history.map((item) => item.id).filter(Boolean));
   for (const id of session.seen) {
-    if (!inWindow.has(id) && id !== request.sourceMessageId) session.seen.delete(id);
+    if (!inWindow.has(id) && id !== request.sourceMessageId && !steeringMessageIds.has(id)) {
+      session.seen.delete(id);
+    }
   }
   for (const id of session.imaged.keys()) {
-    if (!inWindow.has(id) && id !== request.sourceMessageId) session.imaged.delete(id);
+    if (!inWindow.has(id) && id !== request.sourceMessageId && !steeringMessageIds.has(id)) {
+      session.imaged.delete(id);
+    }
   }
   let kept = lines;
   if (fresh) {
@@ -132,9 +149,20 @@ export function turnText(
       ? unsentImages(session, request.sourceMessageId, request.currentTurnImages ?? [])
       : (request.currentTurnImages ?? [])
     : (request.currentTurnImages ?? []);
-  const message = request.promptSpeaker
-    ? historyLine(request.promptSpeaker, request.prompt)
-    : request.prompt;
+  const steeringText = (item: AgentSteeringMessage) =>
+    !request.promptSpeaker
+      ? item.text
+      : item.origin === "user"
+        ? historyLine(request.promptSpeaker, item.text)
+        : item.text;
+  const baseMessage =
+    request.promptSpeaker && !request.prompt.includes(STEERING_CONTINUATION_PROMPT)
+      ? historyLine(request.promptSpeaker, request.prompt)
+      : request.prompt;
+  const message =
+    initialSteering.length > 0
+      ? `${baseMessage}\n\nAdditional user context:\n${initialSteering.map(steeringText).join("\n\n")}`
+      : baseMessage;
   // Each image right after the message it came with, so the model can tell them apart.
   const blocks: Block[] = [];
   let leftOut = 0;
@@ -169,6 +197,13 @@ export function turnText(
   for (const { line, images } of late) attach(images, line);
   text(message);
   attach(newImages);
+  for (const item of initialSteering) {
+    if (!item.images?.length || item.imageFileFallback) continue;
+    const steeringImages = withImages
+      ? unsentImages(session, item.messageId, item.images)
+      : item.images;
+    attach(steeringImages);
+  }
   // An image from an earlier message is named, since a CLI may show images apart from the text and
   // the model would take it for the new message's.
   const newImage = imageSource(undefined);

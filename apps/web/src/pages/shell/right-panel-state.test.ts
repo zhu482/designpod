@@ -7,27 +7,25 @@ import {
 
 afterEach(() => vi.unstubAllGlobals());
 describe("right panel preferences", () => {
-  it("round trips closed state and only the selected routine reference", () => {
+  it("round trips open and closed panel preferences", () => {
     const entries = new Map<string, string>();
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => entries.get(key) ?? null,
       setItem: (key: string, value: string) => entries.set(key, value),
     });
-    writeRightPanelState("user-a:space-a:bot-a", "routine", "routine-a");
+    writeRightPanelState("user-a:space-a:bot-a", "settings");
     expect(readRightPanelState("user-a:space-a:bot-a")).toEqual({
-      panel: "routine",
-      routineId: "routine-a",
+      panel: "settings",
     });
     expect(readRightPanelState("user-b:space-a:bot-a")).toEqual({ panel: null });
-    writeRightPanelState("user-a:space-a:bot-a", null, "routine-a");
+    writeRightPanelState("user-a:space-a:bot-a", null);
     expect(readRightPanelState("user-a:space-a:bot-a")).toEqual({ panel: null });
   });
-  it.each(["computer", "routines", "pages"])(
-    "reopens a stored %s view on the bot's panel",
+  it.each(["computer", "routines", "routine", "pages"])(
+    "reopens a stored legacy %s view on the workspace hub",
     (panel) => {
-      // An older version stored the computer tab, which no longer exists.
       vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ panel }) });
-      expect(readRightPanelState("state")).toEqual({ panel: "settings" });
+      expect(readRightPanelState("state")).toEqual({ panel: "workspace" });
     },
   );
   it.each([
@@ -60,7 +58,7 @@ describe("right panel preferences", () => {
       setItem: (key: string, value: string) => entries.set(key, value),
     });
     const key = rightPanelStorageKey("user-a", "space-a", "bot", "bot-a");
-    expect(key).toBe("rakazo:right-panel-state:user-a:space-a:bot:bot-a");
+    expect(key).toBe("rakazo:right-panel-state-v2:user-a:space-a:bot:bot-a");
     writeRightPanelState(key, "settings");
     writeRightPanelState(key, "create-group");
     expect(readRightPanelState(key)).toEqual({ panel: "settings" });

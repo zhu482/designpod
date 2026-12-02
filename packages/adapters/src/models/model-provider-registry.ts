@@ -238,6 +238,11 @@ export const modelProviders = {
   [ANTIGRAVITY_CLI_PROVIDER_ID]: {
     hostCredentials: { source: ANTIGRAVITY_CLI_CREDENTIAL_SOURCE, resolvedAtRequest: true },
   },
+  "gemini-cli": { hostCredentials: { source: "CLI", resolvedAtRequest: true } },
+  "grok-cli": { hostCredentials: { source: "CLI", resolvedAtRequest: true } },
+  "kimi-cli": { hostCredentials: { source: "CLI", resolvedAtRequest: true } },
+  "hermes-cli": { hostCredentials: { source: "CLI", resolvedAtRequest: true } },
+  "trae-cli": { hostCredentials: { source: "CLI", resolvedAtRequest: true } },
 } satisfies Record<string, ModelProviderDefinition>;
 
 export function modelProviderDefinition(id: string): ModelProviderDefinition | undefined {

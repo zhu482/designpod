@@ -100,10 +100,7 @@ function Harness({
     activeGroupId,
     searchParams,
     setSearchParams,
-    setPanel: () => undefined,
-    setPanelState: () => undefined,
-    editRoutine: () => undefined,
-    resetRoutineTarget: () => undefined,
+    onOpenRoutine: () => undefined,
   });
   useEffect(() => {
     locations.push(`${location.pathname}${location.search}`);

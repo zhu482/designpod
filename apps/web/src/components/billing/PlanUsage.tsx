@@ -33,24 +33,36 @@ export function useUsageHint(): string | null {
   return null;
 }
 
-function WindowUsage({ window }: { window: PlanLimitWindow }) {
+function WindowUsage({ window, compact = false }: { window: PlanLimitWindow; compact?: boolean }) {
   const { t, i18n } = useLingui();
+  const isZh = i18n.locale.startsWith("zh");
   const label = { session: t`Session`, week: t`Weekly`, month: t`Monthly` }[window.period];
   const used = Math.round(window.usedPercent);
+  const remaining = Math.max(0, 100 - used);
   const reset = formatTimeUntil(window.resetsAt, i18n.locale);
   return (
-    <div className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2 text-body-sm">
-        <span className="truncate text-muted-foreground">{label}</span>
-        <span className="tabular-nums text-foreground">{used}%</span>
+    <div className="min-w-0 space-y-1.5">
+      <div className="flex items-center justify-between gap-2 text-[12px]">
+        {compact ? (
+          <span className="text-muted-foreground">
+            {isZh
+              ? `已使用 ${used}% · 剩余 ${remaining}% 额度`
+              : `${used}% used · ${remaining}% left`}
+          </span>
+        ) : (
+          <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 font-medium text-muted-foreground">
+            {label}
+          </span>
+        )}
+        <span className="font-mono text-[12px] tabular-nums text-foreground">{used}%</span>
       </div>
       <Progress
         value={used}
         aria-label={label}
-        className="mt-1.5 [&_[data-slot=progress-indicator]]:bg-link"
+        className="h-1.5 rounded-full bg-secondary [&_[data-slot=progress-indicator]]:bg-primary"
       />
       {reset ? (
-        <p className="mt-1.5 truncate text-label text-muted-foreground">{t`Resets in ${reset}`}</p>
+        <p className="truncate text-[12px] text-muted-foreground">{t`Resets in ${reset}`}</p>
       ) : null}
     </div>
   );
@@ -62,40 +74,61 @@ export function PlanUsageRows() {
   const { plans, creditsUsd, media } = usePlanUsage();
   const usd = useFormatUsd();
   return (
-    <div className="divide-y divide-border">
-      {plans.map((plan) => (
-        <div key={plan.credentialId} data-testid="plan-limits" className="px-4 py-3">
-          <div className="mb-2.5 flex items-baseline justify-between gap-3">
-            <span className="text-body font-medium text-foreground">{plan.name}</span>
-            {plan.label !== plan.name ? (
-              <span className="min-w-0 truncate text-body-sm text-muted-foreground">
-                {plan.label}
-              </span>
-            ) : null}
+    <div className="divide-y divide-border/45">
+      {plans.map((plan) => {
+        const singleWindow = plan.windows.length === 1 ? plan.windows[0] : null;
+        const singleLabel = singleWindow
+          ? { session: t`Session`, week: t`Weekly`, month: t`Monthly` }[singleWindow.period]
+          : null;
+        return (
+          <div key={plan.credentialId} data-testid="plan-limits" className="space-y-3 px-6 py-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+                  {plan.name}
+                </span>
+                {singleLabel ? (
+                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
+                    {singleLabel}
+                  </span>
+                ) : null}
+              </div>
+              {plan.label !== plan.name ? (
+                <span className="min-w-0 truncate font-mono text-[12px] text-muted-foreground">
+                  {plan.label}
+                </span>
+              ) : null}
+            </div>
+            {singleWindow ? (
+              <WindowUsage key={singleWindow.period} window={singleWindow} compact />
+            ) : (
+              <div className="grid grid-cols-1 gap-x-5 gap-y-3 sm:grid-cols-2">
+                {plan.windows.map((window) => (
+                  <WindowUsage key={window.period} window={window} />
+                ))}
+              </div>
+            )}
           </div>
-          <div className="grid grid-cols-2 gap-x-5 gap-y-3">
-            {plan.windows.map((window) => (
-              <WindowUsage key={window.period} window={window} />
-            ))}
-          </div>
-        </div>
-      ))}
+        );
+      })}
       {creditsUsd !== null ? (
         <div
           data-testid="credit-balance"
-          className="flex items-baseline justify-between gap-3 px-4 py-3"
+          className="flex items-baseline justify-between gap-3 px-6 py-4"
         >
-          <span className="text-body font-medium text-foreground">{t`Credits`}</span>
-          <span className="text-body tabular-nums text-foreground">{t`${usd(creditsUsd)} left`}</span>
+          <span className="text-[14px] font-semibold text-foreground">{t`Credits`}</span>
+          <span className="font-mono text-[13px] tabular-nums text-foreground">
+            {t`${usd(creditsUsd)} left`}
+          </span>
         </div>
       ) : null}
       {media ? (
         <div
           data-testid="media-balance"
-          className="flex items-baseline justify-between gap-3 px-4 py-3"
+          className="flex items-baseline justify-between gap-3 px-6 py-4"
         >
-          <span className="text-body font-medium text-foreground">{t`Images and video`}</span>
-          <span className="text-body tabular-nums text-foreground">
+          <span className="text-[14px] font-semibold text-foreground">{t`Images and video`}</span>
+          <span className="font-mono text-[13px] tabular-nums text-foreground">
             {t`${usd(media.leftCents / 100)} of ${usd(media.limitCents / 100)} left`}
           </span>
         </div>
@@ -109,7 +142,7 @@ export function PlanUsage() {
   const { plans, creditsUsd, media } = usePlanUsage();
   if (!plans.length && creditsUsd === null && !media) return null;
   return (
-    <div className="mb-3 rounded-xl border border-border">
+    <div className="mb-4 overflow-hidden rounded-3xl border border-border/60 bg-card shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
       <PlanUsageRows />
     </div>
   );

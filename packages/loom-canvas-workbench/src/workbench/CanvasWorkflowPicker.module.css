@@ -1,0 +1,169 @@
+.popover {
+  width: 312px;
+  max-height: 400px;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  gap: 8px;
+  border-radius: var(--openbot-radius-grouped);
+  background: var(--canvas-surface, #ffffff);
+  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);
+  color: var(--text-primary, #111827);}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 0;}
+
+.title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary, #111827);}
+
+.manageLink {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary, #6b7280);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 3px 6px;
+  border-radius: var(--openbot-radius-sm);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;}
+
+.manageLink:hover {
+  background: var(--surface-hover, rgba(0, 0, 0, 0.05));
+  color: var(--text-primary, #111827);}
+
+.searchWrap {
+  position: relative;
+  display: flex;
+  align-items: center;}
+
+.searchInput {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.09));
+  background: var(--surface-subtle, rgba(0, 0, 0, 0.03));
+  color: var(--text-primary, #111827);
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 120ms ease, background 120ms ease;}
+
+.searchInput:focus {
+  border-color: var(--text-primary, #111827);
+  background: var(--canvas-surface, #ffffff);}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  max-height: 264px;
+  padding-right: 2px;}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease, border-color 120ms ease;}
+
+.row:hover {
+  background: var(--surface-hover, rgba(0, 0, 0, 0.04));
+  border-color: var(--border-subtle, rgba(0, 0, 0, 0.06));}
+
+.rowIcon {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--openbot-radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--surface-subtle, rgba(0, 0, 0, 0.05));
+  color: var(--text-primary, #111827);}
+
+.rowMain {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;}
+
+.rowTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary, #111827);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;}
+
+.rowMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary, #6b7280);}
+
+.statusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--openbot-radius-pill);
+  flex-shrink: 0;
+  background: var(--openbot-text-muted);}
+
+.statusDot[data-status="done"] { background: var(--openbot-success);}
+.statusDot[data-status="running"] { background: var(--openbot-accent);}
+.statusDot[data-status="waiting"] { background: var(--openbot-warning);}
+.statusDot[data-status="failed"] { background: var(--openbot-danger);}
+
+.editBtn {
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary, #9ca3af);
+  font-size: 11px;
+  padding: 4px 6px;
+  border-radius: var(--openbot-radius-sm);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, background 120ms ease, color 120ms ease;}
+
+.row:hover .editBtn {
+  opacity: 1;}
+
+.editBtn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text-primary, #111827);}
+
+.empty {
+  padding: 22px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-secondary, #6b7280);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;}
+
+.emptyAction {
+  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.12));
+  background: var(--canvas-surface, #ffffff);
+  color: var(--text-primary, #111827);
+  border-radius: var(--openbot-radius-md);
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;}
+
+.emptyAction:hover {
+  background: var(--surface-hover, rgba(0, 0, 0, 0.04));}

@@ -2,6 +2,22 @@ import { carryPlanSelection } from "../../lib/billing/plan-selection";
 
 const SETTINGS_SECTIONS = [
   "general",
+  "appearance",
+  "notifications",
+  "profile",
+  "app-behavior",
+  "agent-dock",
+  "screenshot",
+  "workspace-general",
+  "personality",
+  "bot-defaults",
+  "browser-profiles",
+  "sites",
+  "members",
+  "audit-log",
+  "storage",
+  "remote-desktop",
+  "migration",
   "organization",
   "spaces",
   "space",
@@ -47,8 +63,9 @@ function isSettingsSection(value: string): value is SettingsSection {
 }
 
 export function readShellOverlay(params: URLSearchParams): ShellOverlay {
-  const section = params.get("settings");
-  if (section !== null) {
+  const rawSection = params.get("settings");
+  if (rawSection !== null) {
+    const section = rawSection === "import-data" ? "migration" : rawSection;
     return {
       kind: "settings",
       section: isSettingsSection(section) ? section : "general",

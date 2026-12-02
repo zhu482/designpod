@@ -1,0 +1,245 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { LoomPersonalAsset, LoomPersonalAssetListResult } from "@loom/contracts/ipc";
+import type { LibraryGraphLineageData } from "@loom/contracts/library";
+import type { Actor } from "@rakazo/contracts";
+import { Hono } from "hono";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { mountLoomRoutes } from "./loom-routes.js";
+
+async function waitForCondition<T>(
+  probe: () => Promise<T | null | undefined>,
+  timeoutMs = 1500,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const val = await probe();
+    if (val !== null && val !== undefined) return val;
+    await new Promise((resolve) => setTimeout(resolve, 15));
+  }
+  throw new Error("Timed out waiting for background personal asset analysis");
+}
+
+describe("Loom Personal Library Full Closure (/api/loom/personal-assets/*)", () => {
+  let tmpDir: string;
+  let app: Hono;
+  let closeLoom: () => void;
+  let promptCalls: Array<{ scope: { userId: string; spaceId: string }; prompt: string }>;
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), "rakazo-loom-lib-closure-"));
+    promptCalls = [];
+    const actor: Actor = {
+      userId: "user-1",
+      spaceId: "space-closure",
+      email: "user1@example.com",
+      isDeploymentOwner: true,
+    };
+    app = new Hono();
+    const mounted = mountLoomRoutes(app, {
+      dataDir: tmpDir,
+      encryptionKey: "test-encryption-key-32-bytes-long",
+      sessionActor: async () => actor,
+      runPersonalAssetPrompt: async (scope, prompt) => {
+        promptCalls.push({ scope, prompt });
+        if (prompt.includes("Prompt 文本") || prompt.includes("生成提示词")) {
+          return "胡桃木盖哑光白瓷咖啡杯，自然侧逆光棚拍静物，柔和浅灰米色背景，极简高级感";
+        }
+        return JSON.stringify({
+          description: "胡桃木盖陶瓷咖啡杯，自然光极简静物摄影",
+          style: "自然光极简棚拍",
+          usage: "新品咖啡器皿主视觉参考",
+          aiTags: ["胡桃木盖", "陶瓷杯", "极简静物"],
+        });
+      },
+    });
+    closeLoom = mounted.close;
+  });
+
+  afterEach(() => {
+    closeLoom();
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("covers CRUD, auto-summary, reverse prompt, analyze-pending, recall, workspace transfer, and canvas lineage", async () => {
+    // 1. Auto-analyze on upload + Patch + Star/Tags
+    const samplePng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ajWkAAAAASUVORK5CYII=", "base64");
+    const createRes = await app.request("/api/loom/personal-assets", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "walnut-cup.png",
+        kind: "image",
+        filename: "walnut-cup.png",
+        mime: "image/png",
+        base64: samplePng.toString("base64"),
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as LoomPersonalAsset;
+
+    const analyzedList = await waitForCondition(async () => {
+      const res = await app.request("/api/loom/personal-assets");
+      const data = (await res.json()) as LoomPersonalAssetListResult;
+      const state = data.analysisByAssetId?.[created.id];
+      if (state?.metadataStatus === "ready") return data;
+      return null;
+    });
+
+    const enrichedCup = analyzedList.assets.find((a) => a.id === created.id);
+    expect(enrichedCup?.description).toContain("胡桃木盖陶瓷咖啡杯");
+    expect(enrichedCup?.style).toBe("自然光极简棚拍");
+    expect(enrichedCup?.aiTags).toEqual(["胡桃木盖", "陶瓷杯", "极简静物"]);
+
+    // 2. Manual Reverse Prompt analysis
+    const promptRes = await app.request(`/api/loom/personal-assets/${created.id}/analyze`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "prompt" }),
+    });
+    expect(promptRes.status).toBe(200);
+
+    const promptReadyList = await waitForCondition(async () => {
+      const res = await app.request("/api/loom/personal-assets");
+      const data = (await res.json()) as LoomPersonalAssetListResult;
+      const state = data.analysisByAssetId?.[created.id];
+      if (state?.promptStatus === "ready") return data;
+      return null;
+    });
+    expect(promptReadyList.assets.find((a) => a.id === created.id)?.prompt?.text).toContain(
+      "胡桃木盖哑光白瓷咖啡杯",
+    );
+
+    // 3. Toggle autoAnalyzeOnSave OFF, upload raw item, then trigger analyze-pending
+    const settingsRes = await app.request("/api/loom/personal-assets/settings", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ autoAnalyzeOnSave: false }),
+    });
+    expect(settingsRes.status).toBe(200);
+
+    const docRes = await app.request("/api/loom/personal-assets", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "brand-brief.md",
+        kind: "text",
+        filename: "brand-brief.md",
+        mime: "text/markdown",
+        content: "# Coffee Packaging Brief\nWalnut wood lid ceramic mug.",
+      }),
+    });
+    expect(docRes.status).toBe(201);
+    const createdDoc = (await docRes.json()) as LoomPersonalAsset;
+    expect(createdDoc.description).toBe("");
+
+    const pendingRes = await app.request("/api/loom/personal-assets/analyze-pending", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    expect(pendingRes.status).toBe(200);
+    expect(((await pendingRes.json()) as { queued: number }).queued).toBe(1);
+
+    await waitForCondition(async () => {
+      const res = await app.request("/api/loom/personal-assets");
+      const data = (await res.json()) as LoomPersonalAssetListResult;
+      return data.analysisByAssetId?.[createdDoc.id]?.metadataStatus === "ready" ? data : null;
+    });
+
+    // 4. Chat Auto-Recall (/api/loom/personal-assets/recall)
+    const recallRes = await app.request("/api/loom/personal-assets/recall", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "胡桃木盖 极简静物", agentId: "bot-1", limit: 5 }),
+    });
+    expect(recallRes.status).toBe(200);
+    const recallBody = (await recallRes.json()) as {
+      ok: boolean;
+      matchedCount: number;
+      assets: LoomPersonalAsset[];
+    };
+    expect(recallBody.ok).toBe(true);
+    expect(recallBody.assets.some((a) => a.id === created.id)).toBe(true);
+
+    // 5. Stage asset into agent workspace & save derivative back to library
+    const useRes = await app.request("/api/loom/personal-assets/use-in-workspace", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ assetId: created.id, agentId: "bot-1" }),
+    });
+    expect(useRes.status).toBe(200);
+    const usedBody = (await useRes.json()) as { file: { path: string } };
+    expect(usedBody.file.path).toBeTruthy();
+
+    const writeDerived = await app.request("/api/loom/agents/bot-1/files", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        path: "outputs/poster-final.md",
+        text: "# 衍生海报文案\n基于胡桃木盖咖啡杯主视觉延展。",
+      }),
+    });
+    expect(writeDerived.status).toBe(200);
+
+    const saveFromWs = await app.request("/api/loom/personal-assets/save-from-workspace", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ agentId: "bot-1", path: "outputs/poster-final.md", name: "衍生海报文案.md" }),
+    });
+    expect(saveFromWs.status).toBe(200);
+    const savedDerivative = (await saveFromWs.json()) as LoomPersonalAsset;
+    expect(savedDerivative.name).toBe("衍生海报文案.md");
+
+    // 6. Canvas Lineage endpoint (/api/loom/personal-assets/lineage)
+    const patchCanvas = await app.request("/api/loom/agents/bot-1/canvas/state", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        projectId: "default",
+        expectedRevision: 0,
+        base: { nodes: [], edges: [] },
+        changes: {
+          nodes: [
+            {
+              id: "n-ref",
+              type: "image",
+              position: { x: 100, y: 100 },
+              data: { title: "walnut-cup.png", assetId: created.id, path: usedBody.file.path },
+            },
+            {
+              id: "n-out",
+              type: "artifact",
+              position: { x: 520, y: 100 },
+              data: { title: "衍生海报文案.md", assetId: savedDerivative.id, path: "outputs/poster-final.md" },
+            },
+          ],
+          edges: [
+            { id: "e-1", source: "n-ref", target: "n-out", label: "主视觉衍生" },
+          ],
+        },
+      }),
+    });
+    expect(patchCanvas.status).toBe(200);
+
+    const lineageRes = await app.request("/api/loom/personal-assets/lineage");
+    expect(lineageRes.status).toBe(200);
+    const lineageBody = (await lineageRes.json()) as {
+      ok: boolean;
+      lineage: LibraryGraphLineageData;
+    };
+    expect(lineageBody.ok).toBe(true);
+    expect(lineageBody.lineage.canvases).toHaveLength(1);
+    expect(lineageBody.lineage.canvases[0]?.fileIds).toEqual(
+      expect.arrayContaining([created.id, savedDerivative.id]),
+    );
+    expect(lineageBody.lineage.canvases[0]?.edges).toEqual([
+      {
+        fromFileId: created.id,
+        toFileId: savedDerivative.id,
+        label: "主视觉衍生",
+      },
+    ]);
+  });
+});

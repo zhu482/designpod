@@ -1,0 +1,2991 @@
+/* Bridge Rakazo theme tokens into Loom's --openbot-* and --loom-* CSS variables */
+.rk-loom-root {
+  --openbot-bg: var(--background);
+  --openbot-surface: var(--card, var(--background));
+  --openbot-surface-2: var(--muted, #f4f4f5);
+  --openbot-surface-muted: var(--muted, #f4f4f5);
+  --openbot-border: var(--border, #e4e4e7);
+  --openbot-border-strong: var(--border, #d4d4d8);
+  --openbot-text: var(--foreground, #18181b);
+  --openbot-text-secondary: var(--muted-foreground, #52525b);
+  --openbot-text-muted: var(--muted-foreground, #71717a);
+  --openbot-accent: var(--primary, #2563eb);
+  --openbot-accent-text: var(--primary-foreground, #ffffff);
+  --openbot-danger: var(--destructive, #dc2626);
+  --loom-bg: var(--background);
+  --loom-surface: var(--card, var(--background));
+  --loom-border: var(--border, #e4e4e7);
+  --loom-text: var(--foreground, #18181b);
+  --loom-muted: var(--muted-foreground, #71717a);
+  --loom-danger: var(--destructive, #dc2626);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+  background: transparent;
+  color: var(--foreground);
+}
+
+.rk-loom-stage .react-flow {
+  background: transparent;
+}
+
+/* Remove default ReactFlow blue dotted node-selection overlay and node wrapper chrome;
+   each Loom card renders its own Ethereal Mist selection ring cleanly. */
+.rk-loom-stage .react-flow__nodesselection,
+.rk-loom-stage .react-flow__nodesselection-rect {
+  display: none !important;
+}
+
+.rk-loom-stage .react-flow__node,
+.rk-loom-stage .react-flow__node.selected,
+.rk-loom-stage .react-flow__node:focus,
+.rk-loom-stage .react-flow__node:focus-visible {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.rk-loom-stage .loom-wf-canvas .react-flow__node.selected {
+  z-index: 1002 !important;
+}
+
+.rk-loom-stage .react-flow__node:has([data-wf-drawer-open="true"]) {
+  z-index: 1005 !important;
+}
+
+/* Hide legacy duplicate top-right CanvasViewToolbar and legacy bottom capability-dock;
+   LoomCanvasStage renders the unified Ethereal Mist floating HUDs per ui.html. */
+.rk-loom-stage .canvas-view-toolbar,
+.rk-loom-stage [class*="canvas-view-toolbar"],
+.rk-loom-stage .capability-dock {
+  display: none !important;
+}
+
+/* Keep MiniMap neatly fused right above the quiet bottom-left micro-pill */
+.rk-loom-stage .canvas-workbench .canvas-minimap-dock {
+  left: 16px !important;
+  bottom: 56px !important;
+  width: 204px !important;
+  padding: 10px !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(20, 21, 24, 0.06) !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+  box-shadow:
+    0 12px 32px rgba(20, 21, 24, 0.08),
+    0 1px 2px rgba(20, 21, 24, 0.04) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+}
+
+/* Slimmer floating composer on canvas mode (distinct from full-width chat mode) */
+.rk-canvas-floating-composer > div {
+  margin-top: 0 !important;
+}
+
+.rk-canvas-floating-composer fieldset {
+  padding: 0 !important;
+}
+
+/* When docked inside the expanded mini-chat window, merge composer seamlessly into the card footer (zero inner box!) */
+.rk-canvas-floating-composer--docked [data-testid="composer-bar"] {
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+}
+
+/* Compact transcript spacing inside the 620px canvas mini-chat window (flush scroll edge, zero dead bottom band) */
+.rk-canvas-mini-transcript > div {
+  padding: 0 !important;
+}
+
+.rk-canvas-mini-transcript [data-testid="transcript"] {
+  padding-top: 10px !important;
+  padding-bottom: 12px !important;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+  scroll-padding-top: 10px !important;
+  scroll-padding-bottom: 12px !important;
+}
+
+/* Right-side Floating Project Files Drawer (per hud_ethereal_mist.html) */
+.rk-loom-stage .loom-assets-drawer-slot {
+  position: absolute !important;
+  top: 64px !important;
+  right: 16px !important;
+  bottom: 16px !important;
+  left: auto !important;
+  height: auto !important;
+  z-index: 42 !important;
+  border-right: none !important;
+  border-radius: 24px !important;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(16px);
+  transition:
+    opacity 180ms ease-out,
+    transform 220ms cubic-bezier(0.2, 0, 0, 1) !important;
+}
+
+.rk-loom-stage .loom-assets-drawer-slot.is-open {
+  width: min(304px, calc(100% - 32px)) !important;
+  flex: none !important;
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateX(0);
+  border: 1px solid rgba(20, 21, 24, 0.08) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  box-shadow:
+    0 18px 48px rgba(20, 21, 24, 0.12),
+    0 2px 6px rgba(20, 21, 24, 0.04) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  overflow: hidden !important;
+}
+
+:root[data-theme="dark"] .rk-loom-stage .loom-assets-drawer-slot.is-open {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  background: rgba(26, 27, 31, 0.96) !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42) !important;
+}
+
+.rk-loom-stage .loom-assets-sidebar {
+  background: transparent !important;
+}
+
+.rk-loom-stage .loom-assets-sidebar .loom-assets-topbar {
+  height: 48px !important;
+  padding: 8px 14px !important;
+  border-bottom-color: rgba(20, 21, 24, 0.06) !important;
+}
+
+.rk-loom-stage .loom-assets-seg-tabs {
+  border-radius: 9999px !important;
+  background: var(--loom-bg-surface-low, #f5f5f7) !important;
+  padding: 3px !important;
+}
+
+.rk-loom-stage .loom-assets-seg-tabs button {
+  border-radius: 9999px !important;
+  font-size: 12px !important;
+  padding: 3px 10px !important;
+}
+
+.rk-loom-stage .loom-assets-seg-tabs button.is-active {
+  background: #ffffff !important;
+  color: #141518 !important;
+  box-shadow: 0 1px 3px rgba(20, 21, 24, 0.08) !important;
+}
+
+.rk-loom-stage .loom-assets-search input {
+  border-radius: 9999px !important;
+  background: var(--loom-bg-surface-low, #f5f5f7) !important;
+  border-color: transparent !important;
+}
+
+.rk-loom-stage .loom-assets-item-main {
+  border-radius: 14px !important;
+}
+
+.rk-loom-stage .loom-assets-item.is-selected .loom-assets-item-main,
+.rk-loom-stage .loom-assets-item-main:hover {
+  background: var(--loom-bg-surface-low, #f5f5f7) !important;
+}
+
+.rk-loom-stage .loom-assets-thumb {
+  border-radius: 10px !important;
+}
+
+.rk-loom-stage .loom-assets-footer {
+  border-top-color: rgba(20, 21, 24, 0.06) !important;
+  padding: 10px 14px !important;
+}
+
+.rk-loom-stage .loom-assets-upload-btn {
+  border-radius: 9999px !important;
+  background: var(--loom-bg-surface-low, #f5f5f7) !important;
+  color: #141518 !important;
+  border-color: transparent !important;
+  font-weight: 500 !important;
+}
+
+.rk-loom-stage .loom-assets-upload-btn:hover {
+  background: #efeff2 !important;
+}
+
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .canvas-minimap-dock {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  background: rgba(26, 27, 31, 0.88) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36) !important;
+}
+
+/* Hide redundant bottom-left toggle pill when collapsed (top-right HUD already toggles minimap) */
+.rk-loom-stage .canvas-workbench .canvas-minimap-dock.is-collapsed {
+  display: none !important;
+}
+
+.rk-loom-stage .canvas-workbench .canvas-minimap-svg {
+  width: 184px !important;
+  height: 116px !important;
+  border-radius: 10px !important;
+  background: var(--loom-bg-surface-low, #f5f5f7) !important;
+}
+
+.rk-loom-stage .canvas-workbench .canvas-minimap-viewport {
+  fill: rgba(20, 21, 24, 0.06) !important;
+  stroke: rgba(20, 21, 24, 0.42) !important;
+  stroke-width: 1.25 !important;
+}
+
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .canvas-minimap-viewport {
+  fill: rgba(245, 245, 247, 0.09) !important;
+  stroke: rgba(245, 245, 247, 0.52) !important;
+}
+
+.rk-loom-canvas-host {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.rk-loom-canvas-host[hidden] {
+  display: none !important;
+}
+
+.rk-loom-detail-pane {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  background: transparent;
+}
+
+.rk-loom-root .loom-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 48px;
+  padding: 0 24px;
+  border-bottom: 1px solid rgba(20, 21, 24, 0.06);
+  background: rgba(255, 255, 255, 0.85);
+  flex-shrink: 0;
+}
+
+.rk-loom-root .loom-detail-header.loom-web-unified-header {
+  height: 44px;
+  padding: 0 16px;
+  justify-content: center;
+  background: #ffffff;
+  border-bottom: 1px solid rgba(20, 21, 24, 0.06);
+}
+
+.rk-loom-root .loom-detail-header.loom-ppt-unified-header,
+.rk-loom-root .loom-detail-header.loom-video-header {
+  height: 44px;
+  padding: 0 16px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  background: #ffffff;
+  border-bottom: 1px solid rgba(20, 21, 24, 0.06);
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-detail-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  background: rgba(26, 27, 31, 0.85);
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-detail-header.loom-web-unified-header,
+:root[data-theme="dark"] .rk-loom-root .loom-detail-header.loom-ppt-unified-header,
+:root[data-theme="dark"] .rk-loom-root .loom-detail-header.loom-video-header {
+  background: #121316;
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-workspace,
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-rail,
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-rail-head {
+  background: #141518;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-rail-title,
+:root[data-theme="dark"]
+  .rk-loom-root
+  .loom-ppt-thumb-item[data-active="true"]
+  .loom-ppt-thumb-index {
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-header-btn,
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-thumb-index {
+  color: #a1a5ae;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-header-btn:hover:not(:disabled) {
+  background: #1e2025;
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-header-btn.is-active {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+:root[data-theme="dark"] .loom-ppt-menu {
+  background: #1a1b1f;
+  color: #f5f5f7;
+  box-shadow:
+    0 20px 60px -12px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+:root[data-theme="dark"] .loom-ppt-menu .loom-subtab-menu-item {
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .loom-ppt-menu .loom-subtab-menu-item:hover,
+:root[data-theme="dark"] .loom-ppt-menu .loom-subtab-menu-item[data-highlighted] {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .loom-ppt-menu .loom-ppt-tool-kbd {
+  color: #9ca3af;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-ratio-tag {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .loom-ppt-ratio-item.is-selected {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .loom-ppt-ratio-code {
+  color: #9ca3af;
+}
+
+:root[data-theme="dark"] .loom-ppt-ratio-check {
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-header-present {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-thumb-actions {
+  background: rgba(26, 27, 31, 0.94);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-thumb-actions .loom-ppt-thumb-action-btn {
+  color: #a1a5ae;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-thumb-actions .loom-ppt-thumb-action-btn:hover {
+  background: #26282e;
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-rail-footer .loom-ppt-ai-next-btn {
+  background: #1e2025;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-notes-drawer {
+  background: rgba(26, 27, 31, 0.96);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-notes-head {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-notes-title,
+:root[data-theme="dark"] .rk-loom-root .loom-ppt-notes-input {
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-hud-vp {
+  color: #a1a5ae;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-hud-vp:hover {
+  background: #1e2025;
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-hud-vp[aria-pressed="true"] {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-float-toggle {
+  background: rgba(26, 27, 31, 0.9);
+  backdrop-filter: blur(8px);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f5f5f7;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-float-toggle:hover {
+  background: #26282e;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-composer {
+  background: rgba(26, 27, 31, 0.94);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-composer:focus-within {
+  border-color: rgba(245, 245, 247, 0.28);
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.72),
+    0 0 0 2px rgba(245, 245, 247, 0.12);
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-composer-status {
+  background: rgba(26, 27, 31, 0.94);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-page-scope-pill {
+  background: rgba(255, 255, 255, 0.08);
+  color: #a1a5ae;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-block-chip {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-block-chip-remove {
+  color: #a1a5ae;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-block-chip-remove:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-composer-input {
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-composer-input::placeholder {
+  color: #757880;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-composer-send {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-web-composer-send:disabled {
+  background: #2e3037;
+  color: #757880;
+}
+
+.rk-loom-root .loom-detail-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rk-loom-root .loom-detail-kind-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--loom-text-secondary, #5b5e66);
+  flex-shrink: 0;
+}
+
+.rk-loom-root .loom-detail-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--loom-text-primary, var(--foreground));
+}
+
+.rk-loom-root .loom-detail-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9999px;
+  background: var(--loom-bg-surface-low, #f5f5f7);
+  padding: 2px 10px;
+  font-size: 12px !important;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--loom-text-secondary, #5b5e66);
+  white-space: nowrap;
+}
+
+.rk-loom-root .loom-detail-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #2e9e5b;
+  flex-shrink: 0;
+}
+
+.rk-loom-root .loom-detail-status[data-state="saving"]::before {
+  background: #d97706;
+}
+
+.rk-loom-root .loom-detail-status[data-state="error"]::before {
+  background: #dc2626;
+}
+
+.rk-loom-root .loom-detail-status-wrap .loom-detail-status::before {
+  display: none;
+}
+
+.rk-loom-root .loom-detail-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.rk-loom-root .loom-detail-header-actions .loom-detail-ai-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border-color: transparent;
+  background: #141518;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 2px 8px rgba(20, 21, 24, 0.14);
+}
+
+.rk-loom-root .loom-detail-header-actions .loom-detail-ai-btn:hover {
+  background: #26282e;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-detail-header-actions .loom-detail-ai-btn {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+:root[data-theme="dark"] .rk-loom-root .loom-detail-header-actions .loom-detail-ai-btn:hover {
+  background: #ffffff;
+  color: #141518;
+}
+
+.rk-loom-root
+  .loom-detail-header-actions
+  button[aria-label]:not(.loom-detail-ai-btn):not(.loom-web-ai-cta):not(.loom-web-pill-btn) {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: var(--loom-bg-surface-low, #f5f5f7);
+  color: var(--loom-text-primary, #141518);
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.rk-loom-root
+  .loom-detail-header-actions
+  button[aria-label]:not(.loom-detail-ai-btn):not(.loom-web-ai-cta):not(.loom-web-pill-btn):hover {
+  background: var(--loom-bg-surface-container, #efeff2);
+}
+
+.rk-loom-root
+  .loom-detail-header-actions
+  button[aria-pressed="true"]:not(.loom-detail-ai-btn):not(.loom-web-ai-cta):not(
+    .loom-web-pill-btn
+  ) {
+  background: #141518;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"]
+  .rk-loom-root
+  .loom-detail-header-actions
+  button[aria-label]:not(.loom-detail-ai-btn):not(.loom-web-ai-cta):not(.loom-web-pill-btn) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"]
+  .rk-loom-root
+  .loom-detail-header-actions
+  button[aria-label]:not(.loom-detail-ai-btn):not(.loom-web-ai-cta):not(.loom-web-pill-btn):hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme="dark"]
+  .rk-loom-root
+  .loom-detail-header-actions
+  button[aria-pressed="true"]:not(.loom-detail-ai-btn):not(.loom-web-ai-cta):not(
+    .loom-web-pill-btn
+  ) {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+.rk-loom-root .loom-detail-body {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.rk-loom-root .loom-detail-body.loom-ppt-workspace {
+  flex-direction: row;
+}
+
+.rk-loom-root .loom-detail-editor-mount {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.rk-loom-root .loom-project-drawer {
+  position: absolute;
+  top: 52px;
+  right: 16px;
+  bottom: 16px;
+  width: min(384px, calc(100% - 32px));
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--card, #ffffff) 95%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(20, 21, 24, 0.08);
+}
+
+.rk-loom-root .loom-project-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.rk-loom-root .loom-project-drawer-head-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rk-loom-root .loom-project-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rk-loom-root .loom-drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rk-loom-root .loom-drawer-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rk-loom-root .loom-drawer-section-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.rk-loom-root .loom-drawer-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rk-loom-root .loom-drawer-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.rk-loom-root .loom-drawer-field-label {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+.rk-loom-root .loom-drawer-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rk-loom-root .loom-drawer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.rk-loom-root .loom-drawer-inline-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rk-loom-root .loom-drawer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rk-loom-root .loom-drawer-deliverable-row,
+.rk-loom-root .loom-drawer-todo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card, var(--background));
+  font-size: 12px;
+}
+
+.rk-loom-root .loom-drawer-deliverable-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+}
+
+.rk-loom-root .loom-drawer-kind-tag {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+
+.rk-loom-root .loom-drawer-deliverable-title,
+.rk-loom-root .loom-drawer-todo-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rk-loom-root .loom-drawer-todo-row[data-done="true"] .loom-drawer-todo-text {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.rk-loom-root .loom-drawer-todo-check {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.rk-loom-root .loom-drawer-empty {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--muted);
+}
+
+.rk-loom-root .loom-drawer-row-icon-btn,
+.rk-loom-root .loom-drawer-chip-del {
+  background: transparent;
+  border: 0;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+}
+
+/* =====================================================================
+   Ethereal Mist Canvas Text Card (per 6.html 2×3 lifecycle spec)
+   ===================================================================== */
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-canvas-label {
+  bottom: calc(100% + 8px);
+  padding: 0 4px;
+  gap: 6px;
+  color: #5b5e66;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node.is-selected .basic-canvas-label,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node:hover .basic-canvas-label {
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-char-count {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  color: #5b5e66;
+  font-variant-numeric: tabular-nums;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-starter-card,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-result.article-review-node,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-inline-editor,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-output-frame {
+  border-radius: 16px;
+  border: 1px solid rgba(230, 231, 235, 0.65);
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(20, 21, 24, 0.06);
+  transition:
+    border-color 120ms ease-out,
+    box-shadow 140ms ease-out;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node.is-empty .basic-text-starter-card {
+  box-shadow: 0 8px 24px rgba(20, 21, 24, 0.04);
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node:hover .basic-text-starter-card,
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node:hover
+  .basic-text-result.article-review-node,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node:hover .basic-text-inline-editor,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node:hover .basic-output-frame {
+  border-color: rgba(230, 231, 235, 0.95);
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node.is-selected .basic-text-starter-card,
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node.is-selected
+  .basic-text-result.article-review-node,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node.is-selected .basic-text-inline-editor,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node.is-selected .basic-output-frame {
+  border-color: transparent;
+  outline: none;
+  box-shadow:
+    0 0 0 2px #141518,
+    0 16px 44px rgba(20, 21, 24, 0.1);
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-node-resizer-line {
+  border-color: transparent !important;
+}
+
+/* Empty Starter State (1A / 1B / 1C) */
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .canvas-node-starter {
+  background: transparent;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .canvas-node-starter-content {
+  padding: 16px;
+  gap: 16px;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .canvas-node-starter-content
+  > .canvas-node-starter-glyph {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(245, 245, 247, 0.85);
+  border: 1px solid rgba(230, 231, 235, 0.5);
+  color: #5b5e66;
+  opacity: 1;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .canvas-node-starter-action-stack {
+  width: min(100%, 176px);
+  gap: 6px;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .canvas-node-starter-hint {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: #5b5e66;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .canvas-node-starter-actions {
+  gap: 3px;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .canvas-node-starter-actions > button {
+  min-height: 30px;
+  padding: 5px 8px;
+  gap: 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: #141518;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .canvas-node-starter-actions
+  > button
+  svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  color: #5b5e66;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .canvas-node-starter-actions
+  > button:hover:not(:disabled) {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+/* Filled Text Reading & Inline Editing Typography (2A / 2B / 2C) */
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .result-card-open,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .markdown-word-page-frame {
+  scrollbar-width: none;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .result-card-open::-webkit-scrollbar,
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .markdown-word-page-frame::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .article-markdown,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .markdown-word-editor {
+  padding: 20px 22px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #373a40;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .article-markdown h1,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .markdown-word-editor h1 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .article-markdown h2,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .article-markdown h3,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .markdown-word-editor h2,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .markdown-word-editor h3 {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: #141518;
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .article-markdown p,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .markdown-word-editor p {
+  margin: 0 0 10px;
+  color: #373a40;
+}
+
+/* Bottom Downstream Action Strip (Selected + Filled only) */
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-context-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 12px;
+  border-top: 1px solid rgba(230, 231, 235, 0.5);
+  background: rgba(245, 245, 247, 0.55);
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-context-actions > button {
+  flex: 1 1 0;
+  min-height: 28px;
+  padding: 4px 6px;
+  gap: 4px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: #141518;
+  justify-content: center;
+  transition:
+    background-color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .basic-text-context-actions
+  > button
+  svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: #5b5e66;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .basic-text-context-actions
+  > button:not(:disabled):hover {
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(20, 21, 24, 0.05);
+}
+
+/* Floating Top Action Pill & Formatting Toolbar */
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node > .basic-output-edit,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .markdown-word-floating-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 9999px;
+  border: 1px solid rgba(230, 231, 235, 0.55);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 6px 20px rgba(20, 21, 24, 0.08);
+  padding: 4px 6px;
+  overflow: visible;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .markdown-word-floating-toolbar
+  > button.markdown-word-tool {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node > .basic-output-edit {
+  top: auto;
+  bottom: calc(100% + 34px);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node > .basic-output-edit > button {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #141518;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  > .basic-output-edit
+  > button[aria-label]:not(.basic-output-open):not(.basic-text-ai-pill):not(.loom-card-ai-btn) {
+  width: 28px;
+  padding: 0;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node > .basic-output-edit > button:hover {
+  background: #f5f5f7;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .markdown-word-toolbar-divider,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-output-primary-divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 5px;
+  background: rgba(20, 21, 24, 0.1);
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-ai-pill,
+.rk-loom-stage .canvas-workbench .loom-card-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  background: transparent !important;
+  color: #141518 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  white-space: nowrap;
+  box-shadow: none !important;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-ai-pill > svg,
+.rk-loom-stage .canvas-workbench .loom-card-ai-btn > svg {
+  width: 15px !important;
+  height: 15px !important;
+  flex: 0 0 15px !important;
+  color: currentColor;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-ai-pill:hover,
+.rk-loom-stage .canvas-workbench .loom-card-ai-btn:hover {
+  background: #f5f5f7 !important;
+  color: #141518 !important;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-text-ai-pill,
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-card-ai-btn {
+  color: #f5f5f7 !important;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-text-ai-pill:hover,
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-card-ai-btn:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+
+/* Shared Top-Right Card More Menu (···) */
+.rk-loom-stage .canvas-workbench .loom-card-more-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: #5b5e66;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-trigger:hover,
+.rk-loom-stage .canvas-workbench .loom-card-more-trigger.is-open {
+  background: #efeff2;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  min-width: 188px;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid #e6e7eb;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 14px 36px rgba(20, 21, 24, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-menu.is-left {
+  left: 0;
+  right: auto;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #141518;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-item:hover:not(:disabled) {
+  background: #efeff2;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-item.is-danger {
+  color: #ba1a1a;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-item.is-danger:hover:not(:disabled) {
+  background: #ffdad6;
+  color: #93000a;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-kbd-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid rgba(20, 21, 24, 0.08);
+  background: #f4f4f6;
+  color: #6e727c;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-item:hover:not(:disabled) .loom-card-more-kbd {
+  background: #ffffff;
+  border-color: rgba(20, 21, 24, 0.12);
+  color: #3a3d45;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-item.is-danger .loom-card-more-kbd {
+  background: rgba(186, 26, 26, 0.06);
+  border-color: rgba(186, 26, 26, 0.12);
+  color: #ba1a1a;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .loom-card-more-item.is-danger:hover:not(:disabled)
+  .loom-card-more-kbd {
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(147, 0, 10, 0.18);
+  color: #93000a;
+}
+
+.rk-loom-stage .canvas-workbench .loom-card-more-sep {
+  height: 1px;
+  background: #e6e7eb;
+  margin: 4px 6px;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-card-more-trigger {
+  color: #a1a5ae;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-card-more-trigger:hover,
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-card-more-trigger.is-open {
+  background: #26282e;
+  color: #f5f5f7;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-card-more-menu {
+  border-color: #2e3037;
+  background: rgba(26, 27, 31, 0.98);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-card-more-item {
+  color: #f5f5f7;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-card-more-item:hover:not(:disabled) {
+  background: #26282e;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-card-more-item.is-danger {
+  color: #ffb4ab;
+}
+
+[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .loom-card-more-item.is-danger:hover:not(:disabled) {
+  background: #93000a;
+  color: #ffdad6;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-card-more-kbd {
+  background: #26282e;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #a1a5ae;
+}
+
+[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .loom-card-more-item:hover:not(:disabled)
+  .loom-card-more-kbd {
+  background: #33363e;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f5f5f7;
+}
+
+[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .loom-card-more-item.is-danger
+  .loom-card-more-kbd {
+  background: rgba(255, 180, 171, 0.12);
+  border-color: rgba(255, 180, 171, 0.22);
+  color: #ffb4ab;
+}
+
+[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .loom-card-more-item.is-danger:hover:not(:disabled)
+  .loom-card-more-kbd {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 218, 214, 0.28);
+  color: #ffdad6;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-card-more-sep {
+  background: #2e3037;
+}
+
+/* Designer Canvas Keyboard Shortcuts Cheat Sheet Overlay */
+.rk-loom-stage .canvas-workbench .loom-shortcuts-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(20, 21, 24, 0.22);
+  backdrop-filter: blur(6px);
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-dialog {
+  width: min(820px, 100%);
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  border-radius: 24px;
+  border: 1px solid #e6e7eb;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 24px 60px rgba(20, 21, 24, 0.16);
+  padding: 22px 24px 24px;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e6e7eb;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: #f4f2f7;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-head p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #5b5e66;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-head p kbd {
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid #e6e7eb;
+  background: #f5f5f7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9999px;
+  background: #f5f5f7;
+  color: #5b5e66;
+  cursor: pointer;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-close:hover {
+  background: #e6e7eb;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 18px;
+}
+
+@media (max-width: 720px) {
+  .rk-loom-stage .canvas-workbench .loom-shortcuts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-col h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5b5e66;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-col ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-keys kbd {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid #e6e7eb;
+  background: #f5f5f7;
+  color: #141518;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rk-loom-stage .canvas-workbench .loom-shortcuts-slash {
+  color: #8e929b;
+  font-size: 11px;
+  padding: 0 1px;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-shortcuts-dialog {
+  border-color: #2e3037;
+  background: rgba(26, 27, 31, 0.98);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-shortcuts-head {
+  border-bottom-color: #2e3037;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-shortcuts-icon {
+  background: rgba(199, 190, 219, 0.16);
+  color: #f5f5f7;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-shortcuts-head h2,
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-shortcuts-row {
+  color: #f5f5f7;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-shortcuts-head p,
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-shortcuts-col h3 {
+  color: #a1a5ae;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-shortcuts-keys kbd,
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-shortcuts-head p kbd {
+  border-color: #2e3037;
+  background: #26282e;
+  color: #f5f5f7;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-shortcuts-close {
+  background: #26282e;
+  color: #a1a5ae;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-shortcuts-close:hover {
+  background: #31343b;
+  color: #f5f5f7;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-tool-danger {
+  color: #8e929b !important;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-tool-danger:hover {
+  background: #ffdad6 !important;
+  color: #ba1a1a !important;
+}
+
+/* Crisp Obsidian Hover Tooltip for Canvas Toolbar Buttons */
+.rk-loom-stage .canvas-workbench .loom-tooltip[data-tooltip] {
+  position: relative;
+}
+
+.rk-loom-stage .canvas-workbench .loom-tooltip[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  z-index: 80;
+  transform: translateX(-50%) translateY(3px);
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: #141518;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 4px 12px rgba(20, 21, 24, 0.16);
+  transition:
+    opacity 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+.rk-loom-stage .canvas-workbench .loom-tooltip[data-tooltip]:hover::after,
+.rk-loom-stage .canvas-workbench .loom-tooltip[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Side Connection "+" Handle */
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-node-handle-source {
+  right: -36px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(230, 231, 235, 0.85);
+  background: #ffffff;
+  color: #5b5e66;
+  box-shadow: 0 2px 6px rgba(20, 21, 24, 0.08);
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-node-handle-source::before,
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-node-handle-source::after {
+  width: 10px;
+  height: 1.5px;
+}
+
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-node-handle-source:hover {
+  border-color: #141518;
+  color: #141518;
+}
+
+/* Floating Bottom AI Prompt Card (1C / 2C) */
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-composer {
+  border-radius: 16px;
+  border: 1px solid rgba(230, 231, 235, 0.65);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 14px 36px rgba(20, 21, 24, 0.08);
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .basic-text-composer
+  .basic-output-submit {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: #141518;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(20, 21, 24, 0.16);
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .basic-text-composer
+  .basic-output-submit:disabled {
+  background: #e6e7eb;
+  color: #8e929b;
+  box-shadow: none;
+}
+
+/* =====================================================================
+   Ethereal Mist Canvas Image Card (per html (3).html 2×3 lifecycle spec)
+   ===================================================================== */
+.rk-loom-stage .canvas-workbench .minimax-image-generator .minimax-image-title {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 3;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  padding: 0 4px;
+  gap: 6px;
+  color: #5b5e66;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-generator.is-selected .minimax-image-title,
+.rk-loom-stage .canvas-workbench .minimax-image-generator:hover .minimax-image-title {
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-generator .minimax-image-title-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-generator .minimax-image-title-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-generator .minimax-image-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-generator .minimax-image-spec-badge {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  color: #5b5e66;
+  font-variant-numeric: tabular-nums;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-generator .minimax-image-frame,
+.rk-loom-stage .canvas-workbench .image-asset-node .image-asset-frame {
+  border-radius: 16px;
+  border: 1px solid rgba(230, 231, 235, 0.65);
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(20, 21, 24, 0.06);
+  transition:
+    width 240ms ease,
+    height 240ms ease,
+    border-color 120ms ease-out,
+    box-shadow 140ms ease-out;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-generator .minimax-image-frame[data-state="empty"] {
+  box-sizing: border-box;
+  padding: 12px;
+  box-shadow: 0 8px 24px rgba(20, 21, 24, 0.04);
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-generator:hover .minimax-image-frame,
+.rk-loom-stage .canvas-workbench .image-asset-node:hover .image-asset-frame {
+  border-color: rgba(230, 231, 235, 0.95);
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-generator.is-selected .minimax-image-frame,
+.rk-loom-stage .canvas-workbench .image-asset-node.is-selected .image-asset-frame {
+  border-color: transparent;
+  outline: none;
+  box-shadow:
+    0 0 0 2px #141518,
+    0 16px 44px rgba(20, 21, 24, 0.1);
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-generator .minimax-image-primary-result,
+.rk-loom-stage .canvas-workbench .image-asset-node .image-asset-media {
+  border-radius: 15px;
+}
+
+/* Empty Image Dropzone (01 / 02 / 03) */
+.rk-loom-stage .canvas-workbench .minimax-image-dropzone {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  border: 1px dashed rgba(230, 231, 235, 0.95);
+  background: rgba(245, 245, 247, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  cursor: grab;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-dropzone:active {
+  cursor: grabbing;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-dropzone:hover {
+  background: rgba(245, 245, 247, 0.85);
+  border-color: rgba(20, 21, 24, 0.2);
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-dropzone input {
+  display: none;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-empty-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(230, 231, 235, 0.6);
+  box-shadow: 0 2px 6px rgba(20, 21, 24, 0.05);
+  color: #5b5e66;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-empty-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-empty-sub {
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #5b5e66;
+}
+
+/* Unified Top Action Pill on Image Cards */
+.rk-loom-stage .canvas-workbench .image-action-capsule {
+  height: 36px !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgba(230, 231, 235, 0.6) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  box-shadow: 0 6px 20px rgba(20, 21, 24, 0.08) !important;
+  padding: 4px 6px !important;
+  gap: 2px !important;
+  overflow: visible !important;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-generator .image-action-capsule,
+.rk-loom-stage .canvas-workbench .minimax-image-generator .image-empty-action-capsule {
+  position: absolute;
+  top: auto !important;
+  bottom: calc(100% + 34px) !important;
+  left: 50%;
+  height: 36px !important;
+  transform: translateX(-50%) !important;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 5x2 grid for the 10 standard aspect ratios in the ratio popover */
+.rk-loom-stage .canvas-workbench .minimax-image-option-grid.is-ratio,
+[data-slot="popover-content"].is-params-menu .minimax-image-option-grid.is-ratio {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.rk-loom-stage .canvas-workbench .image-empty-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  background: #f5f5f7;
+  color: #141518;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.rk-loom-stage .canvas-workbench .image-empty-upload-btn:hover {
+  background: #efeff2;
+}
+
+.rk-loom-stage .canvas-workbench .image-empty-upload-btn input {
+  display: none;
+}
+
+.rk-loom-stage .canvas-workbench .image-action-capsule > button {
+  height: 28px;
+  border-radius: 9999px;
+  color: #5b5e66;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.rk-loom-stage .canvas-workbench .image-action-capsule > button.has-label {
+  padding: 0 8px;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .image-action-capsule > button:hover {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .image-capsule-divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: rgba(20, 21, 24, 0.1);
+}
+
+/* Bottom Floating AI Image Prompt Card (03 / 06) */
+.rk-loom-stage .canvas-workbench .minimax-image-composer {
+  width: 500px;
+  height: auto;
+  min-height: 176px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(230, 231, 235, 0.65);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 14px 36px rgba(20, 21, 24, 0.08);
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-composer.is-expanded {
+  height: 440px;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-composer .minimax-image-composer-head {
+  min-height: 36px;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-composer .minimax-image-attachment,
+.rk-loom-stage .canvas-workbench .minimax-image-composer .minimax-image-add-reference {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 10px;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-composer .minimax-image-add-reference {
+  border: 1px dashed rgba(20, 21, 24, 0.22);
+  background: transparent;
+  color: #5b5e66;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-composer .minimax-image-add-reference:hover {
+  background: #f5f5f7;
+  color: #141518;
+  border-color: rgba(20, 21, 24, 0.4);
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-composer .minimax-image-toolbar {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(230, 231, 235, 0.45);
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-composer .minimax-image-submit {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: #141518;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(20, 21, 24, 0.16);
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .minimax-image-composer
+  .minimax-image-submit:hover:not(:disabled) {
+  background: #26282e;
+}
+
+.rk-loom-stage .canvas-workbench .minimax-image-composer .minimax-image-submit:disabled {
+  background: #e6e7eb;
+  color: #8e929b;
+  box-shadow: none;
+}
+
+.rk-loom-stage .canvas-workbench :is(.minimax-image-submit, .basic-output-submit)[aria-busy="true"],
+.rk-loom-stage
+  .canvas-workbench
+  :is(.minimax-image-submit, .basic-output-submit)[aria-busy="true"]:disabled {
+  background: #141518 !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  opacity: 1 !important;
+  cursor: progress !important;
+  box-shadow: 0 2px 10px rgba(20, 21, 24, 0.22) !important;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  :is(.minimax-image-submit, .basic-output-submit)
+  :is(.minimax-image-submit-spinner, .basic-output-spinner) {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.26);
+  border-top-color: #ffffff;
+  border-right-color: rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+  animation: loomComposerSubmitSpin 750ms linear infinite;
+}
+
+@keyframes loomComposerSubmitSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =====================================================================
+   Ethereal Mist Canvas Whiteboard, Webpage, Presentation, Storyboard & Video Cards
+   ===================================================================== */
+.rk-loom-stage
+  .canvas-workbench
+  :is(.basic-sketch-node, .basic-page-node, .storyboard-output-generator, .video-asset-node)
+  .basic-output-title {
+  bottom: calc(100% + 8px);
+  height: 18px;
+  padding: 0 4px;
+  gap: 6px;
+  color: #5b5e66;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  :is(.basic-sketch-node, .basic-page-node, .storyboard-output-generator, .video-asset-node):hover
+  .basic-output-title,
+.rk-loom-stage
+  .canvas-workbench
+  :is(
+    .basic-sketch-node,
+    .basic-page-node,
+    .storyboard-output-generator,
+    .video-asset-node
+  ).is-selected
+  .basic-output-title {
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .basic-output-meta-badge {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  color: #5b5e66;
+  font-variant-numeric: tabular-nums;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  :is(
+    .basic-sketch-node,
+    .basic-page-node,
+    .storyboard-output-generator.is-collapsed,
+    .video-asset-node
+  )
+  .basic-output-frame {
+  border-radius: 16px;
+  border: 1px solid rgba(230, 231, 235, 0.7);
+  background-color: #ffffff;
+  box-shadow: 0 8px 24px rgba(20, 21, 24, 0.04);
+  transition:
+    border-color 120ms ease-out,
+    box-shadow 140ms ease-out;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  :is(
+    .basic-sketch-node,
+    .basic-page-node,
+    .storyboard-output-generator.is-collapsed,
+    .video-asset-node
+  )
+  .basic-output-frame[data-state="preview"] {
+  box-shadow: 0 10px 28px rgba(20, 21, 24, 0.06);
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  :is(
+    .basic-sketch-node,
+    .basic-page-node,
+    .storyboard-output-generator.is-collapsed,
+    .video-asset-node
+  ):hover
+  .basic-output-frame {
+  border-color: rgba(142, 146, 155, 0.7);
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  :is(
+    .basic-sketch-node,
+    .basic-page-node,
+    .storyboard-output-generator.is-collapsed,
+    .video-asset-node
+  ).is-selected
+  .basic-output-frame {
+  border-color: transparent;
+  outline: none;
+  box-shadow:
+    0 0 0 2px #141518,
+    0 16px 44px rgba(20, 21, 24, 0.1);
+}
+
+/* Soft circular resizer dots across Ethereal Mist cards */
+.rk-loom-stage
+  .canvas-workbench
+  :is(
+    .basic-text-artifact-node,
+    .basic-sketch-node,
+    .basic-page-node,
+    .storyboard-output-generator.is-collapsed,
+    .video-asset-node
+  )
+  .basic-node-resizer-handle {
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 9999px !important;
+  border: 1.5px solid #141518 !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 4px rgba(20, 21, 24, 0.16);
+}
+
+/* Whiteboard Card Specifics (per html (9).html) */
+.rk-loom-stage .canvas-workbench .basic-sketch-node .loom-reasoning-card-cover {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ffffff;
+  background-image: radial-gradient(rgba(142, 146, 155, 0.26) 1px, transparent 1px);
+  background-size: 16px 16px;
+  cursor: pointer;
+}
+
+.rk-loom-stage .canvas-workbench .basic-sketch-node .loom-reasoning-card-cover[data-empty="true"] {
+  padding: 12px;
+  background-image: none;
+}
+
+.rk-loom-stage .canvas-workbench .basic-sketch-node .loom-reasoning-card-empty {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1px dashed rgba(230, 231, 235, 0.95);
+  background-color: rgba(245, 245, 247, 0.45);
+  background-image: radial-gradient(rgba(142, 146, 155, 0.26) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.rk-loom-stage .canvas-workbench .basic-sketch-node .loom-reasoning-card-empty-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(230, 231, 235, 0.7);
+  box-shadow: 0 2px 6px rgba(20, 21, 24, 0.05);
+  color: #5b5e66;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+.rk-loom-stage .canvas-workbench .basic-sketch-node.is-selected .loom-reasoning-card-empty-badge {
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .basic-sketch-node .loom-reasoning-card-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .basic-sketch-node .loom-reasoning-card-empty-sub {
+  max-width: 240px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: #5b5e66;
+  text-wrap: balance;
+}
+
+.rk-loom-stage .canvas-workbench .basic-sketch-node .loom-reasoning-card-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  padding: 10px;
+  box-sizing: border-box;
+}
+
+/* Webpage & Presentation Empty Inset Frame (per html (10).html & html (11).html) */
+.rk-loom-stage .canvas-workbench .basic-page-node .basic-output-frame[data-state="empty"] {
+  box-sizing: border-box;
+  padding: 12px;
+  display: flex;
+}
+
+.rk-loom-stage .canvas-workbench .basic-page-node .basic-web-empty-card {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: 12px;
+  border: 1px dashed rgba(230, 231, 235, 0.95);
+  background: rgba(245, 245, 247, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  text-align: center;
+}
+
+.rk-loom-stage .canvas-workbench .basic-page-node .basic-web-empty-card .basic-output-empty {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(230, 231, 235, 0.7);
+  box-shadow: 0 2px 6px rgba(20, 21, 24, 0.05);
+  color: #141518;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rk-loom-stage .canvas-workbench .basic-page-node .basic-web-empty-card .basic-output-empty svg {
+  width: 20px;
+  height: 20px;
+}
+
+.rk-loom-stage .canvas-workbench .basic-page-node .basic-web-empty-hint {
+  max-width: 280px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: #5b5e66;
+  text-wrap: balance;
+}
+
+.rk-loom-stage .canvas-workbench .basic-page-node .basic-web-empty-btn {
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(230, 231, 235, 0.95);
+  background: #ffffff;
+  color: #141518;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(20, 21, 24, 0.05);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.rk-loom-stage .canvas-workbench .basic-page-node .basic-web-empty-btn:hover:not(:disabled) {
+  background: #f5f5f7;
+  border-color: rgba(142, 146, 155, 0.7);
+}
+
+/* Unified Floating Top Action Capsule across Sketch / Webpage / PPT / Browser / Storyboard / Video / Clip */
+.rk-loom-stage
+  .canvas-workbench
+  :is(
+    .basic-sketch-node,
+    .basic-page-node,
+    .basic-browser-node,
+    .storyboard-output-generator,
+    .video-asset-node,
+    .video-canvas-node,
+    .clip-canvas-node
+  )
+  > .basic-output-edit {
+  top: auto !important;
+  bottom: calc(100% + 34px) !important;
+  left: 50%;
+  right: auto;
+  height: 36px !important;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  border: 1px solid rgba(230, 231, 235, 0.6);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 6px 20px rgba(20, 21, 24, 0.08);
+  padding: 4px 6px;
+  gap: 2px;
+  overflow: visible;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  :is(
+    .basic-sketch-node,
+    .basic-page-node,
+    .basic-browser-node,
+    .storyboard-output-generator,
+    .video-asset-node,
+    .video-canvas-node,
+    .clip-canvas-node
+  )
+  > .basic-output-edit
+  > button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #141518;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  :is(
+    .basic-sketch-node,
+    .basic-page-node,
+    .basic-browser-node,
+    .storyboard-output-generator,
+    .video-asset-node,
+    .video-canvas-node,
+    .clip-canvas-node
+  )
+  > .basic-output-edit
+  > button[aria-label]:not(.basic-output-open):not(.basic-text-ai-pill):not(.loom-card-ai-btn) {
+  width: 28px;
+  padding: 0;
+  color: #5b5e66;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  :is(
+    .basic-sketch-node,
+    .basic-page-node,
+    .basic-browser-node,
+    .storyboard-output-generator,
+    .video-asset-node,
+    .video-canvas-node,
+    .clip-canvas-node
+  )
+  > .basic-output-edit
+  > button:hover {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  :is(
+    .basic-sketch-node,
+    .basic-page-node,
+    .basic-browser-node,
+    .storyboard-output-generator,
+    .video-asset-node,
+    .video-canvas-node,
+    .clip-canvas-node
+  )
+  .basic-output-primary-divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: rgba(20, 21, 24, 0.1);
+}
+
+/* Unified Floating Top Action Capsule for CanvasNodeActions (fallback / non-ready / group nodes) */
+.rk-loom-stage .canvas-workbench .canvas-node-actions {
+  height: 36px;
+  border-radius: 9999px;
+  border: 1px solid rgba(230, 231, 235, 0.6);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 6px 20px rgba(20, 21, 24, 0.08);
+  padding: 4px 6px;
+  gap: 2px;
+  color: #5b5e66;
+}
+
+.rk-loom-stage .canvas-workbench .canvas-node-actions button {
+  height: 28px;
+  min-width: 28px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .canvas-node-actions button[aria-label] {
+  width: 28px;
+  padding: 0;
+  color: #5b5e66;
+}
+
+.rk-loom-stage .canvas-workbench .canvas-node-actions button:hover:not(:disabled) {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .canvas-node-actions {
+  border-color: #2e3037;
+  background: rgba(26, 27, 31, 0.96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  color: #a1a5ae;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .canvas-node-actions button {
+  color: #f5f5f7;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .canvas-node-actions button[aria-label] {
+  color: #a1a5ae;
+}
+
+[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .canvas-node-actions
+  button:hover:not(:disabled) {
+  background: #26282e;
+  color: #ffffff;
+}
+
+/* Webpage, Presentation, Storyboard & Video Bottom AI Prompt Card */
+.rk-loom-stage
+  .canvas-workbench
+  :is(.basic-page-node, .storyboard-output-generator, .video-asset-node)
+  .basic-output-composer {
+  border-radius: 16px;
+  border: 1px solid rgba(230, 231, 235, 0.65);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 14px 36px rgba(20, 21, 24, 0.08);
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  :is(.basic-page-node, .storyboard-output-generator, .video-asset-node)
+  .basic-output-composer
+  .basic-output-submit {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: #141518;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(20, 21, 24, 0.16);
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  :is(.basic-page-node, .storyboard-output-generator, .video-asset-node)
+  .basic-output-composer
+  .basic-output-submit:disabled {
+  background: #e6e7eb;
+  color: #8e929b;
+  box-shadow: none;
+}
+
+/* Default (Collapsed) Storyboard Card Empty & Starter Alignment */
+.rk-loom-stage
+  .canvas-workbench
+  .storyboard-output-generator.is-collapsed
+  .basic-output-frame[data-state="empty"] {
+  box-sizing: border-box;
+  padding: 12px;
+  display: flex;
+  box-shadow: 0 8px 24px rgba(20, 21, 24, 0.04);
+}
+
+.rk-loom-stage .canvas-workbench .loom-storyboard-empty-card {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  border: 1px dashed rgba(230, 231, 235, 0.95);
+  background: rgba(245, 245, 247, 0.48);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+}
+
+.rk-loom-stage .canvas-workbench .loom-storyboard-empty-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(230, 231, 235, 0.7);
+  box-shadow: 0 2px 6px rgba(20, 21, 24, 0.05);
+  color: #5b5e66;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+.rk-loom-stage .canvas-workbench .loom-storyboard-empty-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .loom-storyboard-empty-hint {
+  max-width: 240px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: #5b5e66;
+  text-wrap: balance;
+}
+
+.rk-loom-stage .canvas-workbench .storyboard-output-generator.is-collapsed .canvas-node-starter {
+  background: transparent;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .storyboard-output-generator.is-collapsed
+  .canvas-node-starter-content {
+  padding: 16px;
+  gap: 16px;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .storyboard-output-generator.is-collapsed
+  .canvas-node-starter-content
+  > .canvas-node-starter-glyph {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(245, 245, 247, 0.85);
+  border: 1px solid rgba(230, 231, 235, 0.5);
+  color: #5b5e66;
+  opacity: 1;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .storyboard-output-generator.is-collapsed
+  .canvas-node-starter-action-stack {
+  width: min(100%, 196px);
+  gap: 6px;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .storyboard-output-generator.is-collapsed
+  .canvas-node-starter-actions
+  > button {
+  min-height: 32px;
+  padding: 5px 10px;
+  gap: 8px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 450;
+  line-height: 18px;
+  color: #141518;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .storyboard-output-generator.is-collapsed
+  .canvas-node-starter-actions
+  > button
+  svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  color: #5b5e66;
+}
+
+.rk-loom-stage
+  .canvas-workbench
+  .storyboard-output-generator.is-collapsed
+  .canvas-node-starter-actions
+  > button:hover:not(:disabled) {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+/* =====================================================================
+   Ethereal Mist V2 Canvas Failed States (Zero Red Chrome, Single CTA)
+   ===================================================================== */
+.rk-loom-stage .canvas-workbench .image-asset-node.is-failed .image-asset-frame,
+.rk-loom-stage .canvas-workbench .minimax-image-frame[data-state="failed"],
+.rk-loom-stage .canvas-workbench .basic-output-frame[data-state="failed"] {
+  background: #ffffff;
+  padding: 0;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-wrap {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  display: flex;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-stage {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 160px;
+  border-radius: 12px;
+  background: rgba(245, 245, 247, 0.72);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  text-align: center;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-glow-lavender {
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 144px;
+  height: 144px;
+  border-radius: 9999px;
+  background: rgba(199, 190, 219, 0.22);
+  filter: blur(36px);
+  pointer-events: none;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-glow-apricot {
+  position: absolute;
+  bottom: -40px;
+  left: -40px;
+  width: 144px;
+  height: 144px;
+  border-radius: 9999px;
+  background: rgba(240, 182, 153, 0.22);
+  filter: blur(36px);
+  pointer-events: none;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-icon {
+  position: relative;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1px solid rgba(230, 231, 235, 0.65);
+  box-shadow: 0 2px 10px rgba(20, 21, 24, 0.05);
+  color: #5b5e66;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 248px;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  color: #141518;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-reason {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: #5b5e66;
+  word-break: break-word;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-retry {
+  position: relative;
+  z-index: 1;
+  margin-top: 2px;
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: #141518;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(20, 21, 24, 0.14);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    transform 100ms ease;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-retry:hover:not(:disabled) {
+  background: #26282e;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-retry:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-retry:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-compact {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(230, 231, 235, 0.8);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 6px 20px rgba(20, 21, 24, 0.08);
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-compact-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #5b5e66;
+  flex-shrink: 0;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-compact-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #5b5e66;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-compact-retry {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9999px;
+  background: #141518;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.rk-loom-stage .canvas-workbench .loom-canvas-failed-compact-retry:hover:not(:disabled) {
+  background: #26282e;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .image-asset-node.is-failed .image-asset-frame,
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .minimax-image-frame[data-state="failed"],
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-output-frame[data-state="failed"] {
+  background: #1a1b1f;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-canvas-failed-stage {
+  background: rgba(34, 36, 42, 0.85);
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-canvas-failed-icon {
+  background: #26282e;
+  border-color: #2e3037;
+  color: #a1a5ae;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-canvas-failed-title {
+  color: #f5f5f7;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-canvas-failed-reason,
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-canvas-failed-compact-text,
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-canvas-failed-compact-icon {
+  color: #a1a5ae;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-canvas-failed-retry,
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-canvas-failed-compact-retry {
+  background: #f5f5f7;
+  color: #141518;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-canvas-failed-retry:hover:not(:disabled),
+[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .loom-canvas-failed-compact-retry:hover:not(:disabled) {
+  background: #e6e7eb;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-canvas-failed-compact {
+  border-color: #2e3037;
+  background: rgba(26, 27, 31, 0.94);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-storyboard-empty-card {
+  border-color: #2e3037;
+  background: rgba(34, 36, 42, 0.72);
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-storyboard-empty-badge {
+  background: #26282e;
+  border-color: #2e3037;
+  color: #a1a5ae;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-storyboard-empty-title {
+  color: #f5f5f7;
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .loom-storyboard-empty-hint {
+  color: #a1a5ae;
+}
+
+/* Canvas-only File Drop Hint (distinct from floating chat drop overlay) */
+.rk-loom-stage .canvas-workbench .xy-drop-hint {
+  inset: 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 76px;
+  border: 2px dashed rgba(20, 21, 24, 0.22);
+  border-radius: 20px;
+  background: rgba(20, 21, 24, 0.03);
+}
+
+.rk-loom-stage .canvas-workbench .xy-drop-hint-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 9999px;
+  border: 1px solid rgba(20, 21, 24, 0.08);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  color: #141518;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 10px 28px rgba(20, 21, 24, 0.12);
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .xy-drop-hint {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+[data-theme="dark"] .rk-loom-stage .canvas-workbench .xy-drop-hint-pill {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(26, 27, 31, 0.96);
+  color: #f5f5f7;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}

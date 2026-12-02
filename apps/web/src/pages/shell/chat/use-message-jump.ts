@@ -1,13 +1,12 @@
-import type { Bot, ComputerStatus, Routine } from "@rakazo/contracts";
+import type { Bot, ComputerStatus } from "@rakazo/contracts";
 import { foldPeerReplies, jumpTargetId, searchHitThreadTarget } from "@rakazo/core";
 import { fetchFresh } from "@rakazo/core/query";
-import type { Dispatch, RefObject, SetStateAction } from "react";
+import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SetURLSearchParams } from "react-router-dom";
 import type { SpaceQueries } from "../../../lib/query/query";
 import { queryClient } from "../../../lib/query/query";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
-import type { Panel } from "../right-panel-state";
 import type { ThreadState } from "./use-thread-state";
 
 type JumpTarget = { botId?: string; groupId?: string; messageId: string };
@@ -29,10 +28,7 @@ export function useMessageJump({
   activeGroupId,
   searchParams,
   setSearchParams,
-  setPanel,
-  setPanelState,
-  editRoutine,
-  resetRoutineTarget,
+  onOpenRoutine,
 }: {
   rpc: ReturnType<typeof createSpaceRpc>;
   queries: SpaceQueries;
@@ -46,17 +42,12 @@ export function useMessageJump({
   activeGroupId: RefObject<string | undefined>;
   searchParams: URLSearchParams;
   setSearchParams: SetURLSearchParams;
-  setPanel: (panel: Panel) => void;
-  setPanelState: Dispatch<SetStateAction<Panel>>;
-  editRoutine: (routine: Routine) => void;
-  resetRoutineTarget: () => void;
+  onOpenRoutine?: (routineId: string) => void;
 }) {
   const {
     snapshot,
     commitSnapshot,
-    routines,
     setRoutines,
-    routinesBotId,
     setRoutinesBotId,
     expandedHistoryThread,
     historyEpoch,
@@ -171,14 +162,6 @@ export function useMessageJump({
     }
   }
 
-  // The routine panel copies a routine's data into local draft state at click time
-  // rather than deriving it from `active`, so it goes stale across a bot switch —
-  // without this, Save on bot B could silently update bot A's routine.
-  useEffect(() => {
-    resetRoutineTarget();
-    setPanelState((current) => (current === "routine" ? null : current));
-  }, [active?.id]);
-
   useEffect(() => {
     const messageId = searchParams.get("m");
     const routineId = searchParams.get("routine");
@@ -188,24 +171,18 @@ export function useMessageJump({
       void jumpToMessage(target).finally(() => clearJumpParam(target));
       return;
     }
-    if (!active) return;
-    if (routineId && routinesBotId === active.id) {
-      const routine = routines.find((item) => item.id === routineId);
-      if (routine) {
-        editRoutine(routine);
-        setPanel("routine");
-      } else {
-        setPanel("settings");
-      }
+    if (routineId) {
+      onOpenRoutine?.(routineId);
       const next = new URLSearchParams(searchParams);
       next.delete("routine");
       setSearchParams(next, { replace: true });
     }
+    if (!active) return;
     if (messageId) {
       const target = { botId: active.id, messageId };
       void jumpToMessage(target).finally(() => clearJumpParam(target));
     }
-  }, [active?.id, groupId, inGroup, routines, routinesBotId, searchParams, setSearchParams]);
+  }, [active?.id, groupId, inGroup, onOpenRoutine, searchParams, setSearchParams]);
 
   const transcriptRef = useRef(transcript);
   useLayoutEffect(() => {

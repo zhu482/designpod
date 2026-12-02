@@ -1,5 +1,6 @@
 import type {
   AdapterContext,
+  AgentRunModel,
   AgentToolCompletion,
   BrowserProvider,
   ComputerRef,
@@ -194,6 +195,15 @@ export interface ScreenState {
   turn: ScreenTurn;
 }
 
+export interface PrecreatedCanvasCard {
+  cardId: string;
+  projectId: string;
+  kind: string;
+  title: string;
+  filePath?: string;
+  existedBefore: boolean;
+}
+
 /** What one attempt changes while it runs. Every piece shares these objects by reference. */
 export interface RunState {
   lease: RunLeaseState;
@@ -259,6 +269,8 @@ export interface RunState {
    */
   pageUrlUncertain?: boolean;
   vaultUses: Set<string>;
+  precreatedCanvasCards?: Map<string, PrecreatedCanvasCard>;
+  pendingPrecreatePromises?: Map<string, Promise<PrecreatedCanvasCard | undefined>>;
   handedOff: boolean;
   terminalCheckpointComplete: boolean;
 }
@@ -363,6 +375,7 @@ export interface RunContext {
   };
   scripted: boolean;
   script: ReturnType<typeof inferScript> | undefined;
+  runModel?: AgentRunModel;
   allowSilentEmptyRun: boolean;
   /** A group message that named no member: this member may end without replying. */
   groupReplyOptional: boolean;

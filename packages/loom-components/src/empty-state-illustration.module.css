@@ -1,0 +1,42 @@
+.scene {
+  display: block;
+  width: 160px;
+  max-width: 100%;
+  height: auto;
+  stroke-linecap: round;
+  stroke-linejoin: round;}
+
+.ground {
+  fill: var(--bg-muted);}
+
+.trayBack,
+.fold {
+  fill: var(--bg-subtle);}
+
+.trayBack,
+.trayFront,
+.paper,
+.fold {
+  stroke: var(--border-strong);
+  stroke-width: 1.2;}
+
+.trayFront,
+.paper {
+  fill: var(--bg-elevated);}
+
+.detail {
+  stroke: var(--border-strong);
+  stroke-width: 2;}
+
+.lens {
+  fill: var(--bg-elevated);
+  stroke: var(--text-faint);
+  stroke-width: 1.5;}
+
+.handle {
+  stroke: var(--text-faint);
+  stroke-width: 4;}
+
+.lensDetail {
+  stroke: var(--border-strong);
+  stroke-width: 1.2;}

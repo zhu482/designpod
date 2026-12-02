@@ -1,0 +1,608 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import type { LoomCanvasRecord, LoomJsonValue } from "@loom/contracts/ipc";
+import { applyQueuedOp, LoomCanvasStore } from "@loom/engine/canvas-store";
+import { LoomCliRuntimeManager } from "@loom/engine/cli-runtime-manager";
+import { imageSizeOfBytes } from "@loom/engine/image-size";
+import type { LoomMediaSecretCipher } from "@loom/engine/media/config-store";
+import { createLocalCliMediaAdapter } from "@loom/engine/media/local-cli-adapter";
+import { LoomMediaService } from "@loom/engine/media/media-service";
+import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
+import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
+import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
+import type { PrecreatedCanvasCard, RunContext } from "../assembly/run-context.js";
+import type { StreamableLoomCardPreview } from "./loom-card-stream-preview.js";
+import { defaultGeneratingStatusText, inferArtifactKind } from "./loom-card-stream-preview.js";
+
+export { defaultGeneratingStatusText, inferArtifactKind };
+
+export function sanitizeSegment(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === "." || trimmed === "..") return null;
+  if (!/^[a-zA-Z0-9._-]{1,128}$/.test(trimmed)) return null;
+  return trimmed;
+}
+
+/**
+ * Pure, side-effect-free resolution of the Loom workspace root directory for a run.
+ * Does not create any directories on disk so read-only prompt assembly stays clean.
+ */
+export function resolveLoomWorkspacePathForRun(
+  dataDir: string | undefined,
+  spaceId: string,
+  botId: string,
+  groupId?: string | null,
+): string | null {
+  if (!dataDir?.trim()) return null;
+  const rawAgent = groupId ? `group-${groupId}` : botId;
+  const cleanSpace = sanitizeSegment(spaceId);
+  const cleanAgent = sanitizeSegment(rawAgent);
+  if (!cleanSpace || !cleanAgent) return null;
+  return join(resolve(dataDir), "loom-workspaces", cleanSpace, cleanAgent);
+}
+
+function createAesSecretCipher(encryptionKey: string): LoomMediaSecretCipher {
+  const key = createHash("sha256")
+    .update(encryptionKey || "rakazo-loom-dev-key")
+    .digest();
+  return {
+    canPersist: () => true,
+    encrypt: (plaintext: string) => {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", key, iv);
+      const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+      const tag = cipher.getAuthTag();
+      return Buffer.concat([iv, tag, encrypted]);
+    },
+    decrypt: (payload: Buffer) => {
+      if (payload.length < 28) throw new Error("Invalid encrypted secret payload");
+      const iv = payload.subarray(0, 12);
+      const tag = payload.subarray(12, 28);
+      const body = payload.subarray(28);
+      const decipher = createDecipheriv("aes-256-gcm", key, iv);
+      decipher.setAuthTag(tag);
+      return Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
+    },
+  };
+}
+
+export interface LoomToolServices {
+  readonly canvasStore: LoomCanvasStore;
+  readonly mediaService: LoomMediaService;
+  readonly mediaReady: Promise<void>;
+  readonly getPersonalAssetStore: (spaceId: string) => LoomPersonalAssetStore;
+  readonly getWorkflowStore: (spaceId: string) => LoomWorkflowStore;
+}
+
+const servicesByDataDir = new Map<string, LoomToolServices>();
+
+export function getLoomServices(dataDir: string): LoomToolServices {
+  const root = resolve(dataDir);
+  const existing = servicesByDataDir.get(root);
+  if (existing) return existing;
+
+  const workspacesRoot = resolve(root, "loom-workspaces");
+  const engineDataRoot = resolve(root, "loom-engine");
+  mkdirSync(workspacesRoot, { recursive: true });
+  mkdirSync(engineDataRoot, { recursive: true });
+
+  const resolveCompositeWorkspace = (compositeKey: string): string | null => {
+    const sep = compositeKey.indexOf("::");
+    if (sep <= 0) return null;
+    const spaceKey = sanitizeSegment(compositeKey.slice(0, sep));
+    const agentKey = sanitizeSegment(compositeKey.slice(sep + 2));
+    if (!spaceKey || !agentKey) return null;
+    const dir = join(workspacesRoot, spaceKey, agentKey);
+    mkdirSync(dir, { recursive: true });
+    return dir;
+  };
+
+  const canvasStore = new LoomCanvasStore(resolveCompositeWorkspace);
+  const encryptionKey = resolveEncryptionKey(process.env);
+  const cipher = createAesSecretCipher(encryptionKey);
+  const cliManager = new LoomCliRuntimeManager({
+    configFilePath: join(engineDataRoot, "loom-cli-config.json"),
+    cipher,
+  });
+  const mediaService = new LoomMediaService(engineDataRoot, cipher, canvasStore, {
+    cliAdapter: createLocalCliMediaAdapter({
+      resolveProviderEnv: async (providerId) =>
+        providerId === "codex" ? cliManager.getResolvedEnvForProvider("codex") : {},
+    }),
+  });
+  const mediaReady = mediaService.init().catch(() => undefined);
+
+  const personalAssetStores = new Map<string, LoomPersonalAssetStore>();
+  const getPersonalAssetStore = (spaceId: string): LoomPersonalAssetStore => {
+    const key = sanitizeSegment(spaceId) ?? "default";
+    let store = personalAssetStores.get(key);
+    if (!store) {
+      store = new LoomPersonalAssetStore(join(engineDataRoot, "personal-assets", key));
+      personalAssetStores.set(key, store);
+    }
+    return store;
+  };
+
+  const workflowStores = new Map<string, LoomWorkflowStore>();
+  const getWorkflowStore = (spaceId: string): LoomWorkflowStore => {
+    const key = sanitizeSegment(spaceId) ?? "default";
+    let store = workflowStores.get(key);
+    if (!store) {
+      store = new LoomWorkflowStore(join(engineDataRoot, "workflows", key));
+      workflowStores.set(key, store);
+    }
+    return store;
+  };
+
+  const created: LoomToolServices = {
+    canvasStore,
+    mediaService,
+    mediaReady,
+    getPersonalAssetStore,
+    getWorkflowStore,
+  };
+  servicesByDataDir.set(root, created);
+  return created;
+}
+
+export function scopedKeyForRun(
+  ctx: RunContext,
+): { key: string; agentId: string; spaceKey: string } | null {
+  const agentId = ctx.thread.groupId ? `group-${ctx.thread.groupId}` : ctx.bot.id;
+  const cleanSpace = sanitizeSegment(ctx.run.spaceId);
+  const cleanAgent = sanitizeSegment(agentId);
+  if (!cleanSpace || !cleanAgent) return null;
+  return { key: `${cleanSpace}::${cleanAgent}`, agentId: cleanAgent, spaceKey: cleanSpace };
+}
+
+export async function resolveTargetProjectId(
+  canvasStore: LoomCanvasStore,
+  key: string,
+  requestedProjectId?: string,
+): Promise<string> {
+  const trimmed = requestedProjectId?.trim();
+  if (trimmed && trimmed !== "active") return trimmed;
+  const listed = await canvasStore.listProjects(key);
+  return listed.activeProjectId || "default";
+}
+
+function hasCanvasCard(state: LoomCanvasRecord, cardId: string): boolean {
+  const collections = [state.workbenchBasicNodes, state.workbenchImages, state.workbenchInstances];
+  for (const list of collections) {
+    if (!Array.isArray(list)) continue;
+    for (const entry of list) {
+      if (entry && typeof entry === "object" && (entry as { id?: unknown }).id === cardId) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function diffCanvasChanges(before: LoomCanvasRecord, after: LoomCanvasRecord): LoomCanvasRecord {
+  const changes: LoomCanvasRecord = {};
+  for (const [k, value] of Object.entries(after)) {
+    if (value !== before[k] && value !== undefined) {
+      changes[k] = value as LoomJsonValue;
+    }
+  }
+  return changes;
+}
+
+export async function applyCanvasOpOnProject(
+  canvasStore: LoomCanvasStore,
+  key: string,
+  requestedProjectId: string | undefined,
+  op: LoomCanvasRecord,
+): Promise<{
+  projectId: string;
+  revision: number;
+  touchedNodeIds: string[];
+}> {
+  const projectId = await resolveTargetProjectId(canvasStore, key, requestedProjectId);
+  const snapshot = await canvasStore.getCanvasState(key, projectId);
+  const state = (snapshot.state ?? {}) as LoomCanvasRecord;
+  const nextState = applyQueuedOp(state, op);
+  if (!nextState) {
+    throw new Error(`Canvas operation "${String(op.type)}" could not be applied.`);
+  }
+  const changes = diffCanvasChanges(state, nextState);
+  const patched = await canvasStore.patchCanvasState({
+    agentId: key,
+    projectId,
+    changes,
+    base: state,
+    expectedRevision: snapshot.revision,
+  });
+  const lastAiEdit = nextState.loomLastAiEdit as { nodeIds?: unknown } | undefined;
+  const touchedNodeIds = Array.isArray(lastAiEdit?.nodeIds)
+    ? lastAiEdit.nodeIds.filter(
+        (item): item is string => typeof item === "string" && item.length > 0,
+      )
+    : [];
+  return {
+    projectId,
+    revision: patched.revision,
+    touchedNodeIds,
+  };
+}
+
+export type LoomCanvasTouchPhase = "creating" | "updated" | "failed";
+
+/**
+ * Push a lightweight `thread.meta` SSE signal so the frontend canvas refreshes immediately
+ * without waiting for the 1.5s revision polling interval.
+ */
+export async function notifyLoomCanvasUpdated(
+  ctx: RunContext,
+  detail: {
+    projectId: string;
+    revision: number;
+    nodeIds: string[];
+    phase: LoomCanvasTouchPhase;
+    kind?: string;
+    title?: string;
+  },
+): Promise<void> {
+  if (ctx.scripted || !ctx.deps?.events?.append) return;
+  try {
+    await ctx.deps.events.append({
+      spaceId: ctx.run.spaceId,
+      threadId: ctx.thread.id,
+      botId: ctx.bot.id,
+      runId: ctx.runId,
+      type: "thread.meta",
+      lease: { owner: ctx.workerId, fence: ctx.fence },
+      payload: { loomCanvas: detail },
+    });
+  } catch {
+    // Best-effort real-time push; polling remains as fallback.
+  }
+}
+
+function buildUpsertCanvasOp(
+  state: LoomCanvasRecord,
+  options: {
+    cardId?: string;
+    title: string;
+    kind: string;
+    content?: string;
+    filePath?: string;
+    status?: "generating" | "done" | "failed";
+    statusText?: string;
+    error?: string;
+    aspectRatio?: string;
+    prompt?: string;
+    taskId?: string;
+    phase?: LoomCanvasTouchPhase;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+    naturalWidth?: number;
+    naturalHeight?: number;
+  },
+): LoomCanvasRecord {
+  const explicitId = options.cardId?.trim();
+  const statusFields: LoomCanvasRecord = {
+    ...(options.status ? { status: options.status } : {}),
+    ...(options.statusText ? { statusText: options.statusText } : {}),
+    ...(options.error ? { error: options.error } : {}),
+    ...(options.aspectRatio ? { aspectRatio: options.aspectRatio } : {}),
+    ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
+    ...(options.taskId ? { taskId: options.taskId } : {}),
+    ...(options.phase ? { phase: options.phase } : {}),
+  };
+
+  if (explicitId && hasCanvasCard(state, explicitId)) {
+    return {
+      type: "update-card",
+      id: explicitId,
+      title: options.title,
+      ...(options.content !== undefined ? { text: options.content } : {}),
+      ...(options.filePath ? { file: options.filePath } : {}),
+      ...(typeof options.x === "number" ? { x: options.x } : {}),
+      ...(typeof options.y === "number" ? { y: options.y } : {}),
+      ...(typeof options.width === "number" ? { width: options.width } : {}),
+      ...(typeof options.height === "number" ? { height: options.height } : {}),
+      ...statusFields,
+    };
+  }
+
+  const coords: LoomCanvasRecord = {
+    ...(explicitId ? { id: explicitId } : {}),
+    title: options.title,
+    ...(typeof options.x === "number" ? { x: options.x } : {}),
+    ...(typeof options.y === "number" ? { y: options.y } : {}),
+    ...(typeof options.width === "number" ? { width: options.width } : {}),
+    ...(typeof options.height === "number" ? { height: options.height } : {}),
+    ...statusFields,
+  };
+
+  if (options.kind === "image") {
+    return {
+      type: "add-image",
+      ...(options.filePath ? { file: options.filePath } : {}),
+      ...(typeof options.naturalWidth === "number" && options.naturalWidth > 0
+        ? { naturalWidth: options.naturalWidth }
+        : {}),
+      ...(typeof options.naturalHeight === "number" && options.naturalHeight > 0
+        ? { naturalHeight: options.naturalHeight }
+        : {}),
+      ...coords,
+    };
+  }
+  if (options.kind === "video") {
+    return {
+      type: "add-video",
+      ...(options.filePath ? { file: options.filePath } : {}),
+      ...coords,
+    };
+  }
+  if (options.kind === "storyboard") {
+    return {
+      type: "add-storyboard",
+      ...coords,
+    };
+  }
+  if (options.kind === "reasoning") {
+    return {
+      type: "add-sketch",
+      ...(options.filePath ? { file: options.filePath } : {}),
+      ...coords,
+    };
+  }
+  if (options.kind === "webpage" || options.kind === "presentation") {
+    return {
+      type: "add-page",
+      format: options.kind === "presentation" ? "presentation" : "html",
+      ...(options.filePath ? { file: options.filePath } : {}),
+      ...(options.content !== undefined ? { text: options.content } : {}),
+      ...coords,
+    };
+  }
+
+  return {
+    type: "add-text",
+    text: options.content ?? "",
+    ...(options.filePath ? { file: options.filePath } : {}),
+    ...coords,
+  };
+}
+
+export async function upsertNodeOnCanvas(
+  canvasStore: LoomCanvasStore,
+  key: string,
+  options: {
+    projectId?: string;
+    cardId?: string;
+    title: string;
+    kind: string;
+    content?: string;
+    filePath?: string;
+    status?: "generating" | "done" | "failed";
+    statusText?: string;
+    error?: string;
+    aspectRatio?: string;
+    prompt?: string;
+    taskId?: string;
+    phase?: LoomCanvasTouchPhase;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+    naturalWidth?: number;
+    naturalHeight?: number;
+  },
+) {
+  let effectiveOptions = options;
+  if (
+    options.kind === "image" &&
+    options.filePath &&
+    (options.naturalWidth === undefined || options.naturalHeight === undefined)
+  ) {
+    try {
+      const absPath = await canvasStore.resolveSafeFilePath(key, options.filePath);
+      const bytes = await readFile(absPath);
+      const dims = imageSizeOfBytes(bytes);
+      if (dims) {
+        effectiveOptions = {
+          ...options,
+          naturalWidth: options.naturalWidth ?? dims.width,
+          naturalHeight: options.naturalHeight ?? dims.height,
+        };
+      }
+    } catch {
+      // Best-effort header inspection; fall back to default card size if unreadable.
+    }
+  }
+  const resolvedProjectId = await resolveTargetProjectId(
+    canvasStore,
+    key,
+    effectiveOptions.projectId,
+  );
+  const snapshot = await canvasStore.getCanvasState(key, resolvedProjectId);
+  const state = (snapshot.state ?? {}) as LoomCanvasRecord;
+  const explicitId = effectiveOptions.cardId?.trim();
+  const existedBefore = Boolean(explicitId && hasCanvasCard(state, explicitId));
+  const op = buildUpsertCanvasOp(state, effectiveOptions);
+  const nextState = applyQueuedOp(state, op);
+  if (!nextState) {
+    throw new Error(`Unable to apply canvas card operation "${String(op.type)}".`);
+  }
+
+  const changes = diffCanvasChanges(state, nextState);
+  const patched = await canvasStore.patchCanvasState({
+    agentId: key,
+    projectId: resolvedProjectId,
+    changes,
+    base: state,
+    expectedRevision: snapshot.revision,
+  });
+
+  const lastAiEdit = nextState.loomLastAiEdit as { nodeIds?: unknown } | undefined;
+  const touchedId =
+    Array.isArray(lastAiEdit?.nodeIds) && typeof lastAiEdit.nodeIds[0] === "string"
+      ? lastAiEdit.nodeIds[0]
+      : (explicitId ?? "");
+
+  return {
+    nodeId: touchedId,
+    revision: patched.revision,
+    projectId: resolvedProjectId,
+    existedBefore,
+  };
+}
+
+function asPreviewPayload(args: Record<string, unknown>): StreamableLoomCardPreview | null {
+  const kind = typeof args.kind === "string" ? args.kind : "";
+  const title = typeof args.title === "string" ? args.title.trim() : "";
+  if (!kind || !title) return null;
+  return {
+    kind: kind as StreamableLoomCardPreview["kind"],
+    title,
+    ...(typeof args.cardId === "string" && args.cardId ? { cardId: args.cardId } : {}),
+    ...(typeof args.projectId === "string" && args.projectId ? { projectId: args.projectId } : {}),
+    ...(typeof args.filePath === "string" && args.filePath ? { filePath: args.filePath } : {}),
+    ...(typeof args.aspectRatio === "string" && args.aspectRatio
+      ? { aspectRatio: args.aspectRatio }
+      : {}),
+    ...(typeof args.prompt === "string" && args.prompt ? { prompt: args.prompt } : {}),
+    statusText:
+      typeof args.statusText === "string" && args.statusText
+        ? args.statusText
+        : defaultGeneratingStatusText(kind),
+  };
+}
+
+/**
+ * Spawn a live `generating` placeholder card on the Loom canvas as soon as streaming tool-call
+ * metadata closes, so users see the card appear immediately while content or media generates.
+ */
+export async function precreateLoomCanvasCardForStream(
+  ctx: RunContext,
+  event: { executionId: string; name: string; args: Record<string, unknown> },
+): Promise<void> {
+  if (!ctx.state) return;
+  const scoped = scopedKeyForRun(ctx);
+  if (!scoped || !ctx.deps.dataDir) return;
+  const preview = asPreviewPayload(event.args);
+  if (!preview) return;
+
+  const cards = (ctx.state.precreatedCanvasCards ??= new Map());
+  const pendingMap = (ctx.state.pendingPrecreatePromises ??= new Map());
+  if (cards.has(event.executionId) || pendingMap.has(event.executionId)) return;
+
+  const promise = (async (): Promise<PrecreatedCanvasCard | undefined> => {
+    try {
+      const { canvasStore } = getLoomServices(ctx.deps.dataDir!);
+      const res = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+        projectId: preview.projectId,
+        cardId: preview.cardId,
+        title: preview.title,
+        kind: preview.kind,
+        filePath: preview.filePath,
+        status: "generating",
+        statusText: preview.statusText,
+        aspectRatio: preview.aspectRatio,
+        prompt: preview.prompt,
+        phase: "creating",
+      });
+      const entry: PrecreatedCanvasCard = {
+        cardId: res.nodeId,
+        projectId: res.projectId,
+        kind: preview.kind,
+        title: preview.title,
+        ...(preview.filePath ? { filePath: preview.filePath } : {}),
+        existedBefore: res.existedBefore,
+      };
+      cards.set(event.executionId, entry);
+      await notifyLoomCanvasUpdated(ctx, {
+        projectId: res.projectId,
+        revision: res.revision,
+        nodeIds: [res.nodeId],
+        phase: "creating",
+        kind: preview.kind,
+        title: preview.title,
+      });
+      return entry;
+    } catch {
+      return undefined;
+    } finally {
+      pendingMap.delete(event.executionId);
+    }
+  })();
+
+  pendingMap.set(event.executionId, promise);
+  await promise;
+}
+
+/**
+ * Claim (and wait if still in flight) any pre-created placeholder card for a tool executionId.
+ */
+export async function claimPrecreatedCanvasCard(
+  ctx: RunContext,
+  executionId: string,
+): Promise<PrecreatedCanvasCard | undefined> {
+  if (!ctx.state) return undefined;
+  const pending = ctx.state.pendingPrecreatePromises?.get(executionId);
+  if (pending) {
+    await pending.catch(() => undefined);
+  }
+  const entry = ctx.state.precreatedCanvasCards?.get(executionId);
+  if (entry) {
+    ctx.state.precreatedCanvasCards?.delete(executionId);
+  }
+  return entry;
+}
+
+/**
+ * Mark any remaining pre-created placeholder cards as failed if the turn ended before their
+ * tool execution completed, preventing orphan infinite-spinning cards.
+ */
+export async function cleanupUnresolvedPrecreatedCanvasCards(
+  ctx: RunContext,
+  reason = "生成已中断",
+): Promise<void> {
+  if (!ctx.state) return;
+  const pendingValues = ctx.state.pendingPrecreatePromises
+    ? [...ctx.state.pendingPrecreatePromises.values()]
+    : [];
+  if (pendingValues.length > 0) {
+    await Promise.allSettled(pendingValues);
+  }
+  const cards = ctx.state.precreatedCanvasCards;
+  if (!cards || cards.size === 0) return;
+
+  const entries = [...cards.values()];
+  cards.clear();
+  const scoped = scopedKeyForRun(ctx);
+  if (!scoped || !ctx.deps.dataDir) return;
+  const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+
+  for (const entry of entries) {
+    try {
+      const updated = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+        projectId: entry.projectId,
+        cardId: entry.cardId,
+        title: entry.title,
+        kind: entry.kind,
+        status: "failed",
+        error: reason,
+        phase: "failed",
+      });
+      await notifyLoomCanvasUpdated(ctx, {
+        projectId: updated.projectId,
+        revision: updated.revision,
+        nodeIds: [updated.nodeId],
+        phase: "failed",
+        kind: entry.kind,
+        title: entry.title,
+      });
+    } catch {
+      // Best-effort cleanup on abort/disconnect.
+    }
+  }
+}

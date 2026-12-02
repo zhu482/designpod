@@ -1,0 +1,720 @@
+import { useLingui } from "@lingui/react/macro";
+import type { LoomProjectCoverPreview, LoomProjectSummary } from "@loom/contracts/ipc";
+import type { Bot, Group, Space } from "@rakazo/contracts";
+import { BotAvatar, GroupAvatar } from "@rakazo/ui-web";
+import {
+  CalendarClock,
+  FileText,
+  FolderOpen,
+  Globe,
+  Home,
+  LayoutGrid,
+  List,
+  Pencil,
+  Play,
+  Plus,
+  Search,
+  Settings,
+  Trash2,
+  X,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { useMemo, useState } from "react";
+import { IconTooltip } from "../../components/IconTooltip";
+import type { Panel } from "./right-panel-state";
+
+const PROJECTS_VIEW_STORAGE_KEY = "loom:hub-projects-view";
+type HubProjectsViewMode = "card" | "list";
+
+function readInitialViewMode(): HubProjectsViewMode {
+  try {
+    return localStorage.getItem(PROJECTS_VIEW_STORAGE_KEY) === "list" ? "list" : "card";
+  } catch {
+    return "card";
+  }
+}
+
+function formatRelativeTime(iso: string): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms) || ms <= 0) return "刚刚";
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 60) return "刚刚";
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`;
+  return `${Math.floor(diffSec / 86400)} 天前`;
+}
+
+/**
+ * Stitch 3.html-aligned Right Floating Card (`助手主页`):
+ * Soft floating header, assistant profile with green dot, full-pill quick actions,
+ * 3 compact metric cards, pill-searchable lavender-tinted real Loom project cards,
+ * and bottom obsidian CTA pill.
+ */
+export function WorkspaceHubPanel({
+  active,
+  activeGroup,
+  spaces,
+  routinesCount,
+  loomProjects = [],
+  activeLoomProjectId,
+  loadingLoomProjects = false,
+  onOpenSettings,
+  onOpenRoutines,
+  onOpenLibrary,
+  onCreateProject,
+  onOpenProject,
+  onRenameProject,
+  onDeleteProject,
+  onClose,
+}: {
+  active: Bot | undefined;
+  activeGroup: Group | undefined;
+  spaces: Space[];
+  routinesCount: number;
+  loomProjects?: readonly LoomProjectSummary[];
+  activeLoomProjectId?: string;
+  loadingLoomProjects?: boolean;
+  onOpenSettings: () => void;
+  onOpenRoutines: () => void;
+  onOpenLibrary: () => void;
+  onCreateProject: () => void;
+  onOpenProject: (projectId: string) => void;
+  onRenameProject?: (projectId: string, title: string) => void;
+  onDeleteProject?: (projectId: string) => void;
+  onOpenSpace?: (spaceId: string) => void;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const [query, setQuery] = useState("");
+  const [viewMode, setViewMode] = useState<HubProjectsViewMode>(readInitialViewMode);
+  const [failedCoverUrls, setFailedCoverUrls] = useState<ReadonlySet<string>>(() => new Set());
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+
+  const updateViewMode = (next: HubProjectsViewMode) => {
+    setViewMode(next);
+    try {
+      localStorage.setItem(PROJECTS_VIEW_STORAGE_KEY, next);
+    } catch {
+      /* Storage may be disabled. */
+    }
+  };
+
+  const markCoverFailed = (url: string) => {
+    setFailedCoverUrls((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  };
+
+  const displayName = activeGroup ? activeGroup.name : (active?.name ?? t`Workspace`);
+  const roleLabel = activeGroup ? `${activeGroup.members.length} 位成员` : "AI 协作助手";
+
+  const filteredProjects = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return loomProjects;
+    return loomProjects.filter(
+      (item) => item.title.toLowerCase().includes(q) || (item.goal ?? "").toLowerCase().includes(q),
+    );
+  }, [loomProjects, query]);
+
+  const totalCards = useMemo(
+    () => loomProjects.reduce((sum, p) => sum + (p.cardCount ?? 0), 0),
+    [loomProjects],
+  );
+  const fallbackTeamCount = spaces.reduce((sum, s) => sum + s.bots.length + s.groups.length, 0);
+
+  const commitRename = (projectId: string) => {
+    const next = renameDraft.trim();
+    setRenamingId(null);
+    if (next) onRenameProject?.(projectId, next);
+  };
+
+  return (
+    <div className="flex h-full flex-col bg-transparent">
+      {/* Top Floating Header: 助手主页 + circular Close button */}
+      <div className="flex h-14 shrink-0 items-center justify-between px-5">
+        <div className="flex items-center gap-2">
+          <span className="text-[14px] font-semibold tracking-tight text-foreground">助手主页</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <IconTooltip label={t`Close panel`}>
+            <button
+              type="button"
+              aria-label={t`Close panel`}
+              onClick={onClose}
+              className="flex size-8 items-center justify-center rounded-full bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <X className="size-4" strokeWidth={1.8} />
+            </button>
+          </IconTooltip>
+        </div>
+      </div>
+
+      {/* Scrollable Hub Body */}
+      <div className="rk-scroll flex-1 overflow-y-auto px-5 pb-4">
+        {/* Assistant Profile Summary */}
+        <div className="flex items-center gap-3.5">
+          <div className="relative shrink-0">
+            {activeGroup ? (
+              <GroupAvatar members={activeGroup.members} size={46} />
+            ) : active ? (
+              <BotAvatar
+                avatarSet={active.avatarSet}
+                color={active.color}
+                identity={active.id}
+                size={46}
+                status={active.status}
+              />
+            ) : null}
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-0.5 -end-0.5 size-3 rounded-full bg-[#2E9E5B] ring-2 ring-card"
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-[16px] font-semibold text-foreground">{displayName}</h2>
+            <p className="mt-0.5 truncate text-label text-muted-foreground">
+              {roleLabel} · {loomProjects.length} 个项目
+            </p>
+          </div>
+        </div>
+
+        {/* Full-pill Secondary Action Buttons */}
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onOpenLibrary}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-3 text-body-sm font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <FolderOpen className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
+            <span>资料库</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-3 text-body-sm font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <Settings className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
+            <span>助手设置</span>
+          </button>
+        </div>
+
+        {/* 3 Compact Metric Cards */}
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className="rounded-2xl bg-muted/50 p-3">
+            <div className="text-[11px] text-muted-foreground">项目</div>
+            <div className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+              {loomProjects.length}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-muted/50 p-3">
+            <div className="text-[11px] text-muted-foreground">
+              {loomProjects.length > 0 ? "画布卡片" : "团队助手"}
+            </div>
+            <div className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+              {loomProjects.length > 0 ? totalCards : fallbackTeamCount}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenRoutines}
+            className="rounded-2xl bg-muted/50 p-3 text-start transition-colors hover:bg-muted"
+          >
+            <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <CalendarClock className="size-3" strokeWidth={1.8} aria-hidden="true" />
+              <span>定时</span>
+            </div>
+            <div className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+              {routinesCount}
+            </div>
+          </button>
+        </div>
+
+        {/* Projects Section Header + View Switcher + Pill Search Bar */}
+        <div className="mt-5 flex items-center justify-between gap-2">
+          <div className="flex items-baseline gap-1.5">
+            <h3 className="text-body-sm font-semibold text-foreground">项目</h3>
+            <span className="text-label tabular-nums text-faint-foreground">
+              {filteredProjects.length}
+            </span>
+          </div>
+          <fieldset
+            aria-label="项目视图切换"
+            className="m-0 inline-flex items-center gap-0.5 rounded-full border-0 bg-muted/70 p-0.5"
+          >
+            <button
+              type="button"
+              aria-label="卡片视图"
+              aria-pressed={viewMode === "card"}
+              title="卡片视图"
+              onClick={() => updateViewMode("card")}
+              className={`flex size-6 items-center justify-center rounded-full transition-all ${
+                viewMode === "card"
+                  ? "bg-card text-foreground shadow-[0_1px_4px_rgba(20,21,24,0.08)]"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <LayoutGrid className="size-3.5" strokeWidth={1.8} />
+            </button>
+            <button
+              type="button"
+              aria-label="列表视图"
+              aria-pressed={viewMode === "list"}
+              title="列表视图"
+              onClick={() => updateViewMode("list")}
+              className={`flex size-6 items-center justify-center rounded-full transition-all ${
+                viewMode === "list"
+                  ? "bg-card text-foreground shadow-[0_1px_4px_rgba(20,21,24,0.08)]"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <List className="size-3.5" strokeWidth={1.8} />
+            </button>
+          </fieldset>
+        </div>
+
+        <div className="mt-2.5 flex h-9 items-center gap-2 rounded-full border border-border/70 bg-muted/50 px-3 text-muted-foreground transition-all focus-within:border-foreground/25 focus-within:bg-card">
+          <Search className="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜索项目..."
+            className="min-w-0 flex-1 bg-transparent text-label text-foreground placeholder:text-faint-foreground outline-none"
+          />
+          {query ? (
+            <button
+              type="button"
+              aria-label="清空搜索"
+              onClick={() => setQuery("")}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-3.5" />
+            </button>
+          ) : null}
+        </div>
+
+        {/* Project Cards or List */}
+        <div
+          className={viewMode === "list" ? "mt-3 flex flex-col gap-2" : "mt-3 flex flex-col gap-3"}
+        >
+          {loadingLoomProjects && loomProjects.length === 0 ? (
+            <div className="rounded-2xl border border-border/60 bg-muted/30 p-5 text-center text-label text-muted-foreground">
+              正在加载项目…
+            </div>
+          ) : null}
+          {filteredProjects.map((project) => {
+            const isActive = project.id === activeLoomProjectId;
+            const isRenaming = renamingId === project.id;
+            const subtitle = `${project.cardCount} 张卡片${project.deliverableCount ? ` · ${project.deliverableCount} 定稿` : ""}${project.goal ? ` · ${project.goal}` : ""}`;
+            const cover = project.coverPreview;
+            const hasUsableImage = Boolean(cover?.imageUrl && !failedCoverUrls.has(cover.imageUrl));
+
+            if (viewMode === "list") {
+              return (
+                <div
+                  key={project.id}
+                  className={`group flex items-center gap-3 rounded-2xl border bg-card px-3 py-2.5 text-start transition-all ${
+                    isActive
+                      ? "border-primary/80 ring-1 ring-primary/15 shadow-[0_4px_14px_rgba(20,21,24,0.07)]"
+                      : "border-border/70 shadow-[0_1px_6px_rgba(20,21,24,0.03)] hover:border-foreground/20 hover:shadow-[0_4px_12px_rgba(20,21,24,0.05)]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    aria-current={isActive ? "true" : undefined}
+                    onClick={() => onOpenProject(project.id)}
+                    className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/40"
+                  >
+                    <ProjectListThumb
+                      title={project.title}
+                      cover={cover}
+                      hasUsableImage={hasUsableImage}
+                      onImageError={markCoverFailed}
+                    />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    {isRenaming ? (
+                      <input
+                        type="text"
+                        value={renameDraft}
+                        autoFocus
+                        onChange={(e) => setRenameDraft(e.target.value)}
+                        onBlur={() => commitRename(project.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") commitRename(project.id);
+                          if (e.key === "Escape") setRenamingId(null);
+                        }}
+                        className="w-full rounded-lg border border-ring bg-background px-2 py-0.5 text-body-sm text-foreground outline-none"
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        aria-current={isActive ? "true" : undefined}
+                        onClick={() => onOpenProject(project.id)}
+                        className="block w-full text-start"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate text-body-sm font-semibold text-foreground">
+                            {project.title}
+                          </span>
+                          {isActive ? (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
+                              <span
+                                aria-hidden="true"
+                                className="size-1.5 rounded-full bg-success"
+                              />
+                              <span>当前</span>
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-1.5 text-label text-muted-foreground">
+                          <span className="truncate">{project.cardCount} 张卡片</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="shrink-0 tabular-nums text-faint-foreground">
+                            {formatRelativeTime(project.updatedAt)}
+                          </span>
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                    {onRenameProject ? (
+                      <button
+                        type="button"
+                        title="重命名项目"
+                        aria-label="重命名项目"
+                        onClick={() => {
+                          setRenamingId(project.id);
+                          setRenameDraft(project.title);
+                        }}
+                        className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        <Pencil className="size-3" />
+                      </button>
+                    ) : null}
+                    {onDeleteProject && loomProjects.length > 1 ? (
+                      <button
+                        type="button"
+                        title="删除项目"
+                        aria-label="删除项目"
+                        onClick={() => onDeleteProject(project.id)}
+                        className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive"
+                      >
+                        <Trash2 className="size-3" />
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div
+                key={project.id}
+                className={`group overflow-hidden rounded-2xl border bg-card text-start transition-all ${
+                  isActive
+                    ? "border-primary/80 ring-1 ring-primary/15 shadow-[0_6px_20px_rgba(20,21,24,0.08)]"
+                    : "border-border/70 shadow-[0_2px_10px_rgba(20,21,24,0.03)] hover:border-foreground/20 hover:shadow-[0_6px_20px_rgba(20,21,24,0.06)]"
+                }`}
+              >
+                <button
+                  type="button"
+                  aria-current={isActive ? "true" : undefined}
+                  onClick={() => onOpenProject(project.id)}
+                  className="block w-full text-start"
+                >
+                  <ProjectCardCover
+                    title={project.title}
+                    cover={cover}
+                    hasUsableImage={hasUsableImage}
+                    onImageError={markCoverFailed}
+                  />
+                </button>
+                <div className="px-3.5 py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    {isRenaming ? (
+                      <input
+                        type="text"
+                        value={renameDraft}
+                        autoFocus
+                        onChange={(e) => setRenameDraft(e.target.value)}
+                        onBlur={() => commitRename(project.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") commitRename(project.id);
+                          if (e.key === "Escape") setRenamingId(null);
+                        }}
+                        className="min-w-0 flex-1 rounded-lg border border-ring bg-background px-2 py-0.5 text-body-sm text-foreground outline-none"
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        aria-current={isActive ? "true" : undefined}
+                        onClick={() => onOpenProject(project.id)}
+                        className="flex min-w-0 flex-1 items-center gap-1.5 text-start"
+                      >
+                        <span className="truncate text-body-sm font-semibold text-foreground">
+                          {project.title}
+                        </span>
+                        {isActive ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
+                            <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
+                            <span>当前</span>
+                          </span>
+                        ) : null}
+                      </button>
+                    )}
+                    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                      {onRenameProject ? (
+                        <button
+                          type="button"
+                          title="重命名项目"
+                          aria-label="重命名项目"
+                          onClick={() => {
+                            setRenamingId(project.id);
+                            setRenameDraft(project.title);
+                          }}
+                          className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                        >
+                          <Pencil className="size-3" />
+                        </button>
+                      ) : null}
+                      {onDeleteProject && loomProjects.length > 1 ? (
+                        <button
+                          type="button"
+                          title="删除项目"
+                          aria-label="删除项目"
+                          onClick={() => onDeleteProject(project.id)}
+                          className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive"
+                        >
+                          <Trash2 className="size-3" />
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2 text-label text-muted-foreground">
+                    <span className="truncate">{subtitle}</span>
+                    <span className="shrink-0 tabular-nums text-faint-foreground">
+                      {formatRelativeTime(project.updatedAt)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Bottom Full-Width Obsidian Pill CTA */}
+      <div className="shrink-0 border-t border-border/60 px-5 py-3.5">
+        <button
+          type="button"
+          onClick={onCreateProject}
+          className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-body-sm font-medium text-primary-foreground shadow-[0_4px_16px_rgba(20,21,24,0.14)] transition-all hover:bg-primary-hover active:scale-[0.99]"
+        >
+          <Plus className="size-4" strokeWidth={2} />
+          <span>新建项目</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Back bar shown at the top of settings/routines inside the right panel so users can jump back to 助手主页 or parent view. */
+export function RightPanelSubHeader({
+  title,
+  subTitle,
+  onBack,
+  onBackToParent,
+  onClose,
+}: {
+  title: string;
+  subTitle?: ReactNode;
+  onBack: () => void;
+  onBackToParent?: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/60 px-4">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-body-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <Home className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+          <span>助手主页</span>
+        </button>
+        <span className="shrink-0 text-faint-foreground">/</span>
+        {subTitle ? (
+          <>
+            <button
+              type="button"
+              onClick={onBackToParent}
+              className="inline-flex shrink-0 items-center rounded-full px-2 py-1 text-body-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              {title}
+            </button>
+            <span className="shrink-0 text-faint-foreground">/</span>
+            <span className="truncate text-body-sm font-semibold text-foreground">{subTitle}</span>
+          </>
+        ) : (
+          <span className="truncate text-body-sm font-semibold text-foreground">{title}</span>
+        )}
+      </div>
+      <IconTooltip label={t`Close panel`}>
+        <button
+          type="button"
+          aria-label={t`Close panel`}
+          onClick={onClose}
+          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <X className="size-4" strokeWidth={1.8} />
+        </button>
+      </IconTooltip>
+    </div>
+  );
+}
+
+export function panelTitleFor(panel: Panel): string {
+  switch (panel) {
+    case "settings":
+      return "助手设置";
+    case "group-settings":
+      return "群组设置";
+    case "create-group":
+      return "新建群组";
+    case "pages":
+      return "页面";
+    default:
+      return "助手主页";
+  }
+}
+
+function ProjectCardCover({
+  title,
+  cover,
+  hasUsableImage,
+  onImageError,
+}: {
+  title: string;
+  cover?: LoomProjectCoverPreview;
+  hasUsableImage: boolean;
+  onImageError: (url: string) => void;
+}) {
+  if (hasUsableImage && cover?.imageUrl) {
+    return (
+      <div className="relative h-28 w-full overflow-hidden bg-muted/40">
+        <img
+          src={cover.imageUrl}
+          alt={cover.title || title}
+          loading="lazy"
+          decoding="async"
+          onError={() => onImageError(cover.imageUrl!)}
+          className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+        />
+        {cover.kind === "video" ? (
+          <span className="absolute bottom-2 end-2 flex size-7 items-center justify-center rounded-full bg-card/90 text-foreground shadow-sm backdrop-blur-md">
+            <Play className="size-3.5 fill-current" />
+          </span>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (cover && (cover.kind === "doc" || cover.kind === "html") && (cover.title || cover.excerpt)) {
+    const Icon = cover.kind === "html" ? Globe : FileText;
+    return (
+      <div className="relative flex h-28 items-center justify-center overflow-hidden bg-muted/40 p-3">
+        <div className="flex h-full w-full flex-col justify-between rounded-xl border border-border/60 bg-card p-2.5 shadow-xs transition-transform duration-200 group-hover:scale-[1.02]">
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+            <Icon className="size-3.5 shrink-0" strokeWidth={1.8} />
+            <span className="truncate text-[12px] font-medium text-foreground">
+              {cover.title || title}
+            </span>
+          </div>
+          {cover.excerpt ? (
+            <p className="line-clamp-2 text-[11px] leading-4 text-muted-foreground">
+              {cover.excerpt}
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              <div className="h-1.5 w-4/5 rounded-full bg-foreground/10" />
+              <div className="h-1.5 w-3/5 rounded-full bg-foreground/10" />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex h-28 items-center justify-center overflow-hidden bg-gradient-to-br from-[#F4F2F7] via-white to-[#F4F2F7]/60 dark:from-[#26282E] dark:via-[#1E2025] dark:to-[#26282E]/80">
+      <div className="flex items-center gap-3 opacity-90 transition-transform duration-200 group-hover:scale-[1.03]">
+        <div className="h-12 w-20 rounded-xl border border-border/60 bg-card p-2 shadow-xs">
+          <div className="h-2 w-10 rounded-full bg-[#C7BEDB]/70" />
+          <div className="mt-2 h-1.5 w-14 rounded-full bg-foreground/10" />
+          <div className="mt-1.5 h-1.5 w-9 rounded-full bg-foreground/10" />
+        </div>
+        <div className="h-px w-4 bg-border" />
+        <div className="h-10 w-14 rounded-xl border border-border/60 bg-card p-2 shadow-xs">
+          <div className="h-2 w-7 rounded-full bg-[#F0B699]/70" />
+          <div className="mt-2 h-1.5 w-9 rounded-full bg-foreground/10" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProjectListThumb({
+  title,
+  cover,
+  hasUsableImage,
+  onImageError,
+}: {
+  title: string;
+  cover?: LoomProjectCoverPreview;
+  hasUsableImage: boolean;
+  onImageError: (url: string) => void;
+}) {
+  if (hasUsableImage && cover?.imageUrl) {
+    return (
+      <>
+        <img
+          src={cover.imageUrl}
+          alt={cover.title || title}
+          loading="lazy"
+          decoding="async"
+          onError={() => onImageError(cover.imageUrl!)}
+          className="size-full object-cover"
+        />
+        {cover.kind === "video" ? (
+          <span className="absolute inset-0 flex items-center justify-center bg-background/20 text-foreground">
+            <Play className="size-3 fill-current" />
+          </span>
+        ) : null}
+      </>
+    );
+  }
+  if (cover?.kind === "html") {
+    return <Globe className="size-4 text-muted-foreground" strokeWidth={1.8} />;
+  }
+  if (cover?.kind === "doc") {
+    return <FileText className="size-4 text-muted-foreground" strokeWidth={1.8} />;
+  }
+  return (
+    <div className="flex items-center gap-1 opacity-80">
+      <div className="h-5 w-4 rounded-sm border border-border/70 bg-card p-0.5">
+        <div className="h-1 w-2 rounded-full bg-foreground/20" />
+        <div className="mt-1 h-0.5 w-2.5 rounded-full bg-foreground/10" />
+      </div>
+      <div className="h-4 w-3 rounded-sm border border-border/70 bg-card p-0.5">
+        <div className="h-1 w-1.5 rounded-full bg-foreground/20" />
+      </div>
+    </div>
+  );
+}

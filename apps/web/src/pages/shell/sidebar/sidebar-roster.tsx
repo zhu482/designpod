@@ -301,7 +301,7 @@ export function SidebarRoster({
                     : item.kind === "group"
                       ? item.chat.members
                       : [];
-                const avatarSize = tiles ? 56 : mini ? 40 : compact ? 28 : 38;
+                const avatarSize = tiles ? 56 : mini ? 40 : compact ? 28 : 40;
                 const avatar =
                   item.kind === "bot" ? (
                     <BotAvatar
@@ -385,18 +385,18 @@ export function SidebarRoster({
                     }}
                     // Focus the row so closing the menu returns focus here.
                     onContextMenu={(event) => event.currentTarget.focus()}
-                    className={`flex items-center ${
+                    className={`flex items-center transition-all ${
                       tiles
-                        ? "w-full min-w-0 flex-col gap-1.5 rounded-xl px-1 py-2"
+                        ? "w-full min-w-0 flex-col gap-1.5 rounded-2xl px-1 py-2"
                         : mini
-                          ? "mx-auto size-12 justify-center rounded-xl"
+                          ? "mx-auto size-12 justify-center rounded-2xl"
                           : compact
-                            ? "w-full min-h-11 gap-2 rounded-xl px-2.5 py-1.5"
-                            : "w-full gap-3 rounded-xl px-2.5 py-[10px]"
+                            ? "w-full min-h-11 gap-2 rounded-2xl px-2.5 py-1.5"
+                            : "w-full gap-3 rounded-2xl px-3 py-2.5"
                     } text-start ${
                       selected || rosterDropKey === rowDropKey
-                        ? "bg-sidebar-accent"
-                        : "group-hover/row:bg-accent"
+                        ? "bg-card shadow-[0_4px_16px_rgba(20,21,24,0.06)] ring-1 ring-white/80 dark:ring-border"
+                        : "group-hover/row:bg-card/65"
                     }`}
                   >
                     {mini || tiles ? (
@@ -433,7 +433,15 @@ export function SidebarRoster({
                         ) : null}
                       </span>
                     ) : (
-                      avatar
+                      <span className="relative shrink-0">
+                        {avatar}
+                        {selected ? (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -bottom-0.5 -end-0.5 size-2.5 rounded-full bg-[#2E9E5B] ring-2 ring-card"
+                          />
+                        ) : null}
+                      </span>
                     )}
                     {tiles ? (
                       <span

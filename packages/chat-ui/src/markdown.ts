@@ -11,6 +11,11 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
+export type CanvasCardRef = {
+  projectId: string;
+  cardId: string;
+};
+
 export type ChatMarkdownProps = {
   children: string;
   streaming?: boolean;
@@ -18,13 +23,28 @@ export type ChatMarkdownProps = {
   renderMention?: (id: string, name: string) => ReactNode;
   /** Opens a page linked as `[title](page:<pageId>)`; without it the title stays plain text. */
   onOpenPage?: (pageId: string) => void;
+  /** Opens/focuses a Loom canvas card linked as `[title](canvas:<projectId>/<cardId>)`. */
+  onOpenCanvasCard?: (ref: CanvasCardRef) => void;
+  /** Optional custom renderer for Loom canvas card links inside messages. */
+  renderCanvasCard?: (ref: CanvasCardRef, label: ReactNode) => ReactNode;
 };
 
 const PAGE_URL_PATTERN = /^page:([A-Za-z0-9_-]{1,64})$/;
+const CANVAS_CARD_URL_PATTERN = /^canvas:([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9_.:-]{1,128})$/;
 
 /** The page id of a `page:<pageId>` link, if this href is one. */
 export function markdownPageId(href: string | undefined): string | undefined {
   return href ? PAGE_URL_PATTERN.exec(href)?.[1] : undefined;
+}
+
+/** The projectId + cardId of a `canvas:<projectId>/<cardId>` link, if this href is one. */
+export function markdownCanvasCardRef(href: string | undefined): CanvasCardRef | undefined {
+  const match = href ? CANVAS_CARD_URL_PATTERN.exec(href) : null;
+  if (!match) return undefined;
+  const [, projectId, cardId] = match;
+  if (!projectId || !cardId) return undefined;
+  if (cardId === "." || cardId === ".." || cardId.includes("..")) return undefined;
+  return { projectId, cardId };
 }
 
 const MENTION_URL_PREFIX = "rakazo-mention:";
@@ -110,6 +130,49 @@ function rewriteProse(
 }
 const MODEL_MENTION_LINK = /\[([^\]\n]*)\]\(\s*<?rakazo-mention:[^)\n]*\)/gi;
 const OPENS_WITH_BLOCK = /^\s*(#|>|\||```|~~~|[$]{2,}|\\\[|[-*+]\s|\d+[.)]\s)/;
+
+/**
+ * Normalizes `@[Title](canvas:<projectId>/<cardId>)` prose citations into standard markdown links
+ * `[Title](canvas:<projectId>/<cardId>)` without touching code fences, inline code, or math.
+ */
+export function normalizeCanvasCardSyntax(source: string): string {
+  if (!source.includes("@[") || !source.includes("](canvas:")) return source;
+  try {
+    const tree = mentionParser.parse(source);
+    const stripOffsets: number[] = [];
+    function visit(node: typeof tree | (typeof tree.children)[number]) {
+      if (literalNodes.has(node.type)) return;
+      if (node.type === "link") {
+        const start = node.position?.start.offset;
+        if (
+          start !== undefined &&
+          start > 0 &&
+          source[start - 1] === "@" &&
+          !(start >= 2 && source[start - 2] === "\\") &&
+          markdownCanvasCardRef(node.url)
+        ) {
+          stripOffsets.push(start - 1);
+        }
+        return;
+      }
+      if ("children" in node) {
+        for (const child of node.children) visit(child);
+      }
+    }
+    visit(tree);
+    if (stripOffsets.length === 0) return source;
+    stripOffsets.sort((a, b) => a - b);
+    let out = "";
+    let cursor = 0;
+    for (const offset of stripOffsets) {
+      out += source.slice(cursor, offset);
+      cursor = offset + 1;
+    }
+    return out + source.slice(cursor);
+  } catch {
+    return source;
+  }
+}
 
 function linkFirstName(
   text: string,

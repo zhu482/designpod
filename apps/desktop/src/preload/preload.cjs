@@ -18,12 +18,64 @@ contextBridge.exposeInMainWorld("rakazoDesktop", {
   clipboard: {
     writeText: (text) => ipcRenderer.invoke("desktop.clipboard.write", text),
   },
+  agentDock: {
+    get: () => ipcRenderer.invoke("desktop.agentDock.get"),
+    set: (patch) => ipcRenderer.invoke("desktop.agentDock.set", patch),
+    setExpanded: (expanded) => ipcRenderer.invoke("desktop.agentDock.setExpanded", expanded),
+    openInMain: (botId) => ipcRenderer.invoke("desktop.agentDock.openInMain", botId),
+  },
+  appBehavior: {
+    get: () => ipcRenderer.invoke("desktop.appBehavior.get"),
+    set: (patch) => ipcRenderer.invoke("desktop.appBehavior.set", patch),
+  },
+  screenshot: {
+    get: () => ipcRenderer.invoke("desktop.screenshot.get"),
+    set: (patch) => ipcRenderer.invoke("desktop.screenshot.set", patch),
+    capture: (options) => ipcRenderer.invoke("desktop.screenshot.capture", options),
+    copyImage: (dataUrl) => ipcRenderer.invoke("desktop.screenshot.copyImage", dataUrl),
+    permissionStatus: () => ipcRenderer.invoke("desktop.screenshot.permissionStatus"),
+    openPermissionSettings: () => ipcRenderer.invoke("desktop.screenshot.openPermissionSettings"),
+    onCaptured: (listener) => {
+      // The IpcRendererEvent stays in the preload: the renderer only sees the capture result.
+      const handler = (_event, payload) => listener(payload);
+      ipcRenderer.on("desktop.screenshot.captured", handler);
+      return () => ipcRenderer.off("desktop.screenshot.captured", handler);
+    },
+    onAction: (listener) => {
+      const handler = (_event, payload) => listener(payload);
+      ipcRenderer.on("desktop.screenshot.action", handler);
+      return () => ipcRenderer.off("desktop.screenshot.action", handler);
+    },
+  },
   appIcon: {
     get: () => ipcRenderer.invoke("desktop.appIcon.get"),
     set: (icon) => ipcRenderer.invoke("desktop.appIcon.set", icon),
   },
   badge: {
     set: (count) => ipcRenderer.invoke("desktop.badge.set", count),
+  },
+  browser: {
+    sync: (input) => ipcRenderer.invoke("desktop.browser.sync", input),
+    navigate: (input) => ipcRenderer.invoke("desktop.browser.navigate", input),
+    setGrid: (sessionId, enabled) => ipcRenderer.invoke("desktop.browser.setGrid", sessionId, enabled),
+    extract: (sessionId) => ipcRenderer.invoke("desktop.browser.extract", sessionId),
+    capture: (sessionId, fullPage) =>
+      ipcRenderer.invoke("desktop.browser.capture", sessionId, fullPage),
+    fetchImage: (sessionId, imageUrl) =>
+      ipcRenderer.invoke("desktop.browser.fetchImage", sessionId, imageUrl),
+    close: (sessionId) => ipcRenderer.invoke("desktop.browser.close", sessionId),
+    onState: (listener) => {
+      // The IpcRendererEvent stays in the preload: the renderer only sees the state snapshot.
+      const handler = (_event, state) => listener(state);
+      ipcRenderer.on("desktop.browser.state", handler);
+      return () => ipcRenderer.off("desktop.browser.state", handler);
+    },
+    onCollect: (listener) => {
+      // The IpcRendererEvent stays in the preload: the renderer only sees the collect payload.
+      const handler = (_event, payload) => listener(payload);
+      ipcRenderer.on("desktop.browser.collect", handler);
+      return () => ipcRenderer.off("desktop.browser.collect", handler);
+    },
   },
   computer: {
     managesHostChoice: true,

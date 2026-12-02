@@ -3,12 +3,33 @@ import type { ReactNode } from "react";
 export function MessageHoverMetadata({
   side,
   pinned = false,
+  compact = true,
+  timestamp,
   children,
 }: {
   side: "start" | "end";
   pinned?: boolean;
+  compact?: boolean;
+  timestamp?: string;
   children: ReactNode;
 }) {
+  if (!compact) {
+    return (
+      <div
+        data-testid="message-hover-rail"
+        data-compact="false"
+        className={`mt-1.5 flex w-full items-center gap-2 ${
+          side === "end" ? "justify-start" : "justify-end"
+        }`}
+      >
+        {children}
+        {timestamp ? (
+          <span className="text-[11px] text-muted-foreground/80 tabular-nums">{timestamp}</span>
+        ) : null}
+      </div>
+    );
+  }
+
   // Touch shows the rail in-flow below the bubble; hover-capable pointers reveal it beside the bubble on demand.
   const reveal = pinned
     ? "pointer-events-auto opacity-100"

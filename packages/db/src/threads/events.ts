@@ -828,7 +828,9 @@ async function finalizeRunOnce(
   await loadSpaceContentKeys(prisma, input.spaceId);
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${input.threadId} FOR UPDATE`;
-    let writableRun: { startedAt: Date | null; userId: string } | undefined;
+    let writableRun:
+      | { startedAt: Date | null; userId: string; sourceMessage?: { seq: number } | null }
+      | undefined;
     try {
       writableRun = await assertRunCanWriteHistory(tx, input.runId);
     } catch (error) {
@@ -945,8 +947,16 @@ async function finalizeRunOnce(
       ]);
     }
     if (input.outcome === "completed") {
+      const sourceSeq = writableRun?.sourceMessage?.seq;
       await tx.steeringMessage.deleteMany({
-        where: { runId: input.runId, claimedAt: { not: null } },
+        where: {
+          runId: input.runId,
+          ...(typeof sourceSeq === "number"
+            ? {
+                OR: [{ claimedAt: { not: null } }, { message: { seq: { lte: sourceSeq } } }],
+              }
+            : { claimedAt: { not: null } }),
+        },
       });
       await tx.steeringMessage.updateMany({
         where: { runId: input.runId },

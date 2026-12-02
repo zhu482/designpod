@@ -96,10 +96,10 @@ async function prompt(params) {
       name: "bash",
       title: "ls ~",
     });
-    await new Promise(() => {});
+    if (!text.includes("finish")) await new Promise(() => {});
   }
   if (text.includes("permission")) {
-    await ask("session/request_permission", {
+    const permResult = await ask("session/request_permission", {
       sessionId,
       toolCall: { toolCallId: "call-8", title: "bash" },
       options: [
@@ -107,7 +107,8 @@ async function prompt(params) {
         { optionId: "no", kind: "reject_once", name: "Reject" },
       ],
     });
-    await new Promise(() => {});
+    record({ type: "permission_outcome", result: permResult });
+    if (!text.includes("finish")) await new Promise(() => {});
   }
   update(sessionId, {
     sessionUpdate: "agent_thought_chunk",

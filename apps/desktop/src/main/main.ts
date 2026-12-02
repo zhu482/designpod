@@ -128,6 +128,7 @@ import type { ElectronAutoUpdater } from "./updates/auto-update.js";
 import { DesktopUpdateController } from "./updates/auto-update.js";
 import { installedBundleVersion } from "./updates/installed-version.js";
 import { verifyDownloadedLinuxUpdate } from "./updates/linux-update-signature.js";
+import { startAgentDock } from "./windows/agent-dock-window.js";
 import { applicationMenuInstaller, followUpdateState, installUpdate } from "./windows/app-menu.js";
 import { createAppOpener } from "./windows/app-opener.js";
 import {
@@ -140,9 +141,11 @@ import {
   resolveSessionForTarget,
   ServerUnavailable,
   sessionLoading,
+  startAppBehavior,
   startAppIcon,
 } from "./windows/app-window.js";
 import { DEEP_LINK_SCHEME } from "./windows/deep-link.js";
+import { startEmbeddedBrowser } from "./windows/embedded-browser.js";
 import { registerDeepLinkHandlers } from "./windows/second-instance.js";
 import { registerWindowControls } from "./windows/window-controls.js";
 import { isMcpOAuthServerId, mcpOAuthPartition } from "./windows/window-open.js";
@@ -820,6 +823,9 @@ app.whenReady().then(async () => {
     markOnce("rk:main:caches-cleared");
   }
   await startAppIcon(userDataDir);
+  await startAppBehavior(userDataDir);
+  await startAgentDock(userDataDir);
+  startEmbeddedBrowser();
   installApplicationMenu();
   const browserAuth = createBrowserAuthHandlers((target) => shell.openExternal(target));
   app.on("before-quit", browserAuth.cancelAll);

@@ -12,6 +12,7 @@ import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
 } from "@rakazo/contracts";
 import { MISSING_MODEL_RUN_ERROR, savedThinkingLevel } from "@rakazo/core";
+import { isLocalCliProvider } from "../../cli-models/agent-clis.js";
 import {
   approvedModelCreditOffering,
   modelCreditOfferings,
@@ -227,6 +228,7 @@ export async function resolveModelKey(...args: Parameters<typeof resolveModelKey
   // allowed only for the deployment provider that explicitly opted into it.
   const keyless =
     provider === LOCAL_PROVIDER_ID ||
+    isLocalCliProvider(provider) ||
     (provider === OPENAI_COMPATIBLE_PROVIDER_ID && Boolean(material.baseUrl)) ||
     (provider === "scripted" && deps.runtime?.describe().capabilities.scripted) ||
     (!credential && deployment.provider === provider && deployment.hostCredentials);
@@ -780,7 +782,9 @@ export async function resolveRunModel(
       connectionId: selected.connectionId,
       creditOfferingId: creditOfferingFromConnectionId(selected.connectionId),
       requireStoredSecret: Boolean(
-        selected.connectionId && !creditOfferingFromConnectionId(selected.connectionId),
+        !isLocalCliProvider(provider) &&
+          selected.connectionId &&
+          !creditOfferingFromConnectionId(selected.connectionId),
       ),
     },
   );

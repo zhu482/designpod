@@ -83,7 +83,29 @@ export function CompatibleModelFields({
   const hasSearchQuery = query.trim().length > 0;
   return (
     <div className="block text-body text-muted-foreground">
-      {endpointPreset ? null : (
+      {endpointPreset?.description || endpointPreset?.consoleUrl ? (
+        <div
+          data-testid="compatible-preset-info"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-body-sm"
+        >
+          {endpointPreset.description ? (
+            <span className="text-foreground/90">{endpointPreset.description}</span>
+          ) : (
+            <span />
+          )}
+          {endpointPreset.consoleUrl ? (
+            <a
+              href={endpointPreset.consoleUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="shrink-0 font-medium text-foreground underline underline-offset-2 hover:opacity-80"
+            >
+              获取 API Key
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+      {!endpointPreset || endpointPreset.category === "local" ? (
         <label className="block" htmlFor="model-base-url">
           <Trans>Server URL</Trans>
           <Input
@@ -97,7 +119,7 @@ export function CompatibleModelFields({
             className="mt-2 text-foreground"
           />
         </label>
-      )}
+      ) : null}
       {keyField}
       <div className="mt-4 block">
         <span>
@@ -137,6 +159,37 @@ export function CompatibleModelFields({
             className="mt-2 text-foreground"
           />
         )}
+        {endpointPreset?.recommendedModels?.length && probeModels.length === 0 ? (
+          <div
+            className="mt-2 flex flex-wrap items-center gap-1.5"
+            data-testid="preset-recommended-models"
+          >
+            <span className="text-label text-muted-foreground">推荐模型：</span>
+            {endpointPreset.recommendedModels.map((candidate) => {
+              const selected = modelId.trim() === candidate;
+              return (
+                <button
+                  key={candidate}
+                  type="button"
+                  onClick={() => {
+                    cancelOAuthAttempt("replaced");
+                    selectionRevisionRef.current += 1;
+                    setModelId(candidate);
+                    setError(null);
+                    setNotice(null);
+                  }}
+                  className={
+                    selected
+                      ? "rounded-full bg-primary px-2.5 py-0.5 text-[12px] font-medium text-primary-foreground"
+                      : "rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 text-[12px] text-foreground hover:bg-muted"
+                  }
+                >
+                  {candidate}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
         {compatibleRows.length || hasSearchQuery ? (
           <Disclosure className="mt-4" summary={t`Enabled models`}>
             <div className="mt-3 grid gap-2" data-testid="compatible-model-rows">

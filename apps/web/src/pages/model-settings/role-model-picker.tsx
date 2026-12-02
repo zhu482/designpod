@@ -19,8 +19,15 @@ import type { ReactElement } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";
 
-/** `baseUrl` presets an OpenAI-compatible server, such as a hosted preset. */
-export type ConnectableProvider = { id: string; name: string; baseUrl?: string };
+/** `baseUrl` presets an OpenAI-compatible server, such as a hosted or local preset. */
+export type ConnectableProvider = {
+  id: string;
+  name: string;
+  baseUrl?: string;
+  category?: "coding-plan" | "cloud" | "local";
+  badge?: string;
+  keywords?: readonly string[];
+};
 
 /** A model on one connection; `providerName` is that connection's name. */
 export type RoleModelOption = ModelCatalogEntry & {
@@ -95,7 +102,12 @@ export function RoleModelPicker({
     showSearch,
     visible,
   } = useListSearch(rows, {
-    text: (row) => (row.option ? modelCatalogSearchText(row.option) : row.provider!.name),
+    text: (row) =>
+      row.option
+        ? modelCatalogSearchText(row.option)
+        : [row.provider!.name, row.provider!.badge, ...(row.provider!.keywords ?? [])]
+            .filter(Boolean)
+            .join(" "),
   });
   const setQuery = (next: string) => {
     searched.current = true;

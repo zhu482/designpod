@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server";
 import { routineJobKey, routineWakeupJob } from "@rakazo/adapter-kit";
 import {
   botEventRoutines,
+  deleteRoutineExtras,
   firstWatchCheck,
   hasRoutineEvents,
   isMcpEventRetryable,
@@ -74,6 +75,30 @@ async function readMcpEvents<T>(read: () => Promise<T>): Promise<T> {
     if (error instanceof McpEventRequestError) throw new ClientError("BAD_REQUEST", error.message);
     throw error;
   }
+}
+
+async function resolveGroupThreadId(
+  prisma: PrismaClient,
+  spaceId: string,
+  botId: string,
+  groupId: string | null | undefined,
+): Promise<string | null | undefined> {
+  if (groupId === undefined) return undefined;
+  if (groupId === null) return null;
+  const group = await prisma.chatGroup.findFirst({
+    where: { id: groupId, spaceId, archivedAt: null },
+    include: {
+      thread: { select: { id: true } },
+      members: { select: { botId: true } },
+    },
+  });
+  if (!group?.thread) {
+    throw new ClientError("NOT_FOUND", "所选群组不存在或已归档");
+  }
+  if (!group.members.some((member) => member.botId === botId)) {
+    throw new ClientError("BAD_REQUEST", "该助手不在所选群组中，请先将助手加入群组或选择对应助手");
+  }
+  return group.thread.id;
 }
 
 export function routinesRoutes(ctx: RouterContext) {
@@ -194,12 +219,18 @@ export function routinesRoutes(ctx: RouterContext) {
       create: authed.routines.create.handler(async ({ context, input }) => {
         assertRoutineSchedule(input);
         const bot = await repos.getBot(context.actor, input.botId);
+        const threadId = await resolveGroupThreadId(
+          deps.prisma,
+          context.actor.spaceId,
+          bot.id,
+          input.groupId,
+        );
         if (input.watch) await validateWatch(input.watch, context.actor, bot);
         if (input.emailSenders) {
           await assertEmailTrigger(deps.prisma, deps.env.inboundEmailDomain, bot.id);
         }
         await assertRoutineModel(deps, context.actor, input, codexCatalog);
-        const data = routineRowData(context.actor, input, routineNextRunAt(input));
+        const data = routineRowData(context.actor, input, routineNextRunAt(input), threadId);
         const endError = routineEndError(
           {
             ...data,
@@ -240,6 +271,12 @@ export function routinesRoutes(ctx: RouterContext) {
           }
         }
         const bot = await repos.getBot(context.actor, existing.botId);
+        const nextThreadId = await resolveGroupThreadId(
+          deps.prisma,
+          context.actor.spaceId,
+          bot.id,
+          input.groupId,
+        );
         const active = input.active ?? existing.active;
         const crons = input.crons ?? existing.crons;
         const timezone = input.timezone ?? existing.timezone;
@@ -400,10 +437,13 @@ export function routinesRoutes(ctx: RouterContext) {
         const inChat = watch ? false : input.inChat;
         const computerPromptHash =
           input.useComputer === undefined
-            ? undefined
+            ? nextThreadId !== undefined && nextThreadId !== null
+              ? null
+              : undefined
             : input.useComputer
               ? await approveComputerPrompt({
                   ...existing,
+                  ...(nextThreadId !== undefined ? { threadId: nextThreadId } : {}),
                   // The text the owner's editor showed, never a stored one they may not have seen.
                   prompt: input.prompt,
                   inChat: inChat ?? existing.inChat,
@@ -446,6 +486,7 @@ export function routinesRoutes(ctx: RouterContext) {
               crons: input.crons,
               timezone: input.timezone,
               active: input.active,
+              ...(nextThreadId !== undefined ? { threadId: nextThreadId } : {}),
               // An explicit on or off is the member's own choice, so a restore must not undo it.
               ...(input.active !== undefined ? { resumeOnRestore: false } : {}),
               notify: input.notify,
@@ -540,6 +581,7 @@ export function routinesRoutes(ctx: RouterContext) {
         });
         if (!existing) throw new IsolationError();
         await deps.prisma.routine.delete({ where: { id: existing.id } });
+        deleteRoutineExtras(existing.id);
         await deps.jobs.cancel(routineJobKey(existing.id));
         await postRoutineNotice(deps, {
           spaceId: context.actor.spaceId,

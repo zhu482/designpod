@@ -23,6 +23,7 @@ import {
   hasReadyModelCredential,
   hiddenCatalogModel,
   isAutoReviewCheckerConfigured,
+  isLocalCliProvider,
   kickModelCredentialRefresh,
   listAvailablePiCatalog,
   McpOAuthBroker,
@@ -47,6 +48,7 @@ import type {
   ModelRole,
   ModelRoleChoice,
   ModelRoleView,
+  ThinkingLevel,
 } from "@rakazo/contracts";
 import {
   appContract,
@@ -54,6 +56,7 @@ import {
   hasLab,
   modelSupportsRole,
   OPENAI_COMPATIBLE_PROVIDER_ID,
+  ThinkingLevelSchema,
 } from "@rakazo/contracts";
 import { createGroupRepos, createRepos, recordSecurityEvent, runAsTenant } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
@@ -152,6 +155,18 @@ export function createRouterContext(deps: RouterDeps) {
       const me = await meDto(deps, actor);
       return { provider: me.defaultProvider, model: me.defaultModel };
     },
+    ...(deps.cliManager
+      ? {
+          isLocalCliModelAvailable: async (provider: string, modelId: string) => {
+            const active = await deps.cliManager!.listActiveChatProviders();
+            return active.some(
+              (cli) =>
+                cli.adapterProviderId === canonicalPiProviderId(provider) &&
+                cli.models.some((model) => model.id === modelId),
+            );
+          },
+        }
+      : {}),
   });
   const removeBot = createBotRemoval(deps, repos);
   const agentImportServices = createAgentImportServices({
@@ -167,8 +182,36 @@ export function createRouterContext(deps: RouterDeps) {
   // The scripted fixture only exists to drive the scripted runtime; a real runtime
   // cannot execute it, so it stays out of the user-facing catalog otherwise.
   const chatCatalog = async (actor: Actor, role: ModelRole = "main", reads?: CatalogReads) => {
-    const catalog = await catalogForSpace(actor, role, reads);
-    return deps.env.agentRuntime === "scripted" ? [...catalog, scriptedCatalogEntry] : catalog;
+    const [catalog, cliProviders] = await Promise.all([
+      catalogForSpace(actor, role, reads),
+      deps.cliManager ? deps.cliManager.listActiveChatProviders() : Promise.resolve([]),
+    ]);
+    const cliEntries: ModelCatalogEntry[] = cliProviders.flatMap((cli) => {
+      const adapterProvider = cli.adapterProviderId;
+      if (!adapterProvider) return [];
+      const credId = `cli:${adapterProvider}`;
+      return cli.models.map((model) => {
+        const thinkingLevels = model.thinkingLevels?.filter(
+          (lvl): lvl is ThinkingLevel => ThinkingLevelSchema.safeParse(lvl).success,
+        );
+        return {
+          provider: adapterProvider,
+          providerName: cli.name,
+          id: model.id,
+          label: model.label,
+          billing: "本机 CLI",
+          credentialIds: [credId],
+          ...(model.images !== undefined ? { images: model.images } : {}),
+          ...(model.contextWindow ? { contextWindow: model.contextWindow } : {}),
+          ...(thinkingLevels?.length ? { thinkingLevels } : {}),
+        };
+      });
+    });
+    return [
+      ...catalog,
+      ...cliEntries,
+      ...(deps.env.agentRuntime === "scripted" ? [scriptedCatalogEntry] : []),
+    ];
   };
   const catalogForSpace = async (
     actor: Actor,
@@ -539,6 +582,14 @@ export function createRouterContext(deps: RouterDeps) {
           !entry.thinkingLevels.includes(choice.thinkingLevel)
         )
           throw new UnsupportedThinkingLevelError();
+        continue;
+      }
+      if (isLocalCliProvider(choice.provider)) {
+        if (!entry) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "该本机 CLI 模型未启用或未登录",
+          });
+        }
         continue;
       }
       // A row pinned to a connection runs only there, never on the deployment's.

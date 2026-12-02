@@ -101,6 +101,9 @@ const AdminAccessPage = lazyComponent(() =>
 const NavLinkPage = lazyComponent(() =>
   import("./pages/NavLinkPage").then((module) => module.NavLinkPage),
 );
+const LoomAgentDockPage = lazyComponent(() =>
+  import("./pages/shell/loom/LoomAgentDock").then((module) => module.LoomAgentDockPage),
+);
 const RedeemPage = lazyComponent(() =>
   import("./pages/auth/Redeem").then((module) => module.RedeemPage),
 );
@@ -447,7 +450,7 @@ function SessionApp() {
                   )
                 }
               >
-                <Route element={<AppRailLayout enabled={boardEnabled} />}>
+                <Route element={<AppRailLayout enabled={false} />}>
                   <Route path="/app" element={<ShellPage />} />
                   <Route path="/app/g/:groupId" element={<ShellPage />} />
                   <Route path="/app/:botId" element={<ShellPage />} />
@@ -463,6 +466,7 @@ function SessionApp() {
                   <Route path="/app/artifacts/:artifactId" element={<ArtifactsPage />} />
                   <Route path="/app/x/:linkId" element={<NavLinkPage />} />
                 </Route>
+                <Route path="/app/dock" element={<LoomAgentDockPage />} />
               </Route>
               <Route path="*" element={<NotFoundPage />} />
             </Routes>

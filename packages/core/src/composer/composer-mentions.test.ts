@@ -441,3 +441,52 @@ describe("splitMentionText", () => {
     ]);
   });
 });
+
+describe("loom ecosystem mention kinds and alias search", () => {
+  it("matches Loom mentions by aliases and partitions them without leaking into IM thread payload", () => {
+    const targets = [
+      {
+        kind: "canvas_card" as const,
+        id: "img-1",
+        name: "一只狗",
+        aliases: ["图", "图片", "image"],
+      },
+      {
+        kind: "library_asset" as const,
+        id: "asset-1",
+        name: "品牌配色规范",
+        aliases: ["资料库", "规范", "doc"],
+      },
+      {
+        kind: "workflow" as const,
+        id: "wf-1",
+        name: "周报自动生成",
+        aliases: ["工作流", "workflow"],
+      },
+      {
+        kind: "bot" as const,
+        id: "bot-1",
+        name: "Chief",
+      },
+    ];
+
+    expect(filterComposerMentionTargets(targets, "图").map((item) => item.id)).toEqual(["img-1"]);
+    expect(filterComposerMentionTargets(targets, "工作流").map((item) => item.id)).toEqual([
+      "wf-1",
+    ]);
+
+    const partitioned = partitionComposerMentions(targets);
+    expect(partitioned.canvasCards).toHaveLength(1);
+    expect(partitioned.libraryAssets).toHaveLength(1);
+    expect(partitioned.workflows).toHaveLength(1);
+    expect(partitioned.bots).toHaveLength(1);
+
+    const plan = resolveComposerSendPlan({
+      text: "参考 @一只狗 和 @品牌配色规范",
+      mentions: [targets[0]!, targets[1]!],
+      hasAttachments: false,
+    });
+    expect(plan.trimmed).toBe("参考 @一只狗 和 @品牌配色规范");
+    expect(plan.mentionPayload).toEqual([]);
+  });
+});

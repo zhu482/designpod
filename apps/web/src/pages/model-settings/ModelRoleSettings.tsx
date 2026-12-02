@@ -365,7 +365,7 @@ export function ModelRoleSettings({
   const canAdd = (primary || deployment || organizationId) && backups.length < MAX_MODEL_BACKUPS;
   // Order only means something once there is more than one row.
   const ordered = rows.length + (primary ? 0 : 1) > 1;
-  const rowClass = `flex min-h-[52px] items-center gap-2.5 py-2 pe-2 ${ordered ? "ps-2" : "ps-3"}`;
+  const rowClass = `flex min-h-[54px] items-center gap-2.5 py-3 ${ordered ? "ps-5 pe-4" : "px-6"}`;
   const number = (index: number) => (
     <span className="grid size-5 shrink-0 place-items-center rounded-md bg-accent text-label text-muted-foreground">
       {index + 1}
@@ -384,14 +384,19 @@ export function ModelRoleSettings({
   const optionsLabel = (name: string) => t`${name} options`;
 
   return (
-    <section className="mb-8" data-testid={`model-role-${role}`}>
+    <section className="mb-6" data-testid={`model-role-${role}`}>
       {hideHeading ? null : (
-        <div className="mb-2.5 flex min-h-7 items-center justify-between gap-3">
+        <div className="mb-2 flex min-h-7 items-center justify-between gap-3 px-0.5">
           <SectionHeading variant="heading">{title}</SectionHeading>
-          {headerAction}
+          {headerAction ??
+            (rows.length > 0 ? (
+              <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
+                {rows.length}
+              </span>
+            ) : null)}
         </div>
       )}
-      <ol className="divide-y divide-border rounded-xl border border-border">
+      <ol className="overflow-hidden divide-y divide-border/45 rounded-3xl border border-border/60 bg-card shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
         {organizationId || !primary ? (
           <li
             className={`${rowClass} ${ordered ? "ps-8" : ""}`}
@@ -420,7 +425,7 @@ export function ModelRoleSettings({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="shrink-0 text-muted-foreground"
+                      className="shrink-0 rounded-full text-muted-foreground"
                       aria-label={optionsLabel(
                         organizationId ? (organizationChoice?.label ?? title) : defaultName,
                       )}
@@ -511,7 +516,7 @@ export function ModelRoleSettings({
                 onReopened={() => setReopen(null)}
               />
               {isPrimary && thinkingLevels.length && choice.thinkingLevel ? (
-                <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-body-sm text-muted-foreground">
+                <span className="shrink-0 rounded-full border border-border/50 bg-secondary/80 px-3 py-0.5 text-[12px] font-medium text-muted-foreground">
                   <Trans>Thinking: {thinkingLevelLabel(choice.thinkingLevel)}</Trans>
                 </span>
               ) : null}
@@ -521,7 +526,7 @@ export function ModelRoleSettings({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="shrink-0 text-muted-foreground"
+                      className="shrink-0 rounded-full text-muted-foreground"
                       aria-label={optionsLabel(name)}
                       disabled={busy}
                     />
@@ -614,7 +619,7 @@ export function ModelRoleSettings({
               trigger={
                 <button
                   type="button"
-                  className="flex w-full items-center gap-2 rounded-b-xl px-3 py-3 text-start text-body text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="flex w-full items-center gap-1.5 rounded-b-3xl px-6 py-3 text-start text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   <Plus className="size-4" aria-hidden />
                   <Trans>Add fallback</Trans>

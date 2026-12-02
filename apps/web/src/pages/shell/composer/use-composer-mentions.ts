@@ -9,9 +9,19 @@ import {
 import { cronLabels } from "@rakazo/i18n/cron";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  loomPersonalAssetsApi,
+  loomProjectsApi,
+  loomWorkflowsApi,
+} from "../../../lib/loom/loom-api-client";
 import type { SpaceQueries } from "../../../lib/query/query";
 import { queryClient } from "../../../lib/query/query";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
+import {
+  buildLibraryAssetMentions,
+  buildWorkflowMentions,
+  extractCanvasCardMentions,
+} from "./loom-composer-ecosystem";
 
 function routineListData(results: Array<{ data?: Routine[] }>) {
   return results.map((result) => result.data);
@@ -33,6 +43,8 @@ export function useComposerMentions({
   groupId,
   integrationsOpen,
   initialBotsLoaded,
+  loomAgentId,
+  activeLoomProjectId,
 }: {
   rpc: ReturnType<typeof createSpaceRpc>;
   queries: SpaceQueries;
@@ -42,6 +54,8 @@ export function useComposerMentions({
   groupId: string | undefined;
   integrationsOpen: boolean;
   initialBotsLoaded: boolean;
+  loomAgentId?: string | undefined;
+  activeLoomProjectId?: string | null | undefined;
 }) {
   const { i18n } = useLingui();
   const loadRoutineMentions = useMemo(
@@ -108,10 +122,60 @@ export function useComposerMentions({
     const { catalog, connections } = composerConnections.data ?? {};
     return bots.length === 0 ? [] : mentionConnectorsFrom(connections ?? [], catalog ?? []);
   }, [bots.length, composerConnections.data]);
+  const resolvedProjectId = activeLoomProjectId ?? undefined;
+  const loomCanvasQuery = useQuery({
+    queryKey: ["loom-canvas-state", loomAgentId ?? "", resolvedProjectId ?? "active"],
+    queryFn: () =>
+      loomProjectsApi.getCanvasState(loomAgentId!, resolvedProjectId).catch(() => null),
+    enabled: Boolean(loomAgentId),
+    staleTime: 10_000,
+  });
+  useEffect(() => {
+    if (!loomAgentId) return;
+    const onRefresh = () => {
+      void queryClient.invalidateQueries({ queryKey: ["loom-canvas-state", loomAgentId] });
+    };
+    window.addEventListener("loom:canvas-refresh-now", onRefresh);
+    return () => window.removeEventListener("loom:canvas-refresh-now", onRefresh);
+  }, [loomAgentId]);
+
+  const loomAssetsQuery = useQuery({
+    queryKey: ["loom-personal-assets-mentions"],
+    queryFn: () => loomPersonalAssetsApi.list().catch(() => null),
+    enabled: Boolean(loomAgentId),
+    staleTime: 30_000,
+  });
+
+  const loomWorkflowsQuery = useQuery({
+    queryKey: ["loom-workflows-mentions"],
+    queryFn: () => loomWorkflowsApi.list().catch(() => null),
+    enabled: Boolean(loomAgentId),
+    staleTime: 30_000,
+  });
+
+  const loomEcosystemMentions = useMemo(() => {
+    if (!loomAgentId) return [];
+    const canvasCards = extractCanvasCardMentions(
+      loomCanvasQuery.data?.state,
+      resolvedProjectId ?? "active",
+      loomAgentId,
+    );
+    const libraryAssets = buildLibraryAssetMentions(loomAssetsQuery.data?.assets ?? []);
+    const workflows = buildWorkflowMentions(loomWorkflowsQuery.data?.workflows ?? []);
+    return [...canvasCards, ...libraryAssets, ...workflows];
+  }, [
+    loomAgentId,
+    loomAssetsQuery.data?.assets,
+    loomCanvasQuery.data?.state,
+    loomWorkflowsQuery.data?.workflows,
+    resolvedProjectId,
+  ]);
+
   const groupMembers = groups.find((group) => group.id === groupId)?.members;
   const composerMentionTargets = useMemo(
-    () =>
-      buildComposerMentionOptions({
+    () => [
+      ...loomEcosystemMentions,
+      ...buildComposerMentionOptions({
         query: "",
         includeEveryone: inGroup,
         currentGroupId: groupId,
@@ -134,7 +198,18 @@ export function useComposerMentions({
         connectors: mentionConnectors,
         cronLabels: cronLabels(i18n.locale),
       }),
-    [bots, groupId, groupMembers, groups, i18n.locale, inGroup, mentionConnectors, mentionRoutines],
+    ],
+    [
+      bots,
+      groupId,
+      groupMembers,
+      groups,
+      i18n.locale,
+      inGroup,
+      loomEcosystemMentions,
+      mentionConnectors,
+      mentionRoutines,
+    ],
   );
   return { composerMentionTargets, footerLogos, setFooterLogos };
 }

@@ -171,6 +171,8 @@ export const ModelCredentialSchema = z.object({
    * owner has to sign in again. Model choices on this connection are kept.
    */
   reconnectRequired: z.boolean().optional(),
+  /** When true, the connection stays saved in Settings but its models are hidden from pickers. */
+  disabled: z.boolean().optional(),
 });
 export type ModelCredential = z.infer<typeof ModelCredentialSchema>;
 
@@ -443,7 +445,12 @@ export const ModelOAuthBeginSchema = z.discriminatedUnion("mode", [
 ]);
 export type ModelOAuthBegin = z.infer<typeof ModelOAuthBeginSchema>;
 
-/** A hosted OpenAI-compatible service offered by name. It always needs a key. */
+export const CompatibleEndpointPresetCategorySchema = z.enum(["coding-plan", "cloud", "local"]);
+export type CompatibleEndpointPresetCategory = z.infer<
+  typeof CompatibleEndpointPresetCategorySchema
+>;
+
+/** A hosted or local OpenAI-compatible service offered by name. */
 export const CompatibleEndpointPresetSchema = z.object({
   /** Stable id a deployment allowlist addresses this preset by. */
   id: z.string().optional(),
@@ -453,6 +460,20 @@ export const CompatibleEndpointPresetSchema = z.object({
   publicModels: z.boolean().optional(),
   /** The protocol a new connection to this service starts on. */
   apiProtocol: ModelApiProtocolSchema.optional(),
+  /** UI grouping category for preset pickers. */
+  category: CompatibleEndpointPresetCategorySchema.optional(),
+  /** Concise badge shown in preset pickers (e.g. "Coding Plan", "本地"). */
+  badge: z.string().optional(),
+  /** Short human-readable summary shown in the connection form. */
+  description: z.string().optional(),
+  /** Starter model IDs offered as quick-pick chips before /models discovery. */
+  recommendedModels: z.array(z.string()).optional(),
+  /** Official console URL where the user can obtain an API key. */
+  consoleUrl: z.string().url().optional(),
+  /** Extra bilingual search keywords for the provider picker. */
+  keywords: z.array(z.string()).optional(),
+  /** Defaults to true for hosted presets; false for local servers (Ollama, LM Studio, vLLM). */
+  keyRequired: z.boolean().optional(),
 });
 export type CompatibleEndpointPreset = z.infer<typeof CompatibleEndpointPresetSchema>;
 

@@ -1,0 +1,514 @@
+import { DEFAULT_BLANK_SLIDE_BODY } from "./runtime";
+
+export type LoomPresentationAspectRatioId = "16:9" | "4:3" | "16:10" | "1:1" | "3:4" | "9:16";
+
+export interface LoomPresentationAspectRatioOption {
+  id: LoomPresentationAspectRatioId;
+  label: string;
+  labelEn: string;
+  width: number;
+  height: number;
+}
+
+export const PRESENTATION_ASPECT_RATIOS: readonly LoomPresentationAspectRatioOption[] = [
+  { id: "16:9", label: "宽屏演示", labelEn: "Widescreen", width: 1280, height: 720 },
+  { id: "4:3", label: "经典标准", labelEn: "Standard", width: 1024, height: 768 },
+  { id: "16:10", label: "宽屏笔记", labelEn: "MacBook", width: 1280, height: 800 },
+  { id: "1:1", label: "方形图文", labelEn: "Square", width: 960, height: 960 },
+  { id: "3:4", label: "竖版图文", labelEn: "Portrait", width: 768, height: 1024 },
+  { id: "9:16", label: "竖屏演示", labelEn: "Vertical", width: 720, height: 1280 },
+];
+
+export function getPresentationAspectRatio(id?: string | null): LoomPresentationAspectRatioOption {
+  return PRESENTATION_ASPECT_RATIOS.find((item) => item.id === id) ?? PRESENTATION_ASPECT_RATIOS[0]!;
+}
+
+export function resizeSlideBodyHtml(bodyHtml: string, width: number, height: number): string {
+  if (typeof DOMParser === "undefined") return bodyHtml;
+  const doc = new DOMParser().parseFromString(`<body>${bodyHtml}</body>`, "text/html");
+  const root = doc.body.querySelector<HTMLElement>("[data-loom-slide-root]");
+  if (!root) return bodyHtml;
+  root.style.width = `${width}px`;
+  root.style.height = `${height}px`;
+  return doc.body.innerHTML;
+}
+
+export interface LoomPresentationSlide {
+  id: string;
+  title: string;
+  bodyHtml: string;
+  styleAttr: string;
+  classAttr: string;
+  notes: string;
+}
+
+export interface LoomPresentationDeck {
+  title: string;
+  headMarkup: string;
+  aspectRatio?: LoomPresentationAspectRatioId | undefined;
+  slides: LoomPresentationSlide[];
+}
+
+function escapeAttr(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function escapeText(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function inferSlideTitle(container: Element, index: number, explicit?: string | null): string {
+  const trimmedExplicit = explicit?.trim();
+  if (trimmedExplicit) return trimmedExplicit.slice(0, 48);
+  const heading = container.querySelector("h1, h2, h3");
+  const text = heading?.textContent?.replace(/\s+/g, " ").trim();
+  if (text) return text.slice(0, 36);
+  return `第 ${index + 1} 页`;
+}
+
+function collectHeadMarkup(doc: Document): string {
+  const parts: string[] = [];
+  for (const child of Array.from(doc.head.children)) {
+    const tag = child.tagName.toLowerCase();
+    if (tag === "title" || tag === "base") continue;
+    if (tag === "meta" && child.getAttribute("name")?.toLowerCase() === "loom-presentation-ratio") continue;
+    if (child.hasAttribute("data-loom-deck-runtime") || child.hasAttribute("data-loom-slide-canvas")) continue;
+    if (tag === "meta" || tag === "link" || tag === "style" || tag === "script") {
+      parts.push(child.outerHTML);
+    }
+  }
+  const joined = parts.join("\n");
+  if (!/tailwindcss/i.test(joined) && !/<style\b/i.test(joined)) {
+    return ['<script src="https://cdn.tailwindcss.com"></script>', joined].filter(Boolean).join("\n");
+  }
+  return joined;
+}
+
+function resolveAspectRatioId(doc: Document): LoomPresentationAspectRatioId {
+  const meta = doc.querySelector('meta[name="loom-presentation-ratio"]');
+  const metaRatio = meta?.getAttribute("content")?.trim();
+  const direct = PRESENTATION_ASPECT_RATIOS.find((item) => item.id === metaRatio);
+  if (direct) return direct.id;
+
+  const sized = doc.querySelector<HTMLElement>("[data-loom-slide-root], .loom-slide");
+  if (sized) {
+    const widthMatch = sized.getAttribute("style")?.match(/\bwidth\s*:\s*(\d+(?:\.\d+)?)px/i);
+    const heightMatch = sized.getAttribute("style")?.match(/\bheight\s*:\s*(\d+(?:\.\d+)?)px/i);
+    if (widthMatch && heightMatch) {
+      const w = Math.round(Number(widthMatch[1]));
+      const h = Math.round(Number(heightMatch[1]));
+      const bySize = PRESENTATION_ASPECT_RATIOS.find((item) => item.width === w && item.height === h);
+      if (bySize) return bySize.id;
+    }
+  }
+  return "16:9";
+}
+
+function detectSlideElements(doc: Document): Element[] {
+  const explicit = Array.from(doc.querySelectorAll("[data-loom-slide]"));
+  if (explicit.length > 0) return explicit;
+
+  const keyed = Array.from(
+    doc.querySelectorAll("section.slide, article.slide, div.slide, [data-slide], .slides > section"),
+  );
+  if (keyed.length > 0) return keyed;
+
+  const root = doc.body.querySelector("main") ?? doc.body;
+  const directSections = Array.from(root.children).filter((el) => el.tagName.toLowerCase() === "section");
+  if (directSections.length >= 2) return directSections;
+
+  return [];
+}
+
+function stripNavigationChrome(clone: Element): void {
+  const navSelectors = [
+    ".loom-deck-controls",
+    "[data-loom-speaker-notes]",
+    '[aria-label="Page controls"]',
+    '[aria-label="Slide controls"]',
+    '[aria-label="翻页控制"]',
+    '[aria-label="幻灯片控制"]',
+  ];
+  for (const sel of navSelectors) {
+    for (const el of Array.from(clone.querySelectorAll(sel))) {
+      el.remove();
+    }
+  }
+  for (const script of Array.from(clone.querySelectorAll("script[data-loom-deck-runtime]"))) {
+    script.remove();
+  }
+}
+
+export function createSlideId(index: number): string {
+  return `slide-${Date.now().toString(36)}-${index + 1}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function createBlankSlide(
+  index: number,
+  bodyHtml = DEFAULT_BLANK_SLIDE_BODY,
+  notes = "",
+): LoomPresentationSlide {
+  return {
+    id: createSlideId(index),
+    title: `第 ${index + 1} 页`,
+    bodyHtml,
+    styleAttr: "",
+    classAttr: "",
+    notes,
+  };
+}
+
+function readSpeakerNotes(el: Element): string {
+  const attr = el.getAttribute("data-speaker-notes");
+  if (attr !== null) return attr;
+  const aside = el.querySelector("[data-loom-speaker-notes]");
+  return aside?.textContent?.trim() ?? "";
+}
+
+export function parsePresentationDeck(rawHtml: string, fallbackTitle = "未命名演示"): LoomPresentationDeck {
+  if (typeof DOMParser === "undefined") {
+    return {
+      title: fallbackTitle,
+      headMarkup: '<script src="https://cdn.tailwindcss.com"></script>',
+      aspectRatio: "16:9",
+      slides: [createBlankSlide(0, rawHtml)],
+    };
+  }
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(rawHtml || "", "text/html");
+  const title = doc.title?.trim() || fallbackTitle;
+  const aspectRatio = resolveAspectRatioId(doc);
+  const headMarkup = collectHeadMarkup(doc);
+  const candidates = detectSlideElements(doc);
+
+  if (candidates.length > 0) {
+    const slides = candidates.map((el, index) => {
+      const explicitId = el.getAttribute("data-slide-id")?.trim();
+      const explicitTitle = el.getAttribute("data-slide-title")?.trim() || el.getAttribute("aria-label")?.trim();
+      const rawClass = (el.getAttribute("class") || "")
+        .split(/\s+/)
+        .filter((token) => token && token !== "loom-slide" && token !== "is-active" && token !== "active")
+        .join(" ");
+      const rawStyle = (el.getAttribute("style") || "")
+        .replace(/display\s*:\s*none\s*;?/gi, "")
+        .replace(/transform\s*:[^;]+;?/gi, "")
+        .trim();
+      const notes = readSpeakerNotes(el);
+      const clone = el.cloneNode(true);
+      if (clone instanceof Element) {
+        stripNavigationChrome(clone);
+      }
+      const bodyHtml = clone instanceof Element ? clone.innerHTML.trim() : "";
+      return {
+        id: explicitId || createSlideId(index),
+        title: inferSlideTitle(el, index, explicitTitle),
+        bodyHtml: bodyHtml || DEFAULT_BLANK_SLIDE_BODY,
+        styleAttr: rawStyle,
+        classAttr: rawClass,
+        notes,
+      };
+    });
+    return { title, headMarkup, aspectRatio, slides };
+  }
+
+  const bodyClone = doc.body.cloneNode(true);
+  if (bodyClone instanceof Element) {
+    const notes = readSpeakerNotes(doc.body);
+    stripNavigationChrome(bodyClone);
+    const bodyHtml = bodyClone.innerHTML.trim() || DEFAULT_BLANK_SLIDE_BODY;
+    return {
+      title,
+      headMarkup,
+      aspectRatio,
+      slides: [
+        {
+          id: createSlideId(0),
+          title: inferSlideTitle(bodyClone, 0, null),
+          bodyHtml,
+          styleAttr: (doc.body.getAttribute("style") || "").trim(),
+          classAttr: (doc.body.getAttribute("class") || "").trim(),
+          notes,
+        },
+      ],
+    };
+  }
+
+  return {
+    title,
+    headMarkup,
+    aspectRatio,
+    slides: [createBlankSlide(0)],
+  };
+}
+
+export function buildSingleSlideDocument(
+  deck: Pick<LoomPresentationDeck, "headMarkup" | "aspectRatio">,
+  slide: LoomPresentationSlide,
+): string {
+  const { width, height } = getPresentationAspectRatio(deck.aspectRatio);
+  const sizedBody = resizeSlideBodyHtml(slide.bodyHtml, width, height);
+  const hasRootWrapper = /data-loom-slide-root\s*=/.test(sizedBody);
+  const extraClass = slide.classAttr ? ` ${escapeAttr(slide.classAttr)}` : "";
+  const extraStyle = slide.styleAttr ? `${escapeAttr(slide.styleAttr)};` : "";
+  const inner = hasRootWrapper
+    ? sizedBody
+    : `<div data-loom-slide-root="1" class="w-full h-full${extraClass}" style="width:${width}px;height:${height}px;box-sizing:border-box;overflow:hidden;${extraStyle}">${sizedBody}</div>`;
+
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  ${deck.headMarkup}
+  <style data-loom-slide-canvas="1">
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: ${width}px;
+      height: ${height}px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+    [data-loom-slide-root] {
+      width: ${width}px;
+      height: ${height}px;
+      box-sizing: border-box;
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden;">
+${inner}
+</body>
+</html>`;
+}
+
+export function extractSlideFromSingleDocument(
+  slideDocHtml: string,
+  previous: LoomPresentationSlide,
+  index: number,
+): LoomPresentationSlide {
+  if (typeof DOMParser === "undefined") {
+    return { ...previous, bodyHtml: slideDocHtml };
+  }
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(slideDocHtml, "text/html");
+  for (const el of Array.from(doc.querySelectorAll("[data-loom-slide-canvas]"))) {
+    el.remove();
+  }
+  const rootEl = doc.body.firstElementChild;
+  let bodyHtml = doc.body.innerHTML.trim();
+  let classAttr = previous.classAttr;
+  let styleAttr = previous.styleAttr;
+
+  if (rootEl && doc.body.children.length === 1 && rootEl.hasAttribute("data-loom-slide-root")) {
+    bodyHtml = rootEl.outerHTML.trim();
+    classAttr = "";
+    styleAttr = "";
+  }
+
+  return {
+    id: previous.id,
+    title: inferSlideTitle(doc.body, index, null),
+    bodyHtml: bodyHtml || DEFAULT_BLANK_SLIDE_BODY,
+    classAttr,
+    styleAttr,
+    notes: previous.notes,
+  };
+}
+
+export function buildPrintableDeckHtml(deck: LoomPresentationDeck): string {
+  const safeSlides = deck.slides.length > 0 ? deck.slides : [createBlankSlide(0)];
+  const { width, height } = getPresentationAspectRatio(deck.aspectRatio);
+  const pages = safeSlides
+    .map((slide) => {
+      const sizedBody = resizeSlideBodyHtml(slide.bodyHtml, width, height);
+      const hasRootWrapper = /data-loom-slide-root\s*=/.test(sizedBody);
+      const cls = ["loom-print-slide", slide.classAttr].filter(Boolean).join(" ");
+      const inner = hasRootWrapper
+        ? sizedBody
+        : `<div data-loom-slide-root="1" class="h-full w-full">${sizedBody}</div>`;
+      const styleAttr = slide.styleAttr ? ` style="${escapeAttr(slide.styleAttr)}"` : "";
+      return `<section class="${escapeAttr(cls)}"${styleAttr}>${inner}</section>`;
+    })
+    .join("\n");
+
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeText(deck.title || "未命名演示")}</title>
+  ${deck.headMarkup}
+  <style data-loom-print-runtime="1">
+    @page {
+      size: ${(width / 96).toFixed(4)}in ${(height / 96).toFixed(4)}in;
+      margin: 0;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .loom-print-slide {
+      width: ${width}px;
+      height: ${height}px;
+      overflow: hidden;
+      page-break-after: always;
+      break-after: page;
+      box-sizing: border-box;
+      position: relative;
+      background: #ffffff;
+    }
+    .loom-print-slide:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    [data-loom-slide-root] {
+      width: ${width}px;
+      height: ${height}px;
+      box-sizing: border-box;
+    }
+  </style>
+</head>
+<body>
+${pages}
+</body>
+</html>`;
+}
+
+export function serializePresentationDeck(deck: LoomPresentationDeck): string {
+  const safeSlides = deck.slides.length > 0 ? deck.slides : [createBlankSlide(0)];
+  const total = safeSlides.length;
+  const ratio = getPresentationAspectRatio(deck.aspectRatio);
+  const { width, height } = ratio;
+
+  const slideSections = safeSlides
+    .map((slide, index) => {
+      const sizedBody = resizeSlideBodyHtml(slide.bodyHtml, width, height);
+      const hasRootWrapper = /data-loom-slide-root\s*=/.test(sizedBody);
+      const cls = ["loom-slide", index === 0 ? "is-active" : "", slide.classAttr].filter(Boolean).join(" ");
+      const content = hasRootWrapper
+        ? sizedBody
+        : `<div data-loom-slide-root="1" class="h-full w-full">${sizedBody}</div>`;
+      const styleAttr = slide.styleAttr ? ` style="${escapeAttr(slide.styleAttr)}"` : "";
+      const notesAttr = slide.notes ? ` data-speaker-notes="${escapeAttr(slide.notes)}"` : "";
+      return `    <section class="${escapeAttr(cls)}" data-loom-slide="1" data-slide-id="${escapeAttr(slide.id)}" data-slide-title="${escapeAttr(slide.title)}"${notesAttr}${styleAttr}>
+      ${content}
+    </section>`;
+    })
+    .join("\n\n");
+
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="loom-presentation-ratio" content="${ratio.id}" />
+  <title>${escapeText(deck.title || "未命名演示")}</title>
+  ${deck.headMarkup}
+  <style data-loom-deck-runtime="1">
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141414;
+    }
+    .loom-deck-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .loom-slide {
+      display: none;
+      width: ${width}px;
+      height: ${height}px;
+      flex: none;
+      overflow: hidden;
+      background: #ffffff;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
+      transform-origin: center center;
+    }
+    .loom-slide.is-active {
+      display: block;
+    }
+    .loom-deck-controls {
+      position: fixed;
+      right: 20px;
+      bottom: 18px;
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 9999px;
+      background: rgba(24, 24, 27, 0.78);
+      color: #ffffff;
+      font-size: 12px;
+      backdrop-filter: blur(10px);
+    }
+    .loom-deck-controls button {
+      border: 0;
+      background: transparent;
+      color: #ffffff;
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font: inherit;
+    }
+    .loom-deck-controls button:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+  </style>
+</head>
+<body>
+  <main class="loom-deck-stage">
+${slideSections}
+  </main>
+
+  <nav class="loom-deck-controls" aria-label="幻灯片控制">
+    <button type="button" data-deck-prev aria-label="上一页">上一页</button>
+    <span data-deck-counter>1 / ${total}</span>
+    <button type="button" data-deck-next aria-label="下一页">下一页</button>
+  </nav>
+
+  <script data-loom-deck-runtime="1">
+    (function () {
+      var slides = Array.prototype.slice.call(document.querySelectorAll(".loom-slide"));
+      if (!slides.length) return;
+      var index = Math.max(0, slides.findIndex(function (s) { return s.classList.contains("is-active"); }));
+      var counter = document.querySelector("[data-deck-counter]");
+      function fitSlides() {
+        var vw = window.innerWidth || ${width};
+        var vh = window.innerHeight || ${height};
+        var scale = Math.min(vw / ${width}, vh / ${height});
+        slides.forEach(function (s) { s.style.transform = "scale(" + scale + ")"; });
+      }
+      function show(next) {
+        index = Math.max(0, Math.min(slides.length - 1, next));
+        slides.forEach(function (s, i) { s.classList.toggle("is-active", i === index); });
+        if (counter) counter.textContent = (index + 1) + " / " + slides.length;
+      }
+      var prevBtn = document.querySelector("[data-deck-prev]");
+      var nextBtn = document.querySelector("[data-deck-next]");
+      if (prevBtn) prevBtn.addEventListener("click", function () { show(index - 1); });
+      if (nextBtn) nextBtn.addEventListener("click", function () { show(index + 1); });
+      window.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") show(index + 1);
+        else if (e.key === "ArrowLeft" || e.key === "PageUp") show(index - 1);
+      });
+      window.addEventListener("resize", fitSlides);
+      fitSlides();
+      show(index);
+    })();
+  </script>
+</body>
+</html>
+`;
+}

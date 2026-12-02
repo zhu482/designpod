@@ -1,0 +1,104 @@
+/* Keep node frames and ports intact while the presentation layer sleeps. */
+.canvas-static-preview { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; background: var(--bg-primary, #fff); color: var(--text-primary, #222); }
+.canvas-static-preview > .deck-thumbnail-shadow-host { width: 100%; height: 100%; }
+.canvas-artifact-cover { box-sizing: border-box; width: 100%; height: 100%; padding: 8%; display: flex; flex-direction: column; justify-content: center; gap: 20px; overflow: hidden; }
+.canvas-artifact-cover strong { font-size: 42px; line-height: 1.2; }
+.canvas-artifact-cover p { font-size: 20px; line-height: 1.5; }
+.canvas-artifact-cover small { font-size: 16px; opacity: .65; }
+/* Text editor state (including composition and undo) stays alive; Chromium can
+   skip its offscreen paint without a second persistence path. */
+.react-flow__node .basic-text-inline-body { content-visibility: auto; contain-intrinsic-size: auto 420px 520px; }
+
+/* Keep the single canvas viewport stably promoted on the GPU compositor so
+   pinch-zoom scales cached layers smoothly instead of recreating layers per frame. */
+.canvas-workbench .react-flow__viewport {
+  will-change: transform;
+}
+
+/* Isolate per-node layout and style recalculations without clipping floating handles/composers. */
+.canvas-workbench .react-flow__node {
+  contain: layout style;
+}
+
+/* Pan and zoom have the same paint budget as dragging a node. Preserve
+   content/geometry and pause only decorative CSS work, including pseudos. */
+.canvas-workbench .xy-flow-host.is-interacting .react-flow__node *,
+.canvas-workbench .xy-flow-host.is-interacting .react-flow__node *::before,
+.canvas-workbench .xy-flow-host.is-interacting .react-flow__node *::after {
+  animation-play-state: paused !important;
+  transition-duration: 0s !important;
+}
+.canvas-workbench .xy-flow-host.is-interacting .react-flow__node,
+.canvas-workbench .xy-flow-host.is-interacting .react-flow__node *,
+.canvas-workbench .xy-flow-host.is-interacting :is(.image-action-capsule, .canvas-action-surface) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.canvas-workbench .xy-flow-host.is-interacting .react-flow__node:not(.selected) :is(article, .minimax-image-frame, .basic-output-frame, .storyboard-shot-card) {
+  box-shadow: none !important;
+}
+
+/* During active pinch/wheel zoom, suspend inner pointer hit-testing and heavy box-shadows
+   so Chromium spends 100% of frame budget compositing the viewport scale transform. */
+.canvas-workbench .xy-flow-host.is-zooming .react-flow__nodes,
+.canvas-workbench .xy-flow-host.is-zooming .react-flow__edges,
+.canvas-workbench .xy-flow-host.is-zooming iframe {
+  pointer-events: none !important;
+}
+.canvas-workbench .xy-flow-host.is-zooming .react-flow__node * {
+  box-shadow: none !important;
+}
+.canvas-workbench .xy-flow-host.is-zooming .xy-background {
+  opacity: 0.35 !important;
+}
+
+/* Lightweight overview cards for Storyboard when zoomed out (< 35%-45%) — preserves exact
+   3-column cinema silhouette with ~4 DOM nodes per shot instead of 35+ interactive controls. */
+.canvas-workbench .storyboard-overview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--openbot-radius-lg);
+  border: 1px solid var(--border-subtle, #e4e7ec);
+  background: var(--bg-panel, #fff);
+  min-height: 288px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.canvas-workbench .storyboard-overview-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--openbot-radius-md);
+  overflow: hidden;
+  background: var(--bg-subtle, #f2f4f7);
+}
+.canvas-workbench .storyboard-overview-stage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.canvas-workbench .storyboard-overview-num {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: var(--openbot-radius-sm);
+  background: rgba(15, 23, 42, 0.72);
+  color: var(--openbot-text-on-accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.canvas-workbench .storyboard-overview-caption {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-primary, #1f242d);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

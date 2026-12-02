@@ -66,6 +66,7 @@ import { createStoredPreference } from "../../lib/preferences/stored-preference"
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
 import { useRedrawAtMidnight } from "../shell/chat/use-redraw-at-midnight";
+import { LoomPersonalAssetsView } from "./LoomPersonalAssetsView";
 
 type ViewMode = "grid" | "list";
 type DateFilter = "all" | "today" | "week" | "month";
@@ -126,6 +127,7 @@ export function ArtifactsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
   const [madeByBots, setMadeByBots] = useState(false);
+  const [libraryTab, setLibraryTab] = useState<"artifacts" | "personal">("artifacts");
   const [maximized, setMaximized] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ArtifactSummary | null>(null);
 
@@ -271,8 +273,42 @@ export function ArtifactsPage() {
           <h1 className="font-medium text-foreground">
             <Trans>Artifacts</Trans>
           </h1>
+          {!artifactId ? (
+            <div
+              role="tablist"
+              aria-label="资料库分类"
+              className="app-no-drag ms-3 inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={libraryTab === "artifacts"}
+                onClick={() => setLibraryTab("artifacts")}
+                className={`h-7 rounded-full px-3 text-label font-medium transition-all ${
+                  libraryTab === "artifacts"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                会话产物
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={libraryTab === "personal"}
+                onClick={() => setLibraryTab("personal")}
+                className={`h-7 rounded-full px-3 text-label font-medium transition-all ${
+                  libraryTab === "personal"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Loom 个人素材库
+              </button>
+            </div>
+          ) : null}
         </div>
-        {showFilters ? (
+        {showFilters && libraryTab === "artifacts" ? (
           <div className="app-no-drag flex flex-wrap items-center gap-2">
             <SearchToggle query={searchQuery} onQueryChange={setSearchQuery} />
             {bots.length > 1 ? (
@@ -339,7 +375,9 @@ export function ArtifactsPage() {
         </p>
       ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {artifactId ? (
+        {!artifactId && libraryTab === "personal" ? (
+          <LoomPersonalAssetsView />
+        ) : artifactId ? (
           <>
             {!maximized ? (
               <IndexPane

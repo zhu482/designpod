@@ -1,0 +1,211 @@
+/* BlockSuite standalone Doc (PageEditor) & 推演 (EdgelessEditor) host layout & theme bridge */
+
+.loom-bs-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--openbot-bg-surface, var(--affine-background-primary-color, #ffffff));
+  color: var(--openbot-text-primary, var(--affine-text-primary-color, #121212));
+  --affine-font-family: var(--openbot-font-sans, "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
+  --affine-font-code-family: var(--openbot-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  --affine-background-overlay-panel-color: var(--openbot-bg-sheet, #ffffff);
+  --affine-border-color: var(--openbot-border, rgba(0, 0, 0, 0.08));
+  --affine-hover-color: var(--openbot-bg-control-hover, rgba(0, 0, 0, 0.055));
+  --affine-text-primary-color: var(--openbot-text-primary, #18181b);
+  --affine-text-secondary-color: var(--openbot-text-secondary, #52525b);
+  --affine-icon-color: var(--openbot-text-secondary, #52525b);
+  --affine-shadow-2: 0 8px 24px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --affine-popover-shadow: 0 12px 32px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+/* Unified slash menu styling (Light DOM popover · Ethereal Mist) */
+affine-slash-menu .slash-menu {
+  border-radius: 16px !important;
+  padding: 8px !important;
+  background: color-mix(in srgb, var(--openbot-bg-sheet, #ffffff) 96%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  border: 1px solid var(--openbot-border, rgba(20, 21, 24, 0.08)) !important;
+  box-shadow: 0 14px 36px rgba(20, 21, 24, 0.10), 0 2px 6px rgba(20, 21, 24, 0.04) !important;
+}
+
+affine-slash-menu .slash-menu-item {
+  border-radius: 10px !important;
+}
+
+affine-slash-menu .slash-menu-group-name {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: var(--openbot-text-muted, #5b5e66) !important;
+}
+
+:root[data-openbot-color-scheme="light"] .loom-bs-root,
+.loom-bs-root[data-theme="light"] {
+  --affine-background-primary-color: var(--openbot-bg-surface, #ffffff);
+}
+
+:root:not([data-openbot-color-scheme="light"]) .loom-bs-root,
+.loom-bs-root[data-theme="dark"] {
+  --affine-background-primary-color: var(--openbot-bg-surface, #16171a);
+  --affine-background-secondary-color: var(--openbot-bg-grouped, #1e2024);
+  --affine-edgeless-grid-color: rgba(255, 255, 255, 0.08);
+}
+
+.loom-bs-doc-mount {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 24px 0 120px;
+}
+
+.loom-bs-doc-mount doc-title {
+  display: block;
+}
+
+.loom-bs-doc-mount page-editor {
+  display: block;
+  min-height: 60%;
+  width: 100%;
+  background: transparent;
+}
+
+.loom-bs-doc-mount .affine-page-viewport {
+  min-height: 100%;
+  background: transparent;
+}
+
+.loom-bs-doc-mount affine-page-root {
+  padding-bottom: 120px;
+}
+
+.loom-bs-reasoning-mount {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  contain: style;
+}
+
+.loom-bs-reasoning-mount edgeless-editor {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.loom-bs-reasoning-mount canvas {
+  will-change: transform;
+}
+
+.loom-bs-reasoning-mount .affine-edgeless-viewport {
+  width: 100%;
+  height: 100%;
+}
+
+/* Keep BlockSuite floating popovers/menus above embedded panel chrome */
+.loom-bs-root affine-slash-menu,
+.loom-bs-root affine-format-bar-widget,
+.loom-bs-root edgeless-toolbar-widget {
+  z-index: 40;
+}
+
+/* Main Loom canvas whiteboard cover card */
+.loom-reasoning-card-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--openbot-bg-surface, var(--bg-surface, #ffffff));
+  color: var(--openbot-text-primary, var(--text-primary, #171717));
+  cursor: grab;
+  user-select: none;
+}
+
+.loom-reasoning-card-cover:active {
+  cursor: grabbing;
+}
+
+.loom-reasoning-card-thumb {
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  box-sizing: border-box;
+  object-fit: contain;
+  object-position: center;
+  display: block;
+  pointer-events: none;
+  background: transparent;
+}
+
+.loom-reasoning-card-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(
+      circle at 1px 1px,
+      color-mix(in srgb, var(--openbot-text-muted, #8e8e93) 22%, transparent) 1px,
+      transparent 0
+    )
+    0 0 / 16px 16px;
+}
+
+.loom-reasoning-card-empty-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--openbot-text-primary, var(--text-primary, #171717));
+}
+
+.loom-reasoning-card-empty-sub {
+  font-size: 11.5px;
+  line-height: 1.45;
+  max-width: 240px;
+  color: var(--openbot-text-muted, var(--text-secondary, #71717a));
+}
+
+.loom-reasoning-card-footer {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.loom-reasoning-card-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--openbot-radius-pill);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--openbot-text-secondary, #52525b);
+  background: color-mix(in srgb, var(--openbot-bg-sheet, #ffffff) 88%, transparent);
+  border: 1px solid var(--openbot-border, rgba(0, 0, 0, 0.08));
+  backdrop-filter: blur(8px);
+}

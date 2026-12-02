@@ -42,6 +42,7 @@ export const routinesRpc = {
         z
           .object({
             routineId: Id,
+            groupId: Id.nullable().optional(),
             name: z.string().min(1).optional(),
             prompt: z.string().min(1).optional(),
             crons: z.array(z.string().min(1)).optional(),

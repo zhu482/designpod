@@ -17,6 +17,7 @@ import {
   modelCredentialProviderFilter,
   organizationForMember,
 } from "@rakazo/db";
+import { isLocalCliProvider } from "../cli-models/agent-clis.js";
 import { approvedModelCreditOffering, modelCreditOfferings } from "../model-credits/offerings.js";
 import { availableModelCreditOfferings } from "../model-credits/routing.js";
 import type { ModelCredentialAuthKind } from "../runtime/pi/models/pi-catalog-availability.js";
@@ -787,6 +788,8 @@ export type BotModelChangeDeps = {
   ) => void;
   /** The space's default model, used for the thinking-level check when the bot has none. */
   defaultModel: () => Promise<{ provider: string | null; model: string | null }>;
+  /** Checks whether a locally-installed CLI provider & model is currently enabled. */
+  isLocalCliModelAvailable?: (provider: string, modelId: string) => Promise<boolean>;
 };
 
 export type BotModelChangeResult =
@@ -815,6 +818,15 @@ export async function validateBotModelChange(
   if (changing && provider && model) {
     if (!modelProviderAllowed(modelProviderAllowlist(), provider)) {
       return { ok: false, error: MODEL_PROVIDER_NOT_ALLOWED_ERROR };
+    }
+    if (isLocalCliProvider(provider)) {
+      if (
+        deps.isLocalCliModelAvailable &&
+        !(await deps.isLocalCliModelAvailable(provider, model))
+      ) {
+        return { ok: false, error: PINNED_PROVIDER_NOT_CONNECTED };
+      }
+      return { ok: true, provider, model, thinkingLevel: input.thinkingLevel ?? null };
     }
     const hosted =
       Boolean(deps.hostedProvider) && (await hasHostedModelCredits(deps.prisma, scope, provider));

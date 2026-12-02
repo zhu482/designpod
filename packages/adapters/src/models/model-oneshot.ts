@@ -1,0 +1,195 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { basename, extname } from "node:path";
+import type { Context, ImageContent, TextContent } from "@earendil-works/pi-ai";
+import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@rakazo/adapter-kit";
+import { normalizeRunError } from "@rakazo/core";
+import { isLocalCliProvider } from "../cli-models/agent-clis.js";
+import { withChatCompletionsCompatibility } from "../runtime/chat-completions-compat.js";
+import { resolveRuntimeModel } from "../runtime/pi/pi-runtime-models.js";
+import { reliableModelStream } from "../runtime/pi/stream/pi-runtime-stream.js";
+import { withCloudflareAuth } from "./endpoints/cloudflare-ai-gateway.js";
+
+const DEFAULT_ONESHOT_TIMEOUT_MS = 45_000;
+const DEFAULT_ONESHOT_MAX_TOKENS = 1200;
+const CLI_FAILURE_PREFIX = /^(?:I hit a problem:|Unknown model )/i;
+
+export interface OneShotModelScope {
+  userId: string;
+  spaceId: string;
+  botId?: string;
+}
+
+export interface OneShotModelPromptInput {
+  prompt: string;
+  imagePaths?: readonly string[];
+  maxTokens?: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  runtime?: AgentRuntime;
+  scope?: OneShotModelScope;
+}
+
+function imageMimeFromPath(filePath: string): AgentInputImage["mimeType"] {
+  const ext = extname(filePath).toLowerCase();
+  if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
+  if (ext === ".webp") return "image/webp";
+  if (ext === ".gif") return "image/gif";
+  return "image/png";
+}
+
+function buildAbortSignal(input: Pick<OneShotModelPromptInput, "timeoutMs" | "signal">): AbortSignal {
+  return AbortSignal.any([
+    AbortSignal.timeout(input.timeoutMs ?? DEFAULT_ONESHOT_TIMEOUT_MS),
+    ...(input.signal ? [input.signal] : []),
+  ]);
+}
+
+async function runViaLocalCliRuntime(
+  config: AgentRunModel,
+  input: OneShotModelPromptInput,
+  runtime: AgentRuntime,
+  signal: AbortSignal,
+): Promise<string> {
+  const currentTurnImages: AgentInputImage[] = [];
+  if (input.imagePaths?.length) {
+    for (const imgPath of input.imagePaths) {
+      const bytes = await readFile(imgPath);
+      currentTurnImages.push({
+        name: basename(imgPath) || "image.png",
+        mimeType: imageMimeFromPath(imgPath),
+        data: new Uint8Array(bytes),
+      });
+    }
+  }
+
+  const runId = randomUUID();
+  const chunks: string[] = [];
+  let doneText: string | undefined;
+
+  for await (const event of runtime.run(
+    {
+      botId: input.scope?.botId ?? "oneshot",
+      threadId: `oneshot:${runId}`,
+      runId,
+      usageOperationKind: "setup",
+      prompt: input.prompt,
+      instructions:
+        "Follow the user prompt directly and return only the requested output without running unrelated workspace edits.",
+      history: [],
+      tools: [],
+      model: { ...config, thinkingLevel: config.thinkingLevel ?? "off" },
+      ...(currentTurnImages.length ? { currentTurnImages } : {}),
+      allowSilentEmpty: true,
+    },
+    {
+      operationId: `oneshot-${runId}`,
+      traceId: `oneshot-${runId}`,
+      ...(input.scope?.userId ? { userId: input.scope.userId } : {}),
+      ...(input.scope?.spaceId ? { spaceId: input.scope.spaceId } : {}),
+      signal,
+    },
+  )) {
+    if (event.type === "text") {
+      chunks.push(event.text);
+    } else if (event.type === "done" && typeof event.text === "string") {
+      doneText = event.text;
+    }
+  }
+
+  const text = (doneText?.trim() ? doneText : chunks.join("")).trim();
+  if (!text) {
+    throw new Error("AI 模型未返回有效内容");
+  }
+  if (CLI_FAILURE_PREFIX.test(text)) {
+    const failure = normalizeRunError(text);
+    throw new Error(failure?.summary || text);
+  }
+  return text;
+}
+
+/**
+ * Runs a single-turn text or multimodal (image + text) prompt against the resolved
+ * runtime model (API key, OAuth, or local CLI runtime) and returns the assistant text output.
+ */
+export async function runOneShotModelPrompt(
+  config: AgentRunModel,
+  input: OneShotModelPromptInput,
+): Promise<string> {
+  if (config.provider === "scripted") {
+    throw new Error("请先在设置中连接可用默认模型。");
+  }
+
+  const signal = buildAbortSignal(input);
+
+  if (isLocalCliProvider(config.provider)) {
+    if (!input.runtime) {
+      throw new Error("当前调用上下文缺少本地 CLI 运行时，无法使用所选默认模型。");
+    }
+    return runViaLocalCliRuntime(config, input, input.runtime, signal);
+  }
+
+  const { models, model, apiKey, credentials } = resolveRuntimeModel(config);
+  if (!model || (!apiKey && !credentials)) {
+    throw new Error("请先在设置中连接可用模型后再使用 AI 自动总结。");
+  }
+
+  const content: Array<TextContent | ImageContent> = [{ type: "text", text: input.prompt }];
+  if (input.imagePaths?.length && model.input.includes("image")) {
+    for (const imgPath of input.imagePaths) {
+      const bytes = await readFile(imgPath);
+      content.push({
+        type: "image",
+        data: bytes.toString("base64"),
+        mimeType: imageMimeFromPath(imgPath),
+      });
+    }
+  }
+
+  const context: Context = {
+    messages: [
+      {
+        role: "user",
+        content,
+        timestamp: Date.now(),
+      },
+    ],
+  };
+
+  const stream = reliableModelStream(
+    models,
+    model,
+    context,
+    withChatCompletionsCompatibility(
+      model,
+      withCloudflareAuth(config, {
+        ...(apiKey ? { apiKey } : {}),
+        signal,
+        maxRetries: 1,
+        maxTokens: input.maxTokens ?? DEFAULT_ONESHOT_MAX_TOKENS,
+      }) ?? {},
+    ),
+    config.maxTokens,
+  );
+
+  for await (const _event of stream) {
+    // Drain stream events until final message resolves.
+  }
+
+  const result = await stream.result();
+  if (result.stopReason === "error") {
+    const failure = result.errorMessage ? normalizeRunError(result.errorMessage) : null;
+    throw new Error(failure?.summary || result.errorMessage || "AI 模型调用失败");
+  }
+
+  const text = result.content
+    .filter((block): block is TextContent => block.type === "text")
+    .map((block) => block.text)
+    .join("\n")
+    .trim();
+
+  if (!text) {
+    throw new Error("AI 模型未返回有效内容");
+  }
+  return text;
+}

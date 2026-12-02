@@ -1,7 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { DesktopUpdateState } from "@rakazo/contracts";
-import { Button, SectionHeading, toast } from "@rakazo/ui-web";
+import { Button, toast } from "@rakazo/ui-web";
+import { CloudDownload } from "lucide-react";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { desktopBridge } from "../lib/platform/desktop";
@@ -165,41 +166,54 @@ export function DesktopUpdateSection() {
   const { state, busy, error, act, confirmedCheck } = updates;
   const ready = state.phase === "ready";
   const downloading = state.phase === "available" || state.phase === "downloading";
+  const statusDetail =
+    error ??
+    state.message ??
+    (downloading ? (
+      `${state.percent ?? 0}%`
+    ) : state.phase === "idle" && confirmedCheck && state.checkedAt === confirmedCheck ? (
+      <Trans>Up to date</Trans>
+    ) : null);
+
   return (
     <section
       data-testid="desktop-update-settings"
-      className="mt-5 rounded-xl border border-border px-4 py-4"
+      className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border/60 bg-card px-6 py-4 shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none"
     >
-      <SectionHeading variant="heading">
-        <Trans>Desktop app</Trans>
-      </SectionHeading>
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <span className="text-body text-muted-foreground">v{state.currentVersion}</span>
-        <Button
-          variant="outline"
-          disabled={busy || downloading || state.phase === "checking"}
-          onClick={() => void act(ready ? "install" : "check")}
+      <div className="flex min-w-0 items-center gap-3">
+        <div
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary/85 text-foreground"
+          aria-hidden="true"
         >
-          {ready ? (
-            <Trans>Restart to update</Trans>
-          ) : downloading ? (
-            <Trans>Downloading…</Trans>
-          ) : busy || state.phase === "checking" ? (
-            <Trans>Checking…</Trans>
-          ) : (
-            <Trans>Check for updates</Trans>
-          )}
-        </Button>
+          <CloudDownload className="size-4" strokeWidth={1.85} />
+        </div>
+        <div className="min-w-0">
+          <div className="text-[14px] font-semibold text-foreground">
+            <Trans>Desktop app</Trans>
+          </div>
+          <p role="status" className="text-[12px] leading-[18px] text-muted-foreground">
+            v{state.currentVersion}
+            {statusDetail ? <> · {statusDetail}</> : null}
+          </p>
+        </div>
       </div>
-      <p role="status" className="mt-2 text-body text-muted-foreground">
-        {error ??
-          state.message ??
-          (downloading ? (
-            `${state.percent ?? 0}%`
-          ) : state.phase === "idle" && confirmedCheck && state.checkedAt === confirmedCheck ? (
-            <Trans>Up to date</Trans>
-          ) : null)}
-      </p>
+      <Button
+        type="button"
+        size="sm"
+        className="shrink-0 rounded-full bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
+        disabled={busy || downloading || state.phase === "checking"}
+        onClick={() => void act(ready ? "install" : "check")}
+      >
+        {ready ? (
+          <Trans>Restart to update</Trans>
+        ) : downloading ? (
+          <Trans>Downloading…</Trans>
+        ) : busy || state.phase === "checking" ? (
+          <Trans>Checking…</Trans>
+        ) : (
+          <Trans>Check for updates</Trans>
+        )}
+      </Button>
     </section>
   );
 }

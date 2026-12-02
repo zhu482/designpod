@@ -139,6 +139,7 @@ function modelTurnRequest(
     agentSkillsLine,
     botDirectory,
     hasHistoricalContext,
+    loomFocusedImages,
     pluginLine,
     prompt,
     runtimeHistory,
@@ -148,6 +149,10 @@ function modelTurnRequest(
     taughtSkillsLine,
     turnCheckpoint,
   } = turn.prompt;
+  const combinedTurnImages =
+    loomFocusedImages && loomFocusedImages.length > 0
+      ? [...(currentTurnImages ?? []), ...loomFocusedImages]
+      : currentTurnImages;
   const {
     activeModel,
     fallbackKey,
@@ -255,7 +260,7 @@ function modelTurnRequest(
       .filter((instruction): instruction is string => Boolean(instruction))
       .join("\n\n"),
     history: runtimeHistory,
-    currentTurnImages,
+    currentTurnImages: combinedTurnImages,
     currentRunRequiresImageInput,
     currentTurnImageFileFallback: Boolean(
       currentTurnImages?.length &&

@@ -1,0 +1,342 @@
+import { Monitor, PanelLeft, PanelRight, Smartphone, Tablet } from "lucide-react";
+import React from "react";
+import {
+  type LoomWebEditorHandle,
+  type LoomWebEditorUiState,
+  type LoomWebSelectionContext,
+  mountLoomWebEditor,
+  webPageDisplayName,
+} from "../webpage";
+
+export type { LoomWebSelectionContext };
+import {
+  type LoomWorkspaceFileSyncPort,
+  publishLoomLiveFocusWith,
+  startExternalFileWatcherWith,
+} from "../workspace/live-focus-sync";
+import {
+  createReactPanelMount,
+  type LoomPanelMountHandle,
+  type LoomPanelToastAdapter,
+} from "./shared";
+
+export function formatWebSelectionChipLabel(selection: LoomWebSelectionContext): string {
+  const tag = `<${selection.tag}>`;
+  const rawText = selection.text.replace(/\s+/g, " ").trim();
+  if (rawText) {
+    const preview = rawText.length > 14 ? `${rawText.slice(0, 14)}…` : rawText;
+    return `${tag} ${preview}`;
+  }
+  const rawLabel = selection.label.replace(/^<[^>]+>\s*/, "").replace(/\s+/g, " ").trim();
+  if (rawLabel && rawLabel !== selection.tag) {
+    const preview = rawLabel.length > 14 ? `${rawLabel.slice(0, 14)}…` : rawLabel;
+    return `${tag} ${preview}`;
+  }
+  return tag;
+}
+
+export function formatWebSelectionPrompt(
+  filePath: string,
+  fileName: string,
+  selection: LoomWebSelectionContext,
+): string {
+  const snippet = selection.html.trim();
+  const excerpt = selection.text.trim();
+  return [
+    `[网页元素：${fileName} (${filePath}) · <${selection.tag}> ${selection.label}]`,
+    excerpt ? `元素文本：${excerpt}` : "",
+    snippet ? `\`\`\`html\n${snippet}\n\`\`\`` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function buildWebPageScopedPrompt(input: {
+  filePath: string;
+  fileName: string;
+  userPrompt: string;
+  selections?: readonly LoomWebSelectionContext[];
+}): string {
+  const sections: string[] = [
+    `[当前网页编辑指令 · 仅修改当前页面：${input.fileName} (${input.filePath})]`,
+    "作用域要求：请仅针对当前这一个网页文件进行修改和回写，保持页面整体风格与其余区块协调；务必将更新后的完整 HTML 直接写回该文件路径（add_to_canvas=false），不要新建其他页面或改动其他画布卡片。",
+  ];
+  if (input.selections && input.selections.length > 0) {
+    const blocks = input.selections.map((sel, index) => {
+      const snippet = sel.html.trim();
+      const excerpt = sel.text.trim();
+      return [
+        `选中区块 ${index + 1}：${formatWebSelectionChipLabel(sel)}（DOM 路径：${sel.path || "root"}）`,
+        excerpt ? `区块文本：${excerpt}` : "",
+        snippet ? `\`\`\`html\n${snippet}\n\`\`\`` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+    });
+    sections.push(blocks.join("\n\n"));
+  }
+  sections.push(`修改要求：\n${input.userPrompt.trim()}`);
+  return sections.join("\n\n");
+}
+
+export interface LoomWebDetailWorkspaceProps {
+  agentId: string;
+  serverId?: string | undefined;
+  readOnly?: boolean | undefined;
+  filePath: string;
+  fileName: string;
+  initialHtml: string;
+  theme?: "light" | "dark" | undefined;
+  locale?: string | undefined;
+  allowExternalOpen?: boolean | undefined;
+  rawMode?: boolean | undefined;
+  onRawModeChange?: ((rawMode: boolean) => void) | undefined;
+  fileSyncPort: LoomWorkspaceFileSyncPort;
+  onOpenExternally: () => void;
+  onReveal?: (() => void) | undefined;
+  onStageText: (text: string) => void;
+  onAttachSelection?: ((selection: LoomWebSelectionContext) => void) | undefined;
+  onFlushSaveReady?: ((flush: (() => Promise<void>) | null) => void) | undefined;
+  onSendPagePrompt?: ((prompt: string) => Promise<void> | void) | undefined;
+  isAgentRunning?: boolean | undefined;
+  onSaved?: (() => void) | undefined;
+  toast?: LoomPanelToastAdapter | undefined;
+}
+
+const DEFAULT_WEB_UI_STATE: LoomWebEditorUiState = {
+  tool: "move",
+  viewport: "1280",
+  zoom: 1,
+  canUndo: false,
+  canRedo: false,
+  leftOpen: true,
+  panelOpen: true,
+  previewMode: false,
+};
+
+export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
+  const isEn = (props.locale ?? "zh-CN").toLowerCase().startsWith("en");
+  const [saveState, setSaveState] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [currentHtml, setCurrentHtml] = React.useState(props.initialHtml);
+  const [editorUi, setEditorUi] = React.useState<LoomWebEditorUiState>(DEFAULT_WEB_UI_STATE);
+
+  const rawMode = props.rawMode ?? false;
+
+  const mountRef = React.useRef<HTMLDivElement | null>(null);
+  const handleRef = React.useRef<LoomWebEditorHandle | null>(null);
+  const mountedKeyRef = React.useRef("");
+  const lastAppliedInitialHtmlRef = React.useRef(props.initialHtml);
+  const lastSelfWriteAtRef = React.useRef(0);
+  const currentHtmlRef = React.useRef(props.initialHtml);
+  const saveStateRef = React.useRef(saveState);
+  const propsRef = React.useRef(props);
+  propsRef.current = props;
+  currentHtmlRef.current = currentHtml;
+  saveStateRef.current = saveState;
+
+  const mountEditor = React.useCallback((agentId: string, filePath: string, initialHtml: string) => {
+    const el = mountRef.current;
+    if (!el) return;
+    handleRef.current?.unmount();
+    handleRef.current = null;
+    mountedKeyRef.current = `${agentId}::${filePath}`;
+    lastAppliedInitialHtmlRef.current = initialHtml;
+    setSaveState("idle");
+    setCurrentHtml(initialHtml);
+    setEditorUi(DEFAULT_WEB_UI_STATE);
+
+    const displayName = webPageDisplayName(filePath);
+    handleRef.current = mountLoomWebEditor(el, {
+      agentId,
+      filePath,
+      title: displayName,
+      initialHtml,
+      ...(propsRef.current.theme ? { theme: propsRef.current.theme } : {}),
+      ...(propsRef.current.locale ? { locale: propsRef.current.locale } : {}),
+      onSaveStateChange: (next) => setSaveState(next),
+      onUiStateChange: (nextUi) => setEditorUi(nextUi),
+      onSelectionChange: (nextSelection) => {
+        const latest = propsRef.current;
+        publishLoomLiveFocusWith(latest.fileSyncPort, {
+          agentId,
+          serverId: latest.serverId,
+          readOnly: latest.readOnly,
+          activeView: "file",
+          activeFilePath: filePath,
+          activeFileKind: "webpage",
+          activeElementLabel: nextSelection ? `<${nextSelection.tag}> ${nextSelection.label}` : "",
+        });
+      },
+      onSendSelectionToAi: (targetSelection) => {
+        void (async () => {
+          await handleRef.current?.flushSave();
+          const latest = propsRef.current;
+          const en = (latest.locale ?? "zh-CN").toLowerCase().startsWith("en");
+          if (targetSelection) {
+            if (latest.onAttachSelection) {
+              latest.onAttachSelection(targetSelection);
+            } else {
+              latest.onStageText(formatWebSelectionPrompt(filePath, latest.fileName, targetSelection));
+            }
+            latest.toast?.success?.(en ? "Section added to input below" : "已将所选区块填入下方输入框");
+          }
+        })();
+      },
+      onHtmlChange: (nextHtml) => setCurrentHtml(nextHtml),
+      onWriteHtml: async (path, html) => {
+        const latest = propsRef.current;
+        if (latest.readOnly) {
+          latest.toast?.error?.("当前为只读权限，无法修改共享网页");
+          throw new Error("read-only");
+        }
+        setCurrentHtml(html);
+        lastSelfWriteAtRef.current = Date.now();
+        await latest.fileSyncPort.writeFile({
+          agentId,
+          ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
+          path,
+          text: html,
+        });
+        latest.onSaved?.();
+      },
+    });
+  }, []);
+
+  React.useEffect(() => {
+    mountEditor(propsRef.current.agentId, propsRef.current.filePath, propsRef.current.initialHtml);
+    propsRef.current.onFlushSaveReady?.(async () => {
+      await handleRef.current?.flushSave();
+    });
+    publishLoomLiveFocusWith(propsRef.current.fileSyncPort, {
+      agentId: propsRef.current.agentId,
+      serverId: propsRef.current.serverId,
+      readOnly: propsRef.current.readOnly,
+      activeView: "file",
+      activeFilePath: propsRef.current.filePath,
+      activeFileKind: "webpage",
+      activeElementLabel: "",
+    });
+
+    const stopWatch = startExternalFileWatcherWith(propsRef.current.fileSyncPort, {
+      agentId: () => propsRef.current.agentId,
+      serverId: () => propsRef.current.serverId,
+      filePath: () => propsRef.current.filePath,
+      isLocallyBusy: () => saveStateRef.current === "saving",
+      getLastSelfWriteAt: () => lastSelfWriteAtRef.current,
+      getCurrentContent: () => currentHtmlRef.current,
+      onExternalContent: (nextHtml) => {
+        setCurrentHtml(nextHtml);
+        handleRef.current?.updateExternalHtml(nextHtml);
+      },
+    });
+
+    return () => {
+      propsRef.current.onFlushSaveReady?.(null);
+      stopWatch();
+      handleRef.current?.unmount();
+      handleRef.current = null;
+      mountedKeyRef.current = "";
+    };
+  }, [mountEditor]);
+
+  React.useEffect(() => {
+    if (props.theme) handleRef.current?.setTheme(props.theme);
+  }, [props.theme]);
+
+  React.useEffect(() => {
+    if (props.locale) handleRef.current?.setLocale(props.locale);
+  }, [props.locale]);
+
+  React.useEffect(() => {
+    const nextKey = `${props.agentId}::${props.filePath}`;
+    if (!mountRef.current) return;
+    if (nextKey !== mountedKeyRef.current) {
+      propsRef.current.onRawModeChange?.(false);
+      mountEditor(props.agentId, props.filePath, props.initialHtml);
+      return;
+    }
+    if (props.initialHtml === lastAppliedInitialHtmlRef.current) return;
+    lastAppliedInitialHtmlRef.current = props.initialHtml;
+    setCurrentHtml(props.initialHtml);
+    handleRef.current?.updateExternalHtml(props.initialHtml);
+  }, [mountEditor, props.agentId, props.filePath, props.initialHtml]);
+
+  return (
+    <>
+      <header className="loom-detail-header loom-web-unified-header">
+        {!rawMode ? (
+          <div className="loom-web-vp-group" role="toolbar" aria-label={isEn ? "Viewport switcher" : "视口切换"}>
+            <button
+              type="button"
+              className="loom-web-hud-vp"
+              title={isEn ? "Desktop (1280px)" : "桌面视口 (1280px)"}
+              aria-label={isEn ? "Desktop viewport" : "桌面视口"}
+              aria-pressed={editorUi.viewport === "1280"}
+              onClick={() => handleRef.current?.setViewport("1280")}
+            >
+              <Monitor size={13} aria-hidden="true" />
+              <span className="loom-web-vp-label">{isEn ? "Desktop" : "桌面"}</span>
+            </button>
+            <button
+              type="button"
+              className="loom-web-hud-vp"
+              title={isEn ? "Tablet (768px)" : "平板视口 (768px)"}
+              aria-label={isEn ? "Tablet viewport" : "平板视口"}
+              aria-pressed={editorUi.viewport === "768"}
+              onClick={() => handleRef.current?.setViewport("768")}
+            >
+              <Tablet size={13} aria-hidden="true" />
+              <span className="loom-web-vp-label">{isEn ? "Tablet" : "平板"}</span>
+            </button>
+            <button
+              type="button"
+              className="loom-web-hud-vp"
+              title={isEn ? "Mobile (390px)" : "手机视口 (390px)"}
+              aria-label={isEn ? "Mobile viewport" : "手机视口"}
+              aria-pressed={editorUi.viewport === "390"}
+              onClick={() => handleRef.current?.setViewport("390")}
+            >
+              <Smartphone size={13} aria-hidden="true" />
+              <span className="loom-web-vp-label">{isEn ? "Mobile" : "手机"}</span>
+            </button>
+          </div>
+        ) : null}
+      </header>
+
+      <div className="loom-detail-body" hidden={rawMode}>
+        {!editorUi.leftOpen ? (
+          <button
+            type="button"
+            className="loom-web-float-toggle loom-web-float-toggle--left"
+            title={isEn ? "Open layers" : "展开图层"}
+            aria-label={isEn ? "Toggle layers panel" : "切换图层面板"}
+            onClick={() => handleRef.current?.setLeftOpen(true)}
+          >
+            <PanelLeft size={16} aria-hidden="true" />
+          </button>
+        ) : null}
+
+        {!editorUi.panelOpen ? (
+          <button
+            type="button"
+            className="loom-web-float-toggle loom-web-float-toggle--right"
+            title={isEn ? "Open inspector" : "展开属性"}
+            aria-label={isEn ? "Toggle inspector panel" : "切换属性面板"}
+            onClick={() => handleRef.current?.setPanelOpen(true)}
+          >
+            <PanelRight size={16} aria-hidden="true" />
+          </button>
+        ) : null}
+
+        <div className="loom-detail-editor-mount" ref={mountRef} />
+      </div>
+    </>
+  );
+}
+
+export function mountLoomWebDetailWorkspace(
+  container: HTMLElement,
+  initialProps: LoomWebDetailWorkspaceProps,
+): LoomPanelMountHandle<LoomWebDetailWorkspaceProps> {
+  return createReactPanelMount(LoomWebDetailWorkspace, container, initialProps);
+}

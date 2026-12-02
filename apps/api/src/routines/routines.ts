@@ -52,10 +52,16 @@ export function routineNextRunAt(input: CreateRoutineInput): Date | null {
   return nextRunAt;
 }
 
-export function routineRowData(actor: Actor, input: CreateRoutineInput, nextRunAt: Date | null) {
+export function routineRowData(
+  actor: Actor,
+  input: CreateRoutineInput,
+  nextRunAt: Date | null,
+  threadId?: string | null,
+) {
   return {
     spaceId: actor.spaceId,
     botId: input.botId,
+    ...(threadId !== undefined ? { threadId } : {}),
     userId: actor.userId,
     name: input.name,
     prompt: input.prompt,
@@ -218,14 +224,27 @@ export async function routineViews(
 ): Promise<Routine[]> {
   if (rows.length === 0) return [];
   const { prisma } = deps;
-  const computer = await computerSwitches(deps, actor, rows);
-  const owners = await prisma.spaceMember.findMany({
-    where: { spaceId: actor.spaceId, userId: { in: [...new Set(rows.map((row) => row.userId))] } },
-    select: {
-      userId: true,
-      member: { select: { user: { select: { name: true, email: true } } } },
-    },
-  });
+  const threadIds = [...new Set(rows.flatMap((row) => (row.threadId ? [row.threadId] : [])))];
+  const [computer, owners, threads] = await Promise.all([
+    computerSwitches(deps, actor, rows),
+    prisma.spaceMember.findMany({
+      where: {
+        spaceId: actor.spaceId,
+        userId: { in: [...new Set(rows.map((row) => row.userId))] },
+      },
+      select: {
+        userId: true,
+        member: { select: { user: { select: { name: true, email: true } } } },
+      },
+    }),
+    threadIds.length > 0
+      ? prisma.thread.findMany({
+          where: { id: { in: threadIds }, spaceId: actor.spaceId },
+          select: { id: true, groupId: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  const groupByThreadId = new Map(threads.map((thread) => [thread.id, thread.groupId]));
   // A name that holds its account's email address would show that address to the whole Space.
   const names = new Map(
     owners.map(({ userId, member: { user } }) => [
@@ -237,6 +256,7 @@ export async function routineViews(
     const name = names.get(row.userId);
     return {
       ...mapRoutine(row),
+      groupId: row.threadId ? (groupByThreadId.get(row.threadId) ?? null) : null,
       editable: row.userId === actor.userId,
       runsAs:
         name === undefined

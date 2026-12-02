@@ -8,12 +8,17 @@ const STATIC_FILES = [
   "preload/preload.cjs",
   "preload/setup-preload.cjs",
   "preload/page-app-preload.cjs",
+  "preload/browser-collector-preload.cjs",
+  "preload/screenshot-preload.cjs",
   "page-app-renderer/page-app-shell.html",
   "page-app-renderer/page-app-shell.css",
   "page-app-renderer/page-app-shell.js",
   "setup-renderer/setup.html",
   "setup-renderer/setup.css",
   "setup-renderer/setup.js",
+  "screenshot-renderer/screenshot.html",
+  "screenshot-renderer/screenshot.css",
+  "screenshot-renderer/screenshot.js",
 ];
 const TOKENS_FILE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

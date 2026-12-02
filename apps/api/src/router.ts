@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import type { LoomCliRuntimeManager } from "@loom/engine/cli-runtime-manager";
 import type {
   AgentHomeStore,
   ArtifactStore,
@@ -144,6 +145,8 @@ export interface RouterDeps {
   pluginMarketplaceRead?: PluginTextReader;
   artifacts: ArtifactStore;
   dataDir: string;
+  /** Shared local CLI manager so active enabled CLIs appear in model pickers and role validation. */
+  cliManager?: LoomCliRuntimeManager;
   messagingInstallations?: MessagingInstallations;
   /** Sends replies to the chat apps people message from; absent without one. */
   messagingDelivery?: MessagingDelivery;

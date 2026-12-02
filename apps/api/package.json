@@ -23,6 +23,8 @@
   },
   "dependencies": {
     "@hono/node-server": "2.1.6",
+    "@loom/contracts": "workspace:*",
+    "@loom/engine": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@orpc/server": "1.16.2",
     "@rakazo/adapter-kit": "workspace:*",

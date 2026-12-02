@@ -33,20 +33,24 @@ export function BotsSidebarLayout({
     onCollapsedChange,
     onPreviewCollapsedChange,
   });
+  const effectiveWidth = collapsed && !resizing ? 0 : width;
   return (
-    <SidebarWidthContext value={width}>
+    <SidebarWidthContext value={effectiveWidth}>
       <SidebarProvider
         {...props}
         open={!collapsed}
         onOpenChange={(open) => onCollapsedChange(!open)}
         style={
-          { "--sidebar-width": `${width}px`, "--sidebar-width-icon": `${width}px` } as CSSProperties
+          {
+            "--sidebar-width": `${width}px`,
+            "--sidebar-width-icon": "0px",
+          } as CSSProperties
         }
         data-resizing-sidebar={resizing || undefined}
       >
         {children}
-        {/* The full-screen computer covers the sidebar, so its edge must not catch clicks there. */}
-        {computerOpen ? null : (
+        {/* The full-screen computer covers the sidebar, and collapsed mode removes the column completely. */}
+        {computerOpen || collapsed ? null : (
           <hr
             {...handleProps}
             data-testid="bots-sidebar-edge"

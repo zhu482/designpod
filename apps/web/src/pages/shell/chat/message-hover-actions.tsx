@@ -27,6 +27,7 @@ import {
 import { useState } from "react";
 import { MessageHoverMetadata } from "../../../components/messages/MessageHoverMetadata";
 import { isPendingSendMessage } from "../../../lib/composer/pending-send";
+import { compactMessageActionsPreference } from "../../../lib/preferences/loom-personal-preferences";
 
 export function MessageHoverActions({
   message,
@@ -55,6 +56,7 @@ export function MessageHoverActions({
   const [copiedText, setCopiedText] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   const [reactionsOpen, setReactionsOpen] = useState(false);
+  const compactActions = compactMessageActionsPreference.use();
 
   // Streaming progress bubbles keep hover free for selection / stop clicks.
   if (message.id.startsWith("progress:")) return null;
@@ -85,6 +87,8 @@ export function MessageHoverActions({
   return (
     <MessageHoverMetadata
       pinned={moreOpen || reactionsOpen || copied || Boolean(speech?.speaking)}
+      compact={compactActions}
+      timestamp={when}
       side={side}
     >
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset brings form styling the rail does not want */}

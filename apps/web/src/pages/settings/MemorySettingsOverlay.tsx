@@ -19,7 +19,11 @@ import { useEffect, useId, useState } from "react";
 import type { ProviderSettingsDraft } from "../../components/models/ProviderSettingsForm";
 import { ProviderSettingsForm } from "../../components/models/ProviderSettingsForm";
 import { Notice } from "../../components/Notice";
-import { SETTINGS_CONTENT_WIDTH } from "../../components/settings/SettingsRows";
+import {
+  SETTINGS_CONTENT_WIDTH,
+  SETTINGS_PILL_BUTTON,
+  SettingsEmptyState,
+} from "../../components/settings/SettingsRows";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorCode, errorText } from "../../lib/query/user-error";
 import { SpaceMemorySection } from "../space/KnowledgeSection";
@@ -47,7 +51,7 @@ function ScopePicker({
       <FieldLabel id={labelId}>
         <Trans>Default scope</Trans>
       </FieldLabel>
-      <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+      <div className="grid grid-cols-2 gap-1 rounded-full bg-muted/85 p-1">
         {(["isolated", "shared"] as const).map((option) => (
           <Toggle
             key={option}
@@ -168,7 +172,11 @@ export function MemorySettingsOverlay({
         </div>
       ) : null}
 
-      <div className="rk-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6 pt-6 sm:px-8 sm:pb-8">
+      <div
+        className={`rk-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain ${
+          embedded ? "px-6 py-6 pb-14 sm:px-10 sm:py-8" : "px-6 pb-6 pt-6 sm:px-8 sm:pb-8"
+        }`}
+      >
         <div className={`space-y-8 ${SETTINGS_CONTENT_WIDTH}`}>
           <SpaceMemorySection />
 
@@ -185,17 +193,23 @@ export function MemorySettingsOverlay({
             </p>
           ) : (
             <section className="space-y-3">
-              {/* Inset like the card's content, so the heading starts where its text does. */}
-              <div className="flex items-center justify-between gap-3 px-4">
+              <div className="flex items-center justify-between gap-3 px-0.5">
                 <SectionHeading variant="heading">
                   <Trans>Memory provider</Trans>
                 </SectionHeading>
                 {config ? (
-                  <span className="text-body-sm text-success">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 text-label font-medium text-foreground">
+                    <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
                     <Trans>Connected</Trans>
                   </span>
                 ) : !addingProvider ? (
-                  <Button variant="secondary" type="button" onClick={() => setAddingProvider(true)}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    className={SETTINGS_PILL_BUTTON}
+                    onClick={() => setAddingProvider(true)}
+                  >
                     <Plus data-icon="inline-start" />
                     <Trans>Connect</Trans>
                   </Button>
@@ -204,7 +218,7 @@ export function MemorySettingsOverlay({
               {/* Every save on this page acts on the provider, so its failures show here. */}
               {error ? <Notice tone="error">{error}</Notice> : null}
               {config ? (
-                <div className="rounded-xl bg-muted/50 p-4">
+                <div className="rounded-2xl border border-border/60 bg-card/95 p-4 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none">
                   <p className="text-body font-medium text-foreground">{nameOf(config.provider)}</p>
                   <p className="mt-1 text-body-sm text-muted-foreground">
                     {config.connectionLabel ?? config.provider}
@@ -235,7 +249,7 @@ export function MemorySettingsOverlay({
                           setEditingProvider(false);
                           change.reset();
                         }}
-                        className="mt-5 ml-2"
+                        className="mt-5 ml-2 rounded-full"
                       >
                         <Trans>Cancel</Trans>
                       </Button>
@@ -246,6 +260,7 @@ export function MemorySettingsOverlay({
                         <Button
                           variant="outline"
                           type="button"
+                          className="rounded-full"
                           disabled={busy}
                           onClick={() => setEditingProvider(true)}
                         >
@@ -255,6 +270,7 @@ export function MemorySettingsOverlay({
                       <Button
                         variant="outline"
                         type="button"
+                        className="rounded-full"
                         disabled={busy}
                         onClick={() => change.run({ kind: "disconnect" })}
                       >
@@ -267,8 +283,17 @@ export function MemorySettingsOverlay({
                     </div>
                   )}
                 </div>
-              ) : !addingProvider ? null : descriptor ? (
-                <div className="rounded-xl bg-muted/50 p-4">
+              ) : !addingProvider ? (
+                <SettingsEmptyState
+                  title={<Trans>No external memory provider connected</Trans>}
+                  description={
+                    <Trans>
+                      Connect a vector store or external notes service to sync memory across chats.
+                    </Trans>
+                  }
+                />
+              ) : descriptor ? (
+                <div className="rounded-2xl border border-border/60 bg-card/95 p-4 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none">
                   <SectionHeading id={providerSelectId} variant="label">
                     <Trans>Provider</Trans>
                   </SectionHeading>

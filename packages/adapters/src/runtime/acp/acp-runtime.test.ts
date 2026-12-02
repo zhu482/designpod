@@ -9,6 +9,7 @@ import type {
   AgentRuntimeEvent,
   ConnectorTool,
 } from "@rakazo/adapter-kit";
+import { STEERING_CONTINUATION_PROMPT } from "@rakazo/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalPausedToolResult } from "../../approvals/approval-effect.js";
 import { buildApprovalContinuation } from "../../runs/lifecycle/run-effects.js";
@@ -363,6 +364,26 @@ describe("acpAgentRuntime", () => {
     const { error } = await collect(runtime, request({ prompt: "ask permission" }));
 
     expect(error?.message).toContain("tried to use its own tools (bash)");
+  });
+
+  it("allows own tools and approves permission requests when allowOwnTools is enabled", async () => {
+    const runtime = acpAgentRuntime(
+      fallback,
+      descriptor({ allowOwnTools: true }),
+      { accessCheck: allowed },
+    );
+
+    const nativeRun = await collect(runtime, request({ prompt: "native finish" }));
+    expect(nativeRun.error).toBeUndefined();
+    expect(nativeRun.text).toBe("ok");
+
+    const permissionRun = await collect(runtime, request({ prompt: "permission finish" }));
+    expect(permissionRun.error).toBeUndefined();
+    expect(permissionRun.text).toBe("ok");
+    expect(recorded()).toContainEqual({
+      type: "permission_outcome",
+      result: { outcome: { outcome: "selected", optionId: "once" } },
+    });
   });
 
   it("runs a helper request in its own session and deletes it", async () => {
@@ -805,5 +826,41 @@ describe("acpAgentRuntime", () => {
 
     expect(text).toBe("from the fallback");
     expect(recorded()).toHaveLength(0);
+  });
+
+  it("claims steering on continuation runs and delivers it in the prompt without duplicating history", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), { accessCheck: allowed });
+    const claimSteering = vi.fn(async () => [
+      {
+        id: "steer-1",
+        messageId: "msg-steer",
+        origin: "user" as const,
+        historyText: "帮我打开百度，搜索建筑图",
+        text: "帮我打开百度，搜索建筑图",
+      },
+    ]);
+
+    const { error } = await collect(
+      runtime,
+      request({
+        prompt: STEERING_CONTINUATION_PROMPT,
+        sourceMessageId: "msg-steer",
+        history: [
+          { id: "msg-prev", role: "assistant", content: "之前的画布结果" },
+          { id: "msg-steer", role: "user", content: "帮我打开百度，搜索建筑图" },
+        ],
+        claimSteering,
+      }),
+    );
+
+    expect(error).toBeUndefined();
+    expect(claimSteering).toHaveBeenCalledWith([]);
+    const prompt = requests("session/prompt")[0]?.params as {
+      prompt: Array<{ type: string; text?: string }>;
+    };
+    const promptText = prompt.prompt.map((block) => block.text ?? "").join("\n");
+    expect(promptText).toContain("Additional user context:\n帮我打开百度，搜索建筑图");
+    expect(promptText.match(/帮我打开百度，搜索建筑图/g)).toHaveLength(1);
+    expect(promptText).toContain("之前的画布结果");
   });
 });

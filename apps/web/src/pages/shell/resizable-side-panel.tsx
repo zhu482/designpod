@@ -142,7 +142,11 @@ export function ResizableSidePanel({
       data-panel={panel}
       data-overlay={overlay || undefined}
       style={{ "--panel-width": `${width}px` } as CSSProperties}
-      className={`absolute inset-y-0 end-0 z-20 flex min-h-0 shrink-0 flex-col overflow-hidden bg-background focus:outline-none ${overlay ? "md:absolute" : "md:relative"} ${dragging ? "" : "transition-[width] duration-150 ease-out motion-reduce:transition-none"} ${open ? "w-full max-w-[384px] border-s border-sidebar-border md:w-(--panel-width) md:max-w-none" : "pointer-events-none w-0"}`}
+      className={`absolute inset-y-0 end-0 z-20 flex min-h-0 shrink-0 flex-col overflow-hidden focus:outline-none ${overlay ? "md:absolute" : "md:relative"} ${dragging ? "" : "transition-[width] duration-200 ease-out motion-reduce:transition-none"} ${
+        open
+          ? "w-full max-w-[384px] bg-card/95 backdrop-blur-md md:my-3 md:me-3 md:w-(--panel-width) md:max-w-none md:rounded-3xl md:border md:border-white/80 md:shadow-[0_8px_32px_rgba(20,21,24,0.05)] dark:md:border-border"
+          : "pointer-events-none w-0"
+      }`}
     >
       {open ? (
         <hr
@@ -152,7 +156,7 @@ export function ResizableSidePanel({
           aria-valuemin={MIN_WIDTH}
           aria-valuemax={maxWidth}
           aria-valuenow={Math.round(width)}
-          className={`absolute inset-y-0 start-0 z-30 m-0 hidden h-full w-2 touch-none cursor-col-resize border-0 bg-transparent hover:bg-border focus-visible:bg-border focus-visible:outline-none ${overlay ? "" : "md:block"}`}
+          className={`peer absolute inset-y-0 start-0 z-30 m-0 hidden h-full w-2 touch-none cursor-col-resize border-0 bg-transparent focus-visible:outline-none ${overlay ? "" : "md:block"}`}
           onPointerDown={(event) => {
             if (event.button !== 0) return;
             event.preventDefault();
@@ -189,6 +193,16 @@ export function ResizableSidePanel({
               setWidthFromUser(maximumWidth(reservedLeadingPx));
             }
           }}
+        />
+      ) : null}
+      {open && !overlay ? (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute start-[3px] top-1/2 z-30 hidden -translate-y-1/2 rounded-full transition-all duration-150 md:block ${
+            dragging
+              ? "h-10 w-[2.5px] bg-primary/55"
+              : "h-7 w-[2px] bg-border/65 peer-hover:h-9 peer-hover:w-[2.5px] peer-hover:bg-foreground/30 peer-focus-visible:h-9 peer-focus-visible:w-[2.5px] peer-focus-visible:bg-foreground/40"
+          }`}
         />
       ) : null}
       {children}

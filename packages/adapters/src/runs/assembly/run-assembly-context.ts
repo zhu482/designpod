@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { extractProjectIdFromPromptText } from "@loom/engine/canvas-context";
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import {
   expandSkillReferencesInPrompt,
@@ -23,10 +25,13 @@ import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { buildApprovalContinuation } from "../lifecycle/run-effects.js";
 import { createReplyState } from "../lifecycle/run-progress.js";
 import { offlineUserComputerCalls } from "../tools/run-tools-user-computer.js";
+import { resolveLoomWorkspacePathForRun } from "../tools/run-tools-loom.js";
+import { getLoomServices, sanitizeSegment } from "../tools/run-tools-loom-shared.js";
 import { withLatestStepScreenshot, withRecentTurnImages } from "../turn/run-turn-images.js";
 import { missingTurnImagesInstruction } from "../turn/run-turn-images.prompt.js";
 import { checkpointAnswerHistory } from "./checkpoint-answer-history.js";
 import { formatCurrentTimeInstruction } from "./current-time.prompt.js";
+import { loadLoomTurnContext } from "./loom-turn-context.js";
 import { loadReplyContext } from "./reply-context.js";
 import type {
   ComputerInstructions,
@@ -168,6 +173,8 @@ export async function createRunContext(
     earlierAttempt: undefined,
     walletHosts: new Set(),
     vaultUses: new Set(),
+    precreatedCanvasCards: new Map(),
+    pendingPrecreatePromises: new Map(),
     handedOff: false,
     terminalCheckpointComplete: false,
   };
@@ -246,6 +253,7 @@ export async function createRunContext(
     },
     scripted,
     script,
+    runModel: parts.capabilities.mainRunModel,
     allowSilentEmptyRun,
     groupReplyOptional,
     emptyResponseText,
@@ -419,6 +427,58 @@ export async function buildTurnPrompt(
     people && !ownerComputerRoutine
       ? await loadSharedSpaceNote(deps.prisma, run.spaceId, run.userId)
       : undefined;
+  const loomToolsDisabled =
+    disabledBuiltinTools.has("loom_read_canvas") && disabledBuiltinTools.has("loom_list_projects");
+  const loomTurnEnabled =
+    !ownerComputerRoutine &&
+    !nonOwnerChatRun &&
+    !parts.model.scripted &&
+    !loomToolsDisabled &&
+    (run.trigger === "user" || run.trigger === "follow_up") &&
+    Boolean(deps.dataDir);
+  const focusedImageBudget = modelSeesImages
+    ? resolved.maxImagesPerPrompt === undefined
+      ? 3
+      : Math.max(0, Math.min(3, resolved.maxImagesPerPrompt - (currentTurnImages?.length ?? 0)))
+    : 0;
+  if (loomTurnEnabled && deps.dataDir) {
+    const cleanSpace = sanitizeSegment(run.spaceId);
+    const rawAgent = conversationThread.groupId
+      ? `group-${conversationThread.groupId}`
+      : ctx.bot.id;
+    const cleanAgent = sanitizeSegment(rawAgent);
+    const wsPath = resolveLoomWorkspacePathForRun(
+      deps.dataDir,
+      run.spaceId,
+      ctx.bot.id,
+      conversationThread.groupId ?? null,
+    );
+    if (cleanSpace && cleanAgent && wsPath && existsSync(wsPath)) {
+      try {
+        const { mediaService, mediaReady } = getLoomServices(deps.dataDir);
+        await mediaReady;
+        await mediaService
+          .reconcileCanvasGeneratingCards(
+            `${cleanSpace}::${cleanAgent}`,
+            extractProjectIdFromPromptText(taskPrompt),
+          )
+          .catch(() => false);
+      } catch {
+        // Best-effort canvas state healing before building turn prompt context.
+      }
+    }
+  }
+  const loomTurn = loomTurnEnabled
+    ? loadLoomTurnContext({
+        dataDir: deps.dataDir,
+        spaceId: run.spaceId,
+        botId: ctx.bot.id,
+        groupId: conversationThread.groupId ?? null,
+        promptText: taskPrompt,
+        includeVisualImages: focusedImageBudget > 0,
+        maxVisualImages: focusedImageBudget,
+      })
+    : { focusedImages: [] };
   const prompt = [
     replyContext,
     parts.meetingContext,
@@ -439,6 +499,7 @@ export async function buildTurnPrompt(
     userComputerConnected === undefined
       ? undefined
       : `<user_computer>\n${userComputerTurnInstruction(userComputerConnected)}\n</user_computer>`,
+    loomTurn.canvasMap,
     lateRoutineNote,
     sharedSpaceNote,
   ]
@@ -472,7 +533,12 @@ export async function buildTurnPrompt(
   const modelImageBudget =
     resolved.maxImagesPerPrompt === undefined
       ? undefined
-      : Math.max(0, resolved.maxImagesPerPrompt - (currentTurnImages?.length ?? 0));
+      : Math.max(
+          0,
+          resolved.maxImagesPerPrompt -
+            (currentTurnImages?.length ?? 0) -
+            loomTurn.focusedImages.length,
+        );
   // A text-only model keeps the [image:] marker. Putting image parts in
   // history makes the provider reject a follow-up that used to be text.
   const historyWithImages = modelSeesImages
@@ -506,6 +572,7 @@ export async function buildTurnPrompt(
     resumeAnswerReplyContexts: resumeHistory?.answerReplyContexts,
     botDirectory,
     turnCheckpoint,
+    ...(loomTurn.focusedImages.length > 0 ? { loomFocusedImages: loomTurn.focusedImages } : {}),
   };
 }
 

@@ -157,7 +157,19 @@ async function renderPanel(
       await settle();
     },
     chosen: (label: string) => trigger(label).textContent,
-    totals: () => [...container.querySelectorAll("dd")].map((node) => node.textContent),
+    totals: () =>
+      [...container.querySelectorAll("dd")].slice(0, 3).map((node) => node.textContent),
+    allTotals: () => [...container.querySelectorAll("dd")].map((node) => node.textContent),
+    tab: (text: string) =>
+      [...container.querySelectorAll('[role="tab"]')].find((node) => node.textContent === text),
+    switchTab: async (text: string) => {
+      const target = [...container.querySelectorAll('[role="tab"]')].find(
+        (node) => node.textContent === text,
+      ) as HTMLElement | undefined;
+      if (!target) throw new Error(`no ${text} tab`);
+      await act(async () => target.click());
+      await settle();
+    },
     options: async (label: string) => {
       const texts = (await open(label)).map((option) => option.textContent);
       await act(async () =>
@@ -203,6 +215,8 @@ it("shows the routine split only when the selection includes routine usage", asy
     routines: input.botId ? [other] : [routine, other],
   }));
   try {
+    expect(panel.tab("Routines")).toBeDefined();
+    await panel.switchTab("Routines");
     const table = [...panel.container.querySelectorAll("table")].find(
       (table) => table.querySelector("th")?.textContent === "Routine",
     );
@@ -215,6 +229,7 @@ it("shows the routine split only when the selection includes routine usage", asy
       ["Chats and other work", "1", "167", "$0.01"],
     ]);
     await panel.choose("Bot", "Alpha");
+    expect(panel.tab("Routines")).toBeUndefined();
     expect(table!.isConnected).toBe(false);
   } finally {
     await panel.unmount();
@@ -534,6 +549,37 @@ it("keeps cached catalog names and unlisted labels after a failed refresh", asyn
     ).toEqual(["Known modelKnown provider", "Unlisted model"]);
     expect(await panel.options("Model")).toEqual(["All models", "Known model", "Unlisted model"]);
     expect(panel.container.textContent).not.toContain("Model name unavailable");
+  } finally {
+    await panel.unmount();
+  }
+});
+
+it("switches breakdown tabs across Models, Bots and Daily, and toggles Cost vs Tokens", async () => {
+  const panel = await renderPanel([
+    { provider: "p:1", id: "m1", label: "Model One", providerName: "Provider One" },
+  ]);
+  try {
+    expect(panel.allTotals()).toEqual(["3", "467", "$0.04", "466", "250", "1"]);
+    const heroValue = () => panel.container.querySelector("section p")?.textContent;
+    expect(heroValue()).toBe("$0.04");
+
+    await panel.pick("Tokens");
+    expect(heroValue()).toBe("467");
+
+    await panel.switchTab("Bots");
+    const botRows = [...panel.container.querySelectorAll("tbody tr")].map((row) =>
+      [...row.querySelectorAll("td")].map((cell) => cell.textContent),
+    );
+    expect(botRows).toEqual([
+      ["AAlpha", "2", "85.7%", "400", "$0.04"],
+      ["OOld bot (deleted)", "1", "14.3%", "67", "<$0.01"],
+    ]);
+
+    await panel.switchTab("Daily");
+    const dailyRows = [...panel.container.querySelectorAll("tbody tr")].map((row) =>
+      [...row.querySelectorAll("td")].map((cell) => cell.textContent),
+    );
+    expect(dailyRows).toEqual([["Nov 10", "3", "400", "$0.04"]]);
   } finally {
     await panel.unmount();
   }

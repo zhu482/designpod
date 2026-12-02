@@ -36,7 +36,12 @@ import { useSave, useSpaceQueries } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { SpendingLimitSettings } from "../billing/SpendingLimitSettings";
-import { SettingsGroup, SettingsRow } from "./SettingsRows";
+import {
+  SETTINGS_PILL_BUTTON,
+  SettingsEmptyState,
+  SettingsGroup,
+  SettingsRow,
+} from "./SettingsRows";
 
 type Change =
   | { kind: "mode"; mode: ApprovalMode }
@@ -168,8 +173,7 @@ export function ApprovalRulesSettings({ scope }: { scope: SettingsScope }) {
       {/* Spending is the person's own across every Space, so it is set with the account's approvals. */}
       {scope === "account" ? <SpendingLimitSettings /> : null}
       <section className="space-y-4">
-        {/* Inset like a settings group title, so the heading starts where row text does. */}
-        <div className="mx-px flex items-center justify-between gap-3 px-4">
+        <div className="flex items-center justify-between gap-3 px-0.5">
           <SectionHeading variant="heading">
             <Trans>Rules</Trans>
           </SectionHeading>
@@ -185,6 +189,12 @@ export function ApprovalRulesSettings({ scope }: { scope: SettingsScope }) {
             }
           />
         </div>
+        {!loading && !loadFailed && rules.length === 0 ? (
+          <SettingsEmptyState
+            title={<Trans>No custom rules yet</Trans>}
+            description={<Trans>Add a rule to always allow, ask, or block specific tools.</Trans>}
+          />
+        ) : null}
         <div className="space-y-6">
           {groups.map(({ effect, title }) => {
             const matching = rules.filter((rule) => rule.effect === effect);
@@ -267,7 +277,9 @@ function AddRulePicker({
       }}
     >
       <PopoverTrigger
-        render={<Button variant="secondary" disabled={disabled} />}
+        render={
+          <Button variant="secondary" size="sm" className={SETTINGS_PILL_BUTTON} disabled={disabled} />
+        }
         data-testid="approval-rule-add"
       >
         <Plus aria-hidden data-icon="inline-start" />

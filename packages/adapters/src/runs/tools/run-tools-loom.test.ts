@@ -1,0 +1,475 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildLoomCanvasMapForPrompt } from "@loom/engine/canvas-context";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { RunContext } from "../assembly/run-context.js";
+import type { ToolCall } from "./run-tool-gate.js";
+import { loomToolHandlers, resolveLoomWorkspacePathForRun } from "./run-tools-loom.js";
+import {
+  cleanupUnresolvedPrecreatedCanvasCards,
+  getLoomServices,
+  precreateLoomCanvasCardForStream,
+  upsertNodeOnCanvas,
+} from "./run-tools-loom-shared.js";
+
+const tempDirs: string[] = [];
+
+function makeDataDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "loom-tools-test-"));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function fakeContext(
+  dataDir: string,
+  appendEvent?: (event: Record<string, unknown>) => Promise<void>,
+): RunContext {
+  return {
+    deps: {
+      dataDir,
+      ...(appendEvent ? { events: { append: appendEvent } } : {}),
+    },
+    run: { spaceId: "space-1" },
+    runId: "run-1",
+    bot: { id: "bot-1" },
+    thread: { id: "thread-1", groupId: null },
+    workerId: "w-1",
+    fence: 1,
+    scripted: false,
+    state: {
+      precreatedCanvasCards: new Map(),
+      pendingPrecreatePromises: new Map(),
+    },
+  } as unknown as RunContext;
+}
+
+async function runTool(
+  name: keyof typeof loomToolHandlers,
+  ctx: RunContext,
+  args: Record<string, unknown>,
+  executionId = "exec-1",
+) {
+  let output: unknown;
+  const call: ToolCall = {
+    name,
+    args,
+    executionId,
+    finish(result: unknown) {
+      output = result;
+      return result as never;
+    },
+  } as unknown as ToolCall;
+  await loomToolHandlers[name]!(ctx, call);
+  return output as Record<string, unknown>;
+}
+
+describe("resolveLoomWorkspacePathForRun", () => {
+  it("resolves space and bot/group workspace path without creating directories", () => {
+    const dataDir = makeDataDir();
+    const botPath = resolveLoomWorkspacePathForRun(dataDir, "space-1", "bot-1", null);
+    const groupPath = resolveLoomWorkspacePathForRun(dataDir, "space-1", "bot-1", "grp-9");
+
+    expect(botPath).toBe(join(dataDir, "loom-workspaces", "space-1", "bot-1"));
+    expect(groupPath).toBe(join(dataDir, "loom-workspaces", "space-1", "group-grp-9"));
+    expect(existsSync(botPath!)).toBe(false);
+    expect(existsSync(groupPath!)).toBe(false);
+    expect(resolveLoomWorkspacePathForRun(dataDir, "../bad", "bot-1")).toBeNull();
+  });
+});
+
+describe("loomToolHandlers canvas schema alignment", () => {
+  it("writes files into workbenchBasicNodes with numeric loomLastAiEdit.at and concrete projectId", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+
+    const writeResult = await runTool("loom_write_file", ctx, {
+      path: "outputs/pages/landing.html",
+      text: "<!doctype html><html><body><h1>Loom</h1></body></html>",
+      card_title: "官网落地页",
+    });
+
+    expect(writeResult.ok).toBe(true);
+    const canvasCard = writeResult.canvasCard as {
+      nodeId: string;
+      revision: number;
+      projectId: string;
+    };
+    expect(canvasCard.projectId).toBe("default");
+    expect(canvasCard.nodeId).toMatch(/^basic-page-/);
+
+    const canvasRead = await runTool("loom_read_canvas", ctx, {
+      project_id: canvasCard.projectId,
+    });
+    const state = canvasRead.state as Record<string, unknown>;
+    const basicNodes = state.workbenchBasicNodes as Array<Record<string, unknown>>;
+    expect(basicNodes).toHaveLength(1);
+    expect(basicNodes[0]).toMatchObject({
+      id: canvasCard.nodeId,
+      kind: "page",
+      artifactFormat: "html",
+      title: "官网落地页",
+      projectFilePath: "outputs/pages/landing.html",
+    });
+    const aiEdit = state.loomLastAiEdit as { nodeIds: string[]; at: unknown };
+    expect(aiEdit.nodeIds).toEqual([canvasCard.nodeId]);
+    expect(typeof aiEdit.at).toBe("number");
+
+    const wsPath = resolveLoomWorkspacePathForRun(dataDir, "space-1", "bot-1", null)!;
+    const map = buildLoomCanvasMapForPrompt(wsPath, canvasCard.projectId);
+    expect(map).toContain("官网落地页");
+    expect(map).toContain(canvasCard.nodeId);
+  });
+
+  it("supports creating and updating note, presentation, and image cards via applyQueuedOp", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const wsPath = resolveLoomWorkspacePathForRun(dataDir, "space-1", "bot-1", null)!;
+    mkdirSync(join(wsPath, "outputs", "images"), { recursive: true });
+    writeFileSync(join(wsPath, "outputs", "images", "poster.png"), "png-bytes");
+
+    const createdNote = await runTool("loom_upsert_canvas_card", ctx, {
+      title: "设计思路",
+      kind: "note",
+      content: "初版方向",
+    });
+    expect(createdNote.ok).toBe(true);
+    const noteId = createdNote.nodeId as string;
+
+    const updatedNote = await runTool("loom_upsert_canvas_card", ctx, {
+      card_id: noteId,
+      title: "设计思路 v2",
+      kind: "note",
+      content: "精修方向",
+    });
+    expect(updatedNote.ok).toBe(true);
+    expect(updatedNote.nodeId).toBe(noteId);
+
+    const createdDeck = await runTool("loom_write_file", ctx, {
+      path: "outputs/presentations/pitch.html",
+      text: '<section class="loom-slide" data-loom-slide="1" data-slide-title="封面"><h1>Pitch</h1></section>',
+      card_title: "路演稿",
+    });
+    expect(createdDeck.ok).toBe(true);
+
+    const createdImg = await runTool("loom_upsert_canvas_card", ctx, {
+      title: "主视觉海报",
+      kind: "image",
+      file_path: "outputs/images/poster.png",
+    });
+    expect(createdImg.ok).toBe(true);
+    expect(createdImg.nodeId as string).toMatch(/^image-/);
+
+    const canvasRead = await runTool("loom_read_canvas", ctx, {});
+    const state = canvasRead.state as Record<string, unknown>;
+    const basicNodes = state.workbenchBasicNodes as Array<Record<string, unknown>>;
+    const images = state.workbenchImages as Array<Record<string, unknown>>;
+
+    expect(basicNodes.find((n) => n.id === noteId)).toMatchObject({
+      title: "设计思路 v2",
+      text: "精修方向",
+    });
+    expect(basicNodes.some((n) => n.artifactFormat === "presentation")).toBe(true);
+    expect(images).toHaveLength(1);
+    expect(images[0]).toMatchObject({
+      path: "outputs/images/poster.png",
+      prompt: "主视觉海报",
+    });
+    expect(readFileSync(join(wsPath, "outputs", "presentations", "pitch.html"), "utf8")).toContain(
+      "Pitch",
+    );
+  });
+
+  it("reuses streaming precreated card in-place when loom_write_file completes and emits thread.meta events", async () => {
+    const dataDir = makeDataDir();
+    const events: Array<Record<string, unknown>> = [];
+    const appendEvent = vi.fn(async (event: Record<string, unknown>) => {
+      events.push(event);
+    });
+    const ctx = fakeContext(dataDir, appendEvent);
+    const executionId = JSON.stringify(["pi-tool", "main", "call-web-1"]);
+
+    await precreateLoomCanvasCardForStream(ctx, {
+      executionId,
+      name: "loom_write_file",
+      args: {
+        kind: "webpage",
+        title: "定价页",
+        filePath: "outputs/pages/pricing.html",
+        statusText: "正在设计网页…",
+      },
+    });
+
+    const duringRead = await runTool("loom_read_canvas", ctx, {}, "exec-read-1");
+    const duringNodes = (duringRead.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
+      .workbenchBasicNodes;
+    expect(duringNodes).toHaveLength(1);
+    const preCardId = duringNodes[0]!.id as string;
+    expect(duringNodes[0]).toMatchObject({
+      kind: "page",
+      title: "定价页",
+      generation: { status: "running", detail: "正在设计网页…" },
+    });
+    expect(duringNodes[0]!.projectFilePath).toBeUndefined();
+
+    const writeResult = await runTool(
+      "loom_write_file",
+      ctx,
+      {
+        path: "outputs/pages/pricing.html",
+        card_title: "SaaS 定价页",
+        text: "<!doctype html><html><body><h1>Pricing</h1></body></html>",
+      },
+      executionId,
+    );
+    expect(writeResult.ok).toBe(true);
+    expect((writeResult.canvasCard as { nodeId: string }).nodeId).toBe(preCardId);
+
+    const afterRead = await runTool("loom_read_canvas", ctx, {}, "exec-read-2");
+    const afterNodes = (afterRead.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
+      .workbenchBasicNodes;
+    expect(afterNodes).toHaveLength(1);
+    expect(afterNodes[0]).toMatchObject({
+      id: preCardId,
+      title: "SaaS 定价页",
+      projectFilePath: "outputs/pages/pricing.html",
+    });
+    expect(afterNodes[0]!.generation).toBeUndefined();
+    expect(events.map((e) => (e.payload as { loomCanvas: { phase: string } }).loomCanvas.phase)).toEqual([
+      "creating",
+      "updated",
+    ]);
+  });
+
+  it("supports generating placeholders for all 7 card types and marks aborted placeholders failed", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+
+    const imgPre = await runTool("loom_upsert_canvas_card", ctx, {
+      kind: "image",
+      title: "海报占位",
+      status: "generating",
+    });
+    const vidPre = await runTool("loom_upsert_canvas_card", ctx, {
+      kind: "video",
+      title: "视频占位",
+      status: "generating",
+    });
+    const sketchPre = await runTool("loom_upsert_canvas_card", ctx, {
+      kind: "reasoning",
+      title: "白板占位",
+      status: "generating",
+    });
+
+    const storyboardExecId = JSON.stringify(["pi-tool", "main", "call-sb-1"]);
+    await precreateLoomCanvasCardForStream(ctx, {
+      executionId: storyboardExecId,
+      name: "loom_edit_canvas",
+      args: {
+        action: "add_storyboard",
+        kind: "storyboard",
+        title: "分镜占位",
+        statusText: "正在规划分镜脚本…",
+      },
+    });
+
+    const abortedExecId = JSON.stringify(["pi-tool", "main", "call-aborted-1"]);
+    await precreateLoomCanvasCardForStream(ctx, {
+      executionId: abortedExecId,
+      name: "loom_write_file",
+      args: {
+        kind: "document",
+        title: "中断文档",
+        filePath: "sources/text/aborted.md",
+      },
+    });
+
+    const sbDone = await runTool(
+      "loom_edit_canvas",
+      ctx,
+      {
+        action: "add_storyboard",
+        title: "完整分镜",
+        shots: [{ description: "开场全景" }],
+      },
+      storyboardExecId,
+    );
+    expect(sbDone.ok).toBe(true);
+
+    await cleanupUnresolvedPrecreatedCanvasCards(ctx, "连接断开");
+
+    const canvasRead = await runTool("loom_read_canvas", ctx, {}, "exec-read-all");
+    const state = canvasRead.state as {
+      workbenchBasicNodes: Array<Record<string, unknown>>;
+      workbenchImages: Array<Record<string, unknown>>;
+    };
+
+    expect(state.workbenchImages.find((img) => img.id === imgPre.nodeId)).toMatchObject({
+      status: "generating",
+      name: "海报占位",
+    });
+    expect(state.workbenchBasicNodes.find((n) => n.id === vidPre.nodeId)).toMatchObject({
+      kind: "video",
+      status: "generating",
+    });
+    expect(state.workbenchBasicNodes.find((n) => n.id === sketchPre.nodeId)).toMatchObject({
+      kind: "sketch",
+      generation: { status: "running" },
+    });
+    expect(state.workbenchBasicNodes.find((n) => n.title === "完整分镜")?.generation).toBeUndefined();
+    expect(state.workbenchBasicNodes.find((n) => n.title === "中断文档")).toMatchObject({
+      generation: { status: "failed", error: "连接断开" },
+    });
+  });
+
+  it("reconciles stale zombie and settled generating image cards and discloses activeTurnPrecreatedCardIds", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const { canvasStore, mediaService, mediaReady } = getLoomServices(dataDir);
+    await mediaReady;
+
+    const wsPath = resolveLoomWorkspacePathForRun(dataDir, "space-1", "bot-1", null)!;
+    mkdirSync(join(wsPath, ".loom"), { recursive: true });
+    mkdirSync(join(wsPath, "outputs", "images"), { recursive: true });
+    writeFileSync(join(wsPath, "outputs", "images", "settled.png"), "png-bytes");
+
+    // Seed a legacy zombie card (missing taskId + generatingStartedAt) AND an active task-tracked generating card.
+    await upsertNodeOnCanvas(canvasStore, "space-1::bot-1", {
+      cardId: "image-zombie-cat",
+      title: "僵尸猫",
+      kind: "image",
+      status: "generating",
+      taskId: "task-settled-1",
+    });
+    const snapBefore = await canvasStore.getCanvasState("space-1::bot-1", "default");
+    const seededImages = (snapBefore.state?.workbenchImages as Array<Record<string, unknown>>) ?? [];
+    expect(seededImages[0]).toMatchObject({ id: "image-zombie-cat", taskId: "task-settled-1" });
+    expect(typeof seededImages[0]?.generatingStartedAt).toBe("number");
+
+    // Overwrite state with a legacy zombie missing taskId & generatingStartedAt + one active stream card.
+    await canvasStore.patchCanvasState({
+      agentId: "space-1::bot-1",
+      projectId: "default",
+      changes: {
+        workbenchImages: [
+          {
+            id: "image-zombie-cat",
+            path: "",
+            name: "一只猫",
+            title: "一只猫",
+            status: "generating",
+            x: 80,
+            y: 80,
+            width: 320,
+            height: 320,
+          },
+        ],
+      },
+      base: {},
+      expectedRevision: snapBefore.revision,
+    });
+
+    const activeExecId = JSON.stringify(["pi-tool", "main", "call-active-dog"]);
+    await precreateLoomCanvasCardForStream(ctx, {
+      executionId: activeExecId,
+      name: "loom_generate_media",
+      args: { kind: "image", title: "一只狗", prompt: "一只狗" },
+    });
+
+    // Prompt map synchronously marks the legacy zombie as interrupted rather than generating.
+    const mapBeforeReconcile = buildLoomCanvasMapForPrompt(wsPath, "default");
+    expect(mapBeforeReconcile).toContain("[已中断]");
+
+    // Reading canvas reconciles the zombie to failed while keeping the active stream-precreated card intact.
+    const readRes = await runTool("loom_read_canvas", ctx, { project_id: "default" }, "exec-read-z");
+    expect(Array.isArray(readRes.activeTurnPrecreatedCardIds)).toBe(true);
+    expect((readRes.activeTurnPrecreatedCardIds as string[]).length).toBe(1);
+
+    const images = (readRes.state as { workbenchImages: Array<Record<string, unknown>> }).workbenchImages;
+    const healedZombie = images.find((img) => img.id === "image-zombie-cat");
+    const activeCard = images.find((img) => img.name === "一只狗");
+    expect(healedZombie?.status).toBe("failed");
+    expect(activeCard?.status).toBe("generating");
+
+    // Startup recovery heals even recent orphaned cards without active running jobs.
+    expect(
+      await mediaService.reconcileCanvasGeneratingCards("space-1::bot-1", "default", {
+        isStartupRecovery: true,
+      }),
+    ).toBe(true);
+    expect(await mediaService.reconcileCanvasGeneratingCards("space-1::bot-1", "default")).toBe(false);
+  });
+
+  it("keeps placeholder generating and hands off to background when waitForTask times out while still running", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const { mediaService, mediaReady } = getLoomServices(dataDir);
+    await mediaReady;
+
+    const taskRecord = {
+      taskId: "task-slow-1",
+      agentId: "bot-1",
+      projectId: "default",
+      surface: "image" as const,
+      status: "running" as const,
+      model: "codex-gpt-image-2",
+      provider: "codex" as const,
+      prompt: "一只猫",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const genSpy = vi.spyOn(mediaService, "generate").mockResolvedValue(taskRecord);
+    const snapSpy = vi.spyOn(mediaService, "getTaskSnapshot").mockReturnValue(taskRecord);
+    let waitCall = 0;
+    const waitSpy = vi.spyOn(mediaService, "waitForTask").mockImplementation(async () => {
+      waitCall += 1;
+      if (waitCall === 1) {
+        throw new Error("图像生成等待超时");
+      }
+      return { ...taskRecord, status: "done", file: { name: "outputs/images/slow-cat.png", mime: "image/png" } };
+    });
+
+    const execId = JSON.stringify(["pi-tool", "main", "call-slow-cat"]);
+    await precreateLoomCanvasCardForStream(ctx, {
+      executionId: execId,
+      name: "loom_generate_media",
+      args: { kind: "image", title: "一只猫", prompt: "一只猫" },
+    });
+
+    const res = await runTool(
+      "loom_generate_media",
+      ctx,
+      { kind: "image", title: "一只猫", prompt: "一只猫" },
+      execId,
+    );
+
+    expect(res.ok).toBe(true);
+    expect(res.pending).toBe(true);
+    expect(waitSpy).toHaveBeenNthCalledWith(1, "task-slow-1", 45_000);
+    expect(waitSpy).toHaveBeenNthCalledWith(2, "task-slow-1", 330_000);
+
+    // Wait a tick for the background finalizer promise to settle
+    await new Promise((r) => setTimeout(r, 20));
+    const readRes = await runTool("loom_read_canvas", ctx, { project_id: "default" }, "exec-read-slow");
+    const imgs = (readRes.state as { workbenchImages: Array<Record<string, unknown>> }).workbenchImages;
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toMatchObject({
+      name: "一只猫",
+      status: "ready",
+      path: "outputs/images/slow-cat.png",
+      taskId: "task-slow-1",
+    });
+
+    genSpy.mockRestore();
+    snapSpy.mockRestore();
+    waitSpy.mockRestore();
+  });
+});

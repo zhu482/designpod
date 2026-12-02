@@ -7,12 +7,15 @@ import {
 import type { CatalogReads, PiOAuthPersist } from "@rakazo/adapters";
 import {
   assertModelProviderAllowed,
+  catalogProviderProbeBaseUrl,
   compatibleEndpointPreset,
+  defaultCatalogModelId,
   listModelCredentials,
   listPiCatalog,
   ModelSignInError,
   mediaModelsView,
   oauthCredentialEmail,
+  parseModelSecret,
   prepareStoredModelAuth,
   probeCatalogProviderModels,
   probeOpenAiCompatibleModels,
@@ -24,6 +27,7 @@ import {
   storedOpenAiCompatibleProbeKey,
   subscriptionSignInChoice,
   UNAVAILABLE_MODEL_FOR_AUTH_MESSAGE,
+  verifyCatalogProviderApiKey,
 } from "@rakazo/adapters";
 import type { Actor, ModelCredential, ThinkingLevel } from "@rakazo/contracts";
 import {
@@ -172,11 +176,37 @@ export function modelsRoutes(ctx: RouterContext) {
       ),
       credentials: authed.models.credentials.handler(async ({ context }) => {
         try {
-          return await listModelCredentials(
-            { prisma: deps.prisma, secretStore: deps.secrets },
-            context.actor,
-            { showMainModel: true },
+          const [stored, cliProviders, disabledCredentialIds] = await Promise.all([
+            listModelCredentials(
+              { prisma: deps.prisma, secretStore: deps.secrets },
+              context.actor,
+              { showMainModel: true },
+            ),
+            deps.cliManager ? deps.cliManager.listActiveChatProviders() : Promise.resolve([]),
+            deps.cliManager
+              ? deps.cliManager.getDisabledCredentialIds()
+              : Promise.resolve(new Set<string>()),
+          ]);
+          const annotatedStored: ModelCredential[] = stored.map((entry) =>
+            disabledCredentialIds.has(entry.id) ? { ...entry, disabled: true } : entry,
           );
+          const cliCredentials: ModelCredential[] = cliProviders.flatMap((cli) => {
+            const adapterProvider = cli.adapterProviderId;
+            const firstModel = cli.models[0];
+            if (!adapterProvider || !firstModel) return [];
+            return [
+              {
+                id: `cli:${adapterProvider}`,
+                provider: adapterProvider,
+                label: cli.name,
+                hasKey: false,
+                isDefault: false,
+                modelId: firstModel.id,
+                enabledModelIds: cli.models.map((model) => model.id),
+              },
+            ];
+          });
+          return [...annotatedStored, ...cliCredentials];
         } catch (error) {
           throw secretStoreOutage(error);
         }
@@ -370,6 +400,175 @@ export function modelsRoutes(ctx: RouterContext) {
           return { models };
         } catch (error) {
           throw probeRefusal(error, input);
+        }
+      }),
+      testConnection: authed.models.testConnection.handler(async ({ context, input }) => {
+        const startedAt = Date.now();
+        const latency = () => Math.max(0, Date.now() - startedAt);
+        assertModelProviderAllowed(input.provider);
+
+        let savedPlaintext: string | undefined;
+        let savedSecret: ReturnType<typeof parseModelSecret> | undefined;
+        if (input.credentialId) {
+          const row = await deps.prisma.userModelCredential.findFirst({
+            where: {
+              id: input.credentialId,
+              userId: context.actor.userId,
+              provider: modelCredentialProviderFilter(input.provider),
+            },
+          });
+          if (row) {
+            const secret = await deps.prisma.secret.findFirst({
+              where: { id: row.secretId, userId: context.actor.userId, spaceId: null },
+              select: { id: true, ciphertext: true },
+            });
+            if (secret?.ciphertext) {
+              try {
+                savedPlaintext = await deps.secrets.load(secret.ciphertext, secret.id);
+                savedSecret = parseModelSecret(savedPlaintext);
+              } catch {
+                // Unreadable or corrupt stored secret still allows draft key testing.
+              }
+            }
+          }
+        }
+
+        if (input.provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
+          const baseUrl =
+            input.baseUrl?.trim() ||
+            (savedSecret?.kind === "openai_compatible" ? savedSecret.baseUrl : "");
+          if (!baseUrl) {
+            return {
+              ok: false,
+              latencyMs: latency(),
+              message: "请先填写 Base URL 后再检测连通性。",
+            };
+          }
+          const preset = compatibleEndpointPreset(baseUrl);
+          const apiKey =
+            input.apiKey?.trim() ||
+            (savedPlaintext ? storedOpenAiCompatibleProbeKey(baseUrl, savedPlaintext) : undefined);
+          const headers =
+            input.headers ??
+            (savedPlaintext
+              ? storedOpenAiCompatibleProbeHeaders(baseUrl, savedPlaintext)
+              : undefined);
+          const apiProtocol =
+            input.apiProtocol ??
+            (savedSecret?.kind === "openai_compatible" ? savedSecret.apiProtocol : undefined);
+          try {
+            const models = await probeOpenAiCompatibleModels(
+              { baseUrl, apiKey, headers, apiProtocol },
+              preset ? deps.modelConnectionFetch : undefined,
+              context.signal,
+              { allowPrivate: mayUsePrivateEndpoint(deps), catalogProbe: preset !== undefined },
+            );
+            return {
+              ok: true,
+              latencyMs: latency(),
+              modelCount: models.length,
+              message: `连接正常，检测到 ${models.length} 个可用模型`,
+            };
+          } catch (error) {
+            return {
+              ok: false,
+              latencyMs: latency(),
+              message: modelConnectionErrorMessage(error, "无法连接到模型服务", {
+                apiKey,
+                headers,
+              }),
+            };
+          }
+        }
+
+        const draftKey = input.apiKey?.trim();
+        if (savedSecret?.kind === "oauth" && !draftKey) {
+          if (savedSecret.reconnectRequired) {
+            return {
+              ok: false,
+              latencyMs: latency(),
+              message: "订阅授权已失效，请重新登录。",
+            };
+          }
+          if (savedSecret.credential.expires > 0 && savedSecret.credential.expires < Date.now()) {
+            return {
+              ok: false,
+              latencyMs: latency(),
+              message: "订阅令牌已过期，建议重新授权或稍后自动刷新。",
+            };
+          }
+          return {
+            ok: true,
+            latencyMs: latency(),
+            message: "订阅账号授权有效",
+          };
+        }
+
+        const apiKey = draftKey || (savedSecret?.kind === "api_key" ? savedSecret.key.trim() : "");
+        if (!apiKey) {
+          return {
+            ok: false,
+            latencyMs: latency(),
+            message: "请先输入或保存 API Key 后再检测连通性。",
+          };
+        }
+
+        try {
+          await verifyCatalogProviderApiKey(
+            { provider: input.provider, apiKey },
+            deps.modelConnectionFetch,
+            context.signal,
+          );
+          if (catalogProviderProbeBaseUrl(input.provider)) {
+            const models = await probeCatalogProviderModels(
+              { provider: input.provider, apiKey },
+              deps.modelConnectionFetch,
+              context.signal,
+            );
+            return {
+              ok: true,
+              latencyMs: latency(),
+              modelCount: models.length,
+              message: `连接正常，检测到 ${models.length} 个可用模型`,
+            };
+          }
+          if (deps.modelConnectionCheck) {
+            const modelId = usableModelId(input.modelId) ?? defaultCatalogModelId(input.provider);
+            if (modelId) {
+              await deps.modelConnectionCheck(
+                {
+                  provider: input.provider,
+                  id: modelId,
+                  apiKey,
+                  ...(savedSecret?.kind === "api_key"
+                    ? {
+                        accountId: savedSecret.accountId,
+                        gatewayId: savedSecret.gatewayId,
+                        projectId: savedSecret.projectId,
+                        region: savedSecret.region,
+                      }
+                    : {}),
+                },
+                { fetch: deps.modelConnectionFetch, signal: context.signal },
+              );
+              return {
+                ok: true,
+                latencyMs: latency(),
+                message: "连接验证通过，API Key 有效",
+              };
+            }
+          }
+          return {
+            ok: true,
+            latencyMs: latency(),
+            message: "API Key 格式与鉴权校验通过",
+          };
+        } catch (error) {
+          return {
+            ok: false,
+            latencyMs: latency(),
+            message: modelConnectionErrorMessage(error, "连接检测失败", { apiKey }),
+          };
         }
       }),
       beginOAuth: authed.models.beginOAuth.handler(async ({ context, input }) => {

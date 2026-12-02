@@ -51,6 +51,7 @@ export const openCodeAgent: AcpAgentDescriptor = {
   command: "opencode",
   // OpenCode passes images on to models that take them.
   acceptsImages: true,
+  allowOwnTools: true,
   notInstalled:
     "OpenCode is not installed on this server. Install it for the user that runs the Rakazo worker.",
   async launch({ files, instructions, toolServer, env }) {

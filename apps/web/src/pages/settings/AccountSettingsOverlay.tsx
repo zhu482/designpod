@@ -39,7 +39,12 @@ import { DesktopUpdateSection } from "../../components/DesktopUpdates";
 import { AccountDataSettings } from "../../components/settings/AccountDataSettings";
 import { ApiKeysSettings } from "../../components/settings/ApiKeysSettings";
 import { McpClientsSettings } from "../../components/settings/McpClientsSettings";
-import { SettingsGroup, SettingsRow } from "../../components/settings/SettingsRows";
+import {
+  SETTINGS_PILL_BUTTON,
+  SETTINGS_SELECT_PILL,
+  SettingsGroup,
+  SettingsRow,
+} from "../../components/settings/SettingsRows";
 import { TrustedLinkSitesSettings } from "../../components/settings/TrustedLinkSitesSettings";
 import { authClient } from "../../lib/auth/auth";
 import { fetchAuthCapabilities } from "../../lib/auth/auth-capabilities";
@@ -270,12 +275,17 @@ export function GeneralSettingsPanels({
               </p>
             ) : null}
             <div className="flex items-center gap-3">
-              <Button type="submit" disabled={namePending || !nameDraft.trim()}>
+              <Button
+                type="submit"
+                className="rounded-full px-4"
+                disabled={namePending || !nameDraft.trim()}
+              >
                 <Trans>Save</Trans>
               </Button>
               <Button
                 type="button"
                 variant="ghost"
+                className="rounded-full"
                 disabled={namePending}
                 onClick={() => setEditingName(false)}
               >
@@ -287,16 +297,19 @@ export function GeneralSettingsPanels({
           <SettingsRow
             label={
               <>
-                <p className="break-words">{account.label}</p>
+                <p className="break-words font-semibold text-foreground">{account.label}</p>
                 {email && account.label !== email ? (
-                  <p className="mt-0.5 break-words text-body-sm text-muted-foreground">{email}</p>
+                  <p className="mt-0.5 break-words font-mono text-body-sm text-muted-foreground">
+                    {email}
+                  </p>
                 ) : null}
               </>
             }
             control={
               <Button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
+                className={SETTINGS_PILL_BUTTON}
                 onClick={() => {
                   setNameDraft(account.label === email ? "" : displayName(name, ""));
                   setNameError(null);
@@ -415,7 +428,7 @@ export function GeneralSettingsPanels({
                     label: zone.replaceAll("_", " "),
                   }))}
                   onValueChange={(zone) => chooseTimezone(zone)}
-                  className="w-56 max-w-full"
+                  className="w-52 max-w-full"
                 />
               }
             >
@@ -603,7 +616,7 @@ export function ComputerSettingsPanel({
   return (
     <div
       data-testid="computers-setup-settings"
-      className="rounded-xl border border-border px-4 py-4 [&>form:first-child]:mt-0"
+      className="rounded-3xl border border-border bg-card/95 px-5 py-4 shadow-sm backdrop-blur-xl dark:bg-card dark:shadow-none [&>form:first-child]:mt-0"
     >
       {hintShown ? (
         <ComputersUnavailableHint
@@ -632,7 +645,7 @@ export function UpdatesSettingsPanel() {
   );
 }
 
-function ChangePasswordRow({ email }: { email?: string | null }) {
+export function ChangePasswordRow({ email }: { email?: string | null }) {
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -753,10 +766,20 @@ function ChangePasswordRow({ email }: { email?: string | null }) {
             </p>
           ) : null}
           <div className="mt-4 flex items-center gap-3">
-            <Button type="submit" disabled={pending || !currentPassword || !newPassword}>
+            <Button
+              type="submit"
+              className="rounded-full px-4"
+              disabled={pending || !currentPassword || !newPassword}
+            >
               {pending ? <Trans>Changing…</Trans> : <Trans>Save</Trans>}
             </Button>
-            <Button type="button" variant="ghost" disabled={pending} onClick={close}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="rounded-full"
+              disabled={pending}
+              onClick={close}
+            >
               <Trans>Cancel</Trans>
             </Button>
           </div>
@@ -797,7 +820,7 @@ function SettingsPasswordInput({
   );
 }
 
-function AppearancePicker({
+export function AppearancePicker({
   value,
   onChange,
 }: {
@@ -836,7 +859,7 @@ function AppearancePicker({
   );
 }
 
-function UiLocalePicker({
+export function UiLocalePicker({
   value,
   onChange,
 }: {
@@ -846,7 +869,7 @@ function UiLocalePicker({
   const { t } = useLingui();
   return (
     <OptionSelect
-      className="w-56 max-w-full"
+      className={`w-52 max-w-full ${SETTINGS_SELECT_PILL}`}
       data-testid="ui-locale-select"
       aria-label={t`Language`}
       options={UI_LOCALES.map((code) => ({

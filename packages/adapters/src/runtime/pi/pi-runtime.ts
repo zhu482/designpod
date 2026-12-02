@@ -44,7 +44,12 @@ import {
   midTaskMessageFromPrompt,
   midTaskMessagePrompt,
 } from "../../runs/assembly/run-replies.prompt.js";
-import { runToolCallIds, uniqueToolCallIdStream } from "../../runs/turn/tool-call-ids.js";
+import { extractStreamableLoomCardPreview } from "../../runs/tools/loom-card-stream-preview.js";
+import {
+  providerToolCallId,
+  runToolCallIds,
+  uniqueToolCallIdStream,
+} from "../../runs/turn/tool-call-ids.js";
 import type { ComputerModeCheckpoint } from "../../runs/turn/turn-checkpoint.js";
 import {
   restoreTurnCheckpoint,
@@ -852,6 +857,8 @@ export class PiAgentRuntime implements AgentRuntime {
         let toolCalls = 0;
         let toolActivityShowing = false;
         const runningToolSteps = new Map<string, string>();
+        const streamingToolRawJson = new Map<string, string>();
+        const emittedToolPreviews = new Set<string>();
         let silentToolContinuations = 0;
         // A reply cut off by a dropped connection continues in the same bubble: no turn break,
         // and a continuation that starts by repeating the end of the cut text loses that repeat.
@@ -929,6 +936,8 @@ export class PiAgentRuntime implements AgentRuntime {
           if (event.type === "message_start" && event.message.role === "assistant") {
             host.modelResponses = (host.modelResponses ?? 0) + 1;
             currentMessageStreamed = "";
+            streamingToolRawJson.clear();
+            emittedToolPreviews.clear();
             // A later assistant turn supersedes a terminating result's carried reply,
             // except the empty aborted message of a turn the result itself ended.
             if (event.message.stopReason !== "aborted") terminatedReply = undefined;
@@ -936,6 +945,62 @@ export class PiAgentRuntime implements AgentRuntime {
             // A later message (after a finished shell or steering, not only a tool call)
             // must not run its text straight on from the previous one.
             if (streamed && !joinCutReply) queue.push({ type: "turn" });
+          }
+          if (
+            event.type === "message_update" &&
+            (event.assistantMessageEvent.type === "toolcall_start" ||
+              event.assistantMessageEvent.type === "toolcall_delta") &&
+            !turnSignal?.aborted &&
+            !host.pausePending
+          ) {
+            const msgEvent = event.assistantMessageEvent;
+            const block = msgEvent.partial?.content?.[msgEvent.contentIndex];
+            if (
+              block &&
+              typeof block === "object" &&
+              block.type === "toolCall" &&
+              typeof block.name === "string" &&
+              (block.name.startsWith("loom_") || block.name === "use_tool")
+            ) {
+              const bufferKey = block.id || `idx:${msgEvent.contentIndex}`;
+              const prevRaw = streamingToolRawJson.get(bufferKey) ?? "";
+              const nextRaw =
+                msgEvent.type === "toolcall_delta" && typeof msgEvent.delta === "string"
+                  ? prevRaw + msgEvent.delta
+                  : prevRaw;
+              streamingToolRawJson.set(bufferKey, nextRaw);
+              if (
+                typeof block.id === "string" &&
+                block.id &&
+                block.arguments &&
+                typeof block.arguments === "object"
+              ) {
+                const rawCallId = providerToolCallId(host.providerToolCallIds, block.id);
+                if (rawCallId) {
+                  const executionId = JSON.stringify([
+                    "pi-tool",
+                    host.agentNamespace ?? "main",
+                    rawCallId,
+                  ]);
+                  if (!emittedToolPreviews.has(executionId)) {
+                    const preview = extractStreamableLoomCardPreview(
+                      block.name,
+                      block.arguments as Record<string, unknown>,
+                      nextRaw,
+                    );
+                    if (preview) {
+                      emittedToolPreviews.add(executionId);
+                      queue.push({
+                        type: "tool_preview",
+                        name: block.name,
+                        args: { ...preview },
+                        executionId,
+                      });
+                    }
+                  }
+                }
+              }
+            }
           }
           if (
             event.type === "message_update" &&

@@ -6,7 +6,7 @@ import {
 import { acpAgentRuntime } from "../runtime/acp/acp-runtime.js";
 import { createRuntimeModels } from "../runtime/pi/pi-runtime-models.js";
 import { withRuntimeModels } from "../runtime/pi/pi-runtime-scope.js";
-import { agentCli } from "./agent-clis.js";
+import { agentCli, allAgentClis } from "./agent-clis.js";
 import type { PersonalCliAccessCheck } from "./personal-access.js";
 
 type PersonalCliRoute = (
@@ -24,6 +24,35 @@ const routes: Record<string, PersonalCliRoute> = {
     return (runtime) => withRuntimeModels(runtime, models);
   },
 };
+
+/**
+ * Wraps every local CLI provider (Claude Code + all ACP CLIs) so any chat or bot turn targeting a
+ * local CLI provider runs directly through that CLI without requiring stored API credentials.
+ */
+export function localCliChatRuntime(
+  fallback: AgentRuntime,
+  accessCheck: PersonalCliAccessCheck,
+): AgentRuntime {
+  const withAcp = allAgentClis().reduce<AgentRuntime>(
+    (next, descriptor) => acpAgentRuntime(next, descriptor, { accessCheck }),
+    fallback,
+  );
+  return {
+    describe: () => withAcp.describe(),
+    abort: (runId) => withAcp.abort(runId),
+    async *run(request, context) {
+      if (request.model.provider !== CLAUDE_CODE_PROVIDER_ID) {
+        yield* withAcp.run(request, context);
+        return;
+      }
+      const models = registerClaudeCodeProvider(createRuntimeModels(), {
+        modelId: request.model.id,
+        accessCheck,
+      });
+      yield* withRuntimeModels(withAcp, models).run(request, context);
+    },
+  };
+}
 
 /**
  * Runs a runtime's calls to `provider` through a person's own signed-in CLI, or undefined when it

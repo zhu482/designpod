@@ -59,6 +59,7 @@ import {
   RunJobPublisher,
   RunStarter,
   resolveDeploymentModel,
+  runOneShotModelPrompt,
   ScriptedAgentRuntime,
   SpaceMemoryProviderResolver,
   StripeBillingProvider,
@@ -87,6 +88,7 @@ import {
   createPool,
   parsePositiveInteger,
   runAsSystem,
+  runAsTenant,
 } from "@rakazo/db";
 import type { Logger } from "@rakazo/logging";
 import {
@@ -152,6 +154,9 @@ import { mountScriptAssets } from "./http/script-assets.js";
 import { SYSTEM_CONTEXT_PATHS } from "./http/system-context-routes.js";
 import { moveMcpArgsIntoSecrets } from "./integrations/mcp-args-migration.js";
 import { pluginSubmissionRoutes } from "./integrations/plugin-submissions.js";
+import { mountLoomCanvasArtifactJobRoutes } from "./loom/loom-canvas-artifact-jobs.js";
+import { mountLoomCanvasTextJobRoutes } from "./loom/loom-canvas-text-jobs.js";
+import { createLoomCliRuntimeManager, mountLoomRoutes } from "./loom/loom-routes.js";
 import { mountMeetingCalendarHttp } from "./meetings/calendar/calendar-routes.js";
 import { createMeetingAnswers } from "./meetings/meeting-answers.js";
 import { mountMeetingWebhook } from "./meetings/meeting-routes.js";
@@ -160,6 +165,7 @@ import { settleWithTimeout } from "./messaging/team-chat-startup.js";
 import { recordSignInEnded } from "./models/model-connect-analytics.js";
 import type { RouterDeps } from "./router.js";
 import { createRouter, routerEnv } from "./router.js";
+import { mountRoutineExtrasRoutes } from "./routines/routine-extras-routes.js";
 import { handleHttpError } from "./rpc-errors.js";
 import { organizationLoginBrowser } from "./spaces/organization-login-browser.js";
 import type { SpaceDeletionDeps } from "./spaces/space-deletion.js";
@@ -667,6 +673,13 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       enabled: (spaceId) => meetings.enabled(spaceId),
     });
 
+  const cliManager = createLoomCliRuntimeManager({
+    dataDir: env.dataDir,
+    encryptionKey: env.encryptionKey,
+  });
+  if (!process.env.VITEST && process.env.NODE_ENV !== "test") {
+    cliManager.warmUp();
+  }
   const routerDeps: RouterDeps = {
     organizationLoginBrowser: await organizationLoginBrowser(env.encryptionKey),
     // The server's own screen is independent of a routine's paired-computer approval.
@@ -727,6 +740,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     email,
     onEmailError,
     dataDir: env.dataDir,
+    cliManager,
     billing,
     messagingInstallations,
     messagingDelivery,
@@ -810,6 +824,92 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   mountScriptAssets(app);
   mountSharedPages(app, { prisma, artifacts }, requestClientIp);
   mountPageAppRoutes(app, { ...routerDeps, sessionActor }, requestClientIp);
+  const runPersonalAssetPrompt = async (
+    scope: { userId: string; spaceId: string },
+    prompt: string,
+    imagePaths?: readonly string[],
+    options?: {
+      model?: string | undefined;
+      agentId?: string | undefined;
+      executionMode?: "model" | "agent" | undefined;
+      reasoning?: "low" | "medium" | "high" | undefined;
+      maxTokens?: number | undefined;
+      timeoutMs?: number | undefined;
+    },
+  ) => {
+    const botId =
+      options?.agentId && options.agentId !== "default" && !options.agentId.startsWith("group-")
+        ? options.agentId
+        : undefined;
+    const model = await runAsTenant(scope, async () => {
+      const rawModel = options?.model?.trim();
+      if (rawModel && rawModel.includes("::")) {
+        const [provider, ...rest] = rawModel.split("::");
+        const modelId = rest.join("::");
+        if (provider && modelId) {
+          try {
+            return await executor.resolveConnectedModel(scope, provider, modelId);
+          } catch {
+            // Fall back cleanly if the previously saved connected model credential changed.
+          }
+        }
+      }
+      return executor.resolveModel(botId ? { ...scope, botId } : scope);
+    });
+    return runOneShotModelPrompt(model, {
+      prompt,
+      imagePaths,
+      runtime,
+      scope: { ...scope, ...(botId ? { botId } : {}) },
+      ...(typeof options?.maxTokens === "number" ? { maxTokens: options.maxTokens } : {}),
+      ...(typeof options?.timeoutMs === "number" ? { timeoutMs: options.timeoutMs } : {}),
+    });
+  };
+  const loomHandles = mountLoomRoutes(app, {
+    dataDir: env.dataDir,
+    encryptionKey: env.encryptionKey,
+    cliManager: routerDeps.cliManager,
+    sessionActor,
+    prisma,
+    stopBotRun: async (scope, input) => {
+      return runAsTenant(scope, async () => {
+        const updated = await prisma.run.updateMany({
+          where: {
+            spaceId: scope.spaceId,
+            ...(input.runId ? { id: input.runId } : {}),
+            ...(input.botId ? { botId: input.botId } : {}),
+            status: { in: ["queued", "running", "waiting"] },
+          },
+          data: { status: "cancelled", completedAt: new Date() },
+        });
+        return updated.count > 0;
+      });
+    },
+    runPersonalAssetPrompt,
+  });
+  mountLoomCanvasTextJobRoutes(app, {
+    dataDir: env.dataDir,
+    sessionActor,
+    runPersonalAssetPrompt,
+  });
+  mountLoomCanvasArtifactJobRoutes(app, {
+    dataDir: env.dataDir,
+    sessionActor,
+    runPersonalAssetPrompt,
+  });
+  mountRoutineExtrasRoutes(app, {
+    prisma,
+    events,
+    jobs,
+    dataDir: env.dataDir,
+    encryptionKey: env.encryptionKey,
+    publishedInboundOrigin: env.publishedInboundOrigin,
+    sessionActor,
+    runLlmPrompt: async (scope, prompt, imagePaths) => {
+      const model = await runAsTenant(scope, () => executor.resolveModel(scope));
+      return runOneShotModelPrompt(model, { prompt, imagePaths, runtime, scope });
+    },
+  });
   const auditAuthResponse = createAuthResponseAudit();
   for (const [path, reason] of SYSTEM_CONTEXT_PATHS) {
     app.use(path, (_c, next) => runAsSystem(reason, next));
@@ -986,6 +1086,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         await runsStopped;
         await messagingRuntime?.stop();
         await requestsSettled;
+        loomHandles.close();
         await botEmail?.drain?.();
         await email?.drain?.();
         await closeServerFoundation(foundation, { jobs, connectors });

@@ -1,0 +1,16 @@
+{
+  "name": "@loom/workbench-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@loom/contracts": "workspace:*"
+  }
+}

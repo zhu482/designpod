@@ -1,0 +1,996 @@
+import type {
+  DailyReport,
+  DailyReportKind,
+  DailyReportListEntry,
+  NativeAiDailyDigestResponse,
+  NewsFeedItem,
+  NewsFeedResponse,
+} from "@loom/contracts/inspiration";
+import {
+  Bookmark,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Cpu,
+  ExternalLink,
+  Layers,
+  Loader2,
+  Palette,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { loomInspirationApi } from "../../../lib/loom/loom-api-client";
+
+export interface NewsActionItem {
+  readonly id: string;
+  readonly category: DailyReportKind;
+  readonly title: string;
+  readonly summary: string;
+  readonly source: string;
+  readonly href?: string | undefined;
+  readonly timeLabel?: string | undefined;
+  readonly thumbnail?: string | undefined;
+  readonly kicker?: string | undefined;
+}
+
+export interface DailyReportChatPayload {
+  readonly kind: DailyReportKind;
+  readonly headline: string;
+  readonly summary: string;
+  readonly source: string;
+  readonly href?: string | undefined;
+  readonly mode?: "single" | "topic-summary" | undefined;
+  readonly items?: readonly NewsActionItem[] | undefined;
+}
+
+interface TopDigestRow {
+  readonly id: string;
+  readonly category: DailyReportKind;
+  readonly title: string;
+  readonly oneLiner: string;
+  readonly sourceName: string;
+  readonly href?: string | undefined;
+  readonly timeLabel?: string | undefined;
+  readonly thumbnail?: string | undefined;
+}
+
+function openExternalUrl(href?: string | null): void {
+  if (!href) return;
+  window.open(href, "_blank", "noopener,noreferrer");
+}
+
+function formatShortTodayLabel(dateStr?: string): string {
+  const parsed = dateStr ? new Date(`${dateStr}T00:00:00+08:00`) : new Date();
+  if (Number.isNaN(parsed.getTime())) return dateStr || "";
+  const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+  return `${parsed.getMonth() + 1}月${parsed.getDate()}日 ${weekdays[parsed.getDay()] ?? ""}`;
+}
+
+function formatRelativeNewsTime(tsMs: number | null | undefined): string {
+  if (!tsMs || !Number.isFinite(tsMs)) return "";
+  const diffMin = Math.max(0, Math.floor((Date.now() - tsMs) / 60_000));
+  if (diffMin < 2) return "刚刚";
+  if (diffMin < 60) return `${diffMin} 分钟前`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} 小时前`;
+  const d = new Date(tsMs);
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+function normalizeUrlForDedup(url?: string | null): string {
+  if (!url) return "";
+  try {
+    const parsed = new URL(url.trim());
+    return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "").toLowerCase();
+  } catch {
+    return url.trim().replace(/\/+$/, "").toLowerCase();
+  }
+}
+
+function MasonryCoverImage({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed || !src) return null;
+  return (
+    <div className="overflow-hidden border-b border-border/40 bg-muted/30">
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className="max-h-48 w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+      />
+    </div>
+  );
+}
+
+export function LoomDailyReportView({
+  report,
+  activeKind,
+  loading,
+  generating,
+  onSelectIssue,
+  onGenerate,
+  onOpenConfig,
+  onChatAboutItem,
+  onAddNewsToCanvas,
+  onSaveNewsToLibrary,
+}: {
+  report: DailyReport | null;
+  issues?: readonly DailyReportListEntry[];
+  activeKind: DailyReportKind;
+  activeDate?: string | undefined;
+  loading: boolean;
+  generating: boolean;
+  enabledSourcesCount?: number;
+  onSelectIssue: (kind: DailyReportKind, date: string) => void;
+  onGenerate: (kind: DailyReportKind) => void;
+  onRegenerateIssue?: (kind: DailyReportKind, date: string) => void;
+  onDeleteIssue?: (kind: DailyReportKind, date: string) => void;
+  onOpenConfig: () => void;
+  onChatAboutItem: (payload: DailyReportChatPayload) => void;
+  onAddNewsToCanvas?: (items: readonly NewsActionItem[]) => Promise<void> | void;
+  onSaveNewsToLibrary?: (items: readonly NewsActionItem[]) => Promise<void> | void;
+}) {
+  const currentKind: DailyReportKind = activeKind;
+  const mainScrollRef = useRef<HTMLElement | null>(null);
+  const streamSectionRef = useRef<HTMLElement | null>(null);
+
+  // Native AI Digest (LearnPrompt Top 20 + agents-radar topic digests)
+  const [aiDigest, setAiDigest] = useState<NativeAiDailyDigestResponse | null>(null);
+  const [loadingAiDigest, setLoadingAiDigest] = useState(false);
+  const [refreshingAiDigest, setRefreshingAiDigest] = useState(false);
+  const [digestExpanded, setDigestExpanded] = useState(false);
+
+  // Masonry Stream State
+  const [streamSourceId, setStreamSourceId] = useState<string | undefined>(undefined);
+  const [searchInput, setSearchInput] = useState("");
+  const [feedData, setFeedData] = useState<NewsFeedResponse | null>(null);
+  const [loadingFeed, setLoadingFeed] = useState(true);
+  const [refreshingFeed, setRefreshingFeed] = useState(false);
+
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [batchBusy, setBatchBusy] = useState<"canvas" | "library" | null>(null);
+
+  const pollFeedTimerRef = useRef<number | null>(null);
+  const pollAiDigestTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setStreamSourceId(undefined);
+    setSearchInput("");
+    setSelectedIds(new Set());
+    setDigestExpanded(false);
+    mainScrollRef.current?.scrollTo({ top: 0 });
+  }, [currentKind]);
+
+  // Load Native AI Digest when on AI tab
+  const loadAiDigest = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoadingAiDigest(true);
+    try {
+      const res = await loomInspirationApi.getNativeAiDigest();
+      setAiDigest(res);
+      if (res.refreshing) {
+        if (pollAiDigestTimerRef.current) window.clearTimeout(pollAiDigestTimerRef.current);
+        pollAiDigestTimerRef.current = window.setTimeout(() => {
+          void loadAiDigest({ silent: true });
+        }, 2200);
+      }
+    } catch {
+      // non-fatal
+    } finally {
+      if (!opts?.silent) setLoadingAiDigest(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (currentKind === "ai") {
+      void loadAiDigest();
+    }
+  }, [currentKind, loadAiDigest]);
+
+  const handleRefreshAiDigest = useCallback(async () => {
+    if (refreshingAiDigest) return;
+    setRefreshingAiDigest(true);
+    try {
+      const res = await loomInspirationApi.refreshNativeAiDigest();
+      setAiDigest(res);
+    } finally {
+      setRefreshingAiDigest(false);
+    }
+  }, [refreshingAiDigest]);
+
+  // Load Live News Feed
+  const loadNewsFeed = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      if (!opts?.silent) setLoadingFeed(true);
+      try {
+        const res = await loomInspirationApi.getNewsFeed({
+          category: currentKind,
+          sourceId: streamSourceId,
+          q: searchInput.trim() || undefined,
+          limit: 240,
+        });
+        setFeedData(res);
+        if (res.refreshing) {
+          if (pollFeedTimerRef.current) window.clearTimeout(pollFeedTimerRef.current);
+          pollFeedTimerRef.current = window.setTimeout(() => {
+            void loadNewsFeed({ silent: true });
+          }, 2600);
+        }
+      } catch {
+        // non-fatal
+      } finally {
+        if (!opts?.silent) setLoadingFeed(false);
+      }
+    },
+    [currentKind, searchInput, streamSourceId],
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadNewsFeed();
+    }, searchInput ? 180 : 0);
+    return () => window.clearTimeout(timer);
+  }, [loadNewsFeed, searchInput]);
+
+  useEffect(() => {
+    return () => {
+      if (pollFeedTimerRef.current) window.clearTimeout(pollFeedTimerRef.current);
+      if (pollAiDigestTimerRef.current) window.clearTimeout(pollAiDigestTimerRef.current);
+    };
+  }, []);
+
+  const handleRefreshNews = useCallback(async () => {
+    if (refreshingFeed) return;
+    setRefreshingFeed(true);
+    try {
+      const res = await loomInspirationApi.refreshNewsFeed({
+        category: currentKind,
+        sourceId: streamSourceId,
+        q: searchInput.trim() || undefined,
+        limit: 240,
+      });
+      setFeedData(res);
+    } finally {
+      setRefreshingFeed(false);
+    }
+  }, [currentKind, refreshingFeed, searchInput, streamSourceId]);
+
+  const handleSwitchChannel = useCallback(
+    (nextKind: DailyReportKind) => {
+      if (nextKind === currentKind) return;
+      onSelectIssue(nextKind, "");
+    },
+    [currentKind, onSelectIssue],
+  );
+
+  const resolveReportSourceName = useCallback(
+    (sourceKey: string) => report?.sources?.[sourceKey]?.name || sourceKey,
+    [report?.sources],
+  );
+
+  const allDesignPicks = useMemo(() => {
+    if (!report || currentKind !== "design") return [];
+    return [
+      ...(report.highlights ?? []),
+      ...(report.sections ?? []).flatMap((sec) => sec.items ?? []),
+    ];
+  }, [currentKind, report]);
+
+  const aiTopicDigests = aiDigest?.topicDigests ?? [];
+  const aiBriefItems = aiDigest?.briefItems ?? [];
+
+  // Unified One-Line Digest Rows for the single top module
+  const topDigestRows: readonly TopDigestRow[] = useMemo(() => {
+    if (currentKind === "design") {
+      return allDesignPicks.map((item) => ({
+        id: item.id,
+        category: "design",
+        title: item.titleZh || item.headline,
+        oneLiner: item.why || item.take || item.summaryZh || item.summary || "",
+        sourceName: resolveReportSourceName(item.source),
+        href: item.href,
+        timeLabel: item.time,
+        thumbnail: item.thumbnail,
+      }));
+    }
+    return aiBriefItems.map((item) => ({
+      id: item.id,
+      category: "ai",
+      title: item.title,
+      oneLiner: item.reason || "",
+      sourceName: item.originalSource,
+      href: item.url,
+      timeLabel: formatRelativeNewsTime(item.publishedAt),
+    }));
+  }, [aiBriefItems, allDesignPicks, currentKind, resolveReportSourceName]);
+
+  const visibleDigestRows = digestExpanded ? topDigestRows : topDigestRows.slice(0, 5);
+
+  // Deduplicate waterfall items against articles already featured in the top digest module
+  const topDigestUrlSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const row of topDigestRows) {
+      const norm = normalizeUrlForDedup(row.href);
+      if (norm) set.add(norm);
+    }
+    return set;
+  }, [topDigestRows]);
+
+  const rawFeedItems = feedData?.items ?? [];
+  const otherFeedItems = useMemo(() => {
+    if (streamSourceId || searchInput.trim()) return rawFeedItems;
+    if (topDigestUrlSet.size === 0) return rawFeedItems;
+    return rawFeedItems.filter((item) => !topDigestUrlSet.has(normalizeUrlForDedup(item.url)));
+  }, [rawFeedItems, searchInput, streamSourceId, topDigestUrlSet]);
+
+  const sourcesList = feedData?.sources ?? [];
+  const categoryCounts = feedData?.categoryCounts ?? { all: 0, design: 0, ai: 0 };
+
+  const feedItemToActionItem = useCallback(
+    (item: NewsFeedItem): NewsActionItem => ({
+      id: item.id,
+      category: item.category,
+      title: item.titleZh || item.title,
+      summary: item.summaryZh || item.summary || "",
+      source: item.sourceName,
+      href: item.url,
+      timeLabel: formatRelativeNewsTime(item.publishedAt || item.fetchedAt),
+      thumbnail: item.thumbnail,
+      kicker: item.kicker,
+    }),
+    [],
+  );
+
+  const handleChatActionItem = useCallback(
+    (actionItem: NewsActionItem) => {
+      onChatAboutItem({
+        kind: actionItem.category,
+        headline: actionItem.title,
+        summary: actionItem.summary,
+        source: actionItem.source,
+        href: actionItem.href,
+        mode: "single",
+        items: [actionItem],
+      });
+    },
+    [onChatAboutItem],
+  );
+
+  const toggleSelectItem = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const selectedFeedItems = useMemo(
+    () => otherFeedItems.filter((item) => selectedIds.has(item.id)),
+    [otherFeedItems, selectedIds],
+  );
+
+  const handleBatchTopicSummary = useCallback(() => {
+    if (selectedFeedItems.length === 0) return;
+    const actionItems = selectedFeedItems.map(feedItemToActionItem);
+    const first = actionItems[0]!;
+    onChatAboutItem({
+      kind: currentKind,
+      headline: actionItems.length === 1 ? first.title : `${actionItems.length} 条精选资讯专题总结`,
+      summary: first.summary,
+      source: first.source,
+      href: first.href,
+      mode: actionItems.length > 1 ? "topic-summary" : "single",
+      items: actionItems,
+    });
+    setSelectedIds(new Set());
+  }, [currentKind, feedItemToActionItem, onChatAboutItem, selectedFeedItems]);
+
+  const handleBatchAddCanvas = useCallback(async () => {
+    if (!onAddNewsToCanvas || selectedFeedItems.length === 0 || batchBusy) return;
+    setBatchBusy("canvas");
+    try {
+      await onAddNewsToCanvas(selectedFeedItems.map(feedItemToActionItem));
+      setSelectedIds(new Set());
+    } finally {
+      setBatchBusy(null);
+    }
+  }, [batchBusy, feedItemToActionItem, onAddNewsToCanvas, selectedFeedItems]);
+
+  const handleBatchSaveLibrary = useCallback(async () => {
+    if (!onSaveNewsToLibrary || selectedFeedItems.length === 0 || batchBusy) return;
+    setBatchBusy("library");
+    try {
+      await onSaveNewsToLibrary(selectedFeedItems.map(feedItemToActionItem));
+      setSelectedIds(new Set());
+    } finally {
+      setBatchBusy(null);
+    }
+  }, [batchBusy, feedItemToActionItem, onSaveNewsToLibrary, selectedFeedItems]);
+
+  const activeSourceObj = useMemo(
+    () => sourcesList.find((s) => s.id === streamSourceId),
+    [sourcesList, streamSourceId],
+  );
+
+  const digestBusy =
+    currentKind === "design"
+      ? generating
+      : refreshingAiDigest || Boolean(aiDigest?.refreshing);
+  const digestInitialLoading =
+    currentKind === "design" ? loading && !report : loadingAiDigest && !aiDigest;
+  const digestDateLabel = formatShortTodayLabel(
+    currentKind === "design" ? report?.date : aiDigest?.date,
+  );
+
+  return (
+    <div className="relative flex min-h-0 flex-1">
+      {/* Minimal Left Sidebar: Design / AI Tabs + Source Filter + Config */}
+      <aside className="flex w-52 shrink-0 flex-col justify-between gap-5 border-e border-border/55 bg-card/35 p-4 backdrop-blur-sm">
+        <div className="rk-scroll flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
+          <div className="flex flex-col gap-1.5">
+            <button
+              type="button"
+              data-testid="news-channel-design"
+              onClick={() => handleSwitchChannel("design")}
+              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition-colors ${
+                currentKind === "design"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-foreground hover:bg-card"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Palette className="size-4" strokeWidth={1.8} />
+                <span>设计</span>
+              </span>
+              {categoryCounts.design > 0 ? (
+                <span
+                  className={`font-mono text-[11px] tabular-nums ${
+                    currentKind === "design" ? "opacity-75" : "text-muted-foreground"
+                  }`}
+                >
+                  {categoryCounts.design}
+                </span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              data-testid="news-channel-ai"
+              onClick={() => handleSwitchChannel("ai")}
+              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition-colors ${
+                currentKind === "ai"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-foreground hover:bg-card"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Cpu className="size-4" strokeWidth={1.8} />
+                <span>AI</span>
+              </span>
+              {categoryCounts.ai > 0 ? (
+                <span
+                  className={`font-mono text-[11px] tabular-nums ${
+                    currentKind === "ai" ? "opacity-75" : "text-muted-foreground"
+                  }`}
+                >
+                  {categoryCounts.ai}
+                </span>
+              ) : null}
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between px-2 pb-1">
+              <span className="text-[12px] font-medium text-muted-foreground">来源筛选</span>
+              {streamSourceId ? (
+                <button
+                  type="button"
+                  onClick={() => setStreamSourceId(undefined)}
+                  className="text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                >
+                  全部
+                </button>
+              ) : null}
+            </div>
+            {sourcesList.map((src) => {
+              const active = streamSourceId === src.id;
+              return (
+                <button
+                  key={src.id}
+                  type="button"
+                  onClick={() => {
+                    const next = active ? undefined : src.id;
+                    setStreamSourceId(next);
+                    if (next) {
+                      streamSectionRef.current?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "start",
+                      });
+                    }
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[12px] transition-colors ${
+                    active
+                      ? "border border-border/60 bg-card font-medium text-foreground shadow-2xs"
+                      : "border border-transparent text-muted-foreground hover:bg-card hover:text-foreground"
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
+                      style={{ backgroundColor: src.bg, color: src.fg }}
+                    >
+                      {src.mark}
+                    </span>
+                    <span className="truncate">{src.name}</span>
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums opacity-70">
+                    {src.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenConfig}
+          className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border/70 bg-card px-3 py-2 text-[12px] font-medium text-foreground transition-colors hover:bg-muted/50"
+        >
+          <SlidersHorizontal className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
+          <span>来源配置</span>
+        </button>
+      </aside>
+
+      {/* Main Content: ONE Top Digest Module + Masonry Waterfall Below */}
+      <main
+        ref={mainScrollRef}
+        className="rk-scroll relative min-w-0 flex-1 overflow-y-auto px-7 py-6 pb-24"
+      >
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-7">
+          {/* ========================================================= */}
+          {/* TOP: SINGLE UNIFIED ONE-LINE DIGEST MODULE                */}
+          {/* ========================================================= */}
+          <section
+            id="section-daily-digest"
+            className="overflow-hidden rounded-2xl border border-[#C7BEDB]/45 bg-card/95 shadow-[0_8px_28px_rgba(20,21,24,0.03)] dark:border-border"
+          >
+            {/* Compact Module Header */}
+            <div className="flex items-center justify-between gap-3 border-b border-border/45 bg-[#F4F2F7]/65 px-5 py-3 dark:bg-secondary/35">
+              <div className="flex items-center gap-2.5">
+                <span className="size-2 rounded-full bg-primary" />
+                <h1 className="text-[14px] font-semibold tracking-tight text-foreground">
+                  {currentKind === "design" ? "设计精选速览" : "今日 AI 速览"}
+                </h1>
+                <span className="font-mono text-[12px] text-muted-foreground">
+                  {currentKind === "design" ? `近 7 天 · ${digestDateLabel}` : digestDateLabel}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={digestBusy}
+                onClick={() =>
+                  currentKind === "design"
+                    ? onGenerate("design")
+                    : void handleRefreshAiDigest()
+                }
+                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-50"
+              >
+                {digestBusy ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="size-3.5" strokeWidth={1.8} />
+                )}
+                <span>
+                  {digestBusy
+                    ? "更新中…"
+                    : currentKind === "design"
+                      ? report
+                        ? "更新摘要"
+                        : "生成摘要"
+                      : "同步"}
+                </span>
+              </button>
+            </div>
+
+            {/* One-Sentence Digest Rows — Direct Click Opens Original Webpage */}
+            {digestInitialLoading ? (
+              <div className="flex items-center justify-center py-9 text-[13px] text-muted-foreground">
+                <Loader2 className="mr-2 size-4 animate-spin" />
+                <span>正在加载今日速览…</span>
+              </div>
+            ) : topDigestRows.length === 0 ? (
+              <div className="flex items-center justify-between gap-4 px-5 py-5">
+                <span className="text-[13px] text-muted-foreground">
+                  {currentKind === "design"
+                    ? "今日设计速览暂未生成，点击右侧即可提炼今日核心摘要。"
+                    : "正在等待上游 AI 摘要同步。"}
+                </span>
+                {currentKind === "design" ? (
+                  <button
+                    type="button"
+                    disabled={generating}
+                    onClick={() => onGenerate("design")}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-[12px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                  >
+                    <Sparkles className="size-3.5" strokeWidth={1.8} />
+                    <span>生成今日速览</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <ul className="divide-y divide-border/40">
+                  {visibleDigestRows.map((row, idx) => (
+                    <li
+                      key={row.id}
+                      onClick={() => openExternalUrl(row.href)}
+                      className={`group flex items-start gap-3 px-5 py-2.5 transition-colors hover:bg-[#F4F2F7]/50 dark:hover:bg-muted/35 ${
+                        row.href ? "cursor-pointer" : ""
+                      }`}
+                    >
+                      <span className="mt-0.5 shrink-0 font-mono text-[11px] font-medium tabular-nums text-muted-foreground/70">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+
+                      <div className="min-w-0 flex-1 text-[13px] leading-[1.6]">
+                        {row.href ? (
+                          <a
+                            href={row.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="font-medium text-foreground transition-colors group-hover:text-primary"
+                          >
+                            {row.title}
+                          </a>
+                        ) : (
+                          <span className="font-medium text-foreground">{row.title}</span>
+                        )}
+                        {row.oneLiner ? (
+                          <span className="text-muted-foreground"> — {row.oneLiner}</span>
+                        ) : null}
+                      </div>
+
+                      <div
+                        className="mt-0.5 flex shrink-0 items-center gap-2"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <span className="hidden max-w-[120px] truncate text-[11px] text-muted-foreground sm:inline">
+                          {row.sourceName}
+                        </span>
+                        {row.timeLabel ? (
+                          <span className="hidden shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground/75 md:inline">
+                            {row.timeLabel}
+                          </span>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleChatActionItem({
+                              id: row.id,
+                              category: row.category,
+                              title: row.title,
+                              summary: row.oneLiner,
+                              source: row.sourceName,
+                              href: row.href,
+                              timeLabel: row.timeLabel,
+                              thumbnail: row.thumbnail,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                        >
+                          <Sparkles className="size-3" strokeWidth={1.8} />
+                          <span>发给 AI</span>
+                        </button>
+                        {row.href ? (
+                          <a
+                            href={row.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`访问原文：${row.title}`}
+                            className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          >
+                            <ExternalLink className="size-3.5" strokeWidth={1.8} />
+                          </a>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Compact Footer inside the SAME card */}
+                {topDigestRows.length > 5 ||
+                (currentKind === "ai" && aiTopicDigests.length > 0) ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 bg-muted/15 px-5 py-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-muted-foreground">
+                      {currentKind === "ai" && aiTopicDigests.length > 0 ? (
+                        <>
+                          <span className="shrink-0 font-medium text-foreground/75">
+                            专题长报：
+                          </span>
+                          {aiTopicDigests.map((topic) => (
+                            <a
+                              key={topic.id}
+                              href={topic.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-0.5 transition-colors hover:text-foreground hover:underline"
+                            >
+                              <span>{topic.label}</span>
+                            </a>
+                          ))}
+                        </>
+                      ) : null}
+                    </div>
+
+                    {topDigestRows.length > 5 ? (
+                      <button
+                        type="button"
+                        onClick={() => setDigestExpanded((v) => !v)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+                      >
+                        <span>
+                          {digestExpanded
+                            ? "收起"
+                            : `展开全部 ${topDigestRows.length} 条`}
+                        </span>
+                        {digestExpanded ? (
+                          <ChevronUp className="size-3.5" />
+                        ) : (
+                          <ChevronDown className="size-3.5" />
+                        )}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </>
+            )}
+          </section>
+
+          {/* ========================================================= */}
+          {/* BOTTOM: MASONRY WATERFALL OF OTHER NEWS                   */}
+          {/* ========================================================= */}
+          <section ref={streamSectionRef} id="section-live-stream" className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
+                  更多新闻
+                </h2>
+                <span className="font-mono text-[12px] tabular-nums text-muted-foreground">
+                  {otherFeedItems.length}
+                </span>
+                {activeSourceObj ? (
+                  <button
+                    type="button"
+                    onClick={() => setStreamSourceId(undefined)}
+                    className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-foreground hover:bg-muted/75"
+                  >
+                    <span>{activeSourceObj.name}</span>
+                    <X className="size-3" strokeWidth={2} />
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="relative w-52">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                    strokeWidth={1.8}
+                  />
+                  <input
+                    type="search"
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="搜索新闻…"
+                    aria-label="搜索新闻"
+                    className="w-full rounded-full border border-border/70 bg-card py-1.5 pl-8 pr-7 text-[12px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/15"
+                  />
+                  {searchInput ? (
+                    <button
+                      type="button"
+                      onClick={() => setSearchInput("")}
+                      aria-label="清空搜索"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="size-3" strokeWidth={2} />
+                    </button>
+                  ) : null}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={refreshingFeed}
+                  onClick={() => void handleRefreshNews()}
+                  aria-label="刷新新闻"
+                  className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground disabled:opacity-55"
+                >
+                  {refreshingFeed || feedData?.refreshing ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="size-3.5" strokeWidth={1.8} />
+                  )}
+                  <span>刷新</span>
+                </button>
+              </div>
+            </div>
+
+            {loadingFeed && !feedData ? (
+              <div className="flex items-center justify-center py-14 text-[13px] text-muted-foreground">
+                <Loader2 className="mr-2 size-4 animate-spin" />
+                <span>正在加载新闻瀑布流…</span>
+              </div>
+            ) : otherFeedItems.length === 0 ? (
+              <div className="rounded-2xl border border-border/60 bg-card/70 p-6 text-[13px] text-muted-foreground">
+                暂无更多匹配资讯。
+              </div>
+            ) : (
+              /* True CSS Multi-Column Masonry Waterfall — Click Directly Opens Original Page */
+              <div className="columns-1 gap-4 md:columns-2 xl:columns-3">
+                {otherFeedItems.map((item) => {
+                  const title = item.titleZh || item.title;
+                  const summary = item.summaryZh || item.summary || "";
+                  const selected = selectedIds.has(item.id);
+                  const actionItem = feedItemToActionItem(item);
+                  return (
+                    <article
+                      key={item.id}
+                      onClick={() => openExternalUrl(item.url)}
+                      className={`group mb-4 break-inside-avoid overflow-hidden rounded-2xl border bg-card transition-all duration-150 hover:border-foreground/20 hover:shadow-[0_10px_28px_rgba(20,21,24,0.06)] ${
+                        item.url ? "cursor-pointer" : ""
+                      } ${
+                        selected
+                          ? "border-primary/50 ring-2 ring-primary/15"
+                          : "border-border/60"
+                      }`}
+                    >
+                      {item.thumbnail ? (
+                        <MasonryCoverImage src={item.thumbnail} alt={title} />
+                      ) : null}
+
+                      <div className="flex flex-col gap-2 p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={selected ? "取消选择" : "选择"}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleSelectItem(item.id);
+                              }}
+                              className={`flex size-4 shrink-0 items-center justify-center rounded border transition-all ${
+                                selected
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-border bg-background text-transparent opacity-0 group-hover:opacity-100 hover:border-foreground/40"
+                              }`}
+                            >
+                              <Check className="size-3" strokeWidth={2.5} />
+                            </button>
+                            <span className="truncate text-[11px] font-medium text-muted-foreground">
+                              {item.sourceName}
+                            </span>
+                          </div>
+                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                            {formatRelativeNewsTime(item.publishedAt || item.fetchedAt)}
+                          </span>
+                        </div>
+
+                        <h3 className="text-[14.5px] font-semibold leading-snug text-foreground group-hover:text-primary">
+                          {title}
+                        </h3>
+
+                        {summary ? (
+                          <p className="line-clamp-3 text-[12.5px] leading-[1.6] text-muted-foreground">
+                            {summary}
+                          </p>
+                        ) : null}
+
+                        <div
+                          className="flex items-center justify-end gap-1.5 pt-1 opacity-0 transition-opacity group-hover:opacity-100"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleChatActionItem(actionItem)}
+                            className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground"
+                          >
+                            <Sparkles className="size-3" strokeWidth={1.8} />
+                            <span>发给 AI</span>
+                          </button>
+                          {onAddNewsToCanvas ? (
+                            <button
+                              type="button"
+                              aria-label="加入画布"
+                              title="加入画布"
+                              onClick={() => void onAddNewsToCanvas([actionItem])}
+                              className="flex size-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground"
+                            >
+                              <Layers className="size-3" strokeWidth={1.8} />
+                            </button>
+                          ) : null}
+                          {onSaveNewsToLibrary ? (
+                            <button
+                              type="button"
+                              aria-label="存入资料库"
+                              title="存入资料库"
+                              onClick={() => void onSaveNewsToLibrary([actionItem])}
+                              className="flex size-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground"
+                            >
+                              <Bookmark className="size-3" strokeWidth={1.8} />
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Floating Obsidian Multi-Select Bar */}
+        {selectedFeedItems.length > 0 ? (
+          <div className="pointer-events-none sticky bottom-5 z-30 mt-6 flex justify-center">
+            <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-full bg-primary px-3 py-2 text-primary-foreground shadow-[0_16px_42px_rgba(20,21,24,0.28)]">
+              <span className="px-2 text-[12px] font-medium tabular-nums">
+                已选 {selectedFeedItems.length} 条
+              </span>
+              <button
+                type="button"
+                onClick={handleBatchTopicSummary}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[#141518] transition-opacity hover:opacity-90"
+              >
+                <Sparkles className="size-3.5" strokeWidth={2} />
+                <span>合并发给 AI 总结</span>
+              </button>
+              {onAddNewsToCanvas ? (
+                <button
+                  type="button"
+                  disabled={batchBusy !== null}
+                  onClick={() => void handleBatchAddCanvas()}
+                  className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-white/25 disabled:opacity-50"
+                >
+                  {batchBusy === "canvas" ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Layers className="size-3.5" strokeWidth={1.8} />
+                  )}
+                  <span>入画布</span>
+                </button>
+              ) : null}
+              {onSaveNewsToLibrary ? (
+                <button
+                  type="button"
+                  disabled={batchBusy !== null}
+                  onClick={() => void handleBatchSaveLibrary()}
+                  className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-medium text-primary-foreground transition-colors hover:bg-white/25 disabled:opacity-50"
+                >
+                  {batchBusy === "library" ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Bookmark className="size-3.5" strokeWidth={1.8} />
+                  )}
+                  <span>存资料库</span>
+                </button>
+              ) : null}
+              <button
+                type="button"
+                aria-label="清空选择"
+                onClick={() => setSelectedIds(new Set())}
+                className="flex size-7 items-center justify-center rounded-full text-primary-foreground/75 transition-colors hover:bg-white/15 hover:text-primary-foreground"
+              >
+                <X className="size-3.5" strokeWidth={2} />
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </main>
+    </div>
+  );
+}

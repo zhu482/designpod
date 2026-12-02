@@ -1,0 +1,283 @@
+// @vitest-environment jsdom
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loomProjectsApi } from "../../lib/loom/loom-api-client";
+import { LoomCanvasNavigationProvider } from "../../lib/loom/loom-canvas-navigation";
+import {
+  humanizeCanvasCardError,
+  LoomCanvasCardInlinePreview,
+  resolveCanvasCardPreview,
+} from "./LoomCanvasCardInlinePreview";
+
+describe("resolveCanvasCardPreview", () => {
+  it("resolves ready, generating, and failed workbenchImages cards", () => {
+    const state = {
+      workbenchImages: [
+        {
+          id: "img-ready",
+          title: "一只金毛犬",
+          path: "media/dog 1.png",
+          status: "ready",
+        },
+        {
+          id: "img-gen",
+          title: "生成中的图",
+          path: "",
+          status: "generating",
+          statusText: "正在绘制…",
+        },
+        {
+          id: "img-fail",
+          title: "失败的图",
+          path: "",
+          status: "failed",
+          error: "模型限流",
+        },
+      ],
+    };
+
+    expect(resolveCanvasCardPreview(state, "img-ready", "bot-1")).toMatchObject({
+      cardId: "img-ready",
+      kind: "image",
+      status: "ready",
+      title: "一只金毛犬",
+      mediaUrl: "/api/loom/files/agent/bot-1/media/dog%201.png",
+    });
+    expect(resolveCanvasCardPreview(state, "img-gen", "bot-1")).toMatchObject({
+      cardId: "img-gen",
+      kind: "image",
+      status: "generating",
+      statusText: "正在绘制…",
+    });
+    expect(resolveCanvasCardPreview(state, "img-fail", "bot-1")).toMatchObject({
+      cardId: "img-fail",
+      kind: "image",
+      status: "failed",
+      error: "模型限流",
+    });
+  });
+
+  it("resolves video, webpage, presentation, and storyboard basic nodes", () => {
+    const state = {
+      workbenchBasicNodes: [
+        {
+          id: "vid-1",
+          kind: "video",
+          title: "宣传片",
+          status: "done",
+          videoResults: [{ path: "media/clip.mp4" }],
+        },
+        {
+          id: "page-1",
+          kind: "page",
+          format: "presentation",
+          title: "融资路演",
+          text: "十页演示文稿概览",
+        },
+        {
+          id: "sb-1",
+          kind: "storyboard",
+          title: "30秒广告分镜",
+          storyboardShots: [{ id: "1" }, { id: "2" }, { id: "3" }],
+        },
+      ],
+    };
+
+    expect(resolveCanvasCardPreview(state, "vid-1", "bot-1")).toMatchObject({
+      kind: "video",
+      status: "ready",
+      mediaUrl: "/api/loom/files/agent/bot-1/media/clip.mp4",
+    });
+    expect(resolveCanvasCardPreview(state, "page-1", "bot-1")).toMatchObject({
+      kind: "presentation",
+      status: "ready",
+      title: "融资路演",
+      snippet: "十页演示文稿概览",
+    });
+    expect(resolveCanvasCardPreview(state, "sb-1", "bot-1")).toMatchObject({
+      kind: "storyboard",
+      status: "ready",
+      snippet: "3 个镜头",
+    });
+    expect(resolveCanvasCardPreview(state, "missing", "bot-1")).toBeNull();
+  });
+});
+
+describe("LoomCanvasCardInlinePreview", () => {
+  let root: Root;
+  let container: HTMLDivElement;
+
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("renders inline image thumbnail with lightbox & canvas locate, and updates on loom:canvas-refresh-now", async () => {
+    const onOpenCanvasCard = vi.fn();
+    const getCanvasStateSpy = vi
+      .spyOn(loomProjectsApi, "getCanvasState")
+      .mockResolvedValueOnce({
+        revision: 1,
+        state: {
+          workbenchImages: [
+            {
+              id: "img-1",
+              title: "一只狗",
+              path: "",
+              status: "generating",
+              statusText: "正在生图…",
+            },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({
+        revision: 2,
+        state: {
+          workbenchImages: [
+            { id: "img-1", title: "一只狗", path: "outputs/dog.png", status: "ready" },
+          ],
+        },
+      });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={onOpenCanvasCard}
+          >
+            <LoomCanvasCardInlinePreview
+              cardRef={{ projectId: "proj-1", cardId: "img-1" }}
+              label="一只狗"
+            />
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+
+    const generatingCard = await vi.waitFor(() => {
+      const el = container.querySelector<HTMLElement>('[data-testid="loom-canvas-inline-card"]');
+      if (el?.dataset.cardStatus !== "generating") throw new Error("not generating");
+      return el;
+    });
+    expect(generatingCard.textContent).toContain("正在生图…");
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("loom:canvas-refresh-now", {
+          detail: { projectId: "proj-1", nodeIds: ["img-1"] },
+        }),
+      );
+    });
+
+    const img = await vi.waitFor(() => {
+      const el = container.querySelector<HTMLImageElement>("img");
+      if (!el) throw new Error("image not ready");
+      return el;
+    });
+    expect(getCanvasStateSpy).toHaveBeenCalledWith("bot-chief", "proj-1");
+    expect(img.getAttribute("src")).toBe("/api/loom/files/agent/bot-chief/outputs/dog.png");
+
+    // Click thumbnail/card opens lightbox dialog with borderless preview, download, and locate
+    act(() => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="预览 一只狗"]')?.click();
+    });
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.querySelector("img")?.getAttribute("src")).toBe(
+      "/api/loom/files/agent/bot-chief/outputs/dog.png",
+    );
+    const downloadLink = dialog?.querySelector<HTMLAnchorElement>("a[download]");
+    expect(downloadLink?.getAttribute("href")).toBe(
+      "/api/loom/files/agent/bot-chief/outputs/dog.png",
+    );
+
+    // Click "画布查看" inside lightbox calls onOpenCanvasCard
+    const locateButton = [...dialog!.querySelectorAll("button")].find((btn) =>
+      btn.textContent?.includes("画布查看"),
+    );
+    act(() => locateButton?.click());
+    expect(onOpenCanvasCard).toHaveBeenCalledWith({ projectId: "proj-1", cardId: "img-1" });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    // Click card right "画布" button calls onOpenCanvasCard directly without opening lightbox
+    const cardCanvasBtn = [...container.querySelectorAll("button")].find(
+      (btn) => btn.textContent?.trim() === "画布",
+    );
+    expect(cardCanvasBtn).toBeTruthy();
+    act(() => cardCanvasBtn?.click());
+    expect(onOpenCanvasCard).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("humanizes noisy CLI/provider failure reasons and renders a calm failed card", async () => {
+    expect(humanizeCanvasCardError("Codex CLI 生图退出码 null: Reading...")).toBe(
+      "生成超时中断，可在画布重试",
+    );
+    expect(humanizeCanvasCardError("429 Too Many Requests")).toBe("请求受限或额度不足，请稍后重试");
+    expect(humanizeCanvasCardError("401 Unauthorized")).toBe("模型渠道未登录或凭证失效");
+
+    const onOpenCanvasCard = vi.fn();
+    vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValueOnce({
+      revision: 1,
+      state: {
+        workbenchImages: [
+          {
+            id: "img-fail",
+            title: "一只猫",
+            path: "",
+            status: "failed",
+            error: "Codex CLI 生图退出码 null: Reading prompt...",
+          },
+        ],
+      },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={onOpenCanvasCard}
+          >
+            <LoomCanvasCardInlinePreview
+              cardRef={{ projectId: "proj-1", cardId: "img-fail" }}
+              label="一只猫"
+            />
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    const failedCard = await vi.waitFor(() => {
+      const el = container.querySelector<HTMLElement>('[data-testid="loom-canvas-inline-card"]');
+      if (el?.dataset.cardStatus !== "failed") throw new Error("not failed");
+      return el;
+    });
+    expect(failedCard.textContent).toContain("生成超时中断，可在画布重试");
+    expect(failedCard.textContent).toContain("重新生成");
+    expect(failedCard.textContent).not.toContain("生成失败");
+    expect(failedCard.getAttribute("title")).toBe("Codex CLI 生图退出码 null: Reading prompt...");
+
+    const retryBtn = [...failedCard.querySelectorAll("button")].find((btn) =>
+      btn.textContent?.includes("重新生成"),
+    );
+    act(() => retryBtn?.click());
+    expect(onOpenCanvasCard).toHaveBeenCalledWith({ projectId: "proj-1", cardId: "img-fail" });
+  });
+});

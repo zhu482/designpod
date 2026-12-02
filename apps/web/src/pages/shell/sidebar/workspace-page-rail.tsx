@@ -1,0 +1,1699 @@
+import { Trans, useLingui } from "@lingui/react/macro";
+import type { Bot, NavLink } from "@rakazo/contracts";
+import { canonicalPiProviderId, planUsagePercent } from "@rakazo/contracts";
+import {
+  accountDisplay,
+  botModelPick,
+  botModelState,
+  formatTimeUntil,
+  groupModelChoices,
+  modelOptionKey,
+} from "@rakazo/core";
+import { localizeModelEntry } from "@rakazo/i18n/model-provider";
+import {
+  Button,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  toast,
+} from "@rakazo/ui-web";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Bot as BotIcon,
+  Building2,
+  CalendarClock,
+  Check,
+  ChevronRight,
+  Cpu,
+  FolderOpen,
+  LogOut,
+  Plus,
+  Settings,
+  Sparkles,
+  Store,
+  UserPlus,
+  UserRound,
+  Waypoints,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usePlanUsage } from "../../../components/billing/PlanUsage";
+import { useBilling } from "../../../components/billing/SubscriptionGate";
+import { IconTooltip } from "../../../components/IconTooltip";
+import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
+import { CreateOrganizationDialog } from "../../../components/spaces/CreateOrganizationDialog";
+import { InviteDialog } from "../../../components/spaces/InviteDialog";
+import { useSignOut } from "../../../lib/auth/sign-out";
+import { useQueryUserId, useSave, useSpaceQueries } from "../../../lib/query/query";
+import { errorText } from "../../../lib/query/user-error";
+import type { Organization } from "../../../lib/spaces/organizations";
+import { switchOrganization, useOrganizations } from "../../../lib/spaces/organizations";
+import type { Panel } from "../right-panel-state";
+import type { SettingsSection, ShellOverlay } from "../shell-overlay-url";
+import { preloadSettingsOverlay } from "../shell-overlays";
+
+type User = { name?: string | null; email?: string; image?: string | null };
+
+const ICON_SIZE = "size-[18px]";
+const STROKE = 1.75;
+
+function RailIconButton({
+  label,
+  active = false,
+  badge = false,
+  onClick,
+  onPreload,
+  children,
+  testId,
+}: {
+  label: string;
+  active?: boolean;
+  badge?: boolean;
+  onClick: () => void;
+  onPreload?: () => void;
+  children: ReactNode;
+  testId?: string;
+}) {
+  return (
+    <IconTooltip label={label} side="inline-end">
+      <button
+        type="button"
+        data-testid={testId}
+        aria-label={label}
+        aria-current={active ? "page" : undefined}
+        onPointerEnter={onPreload}
+        onFocus={onPreload}
+        onClick={onClick}
+        className={`app-no-drag relative flex size-9 items-center justify-center rounded-xl transition-colors duration-120 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          active
+            ? "bg-primary text-primary-foreground shadow-xs"
+            : "text-muted-foreground hover:bg-secondary/90 hover:text-foreground"
+        }`}
+      >
+        {children}
+        {badge ? (
+          <span
+            aria-hidden="true"
+            className="absolute end-1.5 top-1.5 size-2 rounded-full bg-rose-500 ring-2 ring-card"
+          />
+        ) : null}
+      </button>
+    </IconTooltip>
+  );
+}
+
+function formatCompactTokens(tokens: number): string {
+  if (!Number.isFinite(tokens) || tokens <= 0) return "0";
+  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M`;
+  if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}K`;
+  return String(Math.round(tokens));
+}
+
+function periodLabelFor(period: "session" | "week" | "month"): string {
+  switch (period) {
+    case "session":
+      return "当前会话";
+    case "week":
+      return "每周额度";
+    case "month":
+      return "每月额度";
+  }
+}
+
+const MODEL_CHART_PALETTE = [
+  { stroke: "stroke-foreground/75", bg: "bg-foreground/75" },
+  { stroke: "stroke-emerald-500", bg: "bg-emerald-500/80" },
+  { stroke: "stroke-sky-500", bg: "bg-sky-500/80" },
+  { stroke: "stroke-amber-500", bg: "bg-amber-500/80" },
+  { stroke: "stroke-violet-500", bg: "bg-violet-500/80" },
+  { stroke: "stroke-rose-500", bg: "bg-rose-500/80" },
+  { stroke: "stroke-teal-500", bg: "bg-teal-500/80" },
+  { stroke: "stroke-indigo-500", bg: "bg-indigo-500/80" },
+] as const;
+
+function compactProviderTabLabel(heading: string, providerId: string): string {
+  const withoutParens = heading.replace(/\s*\([^)]*\)\s*/g, "").trim();
+  const base = withoutParens
+    .replace(/\s*订阅$/u, "")
+    .replace(/\s+CLI$/iu, "")
+    .trim();
+  return base || withoutParens || providerId;
+}
+
+function channelKindTag(
+  providerId: string,
+  authKind?: string,
+  hasPlan = false,
+): "CLI" | "订阅" | "API" {
+  if (providerId.endsWith("-cli") || providerId === "claude-code") return "CLI";
+  if (authKind === "oauth" || hasPlan) return "订阅";
+  return "API";
+}
+
+/** Unified Model & Usage ring button: hover shows multi-model quick switcher & live usage, click opens Model settings. */
+function ModelUsageRingButton({
+  active = false,
+  targetBot,
+  onBotSaved,
+  onOpenModels,
+  onOpenUsage,
+}: {
+  active?: boolean;
+  targetBot?: Bot;
+  onBotSaved?: (bot: Bot) => void;
+  onOpenModels: () => void;
+  onOpenUsage: () => void;
+}) {
+  const { t, i18n } = useLingui();
+  const queries = useSpaceQueries();
+  const { plans, creditsUsd, media } = usePlanUsage();
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const [selectedProviderKey, setSelectedProviderKey] = useState<string | null>(null);
+  const [hoveredChartKey, setHoveredChartKey] = useState<string | null>(null);
+  const [usageViewMode, setUsageViewMode] = useState<"providers" | "models">("providers");
+  const pointerInsideRef = useRef(false);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const credentials = useQuery({
+    ...queries.models.credentials.queryOptions(),
+    staleTime: 60_000,
+  }).data;
+  const catalog = useQuery({
+    ...queries.models.list.queryOptions(),
+    staleTime: 60_000,
+  }).data;
+  const me = useQuery({
+    ...queries.me.queryOptions(),
+    staleTime: 60_000,
+  }).data;
+
+  const { data: breakdown } = useQuery({
+    ...queries.usage.breakdown.queryOptions({ input: { range: "7d" } }),
+    enabled: hoverOpen,
+    staleTime: 60_000,
+  });
+
+  const saveModel = useSave({
+    save: (key: string, client) => {
+      if (!targetBot) {
+        return Promise.reject(new Error("当前没有可切换模型的会话"));
+      }
+      return client.bots.update({ botId: targetBot.id, ...botModelPick(key) });
+    },
+    stale: [queries.bots.list.key()],
+    onSaved: (updated) => {
+      onBotSaved?.(updated);
+    },
+    onFailed: (error) => {
+      toast.error(errorText(error, t`Could not change the model`));
+    },
+  });
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const openCard = () => {
+    pointerInsideRef.current = true;
+    clearCloseTimer();
+    setHoverOpen(true);
+  };
+
+  const scheduleClose = () => {
+    pointerInsideRef.current = false;
+    clearCloseTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      if (!pointerInsideRef.current) {
+        setHoverOpen(false);
+        setSelectedProviderKey(null);
+        setHoveredChartKey(null);
+        setUsageViewMode("providers");
+      }
+    }, 160);
+  };
+
+  const closeImmediately = () => {
+    pointerInsideRef.current = false;
+    clearCloseTimer();
+    setHoverOpen(false);
+    setSelectedProviderKey(null);
+    setHoveredChartKey(null);
+    setUsageViewMode("providers");
+  };
+
+  useEffect(() => () => clearCloseTimer(), []);
+
+  const savedKey =
+    targetBot?.modelProvider && targetBot?.modelId
+      ? modelOptionKey(targetBot.modelProvider, targetBot.modelId)
+      : "";
+  const pendingModel = saveModel.pending ? saveModel.input : undefined;
+  const modelState = useMemo(() => {
+    if (!credentials || !catalog || !me) return null;
+    return botModelState({
+      credentials,
+      catalog: catalog.map(localizeModelEntry),
+      me,
+      modelKey: pendingModel ?? savedKey,
+    });
+  }, [catalog, credentials, me, pendingModel, savedKey]);
+
+  const choices = modelState?.choices ?? [];
+  const shownKey = modelState?.shownKey ?? "";
+  const selectedName = modelState?.selectedName;
+
+  const providerSections = useMemo(() => {
+    const grouped = groupModelChoices(choices, "").filter((section) =>
+      section.data.some((item) => Boolean(item.provider)),
+    );
+    const activeIndex = grouped.findIndex((section) =>
+      section.data.some((item) => item.key === shownKey),
+    );
+    if (activeIndex <= 0) return grouped;
+    const activeSection = grouped[activeIndex]!;
+    return [activeSection, ...grouped.slice(0, activeIndex), ...grouped.slice(activeIndex + 1)];
+  }, [choices, shownKey]);
+
+  const resolvedProviderKey = useMemo(() => {
+    if (providerSections.length === 0) return null;
+    if (
+      selectedProviderKey &&
+      providerSections.some((section) => section.key === selectedProviderKey)
+    ) {
+      return selectedProviderKey;
+    }
+    const owning = providerSections.find((section) =>
+      section.data.some((item) => item.key === shownKey),
+    );
+    return owning?.key ?? providerSections[0]?.key ?? null;
+  }, [providerSections, selectedProviderKey, shownKey]);
+
+  const activeProviderModels = useMemo(() => {
+    if (!resolvedProviderKey) return choices;
+    return providerSections.find((section) => section.key === resolvedProviderKey)?.data ?? choices;
+  }, [choices, providerSections, resolvedProviderKey]);
+
+  const handlePickModel = (choiceKey: string) => {
+    if (!targetBot || !modelState) {
+      closeImmediately();
+      onOpenModels();
+      return;
+    }
+    if (choiceKey === shownKey || saveModel.pending) return;
+    saveModel.run(modelState.savedModelKey(choiceKey));
+  };
+
+  const used = planUsagePercent(plans);
+  const remainingPercent = used !== null ? Math.max(0, Math.min(100, Math.round(100 - used))) : 100;
+  const ringPercent = used !== null ? Math.max(4, remainingPercent) : 82;
+  const toneClass =
+    remainingPercent <= 15
+      ? "stroke-rose-500"
+      : remainingPercent <= 35
+        ? "stroke-amber-500"
+        : "stroke-emerald-500";
+
+  const planByProvider = useMemo(() => {
+    const map = new Map<string, (typeof plans)[number]>();
+    if (!credentials) return map;
+    for (const plan of plans) {
+      const cred = credentials.find((entry) => entry.id === plan.credentialId);
+      if (cred) {
+        map.set(canonicalPiProviderId(cred.provider), plan);
+      }
+    }
+    return map;
+  }, [credentials, plans]);
+
+  const allModelUsage = useMemo(() => {
+    return (breakdown?.models ?? [])
+      .map((row) => {
+        const canonicalProvider = canonicalPiProviderId(row.provider);
+        const matchedChoice = choices.find(
+          (choice) =>
+            choice.provider &&
+            canonicalPiProviderId(choice.provider) === canonicalProvider &&
+            choice.modelId === row.model,
+        );
+        return {
+          key: `${canonicalProvider}:${row.model}`,
+          providerId: canonicalProvider,
+          model: row.model,
+          label: matchedChoice?.title ?? matchedChoice?.modelLabel ?? row.model,
+          providerLabel: matchedChoice?.providerLabel,
+          tokens: (row.inputTokens ?? 0) + (row.cachedTokens ?? 0) + (row.outputTokens ?? 0),
+          costUsd: row.costUsd ?? 0,
+          calls: row.modelCalls ?? 0,
+          matchedChoiceKey: matchedChoice?.key,
+        };
+      })
+      .sort((a, b) => b.tokens - a.tokens || b.calls - a.calls);
+  }, [breakdown?.models, choices]);
+
+  const totalUsageTokens = useMemo(
+    () => allModelUsage.reduce((sum, item) => sum + item.tokens, 0),
+    [allModelUsage],
+  );
+  const totalUsageCostUsd = useMemo(
+    () => allModelUsage.reduce((sum, item) => sum + item.costUsd, 0),
+    [allModelUsage],
+  );
+  const totalUsageCalls = useMemo(
+    () => allModelUsage.reduce((sum, item) => sum + item.calls, 0),
+    [allModelUsage],
+  );
+
+  const usageByProvider = useMemo(() => {
+    const map = new Map<string, { tokens: number; costUsd: number; calls: number }>();
+    for (const row of allModelUsage) {
+      const prev = map.get(row.providerId);
+      if (prev) {
+        prev.tokens += row.tokens;
+        prev.costUsd += row.costUsd;
+        prev.calls += row.calls;
+      } else {
+        map.set(row.providerId, {
+          tokens: row.tokens,
+          costUsd: row.costUsd,
+          calls: row.calls,
+        });
+      }
+    }
+    return map;
+  }, [allModelUsage]);
+
+  const providerUsageRows = useMemo(() => {
+    const seenProviders = new Set<string>();
+    const list: Array<{
+      key: string;
+      providerId: string;
+      label: string;
+      kindTag: "CLI" | "订阅" | "API";
+      tokens: number;
+      costUsd: number;
+      calls: number;
+      planRemaining: number | null;
+      sectionKey?: string;
+    }> = [];
+
+    for (const section of providerSections) {
+      const rawProvider = section.data[0]?.provider ?? "";
+      const providerId = canonicalPiProviderId(rawProvider);
+      if (!providerId || seenProviders.has(providerId)) continue;
+      seenProviders.add(providerId);
+      const heading = section.heading ?? providerId;
+      const stats = usageByProvider.get(providerId);
+      const cred = credentials?.find((c) => canonicalPiProviderId(c.provider) === providerId);
+      const matchedPlan =
+        planByProvider.get(providerId) ??
+        plans.find((p) => heading.toLowerCase().includes(p.name.toLowerCase()));
+      const planUsed = matchedPlan ? planUsagePercent([matchedPlan]) : null;
+      const planRemaining =
+        planUsed !== null ? Math.max(0, Math.min(100, Math.round(100 - planUsed))) : null;
+      list.push({
+        key: providerId,
+        providerId,
+        label: compactProviderTabLabel(heading, providerId),
+        kindTag: channelKindTag(providerId, cred?.authKind, Boolean(matchedPlan)),
+        tokens: stats?.tokens ?? 0,
+        costUsd: stats?.costUsd ?? 0,
+        calls: stats?.calls ?? 0,
+        planRemaining,
+        sectionKey: section.key,
+      });
+    }
+
+    for (const [providerId, stats] of usageByProvider) {
+      if (seenProviders.has(providerId)) continue;
+      seenProviders.add(providerId);
+      const rowSample = allModelUsage.find((m) => m.providerId === providerId);
+      list.push({
+        key: providerId,
+        providerId,
+        label: compactProviderTabLabel(rowSample?.providerLabel ?? providerId, providerId),
+        kindTag: channelKindTag(providerId),
+        tokens: stats.tokens,
+        costUsd: stats.costUsd,
+        calls: stats.calls,
+        planRemaining: null,
+      });
+    }
+
+    const activeProviderId = providerSections.find((s) => s.data.some((c) => c.key === shownKey))
+      ?.data[0]?.provider
+      ? canonicalPiProviderId(
+          providerSections.find((s) => s.data.some((c) => c.key === shownKey))!.data[0]!.provider!,
+        )
+      : "";
+
+    list.sort((a, b) => {
+      if (b.tokens !== a.tokens) return b.tokens - a.tokens;
+      if (b.calls !== a.calls) return b.calls - a.calls;
+      const aActive = a.providerId === activeProviderId ? 1 : 0;
+      const bActive = b.providerId === activeProviderId ? 1 : 0;
+      if (bActive !== aActive) return bActive - aActive;
+      return a.label.localeCompare(b.label);
+    });
+
+    const maxProviderTokens = Math.max(1, ...list.map((item) => item.tokens));
+    const maxProviderCalls = Math.max(1, ...list.map((item) => item.calls));
+    const weighted = list.map((item, idx) => {
+      const hasUsage = item.tokens > 0 || item.calls > 0;
+      const weight = hasUsage
+        ? totalUsageTokens > 0
+          ? item.tokens > 0
+            ? item.tokens
+            : Math.max(1, Math.round(totalUsageTokens * 0.04))
+          : Math.max(1, item.calls)
+        : 0;
+      const barPct = hasUsage
+        ? totalUsageTokens > 0
+          ? item.tokens > 0
+            ? Math.max(8, Math.round((item.tokens / maxProviderTokens) * 100))
+            : 12
+          : Math.max(8, Math.round((item.calls / maxProviderCalls) * 100))
+        : 0;
+      return {
+        ...item,
+        hasUsage,
+        weight,
+        barPct,
+        color: MODEL_CHART_PALETTE[idx % MODEL_CHART_PALETTE.length]!,
+      };
+    });
+    const totalWeight = weighted.reduce((sum, item) => sum + item.weight, 0) || 1;
+    return weighted.map((item) => ({
+      ...item,
+      sharePct: item.hasUsage ? (item.weight / totalWeight) * 100 : 0,
+      percent: item.hasUsage ? Math.round((item.weight / totalWeight) * 100) : 0,
+    }));
+  }, [
+    allModelUsage,
+    credentials,
+    planByProvider,
+    plans,
+    providerSections,
+    shownKey,
+    totalUsageTokens,
+    usageByProvider,
+  ]);
+
+  const modelUsageRows = useMemo(() => {
+    const usedKeys = new Set(allModelUsage.map((item) => item.key));
+    const maxTokens = Math.max(1, ...allModelUsage.map((m) => m.tokens));
+    const maxCalls = Math.max(1, ...allModelUsage.map((m) => m.calls));
+    const totalWeight =
+      allModelUsage.reduce((sum, item) => {
+        const w =
+          totalUsageTokens > 0
+            ? item.tokens > 0
+              ? item.tokens
+              : Math.max(1, Math.round(totalUsageTokens * 0.04))
+            : Math.max(1, item.calls);
+        return sum + w;
+      }, 0) || 1;
+
+    const usedRows = allModelUsage.map((item, idx) => {
+      const weight =
+        totalUsageTokens > 0
+          ? item.tokens > 0
+            ? item.tokens
+            : Math.max(1, Math.round(totalUsageTokens * 0.04))
+          : Math.max(1, item.calls);
+      const sharePct = (weight / totalWeight) * 100;
+      const barPct =
+        totalUsageTokens > 0
+          ? item.tokens > 0
+            ? Math.max(8, Math.round((item.tokens / maxTokens) * 100))
+            : 12
+          : Math.max(8, Math.round((item.calls / maxCalls) * 100));
+      return {
+        key: item.key,
+        label: item.label,
+        hasUsage: true,
+        tokens: item.tokens,
+        costUsd: item.costUsd,
+        calls: item.calls,
+        sharePct,
+        percent: Math.round(sharePct),
+        barPct,
+        matchedChoiceKey: item.matchedChoiceKey,
+        color: MODEL_CHART_PALETTE[idx % MODEL_CHART_PALETTE.length]!,
+      };
+    });
+
+    const unusedRows = choices
+      .filter((choice) => {
+        if (!choice.provider || !choice.modelId) return false;
+        const normalizedKey = `${canonicalPiProviderId(choice.provider)}:${choice.modelId}`;
+        return !usedKeys.has(normalizedKey);
+      })
+      .map((choice) => ({
+        key: choice.key,
+        label: choice.title ?? choice.modelLabel ?? choice.label,
+        hasUsage: false,
+        tokens: 0,
+        costUsd: 0,
+        calls: 0,
+        sharePct: 0,
+        percent: 0,
+        barPct: 0,
+        matchedChoiceKey: choice.key,
+        color: { stroke: "stroke-muted-foreground/30", bg: "bg-muted-foreground/30" },
+      }));
+
+    return [...usedRows, ...unusedRows];
+  }, [allModelUsage, choices, totalUsageTokens]);
+
+  const activeBarSegments = useMemo(
+    () =>
+      usageViewMode === "providers"
+        ? providerUsageRows.filter((row) => row.hasUsage)
+        : modelUsageRows.filter((row) => row.hasUsage),
+    [modelUsageRows, providerUsageRows, usageViewMode],
+  );
+
+  const recentStatsByModelKey = useMemo(() => {
+    const map = new Map<string, { tokens: number; calls: number }>();
+    for (const row of breakdown?.models ?? []) {
+      const tokens = (row.inputTokens ?? 0) + (row.cachedTokens ?? 0) + (row.outputTokens ?? 0);
+      const calls = row.modelCalls ?? 0;
+      map.set(`${canonicalPiProviderId(row.provider)}:${row.model}`, { tokens, calls });
+    }
+    return map;
+  }, [breakdown?.models]);
+
+  const hasAnySection =
+    choices.length > 0 ||
+    plans.length > 0 ||
+    creditsUsd !== null ||
+    Boolean(media) ||
+    allModelUsage.length > 0;
+
+  return (
+    <Popover
+      open={hoverOpen}
+      onOpenChange={(next) => {
+        if (!next) closeImmediately();
+      }}
+    >
+      <PopoverTrigger
+        data-testid="rail-models-usage"
+        aria-label={selectedName ? `模型与用量 · ${selectedName}` : "模型与用量"}
+        aria-current={active ? "page" : undefined}
+        onPointerEnter={() => {
+          preloadSettingsOverlay();
+          openCard();
+        }}
+        onFocus={preloadSettingsOverlay}
+        onPointerLeave={scheduleClose}
+        onClick={() => {
+          closeImmediately();
+          onOpenModels();
+        }}
+        className={`app-no-drag relative flex size-9 items-center justify-center rounded-xl transition-colors duration-120 outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          active
+            ? "bg-primary text-primary-foreground shadow-xs"
+            : "text-muted-foreground hover:bg-secondary/90 hover:text-foreground"
+        }`}
+      >
+        <svg
+          className="absolute inset-[2px] size-[32px] -rotate-90"
+          viewBox="0 0 34 34"
+          fill="none"
+          aria-hidden="true"
+        >
+          <circle cx="17" cy="17" r="15" strokeWidth="2.2" className="stroke-current opacity-15" />
+          <circle
+            cx="17"
+            cy="17"
+            r="15"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${ringPercent} 100`}
+            className={active ? "stroke-primary-foreground" : toneClass}
+          />
+        </svg>
+        <Cpu
+          className={`size-3.5 ${active ? "text-primary-foreground" : "text-current"}`}
+          strokeWidth={1.9}
+          aria-hidden="true"
+        />
+      </PopoverTrigger>
+      {hoverOpen ? (
+        <PopoverContent
+          side="right"
+          align="end"
+          sideOffset={12}
+          onPointerEnter={openCard}
+          onPointerLeave={scheduleClose}
+          className="w-[356px] gap-0 rounded-2xl border border-white/80 bg-card/95 p-4 text-start shadow-[0_14px_36px_rgba(20,21,24,0.10)] backdrop-blur-md data-closed:animate-none dark:border-border"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Cpu className="size-4 text-foreground" strokeWidth={1.8} aria-hidden="true" />
+              <span className="text-[14px] font-semibold text-foreground">模型与用量</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                data-testid="rail-usage-open-models"
+                onClick={() => {
+                  closeImmediately();
+                  onOpenModels();
+                }}
+                className="rounded-full px-2.5 py-0.5 text-[12px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                服务商
+              </button>
+              <button
+                type="button"
+                data-testid="rail-usage-open-details"
+                onClick={() => {
+                  closeImmediately();
+                  onOpenUsage();
+                }}
+                className="rounded-full px-2.5 py-0.5 text-[12px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                明细
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 space-y-3">
+            {choices.length > 0 ? (
+              <div className="space-y-2" data-testid="rail-quick-model-switcher">
+                {providerSections.length > 0 ? (
+                  <div
+                    role="tablist"
+                    aria-label="已启用服务商"
+                    className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  >
+                    {providerSections.map((section) => {
+                      const activeSection = section.key === resolvedProviderKey;
+                      const isCurrentModelProvider = section.data.some(
+                        (item) => item.key === shownKey,
+                      );
+                      const rawProvider = section.data[0]?.provider ?? "";
+                      const canonicalProvider = canonicalPiProviderId(rawProvider);
+                      const heading = section.heading ?? rawProvider;
+                      const shortLabel = compactProviderTabLabel(heading, canonicalProvider);
+                      const providerStats = usageByProvider.get(canonicalProvider);
+                      const providerSharePct =
+                        providerStats && (providerStats.tokens > 0 || providerStats.calls > 0)
+                          ? totalUsageTokens > 0
+                            ? providerStats.tokens > 0
+                              ? Math.round((providerStats.tokens / totalUsageTokens) * 100)
+                              : 14
+                            : Math.round((providerStats.calls / Math.max(1, totalUsageCalls)) * 100)
+                          : 0;
+                      const matchedPlan =
+                        planByProvider.get(canonicalProvider) ??
+                        plans.find((p) => heading.toLowerCase().includes(p.name.toLowerCase()));
+                      const planUsed = matchedPlan ? planUsagePercent([matchedPlan]) : null;
+                      const planRemaining =
+                        planUsed !== null
+                          ? Math.max(0, Math.min(100, Math.round(100 - planUsed)))
+                          : null;
+                      const microRingFill =
+                        planRemaining !== null
+                          ? Math.max(6, planRemaining)
+                          : providerSharePct > 0
+                            ? Math.max(14, providerSharePct)
+                            : 0;
+                      const microRingTone = activeSection
+                        ? "stroke-primary-foreground"
+                        : planRemaining !== null
+                          ? planRemaining <= 15
+                            ? "stroke-rose-500"
+                            : planRemaining <= 35
+                              ? "stroke-amber-500"
+                              : "stroke-emerald-500"
+                          : "stroke-foreground/65";
+                      const cred = credentials?.find(
+                        (entry) => canonicalPiProviderId(entry.provider) === canonicalProvider,
+                      );
+                      const kindTag = channelKindTag(
+                        canonicalProvider,
+                        cred?.authKind,
+                        Boolean(matchedPlan),
+                      );
+                      return (
+                        <Tooltip key={section.key}>
+                          <TooltipTrigger
+                            render={
+                              <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeSection}
+                                data-testid={`rail-provider-tab-${rawProvider}`}
+                                onClick={() => setSelectedProviderKey(section.key)}
+                                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                                  activeSection
+                                    ? "bg-primary text-primary-foreground shadow-xs"
+                                    : isCurrentModelProvider
+                                      ? "border border-foreground/30 bg-card text-foreground hover:bg-muted/60"
+                                      : "border border-border/60 bg-card/85 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                                }`}
+                              >
+                                <ProviderBrandIcon
+                                  providerId={rawProvider}
+                                  name={heading}
+                                  size="sm"
+                                  kind={
+                                    rawProvider.endsWith("-cli") || rawProvider === "claude-code"
+                                      ? "cli"
+                                      : "provider"
+                                  }
+                                />
+                                <span className="max-w-[88px] truncate">{shortLabel}</span>
+                                <svg
+                                  data-testid={`rail-provider-ring-${rawProvider}`}
+                                  viewBox="0 0 16 16"
+                                  className="size-[13px] shrink-0 -rotate-90"
+                                  fill="none"
+                                  aria-hidden="true"
+                                >
+                                  <circle
+                                    cx="8"
+                                    cy="8"
+                                    r="6"
+                                    strokeWidth="2.2"
+                                    className={
+                                      activeSection
+                                        ? "stroke-primary-foreground/25"
+                                        : "stroke-muted-foreground/25"
+                                    }
+                                  />
+                                  {microRingFill > 0 ? (
+                                    <circle
+                                      cx="8"
+                                      cy="8"
+                                      r="6"
+                                      strokeWidth="2.2"
+                                      strokeLinecap="round"
+                                      pathLength={100}
+                                      strokeDasharray={`${microRingFill} 100`}
+                                      className={microRingTone}
+                                    />
+                                  ) : null}
+                                </svg>
+                              </button>
+                            }
+                          />
+                          <TooltipContent
+                            side="top"
+                            sideOffset={8}
+                            arrow={false}
+                            className="pointer-events-none flex w-[236px] flex-col items-stretch gap-2 rounded-xl border border-border/70 bg-card/95 p-3 text-foreground shadow-[0_10px_28px_rgba(20,21,24,0.12)] backdrop-blur-md dark:bg-card"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <ProviderBrandIcon
+                                  providerId={rawProvider}
+                                  name={heading}
+                                  size="sm"
+                                  kind={
+                                    rawProvider.endsWith("-cli") || rawProvider === "claude-code"
+                                      ? "cli"
+                                      : "provider"
+                                  }
+                                />
+                                <span className="truncate text-[12px] font-semibold text-foreground">
+                                  {shortLabel}
+                                </span>
+                                {matchedPlan?.label && matchedPlan.label !== shortLabel ? (
+                                  <span className="truncate text-[10px] text-muted-foreground">
+                                    {matchedPlan.label}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                {kindTag}
+                              </span>
+                            </div>
+                            {matchedPlan ? (
+                              <div className="space-y-1.5">
+                                {matchedPlan.windows.map((win) => {
+                                  const rem = Math.max(
+                                    0,
+                                    Math.min(100, Math.round(100 - win.usedPercent)),
+                                  );
+                                  const reset = formatTimeUntil(
+                                    win.resetsAt,
+                                    i18n.locale || "zh-CN",
+                                  );
+                                  const fillColor =
+                                    rem <= 15
+                                      ? "bg-rose-500"
+                                      : rem <= 35
+                                        ? "bg-amber-500"
+                                        : "bg-emerald-500";
+                                  const textColor =
+                                    rem <= 15
+                                      ? "text-rose-600 dark:text-rose-400"
+                                      : rem <= 35
+                                        ? "text-amber-600 dark:text-amber-400"
+                                        : "text-emerald-600 dark:text-emerald-400";
+                                  return (
+                                    <div key={win.period} className="space-y-1">
+                                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                                        <span className="text-muted-foreground">
+                                          {periodLabelFor(win.period)}
+                                        </span>
+                                        <span className={`font-semibold tabular-nums ${textColor}`}>
+                                          剩余 {rem}%
+                                        </span>
+                                      </div>
+                                      <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                                        <div
+                                          className={`h-full rounded-full ${fillColor}`}
+                                          style={{ width: `${rem}%` }}
+                                        />
+                                      </div>
+                                      {reset ? (
+                                        <div className="text-[10px] tabular-nums text-muted-foreground">
+                                          {reset}后重置
+                                        </div>
+                                      ) : null}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : null}
+                            <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-1.5 text-[11px]">
+                              <span className="text-muted-foreground">近 7 天消耗</span>
+                              <span className="font-medium tabular-nums text-foreground">
+                                {providerStats &&
+                                (providerStats.tokens > 0 || providerStats.calls > 0)
+                                  ? `${
+                                      providerStats.tokens > 0
+                                        ? formatCompactTokens(providerStats.tokens)
+                                        : `${providerStats.calls} 次`
+                                    }${providerStats.costUsd > 0 ? ` · $${providerStats.costUsd.toFixed(2)}` : ""}`
+                                  : matchedPlan
+                                    ? "暂无调用"
+                                    : `暂无调用 · ${section.data.length} 个模型`}
+                              </span>
+                            </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                <div className="rk-scroll max-h-[156px] space-y-0.5 overflow-y-auto pr-0.5">
+                  {activeProviderModels.map((choice) => {
+                    const isSelected = choice.key === shownKey;
+                    const modelStats =
+                      choice.provider && choice.modelId
+                        ? recentStatsByModelKey.get(
+                            `${canonicalPiProviderId(choice.provider)}:${choice.modelId}`,
+                          )
+                        : undefined;
+                    const rowTitle = choice.title ?? choice.modelLabel ?? choice.label;
+                    return (
+                      <button
+                        key={choice.key}
+                        type="button"
+                        disabled={saveModel.pending}
+                        data-testid={`rail-quick-model-${choice.key}`}
+                        onClick={() => handlePickModel(choice.key)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-start text-[12px] transition-colors ${
+                          isSelected
+                            ? "bg-muted font-semibold text-foreground"
+                            : "text-foreground/85 hover:bg-muted/60 hover:text-foreground"
+                        }`}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{rowTitle}</span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {modelStats && (modelStats.tokens > 0 || modelStats.calls > 0) ? (
+                            <span className="text-[11px] tabular-nums text-muted-foreground">
+                              {modelStats.tokens > 0
+                                ? formatCompactTokens(modelStats.tokens)
+                                : `${modelStats.calls} 次`}
+                            </span>
+                          ) : null}
+                          {isSelected ? (
+                            <Check
+                              className="size-3.5 shrink-0 text-foreground"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            {providerUsageRows.length > 0 || modelUsageRows.length > 0 ? (
+              <div
+                data-testid="rail-all-models-chart"
+                className={`space-y-2 ${choices.length > 0 ? "border-t border-border/60 pt-2.5" : ""}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-medium text-faint-foreground">
+                      近 7 天全量用量
+                    </span>
+                    <div className="inline-flex rounded-full bg-muted/80 p-0.5 text-[10px]">
+                      <button
+                        type="button"
+                        data-testid="rail-usage-mode-providers"
+                        onClick={() => {
+                          setUsageViewMode("providers");
+                          setHoveredChartKey(null);
+                        }}
+                        className={`rounded-full px-1.5 py-0.5 transition-colors ${
+                          usageViewMode === "providers"
+                            ? "bg-card font-medium text-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        渠道
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="rail-usage-mode-models"
+                        onClick={() => {
+                          setUsageViewMode("models");
+                          setHoveredChartKey(null);
+                        }}
+                        className={`rounded-full px-1.5 py-0.5 transition-colors ${
+                          usageViewMode === "models"
+                            ? "bg-card font-medium text-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        模型
+                      </button>
+                    </div>
+                  </div>
+                  <span className="text-[11px] tabular-nums text-muted-foreground">
+                    {totalUsageTokens > 0
+                      ? formatCompactTokens(totalUsageTokens)
+                      : `${totalUsageCalls} 次`}
+                    {totalUsageCostUsd > 0 ? ` · $${totalUsageCostUsd.toFixed(2)}` : ""}
+                  </span>
+                </div>
+
+                {activeBarSegments.length > 0 ? (
+                  <div
+                    data-testid="rail-usage-bar"
+                    className="flex h-1.5 w-full gap-[1.5px] overflow-hidden rounded-full bg-muted"
+                  >
+                    {activeBarSegments.map((item) => (
+                      <div
+                        key={item.key}
+                        data-usage-segment={item.key}
+                        onPointerEnter={() => setHoveredChartKey(item.key)}
+                        onPointerLeave={() => setHoveredChartKey(null)}
+                        title={`${item.label} · ${item.percent}%`}
+                        style={{ width: `${Math.max(4, item.sharePct)}%` }}
+                        className={`h-full transition-opacity ${item.color.bg} ${
+                          hoveredChartKey && hoveredChartKey !== item.key
+                            ? "opacity-35"
+                            : "opacity-100"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+
+                <div className="rk-scroll max-h-[144px] space-y-1 overflow-y-auto pr-0.5">
+                  {usageViewMode === "providers"
+                    ? providerUsageRows.map((row) => {
+                        const metricText = row.hasUsage
+                          ? row.tokens > 0
+                            ? `${formatCompactTokens(row.tokens)}${row.costUsd > 0 ? ` · $${row.costUsd.toFixed(2)}` : ""}`
+                            : `${row.calls} 次`
+                          : row.planRemaining !== null
+                            ? `剩 ${row.planRemaining}%`
+                            : "0 次";
+                        const rowInner = (
+                          <>
+                            <span
+                              className={`size-1.5 shrink-0 rounded-full ${
+                                row.hasUsage ? row.color.bg : "bg-muted-foreground/30"
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <ProviderBrandIcon
+                              providerId={row.providerId}
+                              name={row.label}
+                              size="sm"
+                              kind={row.kindTag === "CLI" ? "cli" : "provider"}
+                            />
+                            <span className="min-w-0 flex-1 truncate text-foreground/90">
+                              {row.label}
+                            </span>
+                            <span className="shrink-0 rounded-full bg-muted/70 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                              {row.kindTag}
+                            </span>
+                            <div className="h-[3px] w-10 shrink-0 overflow-hidden rounded-full bg-muted">
+                              {row.hasUsage ? (
+                                <div
+                                  className={`h-full rounded-full ${row.color.bg}`}
+                                  style={{ width: `${row.barPct}%` }}
+                                />
+                              ) : row.planRemaining !== null ? (
+                                <div
+                                  className="h-full rounded-full bg-emerald-500/75"
+                                  style={{ width: `${row.planRemaining}%` }}
+                                />
+                              ) : null}
+                            </div>
+                            <span className="w-[74px] shrink-0 text-end text-[11px] tabular-nums text-muted-foreground">
+                              {metricText}
+                            </span>
+                          </>
+                        );
+                        if (row.sectionKey) {
+                          const targetSectionKey = row.sectionKey;
+                          return (
+                            <button
+                              key={row.key}
+                              type="button"
+                              data-testid={`rail-usage-channel-${row.providerId}`}
+                              onPointerEnter={() => row.hasUsage && setHoveredChartKey(row.key)}
+                              onPointerLeave={() => setHoveredChartKey(null)}
+                              onClick={() => setSelectedProviderKey(targetSectionKey)}
+                              className={`flex w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-start text-[11px] transition-colors ${
+                                hoveredChartKey === row.key ||
+                                targetSectionKey === resolvedProviderKey
+                                  ? "bg-muted/65"
+                                  : "hover:bg-muted/45"
+                              }`}
+                            >
+                              {rowInner}
+                            </button>
+                          );
+                        }
+                        return (
+                          <div
+                            key={row.key}
+                            data-testid={`rail-usage-channel-${row.providerId}`}
+                            onPointerEnter={() => row.hasUsage && setHoveredChartKey(row.key)}
+                            onPointerLeave={() => setHoveredChartKey(null)}
+                            className={`flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] ${
+                              hoveredChartKey === row.key ? "bg-muted/65" : ""
+                            }`}
+                          >
+                            {rowInner}
+                          </div>
+                        );
+                      })
+                    : modelUsageRows.map((row) => {
+                        const isActiveRow =
+                          row.matchedChoiceKey !== undefined && row.matchedChoiceKey === shownKey;
+                        const metricText = row.hasUsage
+                          ? `${row.percent}% · ${
+                              row.tokens > 0
+                                ? `${formatCompactTokens(row.tokens)}${row.costUsd > 0 ? ` · $${row.costUsd.toFixed(2)}` : ""}`
+                                : `${row.calls} 次`
+                            }`
+                          : "0 次";
+                        const rowInner = (
+                          <>
+                            <span
+                              className={`size-1.5 shrink-0 rounded-full ${row.color.bg}`}
+                              aria-hidden="true"
+                            />
+                            <span
+                              className={`min-w-0 flex-1 truncate ${
+                                isActiveRow
+                                  ? "font-semibold text-foreground"
+                                  : row.hasUsage
+                                    ? "text-foreground/90"
+                                    : "text-muted-foreground"
+                              }`}
+                              title={row.label}
+                            >
+                              {row.label}
+                            </span>
+                            <div className="h-[3px] w-10 shrink-0 overflow-hidden rounded-full bg-muted">
+                              {row.hasUsage ? (
+                                <div
+                                  className={`h-full rounded-full ${row.color.bg}`}
+                                  style={{ width: `${row.barPct}%` }}
+                                />
+                              ) : null}
+                            </div>
+                            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                              {metricText}
+                            </span>
+                          </>
+                        );
+                        if (row.matchedChoiceKey) {
+                          const matchedKey = row.matchedChoiceKey;
+                          return (
+                            <button
+                              key={row.key}
+                              type="button"
+                              disabled={saveModel.pending}
+                              data-testid={`rail-chart-model-${row.key}`}
+                              onPointerEnter={() => row.hasUsage && setHoveredChartKey(row.key)}
+                              onPointerLeave={() => setHoveredChartKey(null)}
+                              onClick={() => handlePickModel(matchedKey)}
+                              className={`flex w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-start text-[11px] transition-colors ${
+                                hoveredChartKey === row.key || isActiveRow
+                                  ? "bg-muted/65"
+                                  : "hover:bg-muted/45"
+                              }`}
+                            >
+                              {rowInner}
+                            </button>
+                          );
+                        }
+                        return (
+                          <div
+                            key={row.key}
+                            data-testid={`rail-chart-model-${row.key}`}
+                            onPointerEnter={() => row.hasUsage && setHoveredChartKey(row.key)}
+                            onPointerLeave={() => setHoveredChartKey(null)}
+                            className={`flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] ${
+                              hoveredChartKey === row.key ? "bg-muted/65" : ""
+                            }`}
+                          >
+                            {rowInner}
+                          </div>
+                        );
+                      })}
+                </div>
+              </div>
+            ) : null}
+
+            {creditsUsd !== null || media ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+                {creditsUsd !== null ? <span>模型额度：剩余 ${creditsUsd.toFixed(2)}</span> : null}
+                {media ? (
+                  <span>
+                    生图与视频：剩余 ${(media.leftCents / 100).toFixed(2)} / $
+                    {(media.limitCents / 100).toFixed(2)}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+
+            {!hasAnySection ? (
+              <div className="rounded-xl bg-muted/40 px-3 py-2.5 text-[12px] text-muted-foreground">
+                暂无模型与用量记录，点击左侧图标或上方「服务商」可配置模型与凭证
+              </div>
+            ) : null}
+          </div>
+        </PopoverContent>
+      ) : null}
+    </Popover>
+  );
+}
+
+/**
+ * Loom Next-aligned far-left navigation rail (52px wide).
+ * Maps OpenBot / Loom Next's top-level workspaces directly onto Rakazo's capabilities.
+ */
+export function WorkspacePageRail({
+  overlay,
+  setOverlay,
+  panel: _panel,
+  setPanel: _setPanel,
+  inspirationOpen = false,
+  onToggleInspiration,
+  onCloseInspiration,
+  libraryOpen = false,
+  onToggleLibrary,
+  onCloseLibrary,
+  scheduleOpen = false,
+  onToggleSchedule,
+  onCloseSchedule,
+  marketplaceOpen = false,
+  onToggleMarketplace,
+  onCloseMarketplace,
+  workflowsOpen = false,
+  onToggleWorkflows,
+  onCloseWorkflows,
+  activityMode,
+  toggleActivityMode,
+  bots,
+  activeBot,
+  onBotSaved,
+  user,
+  boardEnabled,
+  navigate,
+  openSettings,
+  openIntegrations,
+  openSpaceChat,
+}: {
+  overlay: ShellOverlay | null;
+  setOverlay: (overlay: ShellOverlay | null) => void;
+  panel: Panel;
+  setPanel: (panel: Panel) => void;
+  inspirationOpen?: boolean;
+  onToggleInspiration?: () => void;
+  onCloseInspiration?: () => void;
+  libraryOpen?: boolean;
+  onToggleLibrary?: () => void;
+  onCloseLibrary?: () => void;
+  scheduleOpen?: boolean;
+  onToggleSchedule?: () => void;
+  onCloseSchedule?: () => void;
+  marketplaceOpen?: boolean;
+  onToggleMarketplace?: () => void;
+  onCloseMarketplace?: () => void;
+  workflowsOpen?: boolean;
+  onToggleWorkflows?: () => void;
+  onCloseWorkflows?: () => void;
+  activityMode: boolean;
+  toggleActivityMode: () => void;
+  bots: Bot[];
+  activeBot?: Bot;
+  onBotSaved?: (bot: Bot) => void;
+  user: User | undefined;
+  boardEnabled: boolean;
+  navLinks: NavLink[];
+  navigate: (path: string) => void;
+  openSettings: (section: SettingsSection) => void;
+  openIntegrations: () => void;
+  openSkills: () => void;
+  openAgentImport: () => void;
+  openSpaceChat: (spaceId: string, path: string) => void;
+}) {
+  const { t } = useLingui();
+  const userId = useQueryUserId();
+  const { organizations, activeOrganizationId } = useOrganizations();
+  const { status: billing } = useBilling();
+  const referral = billing?.referral;
+
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [creatingOrganization, setCreatingOrganization] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const [logOutError, setLogOutError] = useState<string | null>(null);
+
+  const { signingOut, logOut } = useSignOut("/sign-in", (message) => {
+    setAccountOpen(true);
+    setLogOutError(message);
+  });
+
+  const { label: userName, initial: initials } = accountDisplay(user ?? {}, t`You`);
+  const hasUnread = bots.some((bot) => bot.unread);
+  const targetBot = activeBot ?? bots[0];
+
+  const settingsSection = overlay?.kind === "settings" ? overlay.section : null;
+  const onAgents =
+    !inspirationOpen &&
+    !libraryOpen &&
+    !scheduleOpen &&
+    !marketplaceOpen &&
+    !workflowsOpen &&
+    !overlay &&
+    !activityMode;
+  const onInspiration = inspirationOpen && !overlay;
+  const onLibrary = libraryOpen && !overlay;
+  const onWorkflows =
+    (workflowsOpen ||
+      (!inspirationOpen && !libraryOpen && !scheduleOpen && !marketplaceOpen && activityMode)) &&
+    !overlay;
+  const onRoutines =
+    scheduleOpen &&
+    !inspirationOpen &&
+    !libraryOpen &&
+    !marketplaceOpen &&
+    !workflowsOpen &&
+    !overlay;
+  const onUsage = settingsSection === "usage";
+  const onProviders = settingsSection === "models";
+  const onSettings = Boolean(settingsSection && !onProviders && !onUsage);
+  const onMarketplace =
+    (marketplaceOpen && !overlay) ||
+    overlay?.kind === "integrations" ||
+    overlay?.kind === "skills" ||
+    overlay?.kind === "templates" ||
+    overlay?.kind === "mcp";
+
+  return (
+    <>
+      <nav
+        data-testid="workspace-page-rail"
+        aria-label={t`Navigation`}
+        className="relative z-20 hidden h-full w-14 shrink-0 flex-col items-center justify-between border-e border-border/50 bg-card/75 py-3 backdrop-blur-md select-none md:flex"
+      >
+        {/* Top navigation group */}
+        <div className="flex flex-col items-center gap-2">
+          <RailIconButton
+            testId="rail-agents"
+            label={t`Agents & Chats`}
+            active={onAgents}
+            onClick={() => {
+              onCloseInspiration?.();
+              onCloseLibrary?.();
+              onCloseSchedule?.();
+              onCloseMarketplace?.();
+              onCloseWorkflows?.();
+              setOverlay(null);
+              if (activityMode) toggleActivityMode();
+            }}
+          >
+            <BotIcon className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+          </RailIconButton>
+
+          <RailIconButton
+            testId="rail-inspiration"
+            label="灵感发现"
+            active={onInspiration}
+            badge={hasUnread}
+            onClick={() => {
+              onCloseLibrary?.();
+              onCloseSchedule?.();
+              onCloseMarketplace?.();
+              onCloseWorkflows?.();
+              setOverlay(null);
+              onToggleInspiration?.();
+            }}
+          >
+            <Sparkles className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+          </RailIconButton>
+
+          <RailIconButton
+            testId="rail-library"
+            label={t`Artifacts & Library`}
+            active={onLibrary}
+            onClick={() => {
+              onCloseInspiration?.();
+              onCloseSchedule?.();
+              onCloseMarketplace?.();
+              onCloseWorkflows?.();
+              setOverlay(null);
+              if (onToggleLibrary) onToggleLibrary();
+              else navigate("/app/artifacts");
+            }}
+          >
+            <FolderOpen className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+          </RailIconButton>
+
+          {!onToggleInspiration ? (
+            <RailIconButton
+              testId="rail-marketplace"
+              label={t`Marketplace`}
+              active={onMarketplace}
+              onClick={() => {
+                onCloseInspiration?.();
+                onCloseLibrary?.();
+                onCloseSchedule?.();
+                onCloseWorkflows?.();
+                setOverlay(null);
+                if (onToggleMarketplace) onToggleMarketplace();
+                else openIntegrations();
+              }}
+            >
+              <Store className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+            </RailIconButton>
+          ) : null}
+
+          <RailIconButton
+            testId="rail-routines"
+            label={t`Routines & Schedule`}
+            active={onRoutines}
+            onClick={() => {
+              onCloseInspiration?.();
+              onCloseLibrary?.();
+              onCloseMarketplace?.();
+              onCloseWorkflows?.();
+              setOverlay(null);
+              onToggleSchedule?.();
+            }}
+          >
+            <CalendarClock className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+          </RailIconButton>
+
+          <RailIconButton
+            testId="rail-workflows"
+            label={
+              onToggleWorkflows
+                ? "工作流编排"
+                : boardEnabled
+                  ? t`Board & Workflows`
+                  : t`Activity & Runs`
+            }
+            active={onWorkflows}
+            onClick={() => {
+              onCloseInspiration?.();
+              onCloseLibrary?.();
+              onCloseSchedule?.();
+              onCloseMarketplace?.();
+              setOverlay(null);
+              if (onToggleWorkflows) {
+                onToggleWorkflows();
+              } else if (boardEnabled) {
+                navigate("/app/board");
+              } else {
+                toggleActivityMode();
+              }
+            }}
+          >
+            <Waypoints className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+          </RailIconButton>
+        </div>
+
+        {/* Bottom utility group */}
+        <div className="flex flex-col items-center gap-2">
+          <ModelUsageRingButton
+            active={onProviders || onUsage}
+            targetBot={targetBot}
+            onBotSaved={onBotSaved}
+            onOpenModels={() => openSettings("models")}
+            onOpenUsage={() => openSettings("usage")}
+          />
+
+          <RailIconButton
+            testId="rail-settings"
+            label={t`Settings`}
+            active={onSettings}
+            onPreload={preloadSettingsOverlay}
+            onClick={() => {
+              onCloseInspiration?.();
+              onCloseLibrary?.();
+              onCloseSchedule?.();
+              onCloseMarketplace?.();
+              onCloseWorkflows?.();
+              if (onSettings) setOverlay(null);
+              else openSettings("general");
+            }}
+          >
+            <Settings className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+          </RailIconButton>
+
+          {/* Bottom workspace / account avatar */}
+          <Popover
+            open={accountOpen}
+            onOpenChange={(open) => {
+              setAccountOpen(open);
+              if (!open) setLogOutError(null);
+            }}
+          >
+            <IconTooltip label={userName} side="inline-end">
+              <PopoverTrigger
+                data-testid="rail-account-trigger"
+                aria-label={t`Account menu for ${userName}`}
+                className="app-no-drag grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-primary text-xs font-semibold text-primary-foreground ring-1 ring-border/80 transition-transform outline-none hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {user?.image && failedImage !== user.image ? (
+                  <img
+                    src={user.image}
+                    alt=""
+                    className="size-full object-cover"
+                    onError={() => setFailedImage(user.image ?? null)}
+                  />
+                ) : initials ? (
+                  initials
+                ) : (
+                  <UserRound size={16} aria-hidden="true" />
+                )}
+              </PopoverTrigger>
+            </IconTooltip>
+            {accountOpen ? (
+              <PopoverContent
+                side="right"
+                align="end"
+                sideOffset={10}
+                className="max-h-(--available-height) w-[280px] gap-0 overflow-y-auto p-1 *:shrink-0 data-closed:animate-none"
+              >
+                <div className="mb-1 min-w-0 border-b border-border px-2.5 py-2.5">
+                  <p className="truncate text-body font-medium">{userName}</p>
+                  {user?.email && user.email !== userName ? (
+                    <p className="truncate text-label text-muted-foreground">{user.email}</p>
+                  ) : null}
+                </div>
+                <RailOrganizationRow
+                  organizations={organizations}
+                  activeOrganizationId={activeOrganizationId}
+                  onSwitch={(organization) => {
+                    setAccountOpen(false);
+                    if (organization.id !== activeOrganizationId) {
+                      void switchOrganization(userId, organization, openSpaceChat);
+                    }
+                  }}
+                  onCreate={() => {
+                    setAccountOpen(false);
+                    setCreatingOrganization(true);
+                  }}
+                />
+                <Button
+                  variant="ghost"
+                  size="default"
+                  className="w-full justify-start gap-2.5 font-normal"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    openSettings("organization");
+                  }}
+                >
+                  <Building2 className="size-4 text-muted-foreground" strokeWidth={STROKE} />
+                  <Trans>Organization settings</Trans>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="default"
+                  className="w-full justify-start gap-2.5 font-normal"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    openSettings("general");
+                  }}
+                >
+                  <Settings className="size-4 text-muted-foreground" strokeWidth={STROKE} />
+                  <Trans>Settings</Trans>
+                </Button>
+                {referral ? (
+                  <Button
+                    variant="ghost"
+                    size="default"
+                    className="w-full justify-start gap-2.5 font-normal"
+                    onClick={() => {
+                      setAccountOpen(false);
+                      setInviteOpen(true);
+                    }}
+                  >
+                    <UserPlus className="size-4 text-muted-foreground" strokeWidth={STROKE} />
+                    <Trans>Invite friends</Trans>
+                  </Button>
+                ) : null}
+                <div className="my-1 border-t border-border" />
+                <Button
+                  variant="ghost"
+                  size="default"
+                  className="w-full justify-start gap-2.5 font-normal"
+                  disabled={signingOut}
+                  onClick={() => {
+                    setLogOutError(null);
+                    void logOut();
+                  }}
+                >
+                  <LogOut className="size-4 text-muted-foreground" strokeWidth={STROKE} />
+                  <Trans>Log out</Trans>
+                </Button>
+                {logOutError ? (
+                  <p role="alert" className="px-2.5 pt-1 pb-2 text-body-sm text-destructive">
+                    {logOutError}
+                  </p>
+                ) : null}
+              </PopoverContent>
+            ) : null}
+          </Popover>
+        </div>
+      </nav>
+
+      <CreateOrganizationDialog
+        open={creatingOrganization}
+        onOpenChange={setCreatingOrganization}
+        openSpaceChat={openSpaceChat}
+      />
+      {referral ? (
+        <InviteDialog referral={referral} open={inviteOpen} onOpenChange={setInviteOpen} />
+      ) : null}
+    </>
+  );
+}
+
+function RailOrganizationRow({
+  organizations,
+  activeOrganizationId,
+  onSwitch,
+  onCreate,
+}: {
+  organizations: Organization[];
+  activeOrganizationId?: string | null;
+  onSwitch?: (organization: Organization) => void;
+  onCreate?: () => void;
+}) {
+  const active = organizations.find((organization) => organization.id === activeOrganizationId);
+  if (!active) return null;
+  return (
+    <>
+      <Popover>
+        <PopoverTrigger
+          openOnHover
+          delay={100}
+          render={
+            <Button
+              variant="ghost"
+              size="default"
+              className="w-full justify-start gap-2.5 font-normal"
+            />
+          }
+        >
+          <Building2 className="size-4 text-muted-foreground" strokeWidth={STROKE} />
+          <span className="min-w-0 truncate">{active.name}</span>
+          <ChevronRight className="ms-auto size-4 text-muted-foreground" strokeWidth={STROKE} />
+        </PopoverTrigger>
+        <PopoverContent
+          side="right"
+          align="start"
+          sideOffset={4}
+          className="max-h-(--available-height) w-60 gap-0 overflow-y-auto p-1 *:shrink-0"
+        >
+          {organizations.map((organization) => {
+            const current = organization.id === active.id;
+            return (
+              <Button
+                key={organization.id}
+                variant="ghost"
+                aria-current={current ? "true" : undefined}
+                size="default"
+                className="w-full justify-between gap-2.5 font-normal"
+                onClick={() => onSwitch?.(organization)}
+              >
+                <span className="min-w-0 truncate">{organization.name}</span>
+                {current ? (
+                  <Check className="size-4" aria-hidden="true" strokeWidth={STROKE} />
+                ) : null}
+              </Button>
+            );
+          })}
+          {onCreate ? (
+            <>
+              <div className="my-1 border-t border-border" />
+              <Button
+                variant="ghost"
+                size="default"
+                className="w-full justify-start gap-2.5 font-normal"
+                onClick={onCreate}
+              >
+                <Plus className="size-4 text-muted-foreground" strokeWidth={STROKE} />
+                <Trans>New organization</Trans>
+              </Button>
+            </>
+          ) : null}
+        </PopoverContent>
+      </Popover>
+      <div className="my-1 border-t border-border" />
+    </>
+  );
+}

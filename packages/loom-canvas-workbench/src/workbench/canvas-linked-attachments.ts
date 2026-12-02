@@ -1,0 +1,412 @@
+import { canvasTextPath, PROJECT_LAYOUT, projectLayoutPath } from '@loom/contracts';
+import { storyboardPlanToText, type StoryboardPlan } from './storyboard-card';
+import { clipCompositionKey } from './clip-editor-session';
+import type { CanvasClipTimeline } from './clip-timeline';
+import { cr } from '../locales/canvas-remainder';
+
+export type CanvasLinkedAttachment = {
+  validationError?: string;
+  name: string;
+  path: string;
+  size: number;
+  mimeType: string;
+  /** The edge source that contributed this attachment. */
+  sourceNodeId: string;
+  /** Original image dimensions, used by downstream media nodes to follow the source ratio. */
+  naturalWidth?: number;
+  naturalHeight?: number;
+  /** Canvas-native text that has not been materialized as a project file yet. */
+  content?: string;
+};
+
+type BasicArtifactSource = {
+  id: string;
+  kind: 'text' | 'sketch' | 'page' | 'image' | 'artifact' | 'storyboard' | 'video' | 'clip' | 'browser';
+  title?: string;
+  text?: string;
+  browserUrl?: string;
+  browserTitle?: string;
+  storyboard?: StoryboardPlan;
+  projectFilePath?: string;
+  clipTimeline?: CanvasClipTimeline;
+  clipExportKey?: string;
+  generation?: {
+    previewPath?: string;
+  };
+  sourceMime?: string;
+  artifactFormat?: 'html' | 'presentation';
+};
+
+type ImageArtifactSource = {
+  id: string;
+  path?: string;
+  name?: string;
+  groupId?: string;
+  sourceInstanceId?: string;
+  embeddedInSource?: boolean;
+  naturalWidth?: number;
+  naturalHeight?: number;
+};
+
+type CanvasEdgeLike = { source: string; target: string; data?: { skipSourceContext?: boolean; paused?: boolean } };
+
+function baseName(path: string): string {
+  return path.replace(/\\/g, '/').split('/').filter(Boolean).at(-1) || path;
+}
+
+function defaultBasicPath(source: BasicArtifactSource): string | undefined {
+  if (source.kind === 'clip' && source.clipExportKey && source.clipTimeline && source.clipExportKey !== clipCompositionKey(source.clipTimeline)) return undefined;
+  if (source.projectFilePath) return source.projectFilePath;
+  // HTML/PPT generators know their durable output path before the run reaches
+  // its terminal state. The live preview already reads this same file, so a
+  // downstream edge must expose it as the source attachment as well; otherwise
+  // the connection is visible on canvas but the target composer looks empty.
+  if (source.generation?.previewPath) return source.generation.previewPath;
+  if (source.kind === 'text') return canvasTextPath(source.id);
+  if (source.kind === 'sketch') return `canvas-${source.id}.reasoning.json`;
+  if (source.kind === 'browser') return `inputs/collected/browser-${source.id}.md`;
+  if (source.kind === 'storyboard') return projectLayoutPath(PROJECT_LAYOUT.storyboards, `${source.id}.md`);
+  return undefined;
+}
+
+function basicInlineContent(source: BasicArtifactSource): string | undefined {
+  if (source.kind === 'text') return source.text;
+  if (source.kind === 'browser') {
+    const url = (source as { browserUrl?: string }).browserUrl;
+    const title = (source as { browserTitle?: string; title?: string }).browserTitle || source.title;
+    const parts = [
+      title ? `# ${title}` : '',
+      url ? `网址：${url}` : '',
+      source.text?.trim() || '',
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join('\n\n') : undefined;
+  }
+  if (source.kind === 'storyboard' && source.storyboard) return storyboardPlanToText(source.storyboard);
+  return undefined;
+}
+
+function imageMime(path: string): string {
+  const extension = path.split('.').at(-1)?.toLowerCase();
+  if (extension === 'jpg' || extension === 'jpeg') return 'image/jpeg';
+  if (extension === 'gif') return 'image/gif';
+  if (extension === 'webp') return 'image/webp';
+  if (extension === 'svg') return 'image/svg+xml';
+  return 'image/png';
+}
+
+function basicMime(source: BasicArtifactSource, path: string): string {
+  if (source.kind === 'sketch') return 'application/json';
+  if (source.sourceMime) return source.sourceMime;
+  if (source.kind === 'text' || source.kind === 'storyboard' || source.kind === 'browser') return 'text/markdown';
+  if (source.kind === 'page' || /\.html?$/i.test(path)) return 'text/html';
+  if (/\.(mp4|mov|m4v|webm)$/i.test(path)) return path.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4';
+  if (/\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(path)) return path.toLowerCase().endsWith('.wav') ? 'audio/wav' : 'audio/mpeg';
+  if (/\.(png|jpe?g|gif|webp|svg)$/i.test(path)) return imageMime(path);
+  return 'application/octet-stream';
+}
+
+const READABLE_JSON_KEYS = new Set([
+  'title',
+  'text',
+  'label',
+  'content',
+  'note',
+  'summary',
+  'markdown',
+  'description',
+  'name',
+  'heading',
+  'body',
+]);
+
+function decodeBasicHtmlEntities(value: string): string {
+  return value
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
+}
+
+function collectReadableJsonStrings(value: unknown, out: string[], depth = 0): void {
+  if (depth > 8 || out.length >= 200 || value == null) return;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectReadableJsonStrings(item, out, depth + 1);
+    }
+    return;
+  }
+  if (typeof value !== 'object') return;
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof entry === 'string') {
+      const trimmed = entry.trim();
+      if (
+        trimmed &&
+        trimmed.length <= 2000 &&
+        READABLE_JSON_KEYS.has(key.toLowerCase()) &&
+        !/^(#[0-9a-f]{3,8}|rgba?\(|https?:\/\/\S+$)/i.test(trimmed)
+      ) {
+        if (out[out.length - 1] !== trimmed) out.push(trimmed);
+      }
+    } else if (entry && typeof entry === 'object') {
+      collectReadableJsonStrings(entry, out, depth + 1);
+    }
+  }
+}
+
+/**
+ * Extracts clean human-readable text from HTML pages/decks, whiteboard `.reasoning.json`,
+ * or plain text/markdown so downstream AI prompts never receive raw CSS/JS/JSON noise
+ * and large HTML files are distilled rather than silently dropped.
+ */
+export function extractReadableCanvasAttachmentText(
+  raw: string,
+  mimeType = '',
+  path = '',
+  maxChars = 24_000,
+): string {
+  const input = raw.trim();
+  if (!input) return '';
+
+  const lowerMime = mimeType.toLowerCase();
+  const lowerPath = path.toLowerCase();
+  let extracted = input;
+
+  if (lowerMime.includes('html') || /\.html?$/i.test(lowerPath)) {
+    const titleMatch = input.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const title = titleMatch ? decodeBasicHtmlEntities(titleMatch[1] ?? '').replace(/\s+/g, ' ').trim() : '';
+    const stripped = decodeBasicHtmlEntities(
+      input
+        .replace(/<!--[\s\S]*?-->/g, ' ')
+        .replace(/<(script|style|svg|noscript|template)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+        .replace(/<(br|\/p|\/div|\/li|\/tr|\/h[1-6]|\/section|\/article|\/header|\/footer)[^>]*>/gi, '\n')
+        .replace(/<[^>]+>/g, ' '),
+    )
+      .replace(/[ \t\f\v]+/g, ' ')
+      .replace(/\n[ \t]+/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    extracted = title && !stripped.startsWith(title) ? `# ${title}\n\n${stripped}` : stripped;
+  } else if (lowerPath.endsWith('.reasoning.json') || lowerMime.includes('json') || lowerPath.endsWith('.json')) {
+    try {
+      const parsed: unknown = JSON.parse(input);
+      const lines: string[] = [];
+      collectReadableJsonStrings(parsed, lines);
+      extracted = lines.length > 0 ? lines.join('\n') : '（白板暂无可提取的文字节点）';
+    } catch {
+      extracted = input;
+    }
+  }
+
+  if (extracted.length <= maxChars) return extracted;
+  return `${extracted.slice(0, maxChars).trimEnd()}\n…（内容较长，已截断保留核心部分）`;
+}
+
+/**
+ * Resolve one canvas output into project-backed attachments.
+ *
+ * This is intentionally source-oriented: every future output node only needs
+ * to expose a durable project path here. Every connection mode then consumes
+ * the same attachment contract instead of implementing its own copy logic.
+ */
+export function resolveCanvasSourceAttachments(args: {
+  sourceNodeId: string;
+  basicNodes: readonly BasicArtifactSource[];
+  images: readonly ImageArtifactSource[];
+  groups?: readonly { id: string; memberIds: string[] }[];
+}): CanvasLinkedAttachment[] {
+  const { sourceNodeId, basicNodes, images } = args;
+  const group = args.groups?.find(item => item.id === sourceNodeId);
+  if (group) {
+    const members = group.memberIds.map(id => resolveCanvasSourceAttachments({ sourceNodeId: id, basicNodes, images }));
+    const error = !members.length ? cr().linkedGroupEmpty
+      : members.some(items => !items.length) ? cr().linkedMissing
+      : members.some(items => items.some(item => !item.mimeType.startsWith('image/'))) ? cr().linkedImagesOnly : '';
+    if (error) return [{ name: cr().groupRefUnavailable, path: '', size: 0, mimeType: 'application/x-canvas-reference-error', sourceNodeId, validationError: error }];
+    const resolved = members.flat();
+    return [...new Map(resolved.map(item => [item.path, { ...item, sourceNodeId }])).values()];
+  }
+  const basic = basicNodes.find(node => node.id === sourceNodeId);
+  if (basic) {
+    if (
+      basic.kind === 'clip' &&
+      basic.clipExportKey &&
+      basic.clipTimeline &&
+      basic.clipExportKey !== clipCompositionKey(basic.clipTimeline)
+    ) {
+      return [{
+        name: basic.title?.trim() || '剪辑时间线',
+        path: '',
+        size: 0,
+        mimeType: 'application/x-canvas-reference-error',
+        sourceNodeId,
+        validationError: '剪辑时间线已修改，请先重新导出视频',
+      }];
+    }
+    const path = defaultBasicPath(basic);
+    if (!path) return [];
+    const content = basicInlineContent(basic);
+    return [{
+      name: basic.title?.trim() || baseName(path) || cr().referenceTextMd,
+      path,
+      size: 0,
+      mimeType: basicMime(basic, path),
+      sourceNodeId,
+      ...(content ? { content } : {}),
+    }];
+  }
+
+  const sourceImages = images.filter(image => (
+    image.id === sourceNodeId
+    || image.groupId === sourceNodeId
+    || (image.sourceInstanceId === sourceNodeId && image.embeddedInSource)
+  ));
+  const byPath = new Map<string, CanvasLinkedAttachment>();
+  for (const image of sourceImages) {
+    if (!image.path || byPath.has(image.path)) continue;
+    byPath.set(image.path, {
+      name: image.name || baseName(image.path) || 'reference.png',
+      path: image.path,
+      size: 0,
+      mimeType: imageMime(image.path),
+      sourceNodeId,
+      ...(image.naturalWidth ? { naturalWidth: image.naturalWidth } : {}),
+      ...(image.naturalHeight ? { naturalHeight: image.naturalHeight } : {}),
+    });
+  }
+  return [...byPath.values()];
+}
+
+function normalizeAttachmentPath(path: string): string {
+  return path.trim().replace(/\\/g, '/').replace(/^\/+/, '');
+}
+
+function attachmentDedupeKey(attachment: Pick<CanvasLinkedAttachment, 'path' | 'sourceNodeId' | 'content' | 'validationError'>): string {
+  const normalizedPath = normalizeAttachmentPath(attachment.path);
+  if (normalizedPath) return `path:${normalizedPath}`;
+  if (attachment.validationError) return `err:${attachment.sourceNodeId}:${attachment.validationError}`;
+  return `inline:${attachment.sourceNodeId}:${attachment.content || ''}`;
+}
+
+export function applyAttachmentOrder<T extends { path: string }>(
+  items: readonly T[],
+  order?: readonly string[],
+): T[] {
+  if (!order?.length || items.length <= 1) return [...items];
+  const rank = new Map<string, number>();
+  order.forEach((path, index) => {
+    const key = normalizeAttachmentPath(path);
+    if (key && !rank.has(key)) rank.set(key, index);
+  });
+  return items
+    .map((item, index) => ({ item, index, orderIndex: rank.get(normalizeAttachmentPath(item.path)) ?? (order.length + index) }))
+    .sort((a, b) => a.orderIndex - b.orderIndex || a.index - b.index)
+    .map(entry => entry.item);
+}
+
+export function reorderAttachmentPaths(
+  paths: readonly string[],
+  draggedPath: string,
+  targetPath: string,
+): string[] {
+  const list = [...paths];
+  const from = list.indexOf(draggedPath);
+  const to = list.indexOf(targetPath);
+  if (from < 0 || to < 0 || from === to) return list;
+  const [moved] = list.splice(from, 1);
+  list.splice(to, 0, moved!);
+  return list;
+}
+
+/** Summarize what a directed edge currently delivers to its downstream node. */
+export function summarizeEdgePayload(
+  attachments: readonly CanvasLinkedAttachment[],
+  paused = false,
+): string {
+  const copy = cr();
+  if (paused) return copy.linkPaused;
+  const valid = attachments.filter(item => !item.validationError);
+  if (valid.length === 0) return copy.linkEmptyPayload;
+  let images = 0, videos = 0, audios = 0, texts = 0, files = 0;
+  for (const item of valid) {
+    if (item.mimeType.startsWith('image/')) images += 1;
+    else if (item.mimeType.startsWith('video/')) videos += 1;
+    else if (item.mimeType.startsWith('audio/')) audios += 1;
+    else if (item.mimeType.startsWith('text/')) texts += 1;
+    else files += 1;
+  }
+  const parts: string[] = [];
+  if (images) parts.push(copy.payloadImages(images));
+  if (videos) parts.push(copy.payloadVideos(videos));
+  if (audios) parts.push(copy.payloadAudios(audios));
+  if (texts) parts.push(copy.payloadTexts(texts));
+  if (files) parts.push(copy.payloadFiles(files));
+  return `${copy.linkSendingPrefix}${parts.join(' · ')}`;
+}
+
+/** Deterministic fingerprint of current linked inputs for universal "upstream updated" detection. */
+export function linkedAttachmentsFingerprint(
+  attachments: readonly Pick<CanvasLinkedAttachment, 'path' | 'content' | 'validationError'>[] | undefined,
+): string {
+  if (!attachments?.length) return '';
+  return JSON.stringify(
+    attachments
+      .filter(item => !item.validationError)
+      .map(item => [normalizeAttachmentPath(item.path), item.content ?? '']),
+  );
+}
+
+/** Build the attachment inputs for every target from the canonical edge list. */
+export function linkedAttachmentsByTarget(args: {
+  edges: readonly CanvasEdgeLike[];
+  basicNodes: readonly BasicArtifactSource[];
+  images: readonly ImageArtifactSource[];
+  groups?: readonly { id: string; memberIds: string[] }[];
+  orderByTarget?: ReadonlyMap<string, readonly string[]>;
+}): Map<string, CanvasLinkedAttachment[]> {
+  const result = new Map<string, CanvasLinkedAttachment[]>();
+  for (const edge of args.edges) {
+    if (edge.data?.skipSourceContext || edge.data?.paused) continue;
+    const resolved = resolveCanvasSourceAttachments({
+      sourceNodeId: edge.source,
+      basicNodes: args.basicNodes,
+      images: args.images,
+      groups: args.groups,
+    });
+    if (resolved.length === 0) continue;
+    const current = result.get(edge.target) || [];
+    const byFile = new Map(current.map(item => [attachmentDedupeKey(item), item]));
+    for (const attachment of resolved) {
+      const key = attachmentDedupeKey(attachment);
+      if (!byFile.has(key)) byFile.set(key, attachment);
+    }
+    result.set(edge.target, [...byFile.values()]);
+  }
+  if (args.orderByTarget) {
+    for (const [targetId, items] of result.entries()) {
+      const order = args.orderByTarget.get(targetId);
+      if (order?.length) result.set(targetId, applyAttachmentOrder(items, order));
+    }
+  }
+  return result;
+}
+
+export function sameLinkedAttachments(
+  current: readonly CanvasLinkedAttachment[] | undefined,
+  next: readonly CanvasLinkedAttachment[],
+): boolean {
+  if ((current?.length || 0) !== next.length) return false;
+  return next.every((attachment, index) => {
+    const existing = current?.[index];
+    return existing?.name === attachment.name
+      && existing.path === attachment.path
+      && existing.size === attachment.size
+      && existing.mimeType === attachment.mimeType
+      && existing.sourceNodeId === attachment.sourceNodeId
+      && existing.naturalWidth === attachment.naturalWidth
+      && existing.naturalHeight === attachment.naturalHeight
+      && existing.validationError === attachment.validationError
+      && existing.content === attachment.content;
+  });
+}

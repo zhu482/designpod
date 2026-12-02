@@ -1,0 +1,173 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { loomTools } from "../../tools/builtin-loom.tool-definition.js";
+import { findBuiltinTools, partitionTools } from "../../tools/builtin-tool-bridge.js";
+import type { RunContext } from "../assembly/run-context.js";
+import type { ToolCall } from "./run-tool-gate.js";
+import { loomToolHandlers } from "./run-tools-loom.js";
+import { getLoomServices } from "./run-tools-loom-shared.js";
+
+vi.mock("../../models/model-oneshot.js", () => ({
+  runOneShotModelPrompt: vi.fn().mockResolvedValue("模拟 AI 产出内容"),
+}));
+
+const tempDirs: string[] = [];
+
+function makeDataDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "loom-wf-tools-"));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (!dir) continue;
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Ignore transient SQLite handle locks during Windows/macOS teardown.
+    }
+  }
+});
+
+function fakeContext(dataDir: string): RunContext {
+  return {
+    deps: { dataDir },
+    run: { spaceId: "space-wf" },
+    bot: { id: "bot-wf" },
+    thread: { groupId: null },
+    runModel: { provider: "openai", id: "gpt-4o-mini", apiKey: "test-key" },
+  } as unknown as RunContext;
+}
+
+async function runTool(
+  name: keyof typeof loomToolHandlers,
+  ctx: RunContext,
+  args: Record<string, unknown>,
+) {
+  let output: unknown;
+  const call: ToolCall = {
+    name,
+    args,
+    finish(result: unknown) {
+      output = result;
+      return result as never;
+    },
+  } as unknown as ToolCall;
+  await loomToolHandlers[name]!(ctx, call);
+  return output as Record<string, unknown>;
+}
+
+describe("loom_list_media_models", () => {
+  it("lists configured catalog metadata and provides setup hint when unconfigured", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+
+    const res = await runTool("loom_list_media_models", ctx, { surface: "all" });
+    expect(res.ok).toBe(true);
+    expect(Array.isArray(res.availableImageModels)).toBe(true);
+    expect(Array.isArray(res.availableVideoModels)).toBe(true);
+    expect(Array.isArray(res.aspects)).toBe(true);
+    expect(Array.isArray(res.resolutions)).toBe(true);
+  });
+});
+
+describe("loom workflow tools", () => {
+  it("lists seeded presets, inspects a workflow, runs a trigger -> llm graph, and checks run status", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const { getWorkflowStore } = getLoomServices(dataDir);
+    const store = getWorkflowStore("space-wf");
+
+    const listed = await runTool("loom_list_workflows", ctx, {});
+    expect(listed.ok).toBe(true);
+    const workflows = listed.workflows as Array<{ id: string; name: string }>;
+    expect(workflows.length).toBeGreaterThan(0);
+
+    const simpleWf = store.create({
+      name: "本地轻量生成测试流",
+      description: "验证触发器 -> 模型节点执行与产出回传",
+      nodes: [
+        {
+          id: "trig-1",
+          kind: "trigger",
+          title: "输入入口",
+          position: { x: 80, y: 120 },
+          config: { triggerType: "manual", defaultInput: "默认输入" },
+        },
+        {
+          id: "llm-1",
+          kind: "llm",
+          title: "生成正文",
+          position: { x: 340, y: 120 },
+          config: { promptTemplate: "请根据输入整理要点：{{input}}" },
+        },
+      ],
+      edges: [{ id: "e-1", source: "trig-1", target: "llm-1" }],
+    });
+
+    const detail = await runTool("loom_list_workflows", ctx, { workflow_id: simpleWf.id });
+    expect(detail.ok).toBe(true);
+    expect((detail.workflow as { nodes: unknown[] }).nodes).toHaveLength(2);
+
+    const started = await runTool("loom_run_workflow", ctx, {
+      action: "start",
+      workflow_id: simpleWf.id,
+      trigger_input: "你好，开始测试",
+      wait_ms: 5000,
+    });
+    expect(started.ok).toBe(true);
+    expect(started.completed).toBe(true);
+    const runObj = started.run as {
+      id: string;
+      status: string;
+      steps: Array<{ nodeId: string; status: string; outputText?: string }>;
+    };
+    expect(runObj.status).toBe("succeeded");
+    expect(runObj.steps.every((s) => s.status === "succeeded")).toBe(true);
+    const llmStep = runObj.steps.find((s) => s.nodeId === "llm-1");
+    expect(llmStep?.outputText).toBe("模拟 AI 产出内容");
+
+    const statusCheck = await runTool("loom_run_workflow", ctx, {
+      action: "status",
+      run_id: runObj.id,
+    });
+    expect(statusCheck.ok).toBe(true);
+    expect((statusCheck.run as { id: string }).id).toBe(runObj.id);
+  });
+});
+
+describe("deferred Step 2 loom tools bridge", () => {
+  it("defers Step 2 loom tools and discovers them via find_tool", () => {
+    const { listed, deferred } = partitionTools(loomTools);
+    const listedNames = new Set(listed.map((tool) => tool.name));
+    const deferredNames = new Set(deferred.map((tool) => tool.name));
+
+    const expectedDeferred = [
+      "loom_edit_canvas",
+      "loom_manage_project",
+      "loom_list_media_models",
+      "loom_list_workflows",
+      "loom_run_workflow",
+    ];
+
+    for (const name of expectedDeferred) {
+      expect(deferredNames.has(name)).toBe(true);
+      expect(listedNames.has(name)).toBe(false);
+    }
+
+    expect(listedNames.has("find_tool")).toBe(true);
+    expect(listedNames.has("use_tool")).toBe(true);
+
+    const exactHits = findBuiltinTools(deferred, { names: expectedDeferred });
+    expect(exactHits.map((hit) => hit.name).sort()).toEqual([...expectedDeferred].sort());
+
+    const workflowHits = findBuiltinTools(deferred, { query: "workflow" });
+    const workflowHitNames = workflowHits.map((hit) => hit.name);
+    expect(workflowHitNames).toContain("loom_list_workflows");
+    expect(workflowHitNames).toContain("loom_run_workflow");
+  });
+});

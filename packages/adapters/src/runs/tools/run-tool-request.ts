@@ -572,6 +572,7 @@ export async function prepareToolRequest(
     if (refused) return refused;
     args = request.args;
   }
+  applyLoomDestructiveApprovalHold(request);
   if (name === "update_bot" && !argumentGiven(args.bot_id)) {
     const refused = await prepareOwnBotUpdate(ctx, request);
     if (refused) return refused;
@@ -937,4 +938,39 @@ async function prepareOwnBotUpdate(
   request.heldForApproval = true;
   if (unattended) request.ignoresAllowRules = true;
   return undefined;
+}
+
+/**
+ * High-impact Loom deletions (canvas project or Personal Library asset) always trigger a
+ * single-use confirmation card so the assistant cannot silently wipe creative work.
+ */
+export function applyLoomDestructiveApprovalHold(request: ToolRequest): void {
+  if (request.name === "loom_manage_project" && request.args.action === "delete") {
+    const projectId =
+      typeof request.args.project_id === "string" ? request.args.project_id.trim() : "";
+    request.heldForApproval = true;
+    request.ignoresAllowRules = true;
+    request.fleetSummary = {
+      title: "删除 Loom 画布项目",
+      lines: [
+        projectId ? `目标项目：${projectId}` : "目标项目：未指定",
+        "此操作会删除该项目及其画布状态，且不可撤销。",
+      ],
+      onceOnly: true,
+    };
+    return;
+  }
+  if (request.name === "loom_manage_library" && request.args.action === "delete_asset") {
+    const assetId = typeof request.args.asset_id === "string" ? request.args.asset_id.trim() : "";
+    request.heldForApproval = true;
+    request.ignoresAllowRules = true;
+    request.fleetSummary = {
+      title: "删除个人资料库素材",
+      lines: [
+        assetId ? `目标素材：${assetId}` : "目标素材：未指定",
+        "此操作会从个人资料库移除该素材，且不可撤销。",
+      ],
+      onceOnly: true,
+    };
+  }
 }

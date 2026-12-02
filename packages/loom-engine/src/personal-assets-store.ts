@@ -1,0 +1,1015 @@
+/**
+ * Local device-owned Personal Asset Library store for Loom.
+ * Persists cross-project assets, deduplicated binary blobs, spaces, and project usage records
+ * inside `<userData>/loom-personal-assets.sqlite` using Node's built-in `node:sqlite`.
+ */
+
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { dirname, extname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type {
+  LoomCanvasFileEntry,
+  LoomPersonalAsset,
+  LoomPersonalAssetAnalysisJobStatus,
+  LoomPersonalAssetAnalysisKind,
+  LoomPersonalAssetAnalysisState,
+  LoomPersonalAssetCreateInput,
+  LoomPersonalAssetKind,
+  LoomPersonalAssetPatchInput,
+  LoomPersonalAssetSettings,
+  LoomPersonalAssetSource,
+  LoomPersonalAssetSpace,
+  LoomPersonalAssetVersion,
+} from "@loom/contracts/ipc";
+import type { LoomCanvasStore } from "./canvas-store.js";
+
+export const DEFAULT_PERSONAL_ASSET_SPACE_ID = "default";
+export const DEFAULT_PERSONAL_ASSET_SPACE_NAME = "默认空间";
+
+const VALID_KINDS = new Set<LoomPersonalAssetKind>([
+  "folder",
+  "text",
+  "script",
+  "image",
+  "video",
+  "audio",
+  "slides",
+  "webpage",
+  "motion",
+  "file",
+]);
+
+export interface PersonalAssetFilePayload {
+  bytes: Buffer;
+  filename: string;
+  mime: string;
+}
+
+function normalizeName(raw: string): string {
+  const trimmed = raw.trim().replace(/[\x00-\x1f/\\]/g, "_");
+  if (!trimmed) throw new Error("资料名称不能为空");
+  return trimmed.slice(0, 200);
+}
+
+function normalizeTags(tags?: readonly string[]): string[] {
+  if (!tags) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of tags) {
+    const clean = raw.trim().slice(0, 80);
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+    if (out.length >= 30) break;
+  }
+  return out;
+}
+
+function sanitizeFileSegment(name: string): string {
+  const leaf = name.split(/[/\\]/).pop() ?? "asset";
+  const cleaned = leaf.replace(/[^A-Za-z0-9._\u4e00-\u9fff-]/g, "_").replace(/^\.+/, "");
+  return cleaned || "asset";
+}
+
+function extForMime(mime: string): string {
+  const lower = mime.toLowerCase().split(";")[0]?.trim() ?? "";
+  if (lower === "image/png") return ".png";
+  if (lower === "image/jpeg" || lower === "image/jpg") return ".jpg";
+  if (lower === "image/webp") return ".webp";
+  if (lower === "image/gif") return ".gif";
+  if (lower === "image/avif") return ".avif";
+  if (lower === "image/svg+xml") return ".svg";
+  if (lower === "video/mp4") return ".mp4";
+  if (lower === "video/webm") return ".webm";
+  if (lower === "audio/mpeg") return ".mp3";
+  if (lower === "audio/wav") return ".wav";
+  if (lower === "text/html") return ".html";
+  if (lower === "text/markdown") return ".md";
+  if (lower === "text/plain") return ".txt";
+  if (lower === "application/pdf") return ".pdf";
+  return "";
+}
+
+export function inferPersonalAssetKind(filename: string, mime: string): LoomPersonalAssetKind {
+  const lower = filename.toLowerCase();
+  const m = mime.toLowerCase();
+  if (m.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(lower)) return "image";
+  if (m.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(lower)) return "video";
+  if (m.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|flac)$/i.test(lower)) return "audio";
+  if (/\.(pptx?|odp)$/i.test(lower) || (/\.html?$/i.test(lower) && /(ppt|deck|slide|presentation)/i.test(lower))) {
+    return "slides";
+  }
+  if (/\.html?$/i.test(lower) || m === "text/html") return "webpage";
+  if (/\.(txt|md|markdown)$/i.test(lower) || m.startsWith("text/")) return "text";
+  if (/\.storyboard\.json$/i.test(lower)) return "script";
+  return "file";
+}
+
+function extractImageDimensions(bytes: Buffer, mime: string): { width?: number; height?: number; format?: string } {
+  try {
+    // PNG: 16..24 IHDR width/height big-endian
+    if (bytes.length >= 24 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+      return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), format: "png" };
+    }
+    // GIF: 6..10 width/height little-endian
+    if (bytes.length >= 10 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
+      return { width: bytes.readUInt16LE(6), height: bytes.readUInt16LE(8), format: "gif" };
+    }
+    // WebP VP8 / VP8L / VP8X
+    if (bytes.length >= 30 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") {
+      const chunk = bytes.toString("ascii", 12, 16);
+      if (chunk === "VP8X") {
+        const w = 1 + (bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16));
+        const h = 1 + (bytes[27]! | (bytes[28]! << 8) | (bytes[29]! << 16));
+        return { width: w, height: h, format: "webp" };
+      }
+      if (chunk === "VP8 " && bytes.length >= 30) {
+        return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff, format: "webp" };
+      }
+      if (chunk === "VP8L" && bytes.length >= 25) {
+        const bits = bytes.readUInt32LE(21);
+        return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1, format: "webp" };
+      }
+    }
+    // JPEG SOF0/SOF2
+    if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+      let offset = 2;
+      while (offset + 8 < bytes.length) {
+        if (bytes[offset] !== 0xff) break;
+        const marker = bytes[offset + 1]!;
+        if (marker === 0xd9 || marker === 0xda) break;
+        const length = bytes.readUInt16BE(offset + 2);
+        if (
+          (marker >= 0xc0 && marker <= 0xc3) ||
+          (marker >= 0xc5 && marker <= 0xc7) ||
+          (marker >= 0xc9 && marker <= 0xcb) ||
+          (marker >= 0xcd && marker <= 0xcf)
+        ) {
+          return {
+            height: bytes.readUInt16BE(offset + 5),
+            width: bytes.readUInt16BE(offset + 7),
+            format: "jpeg",
+          };
+        }
+        if (length < 2) break;
+        offset += 2 + length;
+      }
+    }
+  } catch {
+    // ignore malformed image header
+  }
+  const format = mime.split("/")[1]?.split(";")[0];
+  return format ? { format } : {};
+}
+
+export class LoomPersonalAssetStore {
+  readonly #db: DatabaseSync;
+  readonly #listeners = new Set<() => void>();
+
+  constructor(userDataDir: string) {
+    const dbPath = join(userDataDir, "loom-personal-assets.sqlite");
+    mkdirSync(dirname(dbPath), { recursive: true });
+    this.#db = new DatabaseSync(dbPath);
+    this.#db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA busy_timeout = 5000;
+      CREATE TABLE IF NOT EXISTS personal_assets (
+        id TEXT PRIMARY KEY,
+        body TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS personal_asset_spaces (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS personal_asset_blobs (
+        hash TEXT PRIMARY KEY,
+        bytes BLOB NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS personal_asset_uses (
+        asset_id TEXT NOT NULL,
+        project_id TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        version_id TEXT NOT NULL,
+        used_at INTEGER NOT NULL,
+        PRIMARY KEY(asset_id, project_id, filename, version_id)
+      );
+      CREATE TABLE IF NOT EXISTS personal_asset_settings (
+        key TEXT PRIMARY KEY,
+        value_json TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS personal_asset_analysis_jobs (
+        id TEXT PRIMARY KEY,
+        asset_id TEXT NOT NULL,
+        version_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        status TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        error TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_pa_analysis_jobs_asset_kind
+        ON personal_asset_analysis_jobs(asset_id, kind, created_at);
+      CREATE INDEX IF NOT EXISTS idx_pa_analysis_jobs_status
+        ON personal_asset_analysis_jobs(status, created_at);
+    `);
+    this.#ensureDefaultSpace();
+  }
+
+  #ensureDefaultSpace(): void {
+    const existing = this.#db
+      .prepare("SELECT id, name FROM personal_asset_spaces WHERE id = ?")
+      .get(DEFAULT_PERSONAL_ASSET_SPACE_ID) as { id: string; name: string } | undefined;
+    if (!existing) {
+      this.#db
+        .prepare("INSERT INTO personal_asset_spaces (id, name, created_at) VALUES (?, ?, ?)")
+        .run(DEFAULT_PERSONAL_ASSET_SPACE_ID, DEFAULT_PERSONAL_ASSET_SPACE_NAME, Date.now());
+    } else if (existing.name === "个人空间") {
+      this.#db
+        .prepare("UPDATE personal_asset_spaces SET name = ? WHERE id = ?")
+        .run(DEFAULT_PERSONAL_ASSET_SPACE_NAME, DEFAULT_PERSONAL_ASSET_SPACE_ID);
+    }
+  }
+
+  onChanged(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  }
+
+  #emitChanged(): void {
+    for (const listener of this.#listeners) {
+      try {
+        listener();
+      } catch {
+        // ignore listener failure
+      }
+    }
+  }
+
+  close(): void {
+    try {
+      this.#db.close();
+    } catch {
+      // ignore close errors
+    }
+  }
+
+  listSpaces(): LoomPersonalAssetSpace[] {
+    this.#ensureDefaultSpace();
+    const rows = this.#db
+      .prepare("SELECT id, name, created_at FROM personal_asset_spaces ORDER BY created_at ASC")
+      .all() as Array<{ id: string; name: string; created_at: number }>;
+    return rows.map((row) => ({ id: row.id, name: row.name, createdAt: row.created_at }));
+  }
+
+  saveSpace(input: { id?: string | undefined; name: string }): LoomPersonalAssetSpace[] {
+    const name = normalizeName(input.name);
+    const id = input.id?.trim() || `space_${randomUUID().slice(0, 8)}`;
+    const existing = this.#db.prepare("SELECT created_at FROM personal_asset_spaces WHERE id = ?").get(id) as
+      | { created_at: number }
+      | undefined;
+    if (existing) {
+      this.#db.prepare("UPDATE personal_asset_spaces SET name = ? WHERE id = ?").run(name, id);
+    } else {
+      this.#db
+        .prepare("INSERT INTO personal_asset_spaces (id, name, created_at) VALUES (?, ?, ?)")
+        .run(id, name, Date.now());
+    }
+    this.#emitChanged();
+    return this.listSpaces();
+  }
+
+  deleteSpace(id: string): LoomPersonalAssetSpace[] {
+    if (id === DEFAULT_PERSONAL_ASSET_SPACE_ID) {
+      throw new Error("默认空间不能删除");
+    }
+    // Reassign assets in deleted space back to default space so nothing is lost
+    const all = this.list();
+    for (const asset of all) {
+      if (asset.spaceId === id) {
+        const updated: LoomPersonalAsset = {
+          ...asset,
+          spaceId: DEFAULT_PERSONAL_ASSET_SPACE_ID,
+          updatedAt: Date.now(),
+          revision: asset.revision + 1,
+        };
+        this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(updated), asset.id);
+      }
+    }
+    this.#db.prepare("DELETE FROM personal_asset_spaces WHERE id = ?").run(id);
+    this.#emitChanged();
+    return this.listSpaces();
+  }
+
+  listTags(): string[] {
+    const set = new Set<string>();
+    for (const asset of this.list()) {
+      for (const tag of asset.tags) set.add(tag);
+      for (const tag of asset.aiTags ?? []) set.add(tag);
+    }
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }
+
+  list(): LoomPersonalAsset[] {
+    const rows = this.#db.prepare("SELECT body FROM personal_assets").all() as Array<{ body: string }>;
+    const assets: LoomPersonalAsset[] = [];
+    for (const row of rows) {
+      try {
+        const parsed = JSON.parse(row.body) as LoomPersonalAsset;
+        if (!parsed.deletedAt) assets.push(parsed);
+      } catch {
+        // skip corrupted row
+      }
+    }
+    return assets.sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  read(id: string): LoomPersonalAsset {
+    const row = this.#db.prepare("SELECT body FROM personal_assets WHERE id = ?").get(id) as
+      | { body: string }
+      | undefined;
+    if (!row) throw new Error("资料不存在");
+    return JSON.parse(row.body) as LoomPersonalAsset;
+  }
+
+  findByAttachmentId(attachmentId: string): LoomPersonalAsset | null {
+    const clean = attachmentId.trim();
+    if (!clean) return null;
+    for (const asset of this.list()) {
+      if (asset.source.attachmentId === clean) return asset;
+    }
+    return null;
+  }
+
+  findByCanvasSource(
+    projectId: string,
+    opts: { nodeId?: string | undefined; filename?: string | undefined },
+  ): LoomPersonalAsset | null {
+    const cleanProjectId = projectId.trim();
+    if (!cleanProjectId) return null;
+    const cleanNodeId = opts.nodeId?.trim();
+    const cleanFilename = opts.filename?.trim();
+    const assets = this.list();
+    if (cleanNodeId) {
+      for (const asset of assets) {
+        if (asset.source.projectId === cleanProjectId && asset.source.nodeId === cleanNodeId) {
+          return asset;
+        }
+      }
+    }
+    if (cleanFilename) {
+      for (const asset of assets) {
+        if (asset.source.projectId === cleanProjectId && asset.source.filename === cleanFilename) {
+          return asset;
+        }
+      }
+    }
+    return null;
+  }
+
+  upsertFromCanvas(input: LoomPersonalAssetCreateInput): { asset: LoomPersonalAsset; contentChanged: boolean } {
+    const projectId = input.source?.projectId?.trim();
+    const nodeId = input.source?.nodeId?.trim();
+    const filenameHint = input.source?.filename?.trim();
+    const existing = projectId
+      ? this.findByCanvasSource(projectId, { nodeId, filename: filenameHint })
+      : null;
+    if (!existing) {
+      return { asset: this.create(input), contentChanged: true };
+    }
+
+    let bytes: Buffer | undefined;
+    let mime = input.mime || "application/octet-stream";
+    let filename = input.filename || filenameHint || existing.versions.at(-1)?.filename || "asset";
+    if (input.base64) {
+      bytes = Buffer.from(input.base64, "base64");
+    } else if (typeof input.content === "string") {
+      bytes = Buffer.from(input.content, "utf8");
+      if (!input.mime) mime = input.kind === "script" ? "application/json" : "text/markdown";
+    }
+
+    if (!bytes) {
+      return { asset: existing, contentChanged: false };
+    }
+
+    const incomingHash = createHash("sha256").update(bytes).digest("hex");
+    const latestHash = existing.versions.at(-1)?.hash;
+    if (latestHash === incomingHash) {
+      if (nodeId && !existing.source.nodeId) {
+        const patched: LoomPersonalAsset = {
+          ...existing,
+          source: { ...existing.source, nodeId },
+          updatedAt: Date.now(),
+          revision: existing.revision + 1,
+        };
+        this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(patched), existing.id);
+        this.#emitChanged();
+        return { asset: patched, contentChanged: false };
+      }
+      return { asset: existing, contentChanged: false };
+    }
+
+    const updated = this.replaceVersion(existing.id, {
+      filename,
+      mimeType: mime,
+      bytes,
+    });
+    return { asset: updated, contentChanged: true };
+  }
+
+  create(input: LoomPersonalAssetCreateInput, file?: PersonalAssetFilePayload): LoomPersonalAsset {
+    const kind = VALID_KINDS.has(input.kind) ? input.kind : "file";
+    const name = normalizeName(input.name);
+    const now = Date.now();
+    const id = `pa_${randomUUID().slice(0, 12)}`;
+    const spaceId = input.spaceId?.trim() || DEFAULT_PERSONAL_ASSET_SPACE_ID;
+
+    let effectiveFile = file;
+    if (!effectiveFile && input.base64) {
+      const bytes = Buffer.from(input.base64, "base64");
+      const mime = input.mime || "application/octet-stream";
+      const ext = extname(input.filename || name) || extForMime(mime);
+      const filename = input.filename || `${sanitizeFileSegment(name)}${ext}`;
+      effectiveFile = { bytes, filename, mime };
+    } else if (!effectiveFile && typeof input.content === "string") {
+      const bytes = Buffer.from(input.content, "utf8");
+      const ext = extname(name) ? "" : ".md";
+      effectiveFile = {
+        bytes,
+        filename: `${sanitizeFileSegment(name)}${ext}`,
+        mime: kind === "webpage" || kind === "slides" ? "text/html; charset=utf-8" : "text/markdown; charset=utf-8",
+      };
+    }
+
+    const versions: LoomPersonalAssetVersion[] = [];
+    if (effectiveFile) {
+      const hash = createHash("sha256").update(effectiveFile.bytes).digest("hex");
+      this.#db
+        .prepare("INSERT OR IGNORE INTO personal_asset_blobs (hash, bytes) VALUES (?, ?)")
+        .run(hash, effectiveFile.bytes);
+      const dims =
+        kind === "image" ? extractImageDimensions(effectiveFile.bytes, effectiveFile.mime) : undefined;
+      versions.push({
+        id: `v_${randomUUID().slice(0, 8)}`,
+        hash,
+        filename: sanitizeFileSegment(effectiveFile.filename),
+        mime: effectiveFile.mime,
+        size: effectiveFile.bytes.byteLength,
+        createdAt: now,
+        ...(dims && (dims.width || dims.height || dims.format)
+          ? { imageMetadata: { ...dims, colors: [], status: "ready" as const } }
+          : {}),
+      });
+    }
+
+    const rating =
+      typeof input.rating === "number" && Number.isInteger(input.rating) && input.rating >= 0 && input.rating <= 5
+        ? input.rating
+        : undefined;
+
+    const asset: LoomPersonalAsset = {
+      id,
+      owner: "local-personal",
+      kind,
+      name,
+      parentId: input.parentId ?? null,
+      spaceId,
+      description: (input.description ?? "").slice(0, 4000),
+      ...(input.style ? { style: input.style.slice(0, 4000) } : {}),
+      ...(input.usage ? { usage: input.usage.slice(0, 4000) } : {}),
+      tags: normalizeTags(input.tags),
+      favorite: false,
+      ...(rating !== undefined ? { rating } : {}),
+      source: input.source ? { ...input.source } : {},
+      versions,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      revision: 1,
+    };
+
+    this.#db.prepare("INSERT INTO personal_assets (id, body) VALUES (?, ?)").run(id, JSON.stringify(asset));
+    this.#emitChanged();
+    return asset;
+  }
+
+  patch(id: string, patch: LoomPersonalAssetPatchInput): LoomPersonalAsset {
+    const current = this.read(id);
+    if (patch.revision !== undefined && patch.revision !== current.revision) {
+      throw new Error("该资料已被其他地方修改，请刷新后再保存");
+    }
+    let nextSource = current.source;
+    if (patch.agentId !== undefined) {
+      const cleanAgentId = typeof patch.agentId === "string" ? patch.agentId.trim() : "";
+      if (cleanAgentId) {
+        nextSource = { ...current.source, projectId: cleanAgentId };
+      } else {
+        const { projectId: _removed, ...restSource } = current.source;
+        nextSource = restSource;
+      }
+    }
+    const updated: LoomPersonalAsset = {
+      ...current,
+      ...(patch.name !== undefined ? { name: normalizeName(patch.name) } : {}),
+      ...(patch.parentId !== undefined ? { parentId: patch.parentId } : {}),
+      ...(patch.spaceId !== undefined ? { spaceId: patch.spaceId || DEFAULT_PERSONAL_ASSET_SPACE_ID } : {}),
+      ...(patch.description !== undefined ? { description: patch.description.slice(0, 4000) } : {}),
+      ...(patch.style !== undefined ? { style: patch.style.slice(0, 4000) } : {}),
+      ...(patch.usage !== undefined ? { usage: patch.usage.slice(0, 4000) } : {}),
+      ...(patch.tags !== undefined ? { tags: normalizeTags(patch.tags) } : {}),
+      ...(patch.aiTags !== undefined ? { aiTags: normalizeTags(patch.aiTags) } : {}),
+      ...(patch.ocrText !== undefined ? { ocrText: patch.ocrText.slice(0, 8000) } : {}),
+      ...(patch.favorite !== undefined ? { favorite: Boolean(patch.favorite) } : {}),
+      ...(patch.rating !== undefined ? { rating: Math.max(0, Math.min(5, Math.round(patch.rating))) } : {}),
+      ...(patch.prompt !== undefined ? { prompt: patch.prompt } : {}),
+      ...(patch.agentId !== undefined ? { source: nextSource } : {}),
+      updatedAt: Date.now(),
+      revision: current.revision + 1,
+    };
+    this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(updated), id);
+    this.#emitChanged();
+    return updated;
+  }
+
+  getSettings(): LoomPersonalAssetSettings {
+    const row = this.#db
+      .prepare("SELECT value_json FROM personal_asset_settings WHERE key = ?")
+      .get("preferences") as { value_json: string } | undefined;
+    if (!row) {
+      return { autoAnalyzeOnSave: true };
+    }
+    try {
+      const parsed = JSON.parse(row.value_json) as Partial<LoomPersonalAssetSettings>;
+      return {
+        autoAnalyzeOnSave: parsed.autoAnalyzeOnSave !== false,
+      };
+    } catch {
+      return { autoAnalyzeOnSave: true };
+    }
+  }
+
+  updateSettings(patch: Partial<LoomPersonalAssetSettings>): LoomPersonalAssetSettings {
+    const current = this.getSettings();
+    const next: LoomPersonalAssetSettings = {
+      autoAnalyzeOnSave: patch.autoAnalyzeOnSave ?? current.autoAnalyzeOnSave,
+    };
+    this.#db
+      .prepare("INSERT OR REPLACE INTO personal_asset_settings (key, value_json, updated_at) VALUES (?, ?, ?)")
+      .run("preferences", JSON.stringify(next), Date.now());
+    this.#emitChanged();
+    return next;
+  }
+
+  replaceVersion(
+    id: string,
+    input: { filename?: string | undefined; mimeType: string; bytes: Uint8Array | Buffer },
+  ): LoomPersonalAsset {
+    const current = this.read(id);
+    const bytes = Buffer.isBuffer(input.bytes) ? input.bytes : Buffer.from(input.bytes);
+    const mime = input.mimeType.trim() || current.versions.at(-1)?.mime || "application/octet-stream";
+    const fallbackName = current.versions.at(-1)?.filename || `${sanitizeFileSegment(current.name)}${extForMime(mime)}`;
+    const filename = sanitizeFileSegment(input.filename?.trim() || fallbackName);
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    const now = Date.now();
+    this.#db.prepare("INSERT OR IGNORE INTO personal_asset_blobs (hash, bytes) VALUES (?, ?)").run(hash, bytes);
+    const inferredKind = inferPersonalAssetKind(filename, mime);
+    const nextKind = current.kind === "file" ? inferredKind : current.kind;
+    const dims = nextKind === "image" ? extractImageDimensions(bytes, mime) : undefined;
+    const version: LoomPersonalAssetVersion = {
+      id: `v_${randomUUID().slice(0, 8)}`,
+      hash,
+      filename,
+      mime,
+      size: bytes.byteLength,
+      createdAt: now,
+      ...(dims && (dims.width || dims.height || dims.format)
+        ? { imageMetadata: { ...dims, colors: [], status: "ready" as const } }
+        : {}),
+    };
+    const updated: LoomPersonalAsset = {
+      ...current,
+      kind: nextKind,
+      versions: [...current.versions, version],
+      updatedAt: now,
+      revision: current.revision + 1,
+    };
+    this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(updated), id);
+    this.#purgeOrphanBlobs();
+    this.#emitChanged();
+    return updated;
+  }
+
+  async saveFromFilePath(input: {
+    filePath: string;
+    filename?: string | undefined;
+    mimeType?: string | undefined;
+    name?: string | undefined;
+    spaceId?: string | undefined;
+    tags?: readonly string[] | undefined;
+    source?: LoomPersonalAssetSource | undefined;
+  }): Promise<LoomPersonalAsset> {
+    const bytes = await readFile(input.filePath);
+    const baseName =
+      input.filename?.trim() || input.filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) || "asset";
+    const mime = input.mimeType?.trim() || "application/octet-stream";
+    const kind = inferPersonalAssetKind(baseName, mime);
+    const displayName = input.name?.trim() || baseName.replace(/\.[^.]+$/, "") || baseName;
+    return this.create(
+      {
+        name: displayName,
+        kind,
+        spaceId: input.spaceId ?? DEFAULT_PERSONAL_ASSET_SPACE_ID,
+        ...(input.tags ? { tags: input.tags } : {}),
+        source: input.source ?? { filename: baseName },
+      },
+      { bytes, filename: baseName, mime },
+    );
+  }
+
+  applyAnalysisMetadata(
+    assetId: string,
+    versionId: string,
+    result: {
+      description?: string | undefined;
+      style?: string | undefined;
+      usage?: string | undefined;
+      aiTags?: readonly string[] | undefined;
+      ocrText?: string | undefined;
+    },
+  ): LoomPersonalAsset | null {
+    let current: LoomPersonalAsset;
+    try {
+      current = this.read(assetId);
+    } catch {
+      return null;
+    }
+    if (current.deletedAt) return null;
+    const activeVersionId = current.versions.at(-1)?.id ?? "no-version";
+    if (activeVersionId !== versionId) return null;
+
+    const existingTagSet = new Set(current.tags.map((item) => item.toLowerCase()));
+    const incomingAiTags = normalizeTags([...(current.aiTags ?? []), ...(result.aiTags ?? [])]).filter(
+      (tag) => !existingTagSet.has(tag.toLowerCase()),
+    );
+
+    const nextDescription =
+      !current.description.trim() && result.description?.trim()
+        ? result.description.trim().slice(0, 4000)
+        : current.description;
+    const nextStyle =
+      !current.style?.trim() && result.style?.trim() ? result.style.trim().slice(0, 4000) : current.style;
+    const nextUsage =
+      !current.usage?.trim() && result.usage?.trim() ? result.usage.trim().slice(0, 4000) : current.usage;
+    const nextOcrText =
+      !current.ocrText?.trim() && result.ocrText?.trim() ? result.ocrText.trim().slice(0, 8000) : current.ocrText;
+
+    const updated: LoomPersonalAsset = {
+      ...current,
+      description: nextDescription,
+      ...(nextStyle !== undefined ? { style: nextStyle } : {}),
+      ...(nextUsage !== undefined ? { usage: nextUsage } : {}),
+      ...(incomingAiTags.length > 0 ? { aiTags: incomingAiTags } : {}),
+      ...(nextOcrText !== undefined ? { ocrText: nextOcrText } : {}),
+      updatedAt: Date.now(),
+      revision: current.revision + 1,
+    };
+    this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(updated), assetId);
+    this.#emitChanged();
+    return updated;
+  }
+
+  applyAnalysisPrompt(assetId: string, versionId: string, promptText: string): LoomPersonalAsset | null {
+    const clean = promptText.trim().slice(0, 12000);
+    if (!clean) return null;
+    let current: LoomPersonalAsset;
+    try {
+      current = this.read(assetId);
+    } catch {
+      return null;
+    }
+    if (current.deletedAt) return null;
+    const activeVersionId = current.versions.at(-1)?.id ?? "no-version";
+    if (activeVersionId !== versionId) return null;
+
+    const now = Date.now();
+    const updated: LoomPersonalAsset = {
+      ...current,
+      prompt: {
+        text: clean,
+        versionId,
+        generatedAt: now,
+      },
+      updatedAt: now,
+      revision: current.revision + 1,
+    };
+    this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(updated), assetId);
+    this.#emitChanged();
+    return updated;
+  }
+
+  enqueueAnalysisJob(
+    assetId: string,
+    versionId: string,
+    kind: LoomPersonalAssetAnalysisKind,
+  ): { id: string; status: LoomPersonalAssetAnalysisJobStatus } {
+    const active = this.#db
+      .prepare(
+        "SELECT id, status FROM personal_asset_analysis_jobs WHERE asset_id = ? AND version_id = ? AND kind = ? AND status IN ('queued', 'running') ORDER BY created_at DESC LIMIT 1",
+      )
+      .get(assetId, versionId, kind) as { id: string; status: LoomPersonalAssetAnalysisJobStatus } | undefined;
+    if (active) {
+      return active;
+    }
+    const id = `job_${randomUUID().slice(0, 12)}`;
+    const now = Date.now();
+    this.#db
+      .prepare(
+        "INSERT INTO personal_asset_analysis_jobs (id, asset_id, version_id, kind, status, attempts, error, created_at, updated_at) VALUES (?, ?, ?, ?, 'queued', 0, NULL, ?, ?)",
+      )
+      .run(id, assetId, versionId, kind, now, now);
+    this.#emitChanged();
+    return { id, status: "queued" };
+  }
+
+  requeueStaleRunningJobs(): number {
+    const res = this.#db
+      .prepare("UPDATE personal_asset_analysis_jobs SET status = 'queued', updated_at = ? WHERE status = 'running'")
+      .run(Date.now());
+    return Number(res.changes);
+  }
+
+  claimNextAnalysisJob(): {
+    id: string;
+    assetId: string;
+    versionId: string;
+    kind: LoomPersonalAssetAnalysisKind;
+  } | null {
+    const row = this.#db
+      .prepare(
+        "SELECT id, asset_id, version_id, kind FROM personal_asset_analysis_jobs WHERE status = 'queued' ORDER BY created_at ASC LIMIT 1",
+      )
+      .get() as
+      | { id: string; asset_id: string; version_id: string; kind: LoomPersonalAssetAnalysisKind }
+      | undefined;
+    if (!row) return null;
+    this.#db
+      .prepare(
+        "UPDATE personal_asset_analysis_jobs SET status = 'running', attempts = attempts + 1, updated_at = ? WHERE id = ?",
+      )
+      .run(Date.now(), row.id);
+    this.#emitChanged();
+    return {
+      id: row.id,
+      assetId: row.asset_id,
+      versionId: row.version_id,
+      kind: row.kind,
+    };
+  }
+
+  completeAnalysisJob(jobId: string): void {
+    this.#db
+      .prepare("UPDATE personal_asset_analysis_jobs SET status = 'ready', error = NULL, updated_at = ? WHERE id = ?")
+      .run(Date.now(), jobId);
+    this.#emitChanged();
+  }
+
+  failAnalysisJob(jobId: string, error: string): void {
+    this.#db
+      .prepare("UPDATE personal_asset_analysis_jobs SET status = 'failed', error = ?, updated_at = ? WHERE id = ?")
+      .run(error.slice(0, 600), Date.now(), jobId);
+    this.#emitChanged();
+  }
+
+  getAnalysisState(assetId: string): LoomPersonalAssetAnalysisState {
+    const rows = this.#db
+      .prepare(
+        "SELECT kind, status, error, updated_at FROM personal_asset_analysis_jobs WHERE asset_id = ? ORDER BY created_at DESC LIMIT 12",
+      )
+      .all(assetId) as Array<{
+      kind: LoomPersonalAssetAnalysisKind;
+      status: LoomPersonalAssetAnalysisJobStatus;
+      error: string | null;
+      updated_at: number;
+    }>;
+    let metadataStatus: LoomPersonalAssetAnalysisJobStatus = "idle";
+    let metadataError: string | undefined;
+    let promptStatus: LoomPersonalAssetAnalysisJobStatus = "idle";
+    let promptError: string | undefined;
+    let updatedAt = 0;
+
+    for (const row of rows) {
+      updatedAt = Math.max(updatedAt, row.updated_at);
+      if (row.kind === "metadata" && metadataStatus === "idle") {
+        metadataStatus = row.status;
+        if (row.error) metadataError = row.error;
+      }
+      if (row.kind === "prompt" && promptStatus === "idle") {
+        promptStatus = row.status;
+        if (row.error) promptError = row.error;
+      }
+    }
+
+    return {
+      assetId,
+      metadataStatus,
+      ...(metadataError ? { metadataError } : {}),
+      promptStatus,
+      ...(promptError ? { promptError } : {}),
+      ...(updatedAt > 0 ? { updatedAt } : {}),
+    };
+  }
+
+  listAnalysisStates(): Record<string, LoomPersonalAssetAnalysisState> {
+    const rows = this.#db
+      .prepare(
+        "SELECT asset_id, kind, status, error, updated_at FROM personal_asset_analysis_jobs ORDER BY created_at DESC",
+      )
+      .all() as Array<{
+      asset_id: string;
+      kind: LoomPersonalAssetAnalysisKind;
+      status: LoomPersonalAssetAnalysisJobStatus;
+      error: string | null;
+      updated_at: number;
+    }>;
+    const out: Record<
+      string,
+      {
+        assetId: string;
+        metadataStatus: LoomPersonalAssetAnalysisJobStatus;
+        metadataError?: string;
+        promptStatus: LoomPersonalAssetAnalysisJobStatus;
+        promptError?: string;
+        updatedAt?: number;
+      }
+    > = {};
+    for (const row of rows) {
+      let state = out[row.asset_id];
+      if (!state) {
+        state = {
+          assetId: row.asset_id,
+          metadataStatus: "idle",
+          promptStatus: "idle",
+          updatedAt: row.updated_at,
+        };
+        out[row.asset_id] = state;
+      }
+      if (row.kind === "metadata" && state.metadataStatus === "idle") {
+        state.metadataStatus = row.status;
+        if (row.error) state.metadataError = row.error;
+      }
+      if (row.kind === "prompt" && state.promptStatus === "idle") {
+        state.promptStatus = row.status;
+        if (row.error) state.promptError = row.error;
+      }
+      state.updatedAt = Math.max(state.updatedAt ?? 0, row.updated_at);
+    }
+    return out;
+  }
+
+  remove(ids: readonly string[]): string[] {
+    const removed: string[] = [];
+    for (const id of ids) {
+      const res = this.#db.prepare("DELETE FROM personal_assets WHERE id = ?").run(id);
+      if (Number(res.changes) > 0) {
+        this.#db.prepare("DELETE FROM personal_asset_uses WHERE asset_id = ?").run(id);
+        this.#db.prepare("DELETE FROM personal_asset_analysis_jobs WHERE asset_id = ?").run(id);
+        removed.push(id);
+      }
+    }
+    if (removed.length > 0) {
+      this.#purgeOrphanBlobs();
+      this.#emitChanged();
+    }
+    return removed;
+  }
+
+  #purgeOrphanBlobs(): void {
+    const referenced = new Set<string>();
+    for (const asset of this.list()) {
+      for (const version of asset.versions) referenced.add(version.hash);
+    }
+    const blobRows = this.#db.prepare("SELECT hash FROM personal_asset_blobs").all() as Array<{ hash: string }>;
+    for (const row of blobRows) {
+      if (!referenced.has(row.hash)) {
+        this.#db.prepare("DELETE FROM personal_asset_blobs WHERE hash = ?").run(row.hash);
+      }
+    }
+  }
+
+  content(id: string, versionId?: string): { asset: LoomPersonalAsset; version: LoomPersonalAssetVersion; bytes: Buffer } {
+    const asset = this.read(id);
+    const version = versionId ? asset.versions.find((v) => v.id === versionId) : asset.versions.at(-1);
+    if (!version) throw new Error("该资料没有可用的文件内容");
+    const row = this.#db.prepare("SELECT bytes FROM personal_asset_blobs WHERE hash = ?").get(version.hash) as
+      | { bytes: Uint8Array }
+      | undefined;
+    if (!row) throw new Error("资料文件内容缺失");
+    return { asset, version, bytes: Buffer.from(row.bytes) };
+  }
+
+  async saveFromWorkspaceFileWithStatus(
+    loomCanvas: LoomCanvasStore,
+    input: {
+      agentId: string;
+      path: string;
+      name?: string | undefined;
+      spaceId?: string | undefined;
+      nodeId?: string | undefined;
+    },
+  ): Promise<{ asset: LoomPersonalAsset; contentChanged: boolean }> {
+    const absPath = await loomCanvas.resolveSafeFilePath(input.agentId, input.path);
+    const bytes = await readFile(absPath);
+    const files = await loomCanvas.listFiles(input.agentId);
+    const matched = files.find((item) => item.path === input.path);
+    const mime = matched?.mimeType || "application/octet-stream";
+    const baseName = input.path.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) || "asset";
+    const existing = this.findByCanvasSource(input.agentId, {
+      nodeId: input.nodeId,
+      filename: input.path,
+    });
+    if (existing) {
+      const incomingHash = createHash("sha256").update(bytes).digest("hex");
+      if (existing.versions.at(-1)?.hash === incomingHash) {
+        const cleanNodeId = input.nodeId?.trim();
+        if (cleanNodeId && !existing.source.nodeId) {
+          const patched: LoomPersonalAsset = {
+            ...existing,
+            source: { ...existing.source, nodeId: cleanNodeId },
+            updatedAt: Date.now(),
+            revision: existing.revision + 1,
+          };
+          this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(patched), existing.id);
+          this.#emitChanged();
+          return { asset: patched, contentChanged: false };
+        }
+        return { asset: existing, contentChanged: false };
+      }
+      const updated = this.replaceVersion(existing.id, {
+        filename: baseName,
+        mimeType: mime,
+        bytes,
+      });
+      return { asset: updated, contentChanged: true };
+    }
+
+    const kind = inferPersonalAssetKind(baseName, mime);
+    const displayName = input.name?.trim() || baseName.replace(/\.[^.]+$/, "") || baseName;
+    const cleanNodeId = input.nodeId?.trim();
+    const created = this.create(
+      {
+        name: displayName,
+        kind,
+        spaceId: input.spaceId ?? DEFAULT_PERSONAL_ASSET_SPACE_ID,
+        source: {
+          projectId: input.agentId,
+          filename: input.path,
+          ...(cleanNodeId ? { nodeId: cleanNodeId } : {}),
+        },
+      },
+      { bytes, filename: baseName, mime },
+    );
+    return { asset: created, contentChanged: true };
+  }
+
+  async saveFromWorkspaceFile(
+    loomCanvas: LoomCanvasStore,
+    input: {
+      agentId: string;
+      path: string;
+      name?: string | undefined;
+      spaceId?: string | undefined;
+      nodeId?: string | undefined;
+    },
+  ): Promise<LoomPersonalAsset> {
+    const { asset } = await this.saveFromWorkspaceFileWithStatus(loomCanvas, input);
+    return asset;
+  }
+
+  async useInWorkspace(
+    loomCanvas: LoomCanvasStore,
+    input: { assetId: string; agentId: string; versionId?: string | undefined },
+  ): Promise<{ asset: LoomPersonalAsset; file: LoomCanvasFileEntry }> {
+    const { asset, version, bytes } = this.content(input.assetId, input.versionId);
+    const ext = extname(version.filename) || extForMime(version.mime);
+    const stem = sanitizeFileSegment(asset.name).replace(/\.[^.]+$/, "");
+    const safeFilename = `${Date.now()}-${stem || "asset"}${ext}`;
+    const targetPath = `inputs/assets/${safeFilename}`;
+    const saved = await loomCanvas.writeFile({
+      agentId: input.agentId,
+      path: targetPath,
+      base64: bytes.toString("base64"),
+    });
+    this.#db
+      .prepare(
+        "INSERT OR REPLACE INTO personal_asset_uses (asset_id, project_id, filename, version_id, used_at) VALUES (?, ?, ?, ?, ?)",
+      )
+      .run(asset.id, input.agentId, saved.path, version.id, Date.now());
+    return { asset, file: saved };
+  }
+}

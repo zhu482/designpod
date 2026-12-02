@@ -4,6 +4,7 @@ import type { RunErrorKind } from "@rakazo/contracts";
 import { nextCronDateAcross, nextRoutineRunDateAcross, normalizeRunError } from "@rakazo/core";
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
+import { appendRoutineActivity, readRoutineExtras } from "./routine-extras-store.js";
 
 /** The first account-error failure holds the routine this long; each further one doubles it. */
 const ROUTINE_ACCOUNT_BACKOFF_BASE_MS = 5 * 60_000;
@@ -77,6 +78,14 @@ export async function backOffRoutineAfterAccountError(
   now = new Date(),
   resetAt?: Date,
 ): Promise<void> {
+  const extras = readRoutineExtras(run.routineId);
+  if (extras.config.limitPolicy === "skip") {
+    appendRoutineActivity(run.routineId, {
+      kind: "skipped",
+      at: now.toISOString(),
+      reason: "模型额度受限已跳过",
+    });
+  }
   await updateSchedule(deps, run, "routine.backoff", (routine) => {
     const accountFailures = routine.accountFailures + 1;
     if (!routine.active || !routine.nextRunAt) return { accountFailures };

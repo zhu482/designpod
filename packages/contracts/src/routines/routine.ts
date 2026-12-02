@@ -46,6 +46,7 @@ export type RoutineEmailSenders = z.infer<typeof RoutineEmailSendersSchema>;
 export const RoutineSchema = z.object({
   id: Id,
   botId: Id,
+  groupId: Id.nullable().optional(),
   name: z.string(),
   prompt: z.string(),
   crons: z.array(z.string()),
@@ -100,6 +101,7 @@ export const ROUTINE_NAME_MAX_LENGTH = 80;
 export const CreateRoutineInput = z
   .object({
     botId: Id,
+    groupId: Id.nullable().optional(),
     name: z.string().min(1).max(ROUTINE_NAME_MAX_LENGTH),
     prompt: z.string().min(1),
     crons: z.array(z.string().min(1)).default([]),

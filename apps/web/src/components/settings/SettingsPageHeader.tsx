@@ -19,29 +19,31 @@ export function SettingsPageHeader({
   leading?: ReactNode;
   /** An action for the whole page, at the end of the header. */
   trailing?: ReactNode;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
   const { t } = useLingui();
   return (
     <div className="flex items-center gap-3">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t`Back`}
-        data-testid="settings-back"
-        // The list was the focus before; the page starts from its way back.
-        autoFocus
-        className="-ms-2 shrink-0 text-muted-foreground"
-        onClick={onBack}
-      >
-        <ArrowLeft className="rtl:rotate-180" />
-      </Button>
+      {onBack ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t`Back`}
+          data-testid="settings-back"
+          // The list was the focus before; the page starts from its way back.
+          autoFocus
+          className="-ms-2 shrink-0 rounded-full text-muted-foreground"
+          onClick={onBack}
+        >
+          <ArrowLeft className="rtl:rotate-180" />
+        </Button>
+      ) : null}
       {leading}
       <div className="min-w-0">
         <h3
           data-testid="settings-page-title"
-          className="truncate text-body-lg font-medium text-foreground"
+          className="truncate text-[15px] font-semibold text-foreground"
         >
           {title}
         </h3>

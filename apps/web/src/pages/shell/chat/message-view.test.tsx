@@ -5,6 +5,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { encodeHiddenContextPrompt } from "../../../lib/loom/chat-message-display";
 import { rpc } from "../../../lib/query/rpc";
 import { MessageView } from "./message-view";
 
@@ -469,4 +470,45 @@ it("draws a reply's pictures in one row instead of one under another", async () 
     "Show c.png",
   ]);
   expect(new Set(tiles.map((tile) => tile.parentElement)).size).toBe(1);
+});
+
+it("renders user context tags outside the bubble while hiding internal prompt metadata", () => {
+  const encoded = encodeHiddenContextPrompt({
+    visibleText: "把首屏标题改得更克制一点",
+    hiddenContext:
+      "[当前聚焦项目：品牌改版 (project_id: proj-1)]\n选中区块 1：Hero\n```html\n<h1>Hello</h1>\n```",
+    tags: [
+      { kind: "focus", label: "聚焦：品牌改版" },
+      { kind: "scope", label: "当前页面 · landing.html" },
+      { kind: "selection", label: "Hero" },
+    ],
+  });
+  renderView("user", [{ kind: "text", text: encoded }]);
+
+  const tags = container.querySelector('[data-testid="user-message-context-tags"]');
+  expect(tags?.textContent).toContain("聚焦：品牌改版");
+  expect(tags?.textContent).toContain("当前页面 · landing.html");
+  expect(tags?.textContent).toContain("Hero");
+
+  const bubble = container.querySelector('[data-testid="message-user-bubble"]');
+  expect(bubble?.textContent).toBe("把首屏标题改得更克制一点");
+  expect(bubble?.textContent).not.toContain("LOOM_HIDDEN_CONTEXT");
+  expect(bubble?.textContent).not.toContain("project_id");
+});
+
+it("renders focused canvas card tag above user bubble from hidden context envelope", () => {
+  const encoded = encodeHiddenContextPrompt({
+    visibleText: "帮我搜索建筑设计的图，然后找五张",
+    hiddenContext:
+      "[当前画布项目：未命名项目 1 (project_id: proj-1)]\n\n[当前聚焦画布卡片：Pinterest | 类型：浏览器 (browser) | node_id: basic-browser-1 | session_id: node-basic-browser-1]",
+    tags: [{ kind: "focus", label: "Pinterest · 浏览器" }],
+  });
+  renderView("user", [{ kind: "text", text: encoded }]);
+
+  const tags = container.querySelector('[data-testid="user-message-context-tags"]');
+  expect(tags?.textContent).toContain("Pinterest · 浏览器");
+
+  const bubble = container.querySelector('[data-testid="message-user-bubble"]');
+  expect(bubble?.textContent).toBe("帮我搜索建筑设计的图，然后找五张");
+  expect(bubble?.textContent).not.toContain("node_id");
 });

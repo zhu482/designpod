@@ -147,7 +147,7 @@ export function useModelConnectionForm({
   const matchedEndpoint = isOpenAiCompatible
     ? matchCompatibleEndpointPreset(endpointPresets, baseUrl)
     : undefined;
-  const compatibleKeyRequired = Boolean(matchedEndpoint);
+  const compatibleKeyRequired = Boolean(matchedEndpoint && matchedEndpoint.keyRequired !== false);
   const discovery = useCompatibleModelDiscovery(
     isOpenAiCompatible
       ? { baseUrl, apiKey, apiProtocol, headerRows, preset: matchedEndpoint, credential }

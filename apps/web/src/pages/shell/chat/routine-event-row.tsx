@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
-import type { MessageBlock } from "@rakazo/contracts";
+import type { MessageBlock, Routine } from "@rakazo/contracts";
 import { isIdentityConfirmationRequired } from "@rakazo/contracts";
 import { Button } from "@rakazo/ui-web";
-import { KeyRound } from "lucide-react";
+import { CalendarClock, Clock, KeyRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useIdentityConfirmation } from "../../../components/account/ConfirmIdentityDialog";
@@ -11,6 +11,14 @@ import { REVEAL_MS } from "../../../components/vault/VaultItemDetail";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { errorCode, errorText } from "../../../lib/query/user-error";
 import { appBotInboundUrl, useInboundOrigin } from "../../../lib/routines/inbound-url";
+import {
+  buildCronFromConfig,
+  formatRoutineScheduleZh,
+  parseConfigFromRoutine,
+  resolveViewerTimeZone,
+  toDateKey,
+  WEEKDAY_CHIP_OPTIONS,
+} from "../../../lib/routines/schedule-calendar";
 import { InboundKeyRows } from "../../routines/routine-editor/trigger-cards";
 
 type RoutineEventBlock = Extract<MessageBlock, { kind: "routine_event" }>;
@@ -41,6 +49,11 @@ export function RoutineEventRow({
       {label}
     </span>
   );
+  const editableInChat =
+    Boolean(botId && rpc && typeof rpc.routines?.list === "function") &&
+    block.change !== "deleted" &&
+    block.change !== "ended";
+
   return (
     <div
       data-testid="routine-event-row"
@@ -54,6 +67,184 @@ export function RoutineEventRow({
       ) : (
         <div className="flex max-w-full justify-center text-body text-muted-foreground">{text}</div>
       )}
+      {editableInChat && botId && rpc ? (
+        <InlineRoutineScheduleBar botId={botId} routineName={name} rpc={rpc} />
+      ) : null}
+    </div>
+  );
+}
+
+function InlineRoutineScheduleBar({
+  botId,
+  routineName,
+  rpc,
+}: {
+  botId: string;
+  routineName: string;
+  rpc: ReturnType<typeof createSpaceRpc>;
+}) {
+  const [routine, setRoutine] = useState<Routine | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [mode, setMode] = useState<"daily" | "weekdays" | "weekly">("daily");
+  const [time, setTime] = useState("09:00");
+  const [weekday, setWeekday] = useState(1);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const rpcRef = useRef(rpc);
+  rpcRef.current = rpc;
+
+  useEffect(() => {
+    const listFn = rpcRef.current.routines?.list;
+    if (typeof listFn !== "function") return;
+    let cancelled = false;
+    void listFn({ botId })
+      .then((list) => {
+        if (cancelled) return;
+        const matched = list.find((item) => item.name === routineName) ?? null;
+        setRoutine(matched);
+        if (matched) {
+          const tz = resolveViewerTimeZone(matched.timezone);
+          const cfg = parseConfigFromRoutine(matched, toDateKey(new Date(), tz), tz);
+          if (cfg.mode === "daily" || cfg.mode === "weekdays" || cfg.mode === "weekly") {
+            setMode(cfg.mode);
+            setTime(cfg.time);
+            setWeekday(cfg.weekdays[0] ?? 1);
+          } else {
+            setTime(cfg.time);
+          }
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [botId, routineName]);
+
+  if (!routine || routine.crons.length === 0 || routine.watch) return null;
+
+  async function handleSaveInline() {
+    if (!routine || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const tz = resolveViewerTimeZone(routine.timezone);
+      const base = parseConfigFromRoutine(routine, toDateKey(new Date(), tz), tz);
+      const cron = buildCronFromConfig({
+        ...base,
+        mode,
+        time,
+        weekdays: [weekday],
+      });
+      const updated = await rpc.routines.update({
+        routineId: routine.id,
+        crons: [cron],
+        timezone: routine.timezone,
+      });
+      setRoutine(updated);
+      setEditing(false);
+    } catch (err) {
+      setSaveError(errorText(err, "修改时间失败"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <div className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-border/55 bg-card/85 px-2.5 py-0.5 text-[11px] text-muted-foreground shadow-2xs">
+        <Clock className="size-3 shrink-0" aria-hidden="true" />
+        <span className="font-mono">{formatRoutineScheduleZh(routine)}</span>
+        {routine.editable !== false ? (
+          <>
+            <span aria-hidden="true" className="text-border">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSaveError(null);
+                setEditing((prev) => !prev);
+              }}
+              className="font-medium text-primary hover:underline"
+            >
+              {editing ? "收起" : "改时间"}
+            </button>
+          </>
+        ) : null}
+        <span aria-hidden="true" className="text-border">
+          ·
+        </span>
+        <button
+          type="button"
+          onClick={() =>
+            window.dispatchEvent(
+              new CustomEvent("loom:open-routine", { detail: { routineId: routine.id } }),
+            )
+          }
+          className="inline-flex items-center gap-1 font-medium text-foreground/80 hover:text-foreground hover:underline"
+        >
+          <CalendarClock className="size-3" aria-hidden="true" />
+          <span>日历详情</span>
+        </button>
+      </div>
+
+      {editing ? (
+        <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border/60 bg-card px-3 py-2 text-[11px] shadow-md">
+          <div className="inline-flex rounded-full border border-border/50 bg-muted/40 p-0.5">
+            {(
+              [
+                { id: "daily", label: "每天" },
+                { id: "weekdays", label: "工作日" },
+                { id: "weekly", label: "每周" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setMode(opt.id)}
+                className={`rounded-full px-2 py-0.5 transition-colors ${
+                  mode === opt.id
+                    ? "bg-primary font-medium text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          {mode === "weekly" ? (
+            <select
+              aria-label="选择星期"
+              value={weekday}
+              onChange={(e) => setWeekday(Number(e.target.value))}
+              className="h-7 rounded-full border border-border/55 bg-background px-2 text-[11px] text-foreground outline-none"
+            >
+              {WEEKDAY_CHIP_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <input
+            aria-label="执行时间"
+            type="time"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+            className="h-7 rounded-full border border-border/55 bg-background px-2.5 font-mono text-[11px] text-foreground outline-none"
+          />
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleSaveInline()}
+            className="rounded-full bg-primary px-3 py-1 font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            {saving ? "保存中…" : "保存"}
+          </button>
+          {saveError ? <p className="w-full text-center text-destructive">{saveError}</p> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

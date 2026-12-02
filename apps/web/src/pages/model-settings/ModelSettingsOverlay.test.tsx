@@ -39,6 +39,36 @@ const models = vi.hoisted(() => ({
 }));
 
 const autoReview = vi.hoisted(() => ({ get: vi.fn() }));
+const loomApiMocks = vi.hoisted(() => ({
+  cliList: vi.fn(),
+  cliSaveConfig: vi.fn(),
+  cliSetCredentialEnabled: vi.fn(),
+  mediaModels: vi.fn(),
+  mediaConfig: vi.fn(),
+  probeLocal: vi.fn(),
+}));
+
+vi.mock("../../lib/loom/loom-api-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/loom/loom-api-client")>();
+  return {
+    ...actual,
+    loomCliProvidersApi: {
+      ...actual.loomCliProvidersApi,
+      list: loomApiMocks.cliList,
+      saveConfig: loomApiMocks.cliSaveConfig,
+      setCredentialEnabled: loomApiMocks.cliSetCredentialEnabled,
+    },
+    loomMediaApi: {
+      ...actual.loomMediaApi,
+      getModels: loomApiMocks.mediaModels,
+      getConfig: loomApiMocks.mediaConfig,
+    },
+    loomLocalModelsApi: {
+      ...actual.loomLocalModelsApi,
+      probe: loomApiMocks.probeLocal,
+    },
+  };
+});
 
 vi.mock("../../lib/query/rpc", () => {
   const rpc = {
@@ -357,6 +387,30 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => undefined;
   i18n.loadAndActivate({ locale: "en", messages: {} });
   vi.mocked(rpc.me).mockResolvedValue(account("deepseek", "deepseek-chat"));
+  loomApiMocks.cliList.mockResolvedValue({
+    managementEnabled: true,
+    providers: [],
+    activeJobs: [],
+  });
+  loomApiMocks.cliSetCredentialEnabled.mockResolvedValue({
+    ok: true,
+    credentialId: deepseekCredential.id,
+    enabled: false,
+    disabledCredentialIds: [deepseekCredential.id],
+  });
+  loomApiMocks.mediaModels.mockResolvedValue({
+    providers: [],
+    image: [],
+    video: [],
+  });
+  loomApiMocks.mediaConfig.mockResolvedValue({
+    providers: {},
+    cliStatus: {
+      codex: { available: false, message: "not installed" },
+      grok: { available: false, message: "not installed" },
+    },
+  });
+  loomApiMocks.probeLocal.mockResolvedValue({ servers: [] });
   models.list.mockResolvedValue([deepseekEntry]);
   models.credentials.mockResolvedValue([]);
   const noMedia = { options: [], selected: null };
@@ -1330,6 +1384,30 @@ it("offers the three wire protocols only on a custom endpoint, keeping the saved
 
   // A catalog provider's connection has no protocol choice.
   vi.mocked(rpc.me).mockResolvedValue(account("deepseek", "deepseek-chat"));
+  loomApiMocks.cliList.mockResolvedValue({
+    managementEnabled: true,
+    providers: [],
+    activeJobs: [],
+  });
+  loomApiMocks.cliSetCredentialEnabled.mockResolvedValue({
+    ok: true,
+    credentialId: deepseekCredential.id,
+    enabled: false,
+    disabledCredentialIds: [deepseekCredential.id],
+  });
+  loomApiMocks.mediaModels.mockResolvedValue({
+    providers: [],
+    image: [],
+    video: [],
+  });
+  loomApiMocks.mediaConfig.mockResolvedValue({
+    providers: {},
+    cliStatus: {
+      codex: { available: false, message: "not installed" },
+      grok: { available: false, message: "not installed" },
+    },
+  });
+  loomApiMocks.probeLocal.mockResolvedValue({ servers: [] });
   models.list.mockResolvedValue([deepseekEntry]);
   models.credentials.mockResolvedValue([deepseekCredential]);
   const catalog = await renderSettings();
@@ -2086,6 +2164,11 @@ it("shows localized errorText guidance instead of raw error.message when saving 
 
   const view = await renderSettings();
   try {
+    const mediaTab = view.container.querySelector('[data-testid="provider-hub-tab-media"]');
+    expect(mediaTab).not.toBeNull();
+    await click(mediaTab);
+    await act(flush);
+
     const imageSection = view.container.querySelector('[data-testid="model-role-image"]');
     expect(imageSection).not.toBeNull();
     await click(imageSection!.querySelector('button[aria-label="Change Image model"]'));
@@ -2095,6 +2178,259 @@ it("shows localized errorText guidance instead of raw error.message when saving 
     const alert = imageSection!.querySelector('[role="alert"]');
     expect(alert?.textContent).toBe("Could not reach the server");
     expect(alert?.textContent).not.toContain("Failed to fetch");
+  } finally {
+    await view.unmount();
+  }
+});
+
+it("organizes account model settings into chat and media tabs while mixing ready CLIs with connected providers", async () => {
+  const virtualClaudeCred = {
+    id: "cli:claude-code",
+    provider: "claude-code",
+    label: "Claude Code CLI",
+    hasKey: false,
+    isDefault: false,
+    modelId: "claude-sonnet-4-6",
+    enabledModelIds: ["claude-sonnet-4-6"],
+  };
+  models.credentials.mockResolvedValue([
+    { ...deepseekCredential, authKind: "api_key" },
+    virtualClaudeCred,
+  ]);
+  models.media.mockResolvedValue({
+    image: {
+      options: [
+        {
+          provider: "deepseek",
+          connectionLabel: "DeepSeek",
+          credentialId: deepseekCredential.id,
+          modelId: "image-1",
+          label: "Image One",
+        },
+      ],
+      selected: null,
+    },
+    video: { options: [], selected: null },
+  });
+  const claudeCliStatus = {
+    id: "claude-code" as const,
+    name: "Claude Code CLI",
+    binary: "claude",
+    category: "chat" as const,
+    description: "Anthropic CLI",
+    installed: true,
+    enabled: true,
+    runtimeSupported: true,
+    adapterProviderId: "claude-code",
+    models: [{ id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6", images: true }],
+    version: "1.0.10",
+    loggedIn: true,
+    authSummary: "已登录 Claude 订阅账号",
+    installCommand: "npm install -g @anthropic-ai/claude-code",
+    loginCommand: "claude auth login",
+    docsUrl: "https://docs.anthropic.com",
+    managedInstallSupported: true,
+    envVars: [],
+    advanced: {},
+  };
+  loomApiMocks.cliList.mockResolvedValue({
+    managementEnabled: true,
+    activeJobs: [],
+    providers: [
+      claudeCliStatus,
+      {
+        id: "codex",
+        name: "Codex CLI",
+        binary: "codex",
+        category: "both",
+        description: "OpenAI CLI",
+        installed: true,
+        enabled: true,
+        runtimeSupported: false,
+        models: [],
+        version: "0.98.0",
+        loggedIn: false,
+        authSummary: "尚未登录 OpenAI",
+        installCommand: "npm install -g @openai/codex",
+        loginCommand: "codex login",
+        docsUrl: "https://platform.openai.com",
+        managedInstallSupported: true,
+        envVars: [],
+        advanced: {},
+      },
+    ],
+  });
+  loomApiMocks.cliSaveConfig.mockResolvedValue({
+    ...claudeCliStatus,
+    enabled: false,
+  });
+  loomApiMocks.mediaModels.mockResolvedValue({
+    providers: [
+      {
+        id: "codex",
+        label: "Codex CLI",
+        hint: "本机免 Key",
+        transport: "cli",
+        caps: ["t2i"],
+      },
+    ],
+    image: [
+      {
+        id: "codex-gpt-image-2",
+        label: "GPT Image 2",
+        provider: "codex",
+        transport: "cli",
+        caps: ["t2i"],
+      },
+    ],
+    video: [],
+  });
+  loomApiMocks.mediaConfig.mockResolvedValue({
+    providers: { codex: { configured: true, source: "cli", cliVersion: "0.98.0" } },
+    cliStatus: {
+      codex: { available: true, version: "0.98.0", message: "ready" },
+      grok: { available: false, message: "not ready" },
+    },
+  });
+
+  const view = await renderSettings();
+  try {
+    await act(flush);
+
+    const chatTab = view.container.querySelector('[data-testid="provider-hub-tab-chat"]');
+    const mediaTab = view.container.querySelector('[data-testid="provider-hub-tab-media"]');
+    expect(chatTab?.getAttribute("aria-selected")).toBe("true");
+    expect(mediaTab?.getAttribute("aria-selected")).toBe("false");
+
+    const providersBox = view.container.querySelector('[data-testid="model-providers"]');
+    expect(providersBox).not.toBeNull();
+    expect(providersBox?.textContent).toContain("DeepSeek");
+    expect(providersBox?.textContent).toContain("API");
+    expect(
+      providersBox?.querySelector('[data-testid="model-provider-cli:claude-code"]'),
+    ).toBeNull();
+
+    const mixedClaudeRow = providersBox?.querySelector(
+      '[data-testid="mixed-cli-provider-claude-code"]',
+    );
+    expect(mixedClaudeRow?.textContent).toContain("Claude Code CLI");
+    expect(mixedClaudeRow?.textContent).toContain("本机 CLI");
+
+    const moreCliSection = view.container.querySelector(
+      '[data-testid="loom-cli-providers-section"]',
+    );
+    expect(moreCliSection?.querySelector('[data-testid="loom-cli-provider-codex"]')).not.toBeNull();
+    expect(
+      moreCliSection?.querySelector('[data-testid="loom-cli-provider-claude-code"]'),
+    ).toBeNull();
+    expect(view.container.querySelector('[data-testid="loom-media-config-section"]')).toBeNull();
+
+    const claudeToggle = mixedClaudeRow?.querySelector('[data-testid="cli-toggle-claude-code"]');
+    expect(claudeToggle).not.toBeNull();
+    await click(claudeToggle);
+    await act(flush);
+
+    expect(loomApiMocks.cliSaveConfig).toHaveBeenCalledWith("claude-code", { enabled: false });
+    const stayedClaudeRow = view.container
+      .querySelector('[data-testid="model-providers"]')
+      ?.querySelector('[data-testid="mixed-cli-provider-claude-code"]');
+    expect(stayedClaudeRow).not.toBeNull();
+    expect(
+      stayedClaudeRow
+        ?.querySelector('[data-testid="cli-toggle-claude-code"]')
+        ?.getAttribute("aria-checked"),
+    ).toBe("false");
+    expect(
+      view.container
+        .querySelector('[data-testid="loom-cli-providers-section"]')
+        ?.querySelector('[data-testid="loom-cli-provider-claude-code"]'),
+    ).toBeNull();
+
+    // Unified right-column switch also renders for account credentials (e.g. DeepSeek)
+    const deepseekRow = providersBox?.querySelector(
+      `[data-testid="model-provider-${deepseekCredential.id}"]`,
+    );
+    const credentialToggle = deepseekRow?.querySelector(
+      `[data-testid="credential-toggle-${deepseekCredential.id}"]`,
+    );
+    expect(credentialToggle).not.toBeNull();
+    expect(credentialToggle?.getAttribute("aria-checked")).toBe("true");
+    models.credentials.mockResolvedValue([
+      { ...deepseekCredential, authKind: "api_key", disabled: true },
+    ]);
+    await click(credentialToggle);
+    await act(flush);
+    expect(loomApiMocks.cliSetCredentialEnabled).toHaveBeenCalledWith(deepseekCredential.id, false);
+    expect(
+      view.container
+        .querySelector(`[data-testid="credential-toggle-${deepseekCredential.id}"]`)
+        ?.getAttribute("aria-checked"),
+    ).toBe("false");
+
+    await click(mediaTab);
+    await act(flush);
+
+    expect(mediaTab?.getAttribute("aria-selected")).toBe("true");
+    expect(view.container.querySelector('[data-testid="model-providers"]')).toBeNull();
+    expect(
+      view.container.querySelector('[data-testid="loom-media-config-section"]'),
+    ).not.toBeNull();
+    expect(view.container.querySelector('[data-testid="model-role-image"]')).not.toBeNull();
+  } finally {
+    await view.unmount();
+  }
+});
+
+it("deduplicates Add provider entries and surfaces 自定义 API at the top", async () => {
+  models.credentials.mockResolvedValue([{ ...deepseekCredential, authKind: "api_key" }]);
+  models.list.mockResolvedValue([
+    deepseekEntry,
+    {
+      provider: "claude-code",
+      providerName: "Claude Code CLI",
+      id: "claude-sonnet-4-6",
+      label: "Claude Sonnet 4.6",
+      billing: "本机 CLI",
+    },
+    {
+      ...compatibleEntry,
+      endpointPresets: [
+        {
+          id: "deepseek-compat",
+          category: "cloud",
+          name: "DeepSeek API (兼容)",
+          baseUrl: "https://api.deepseek.com/v1",
+        },
+        {
+          id: "volcengine-ark",
+          category: "cloud",
+          name: "火山方舟 Ark",
+          baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
+        },
+      ],
+    },
+  ]);
+
+  const view = await renderSettings();
+  try {
+    await click(buttons(providersSection() as HTMLElement, "Add provider")[0]);
+    const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')].map(
+      (entry) => entry.textContent ?? "",
+    );
+
+    expect(options[0]).toContain("自定义 API（OpenAI / Anthropic 兼容）");
+    expect(options.some((text) => text.includes("火山方舟 Ark"))).toBe(true);
+    expect(options.some((text) => text.includes("DeepSeek API (兼容)"))).toBe(false);
+    expect(options.some((text) => text.includes("Claude Code CLI"))).toBe(false);
+
+    await click(
+      [...document.querySelectorAll('[role="option"]')].find((entry) =>
+        entry.textContent?.includes("自定义 API（OpenAI / Anthropic 兼容）"),
+      ),
+    );
+    expect(
+      view.container.querySelector('input[aria-label="OpenAI-compatible server URL"]'),
+    ).not.toBeNull();
   } finally {
     await view.unmount();
   }

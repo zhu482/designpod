@@ -4,7 +4,16 @@ import type { CronLabels } from "../routines/schedule.js";
 import { ENGLISH_CRON_LABELS, formatCron } from "../routines/schedule.js";
 import { CJK_CHAR, everyoneWords, mentionSpans } from "./group-mentions.js";
 
-export const COMPOSER_MENTION_KINDS = ["bot", "group", "routine", "connector", "everyone"] as const;
+export const COMPOSER_MENTION_KINDS = [
+  "bot",
+  "group",
+  "routine",
+  "connector",
+  "everyone",
+  "canvas_card",
+  "library_asset",
+  "workflow",
+] as const;
 
 export type ComposerMentionKind = (typeof COMPOSER_MENTION_KINDS)[number];
 
@@ -25,10 +34,20 @@ export type ComposerMention = {
   /** Connected connection row id when kind is connector + connected. */
   connectionId?: string;
   authStatus?: "connected" | "needs_auth";
-  /** On `everyone`: the words that name it in this group (see everyoneWords). */
+  /** Search aliases (e.g. `everyone` localized words or Loom entity type/kind keywords). */
   aliases?: readonly string[];
   /** Catalog position before promoting group members for the empty picker. */
   searchOrder?: number;
+  /** Optional thumbnail preview URL (used for Loom canvas cards and library image assets). */
+  previewUrl?: string;
+  /** Semantic sub-kind for Loom entities (e.g. image/video/webpage/presentation/document). */
+  cardKind?: string;
+  /** Owning Loom canvas project id when `kind === "canvas_card"`. */
+  projectId?: string;
+  /** Workspace-relative or asset file path for client-side context resolution. */
+  filePath?: string;
+  /** Short description/snippet attached to the referenced Loom resource. */
+  summary?: string;
 };
 
 export type MentionPickerBot = {
@@ -188,6 +207,8 @@ export function filterComposerMentionTargets<
         score += 2;
       } else if (name.includes(word)) {
         score += 1;
+      } else if (target.aliases?.some((alias) => alias.toLowerCase().startsWith(word))) {
+        score += 1;
       } else {
         return [];
       }
@@ -320,15 +341,30 @@ export function partitionComposerMentions(mentions: readonly ComposerMention[]) 
   const groups: ComposerMention[] = [];
   const routines: ComposerMention[] = [];
   const connectors: ComposerMention[] = [];
+  const canvasCards: ComposerMention[] = [];
+  const libraryAssets: ComposerMention[] = [];
+  const workflows: ComposerMention[] = [];
   let everyone = false;
   for (const mention of mentions) {
     if (mention.kind === "bot") bots.push(mention);
     else if (mention.kind === "group") groups.push(mention);
     else if (mention.kind === "routine") routines.push(mention);
     else if (mention.kind === "connector") connectors.push(mention);
+    else if (mention.kind === "canvas_card") canvasCards.push(mention);
+    else if (mention.kind === "library_asset") libraryAssets.push(mention);
+    else if (mention.kind === "workflow") workflows.push(mention);
     else if (mention.kind === "everyone") everyone = true;
   }
-  return { bots, groups, routines, connectors, everyone };
+  return {
+    bots,
+    groups,
+    routines,
+    connectors,
+    canvasCards,
+    libraryAssets,
+    workflows,
+    everyone,
+  };
 }
 
 /** Payload entries for `threads/send` mentions (legacy bare bot ids still accepted). */

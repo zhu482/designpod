@@ -107,10 +107,171 @@ export interface RakazoDesktopPageAppInstall extends RakazoDesktopPageApp {
   icon: { size: number; png: string }[];
 }
 
+export interface RakazoDesktopAppBehavior {
+  launchAtLogin: boolean;
+  closeToTray: boolean;
+  globalShortcut: string;
+}
+
+export interface RakazoDesktopScreenshotConfig {
+  enabled: boolean;
+  shortcut: string;
+  hideWindowOnCapture: boolean;
+  autoCopy: boolean;
+  autoAiSummary: boolean;
+}
+
+export type RakazoDesktopScreenshotPermissionStatus =
+  | "granted"
+  | "denied"
+  | "not-determined"
+  | "restricted"
+  | "unknown";
+
+export type RakazoDesktopScreenshotAction =
+  | "send-to-ai"
+  | "add-to-canvas"
+  | "save-to-library"
+  | "copy";
+
+export interface RakazoDesktopScreenshotActionPayload {
+  action: RakazoDesktopScreenshotAction;
+  dataUrl: string;
+  width: number;
+  height: number;
+}
+
+export interface RakazoDesktopScreenshotCaptureResult {
+  ok: boolean;
+  dataUrl?: string;
+  width?: number;
+  height?: number;
+  error?: string;
+  permissionDenied?: boolean;
+}
+
+export interface RakazoDesktopAgentDockConfig {
+  enabled: boolean;
+  side: "left" | "right";
+  trigger: "click" | "hover";
+  autoHideOnBlur: boolean;
+  shortcut: string;
+  /** Vertical center offset percentage (`14..86`, default `50`). */
+  offsetYPercent?: number;
+}
+
+export interface RakazoDesktopBrowserBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface RakazoDesktopBrowserState {
+  sessionId: string;
+  url: string;
+  title: string;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  loadError: string | null;
+}
+
+export interface RakazoDesktopBrowserExtractResult {
+  url: string;
+  title: string;
+  description: string;
+  text: string;
+  images: Array<{ src: string; alt: string; width: number; height: number }>;
+  designSpecs?: {
+    colors: Array<{
+      hex: string;
+      count: number;
+      role: "background" | "surface" | "text" | "accent";
+    }>;
+    fonts: Array<{
+      family: string;
+      role: "display" | "body" | "mono";
+      sizePx: number;
+      weight: string;
+    }>;
+    layoutSummary: string;
+    viewportWidth: number;
+    viewportHeight: number;
+  };
+}
+
+export interface RakazoDesktopBrowserFetchedImage {
+  base64: string;
+  mime: string;
+  ext: string;
+}
+
+export interface RakazoDesktopBrowserCollectEvent {
+  sessionId: string;
+  kind: "image" | "selection";
+  target: "canvas" | "library";
+  pageUrl: string;
+  pageTitle: string;
+  title?: string;
+  text?: string;
+  imageUrl?: string;
+  image?: RakazoDesktopBrowserFetchedImage;
+}
+
 export interface RakazoDesktop {
   /** Optional for older desktop releases. Returns false when the native write is refused. */
   clipboard?: {
     writeText: (text: string) => Promise<boolean>;
+  };
+  /** Absent on older desktop releases. */
+  agentDock?: {
+    get: () => Promise<RakazoDesktopAgentDockConfig>;
+    set: (patch: Partial<RakazoDesktopAgentDockConfig>) => Promise<RakazoDesktopAgentDockConfig>;
+    setExpanded: (expanded: boolean) => Promise<boolean>;
+    openInMain: (botId?: string) => Promise<boolean>;
+  };
+  /** Absent on older desktop releases. */
+  browser?: {
+    sync: (input: {
+      sessionId: string;
+      visible: boolean;
+      bounds?: RakazoDesktopBrowserBounds;
+    }) => Promise<RakazoDesktopBrowserState | null>;
+    navigate: (input: {
+      sessionId: string;
+      action: "load" | "back" | "forward" | "reload" | "home";
+      url?: string;
+    }) => Promise<RakazoDesktopBrowserState | null>;
+    setGrid: (sessionId: string, enabled: boolean) => Promise<boolean>;
+    extract: (sessionId: string) => Promise<RakazoDesktopBrowserExtractResult | null>;
+    capture: (
+      sessionId: string,
+      fullPage?: boolean,
+    ) => Promise<{ base64: string; title: string; url: string } | null>;
+    fetchImage: (
+      sessionId: string,
+      imageUrl: string,
+    ) => Promise<RakazoDesktopBrowserFetchedImage | null>;
+    close: (sessionId: string) => Promise<boolean>;
+    onState: (listener: (state: RakazoDesktopBrowserState) => void) => () => void;
+    onCollect: (listener: (event: RakazoDesktopBrowserCollectEvent) => void) => () => void;
+  };
+  /** Absent on older desktop releases. */
+  appBehavior?: {
+    get: () => Promise<RakazoDesktopAppBehavior>;
+    set: (patch: Partial<RakazoDesktopAppBehavior>) => Promise<RakazoDesktopAppBehavior>;
+  };
+  /** Absent on older desktop releases. */
+  screenshot?: {
+    get: () => Promise<RakazoDesktopScreenshotConfig>;
+    set: (patch: Partial<RakazoDesktopScreenshotConfig>) => Promise<RakazoDesktopScreenshotConfig>;
+    capture: (options?: { hideWindow?: boolean }) => Promise<RakazoDesktopScreenshotCaptureResult>;
+    copyImage: (dataUrl: string) => Promise<boolean>;
+    permissionStatus: () => Promise<RakazoDesktopScreenshotPermissionStatus>;
+    openPermissionSettings: () => Promise<boolean>;
+    onCaptured: (listener: (result: RakazoDesktopScreenshotCaptureResult) => void) => () => void;
+    onAction?: (listener: (payload: RakazoDesktopScreenshotActionPayload) => void) => () => void;
   };
   /** Absent on older desktop releases. */
   appIcon?: {

@@ -149,6 +149,7 @@ export type ConnectedModelChoice = {
   modelLabel?: string;
   /** The catalog says whether the model reads images; unknown for free-form ids. */
   images?: boolean;
+  contextWindow?: number;
 };
 
 type CatalogModelRef = {
@@ -161,6 +162,7 @@ type CatalogModelRef = {
   auth?: ModelCatalogEntry["auth"];
   placeholder?: boolean;
   images?: boolean;
+  contextWindow?: number;
 };
 
 type CredentialModelRef = {
@@ -176,6 +178,7 @@ type CredentialModelRef = {
   visionModelIds?: readonly string[];
   isDefault?: boolean;
   preferenceRank?: number;
+  disabled?: boolean;
 };
 
 function modelToken(value: string): string {
@@ -263,6 +266,7 @@ function catalogChoices(
       providerLabel: entry.providerName ?? entry.provider,
       modelLabel: entry.label,
       images: entry.images,
+      ...(entry.contextWindow ? { contextWindow: entry.contextWindow } : {}),
     };
   });
 }
@@ -349,6 +353,7 @@ export function connectedModelChoices(
     modelsByProvider.set(provider, models);
   }
   for (const credential of credentials) {
+    if (credential.disabled) continue;
     const providerModels = modelsByProvider.get(canonicalPiProviderId(credential.provider)) ?? [];
     const raw = credential.modelId?.trim() ?? "";
     const resolved = raw ? resolveSelectableModelId(providerModels, credential.provider, raw) : "";
@@ -358,18 +363,34 @@ export function connectedModelChoices(
     const enabled = (credential.enabledModelIds ?? []).map((id) => id.trim()).filter(Boolean);
     const next: ConnectedModelChoice[] =
       enabled.length > 0
-        ? enabled.map((id) => {
-            const known = providerModels.find((entry) => entry.id === id)?.images;
-            const own = credential.modelSettings?.[id]?.images;
-            const served = credential.visionModelIds?.includes(id);
-            return {
-              ...freeFormChoice(credential, id),
-              images:
-                credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID
-                  ? (served ?? own ?? known)
-                  : (known ?? own),
-            };
-          })
+        ? credential.provider !== OPENAI_COMPATIBLE_PROVIDER_ID && providerModels.length > 0
+          ? (() => {
+              const enabledSet = new Set(enabled);
+              const knownIds = new Set(providerModels.map((entry) => entry.id));
+              return [
+                ...catalogChoices(providerModels, credential.preserveModelOrder).filter((choice) =>
+                  enabledSet.has(choice.modelId),
+                ),
+                ...enabled
+                  .filter((id) => !knownIds.has(id))
+                  .map((id) => ({
+                    ...freeFormChoice(credential, id),
+                    images: credential.modelSettings?.[id]?.images,
+                  })),
+              ];
+            })()
+          : enabled.map((id) => {
+              const known = providerModels.find((entry) => entry.id === id)?.images;
+              const own = credential.modelSettings?.[id]?.images;
+              const served = credential.visionModelIds?.includes(id);
+              return {
+                ...freeFormChoice(credential, id),
+                images:
+                  credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID
+                    ? (served ?? own ?? known)
+                    : (known ?? own),
+              };
+            })
         : raw && !resolvedInCatalog
           ? [freeFormChoice(credential, resolved || raw)]
           : catalogChoices(providerModels, credential.preserveModelOrder);
@@ -384,11 +405,16 @@ export function connectedModelChoices(
     const models = modelsByProvider.get(canonicalPiProviderId(choice.provider)) ?? [];
     const exact = models.find((entry) => entry.id === choice.modelId);
     const entry = exact ?? models[0];
-    if (!entry?.subscriptionName) return choice;
     const serving = connectionForModelChoice(credentials, choice);
+    const contextWindow =
+      serving?.modelSettings?.[choice.modelId]?.contextWindow ??
+      exact?.contextWindow ??
+      choice.contextWindow;
+    const withContext = contextWindow ? { ...choice, contextWindow } : choice;
+    if (!entry?.subscriptionName) return withContext;
     const { connectionName: providerLabel } = modelConnectionNames(entry, serving);
     return {
-      ...choice,
+      ...withContext,
       providerLabel,
       label: withConnectionName(choice.modelLabel ?? choice.modelId, providerLabel),
     };
@@ -412,6 +438,7 @@ export type ChatModelChoice = {
   title?: string;
   detail?: string;
   images?: boolean;
+  contextWindow?: number;
 };
 
 /** Filter on full labels before shortening rows; saved/default choices stay first. */

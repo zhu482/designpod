@@ -6127,3 +6127,63 @@ it("checks cross-space peer permission inside the message transaction before cre
   expect(tx.task.create).not.toHaveBeenCalled();
   expect(tx.run.create).not.toHaveBeenCalled();
 });
+
+it("deletes own-batch steering rows by sourceMessage.seq on completion even if an adapter skipped claimSteering", async () => {
+  const tx = {
+    externalEffect: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+    $queryRaw: vi.fn(async () => []),
+    run: {
+      findUnique: vi.fn(async () => ({
+        status: "running",
+        startedAt: new Date("2026-12-02T04:40:00.000Z"),
+        firstResponseAt: null,
+        userId: "user-1",
+        leaseOwner: "worker-1",
+        leaseFence: 1,
+        sourceMessage: { seq: 70 },
+      })),
+      findFirst: vi.fn(async () => null),
+      updateMany: vi.fn(async () => ({ count: 1 })),
+    },
+    attempt: { updateMany: vi.fn(async () => ({ count: 1 })) },
+    task: { updateMany: vi.fn(async () => ({ count: 1 })) },
+    thread: { update: vi.fn(async () => ({ nextEventSeq: 1 })) },
+    event: {
+      create: vi.fn(async () => ({ threadId: "thread-1", seq: 1 })),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+    },
+    secret: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+    steeringMessage: {
+      deleteMany: vi.fn(async () => ({ count: 1 })),
+      findMany: vi.fn(async () => []),
+      updateMany: vi.fn(async () => ({ count: 0 })),
+    },
+    message: { findFirst: vi.fn(async () => null) },
+    bot: { update: vi.fn(async () => ({})) },
+  };
+  const prisma = {
+    $transaction: vi.fn(async (operation: (client: typeof tx) => Promise<unknown>) => operation(tx)),
+  } as unknown as PrismaClient;
+
+  await expect(
+    finalizeRun(prisma, {
+      spaceId: "space-1",
+      threadId: "thread-1",
+      botId: "bot-1",
+      runId: "run-followup",
+      taskId: "task-1",
+      attemptId: "attempt-1",
+      leaseOwner: "worker-1",
+      leaseFence: 1,
+      outcome: "completed",
+      blocks: [],
+    }),
+  ).resolves.toEqual({ continuationRunId: null });
+
+  expect(tx.steeringMessage.deleteMany).toHaveBeenCalledWith({
+    where: {
+      runId: "run-followup",
+      OR: [{ claimedAt: { not: null } }, { message: { seq: { lte: 70 } } }],
+    },
+  });
+});

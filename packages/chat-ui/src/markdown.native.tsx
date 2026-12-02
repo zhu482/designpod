@@ -64,7 +64,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   );
 });
 
-export type { ChatMarkdownProps, LinkFavicons } from "./markdown";
+export type { CanvasCardRef, ChatMarkdownProps, LinkFavicons } from "./markdown";
 export {
   LinkFaviconsContext,
   plainTextLinkParts,

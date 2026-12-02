@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import type { ComposerMention } from "@rakazo/core";
+import { createRef } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { MentionPicker } from "./composer-parts";
+import { ComposerActions, MentionPicker } from "./composer-parts";
 
 vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ t: String.raw }) }));
 
@@ -72,4 +73,72 @@ it("names the kind of routines and connectors that share a name", async () => {
     "@Sync, Routine",
     "@Sync, Connector, Needs auth",
   ]);
+});
+
+it("shows both queue-send and stop buttons while running when canQueueSend is true", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const onSend = vi.fn();
+  const onStop = vi.fn();
+  const talk = {
+    recording: null,
+    supported: false,
+    start: vi.fn(),
+    stop: vi.fn(),
+    cancel: vi.fn(),
+    toggleLock: vi.fn(),
+  } as never;
+
+  try {
+    await act(async () =>
+      root.render(
+        <ComposerActions
+          actionsRef={createRef<HTMLDivElement>()}
+          talk={talk}
+          running={true}
+          canQueueSend={true}
+          showTalk={false}
+          talkDisabled={false}
+          sendDisabled={false}
+          stopDisabled={false}
+          onSend={onSend}
+          onStop={onStop}
+        />,
+      ),
+    );
+
+    const queueBtn = host.querySelector<HTMLButtonElement>('[data-testid="composer-queue-send-btn"]');
+    const stopBtn = host.querySelector<HTMLButtonElement>('button[aria-label="Stop"]');
+    expect(queueBtn).not.toBeNull();
+    expect(stopBtn).not.toBeNull();
+
+    await act(async () => {
+      queueBtn!.click();
+    });
+    expect(onSend).toHaveBeenCalledTimes(1);
+
+    await act(async () =>
+      root.render(
+        <ComposerActions
+          actionsRef={createRef<HTMLDivElement>()}
+          talk={talk}
+          running={true}
+          canQueueSend={false}
+          showTalk={false}
+          talkDisabled={false}
+          sendDisabled={true}
+          stopDisabled={false}
+          onSend={onSend}
+          onStop={onStop}
+        />,
+      ),
+    );
+    expect(host.querySelector('[data-testid="composer-queue-send-btn"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="Stop"]')).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
 });

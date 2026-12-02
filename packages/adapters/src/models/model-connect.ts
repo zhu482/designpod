@@ -201,6 +201,12 @@ export function buildModelConnectPlaintext(
   const routing =
     vertexRoutingForConnect(input, inherited) ?? cloudflareRoutingForConnect(input, previous);
   const models = previous?.models ? { models: previous.models } : {};
+  const enabledModelIds = normalizeCatalogEnabledModelIds(
+    input.enabledModelIds,
+    previous && previous.kind !== "openai_compatible" ? previous.enabledModelIds : undefined,
+    input.modelId,
+  );
+  const enabled = enabledModelIds ? { enabledModelIds } : {};
   if (apiKey) {
     if (apiKey.length < 8) throw new Error("API key must contain at least 8 characters");
     assertHeaderSafeApiKey(apiKey);
@@ -211,6 +217,7 @@ export function buildModelConnectPlaintext(
       ...limits,
       ...routing,
       ...zdr,
+      ...enabled,
       ...models,
     });
   }
@@ -225,11 +232,16 @@ export function buildModelConnectPlaintext(
       ...limits,
       ...routing,
       ...zdr,
+      ...enabled,
       ...models,
     });
   }
   if (previous?.kind === "oauth") {
-    const limit = { ...(maxTokens !== undefined ? { maxTokens } : {}), ...models };
+    const limit = {
+      ...(maxTokens !== undefined ? { maxTokens } : {}),
+      ...enabled,
+      ...models,
+    };
     return serializeModelSecret(
       previous.reconnectRequired
         ? { kind: "oauth", reconnectRequired: true, ...limit }
@@ -240,6 +252,21 @@ export function buildModelConnectPlaintext(
     throw new Error(CHATGPT_SUBSCRIPTION_REQUIRED_MESSAGE);
   }
   throw new Error("API key must contain at least 8 characters");
+}
+
+function normalizeCatalogEnabledModelIds(
+  inputIds: readonly string[] | undefined,
+  previousIds: readonly string[] | undefined,
+  defaultModelId?: string,
+): string[] | undefined {
+  if (inputIds === undefined) return previousIds ? [...previousIds] : undefined;
+  const cleaned = [...new Set(inputIds.map((id) => id.trim()).filter(Boolean))];
+  if (cleaned.length === 0) return undefined;
+  const activeDefault = defaultModelId?.trim();
+  if (activeDefault && !cleaned.includes(activeDefault)) {
+    cleaned.unshift(activeDefault);
+  }
+  return cleaned.slice(0, MAX_ENABLED_MODEL_IDS);
 }
 
 function keptCompatibleModels(
@@ -337,7 +364,7 @@ function compatibleModelDefaultsDto(
 
 function endpointName(baseUrl: string): { endpointName?: string } {
   const preset = compatibleEndpointPreset(baseUrl);
-  return preset ? { endpointName: preset.name } : {};
+  return preset && preset.category !== "local" ? { endpointName: preset.name } : {};
 }
 
 /** The efforts an OpenAI-compatible model offers: its endpoint's, once it is set to think. */
@@ -405,6 +432,7 @@ export function modelCredentialDto(
       ...(parsed.kind === "api_key" && parsed.projectId ? { projectId: parsed.projectId } : {}),
       ...(parsed.kind === "api_key" && parsed.region ? { region: parsed.region } : {}),
       ...(parsed.kind === "api_key" && parsed.zeroDataRetention ? { zeroDataRetention: true } : {}),
+      ...(parsed.enabledModelIds !== undefined ? { enabledModelIds: parsed.enabledModelIds } : {}),
       ...(parsed.models ? { modelSettings: parsed.models } : {}),
     };
   }

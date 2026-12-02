@@ -305,7 +305,10 @@ export function createRunRuntime(
     pageRevisionRuntime,
     ...executorDeps
   } = deps;
-  const runtime = cliModelRuntime(env, deps.runtime, deps);
+  const runtime = cliModelRuntime(env, deps.runtime, {
+    ...deps,
+    enableLocalCliModels: true,
+  });
   const messagingDelivery = messaging
     ? new MessagingDelivery({
         prisma: deps.prisma,

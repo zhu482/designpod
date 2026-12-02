@@ -1,15 +1,17 @@
 import { Trans } from "@lingui/react/macro";
+import type { CanvasCardRef } from "@rakazo/chat-ui/web";
 import type { Bot } from "@rakazo/contracts";
 import { DEFAULT_NEW_BOT_AVATAR_SET, hasLab } from "@rakazo/contracts";
-import { chatWoke } from "@rakazo/core";
+import { chatWoke, liveActivityLine } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
-import { Button } from "@rakazo/ui-web";
+import { BotAvatar, Button, toast } from "@rakazo/ui-web";
 import { useIsMobile } from "@rakazo/ui-web/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
-import type { Ref } from "react";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronDown, Maximize2, Plus } from "lucide-react";
+import type { Ref, RefObject } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
+import { ActiveBotGlyph } from "../components/ai/CollaborationMarker";
 import { CallCard } from "../components/call/CallCard";
 import { IncomingCall } from "../components/call/IncomingCall";
 import { ComputerUpdateProgress } from "../components/computers/ComputerUpdateProgress";
@@ -17,12 +19,38 @@ import { PageLoading } from "../components/PageLoading";
 import { PageViewHost } from "../components/pages/PageViewHost";
 import { authClient } from "../lib/auth/auth";
 import { toolActivityPreference } from "../lib/chat/tool-activity-preference";
+import { replaceComposerDraft } from "../lib/composer/composer-draft";
 import { composerEnterToSendPreference } from "../lib/composer/composer-enter-to-send-pref";
+import { useComposerQueue } from "../lib/composer/composer-queue";
+import {
+  appendLibraryItemsToCanvas,
+  appendNewsNotesToCanvas,
+  extensionFromMime,
+} from "../lib/loom/canvas-insert-helper";
+import {
+  createRakazoLoomBackend,
+  loomFigmaApi,
+  loomInspirationApi,
+  loomPersonalAssetsApi,
+} from "../lib/loom/loom-api-client";
+import { LoomCanvasNavigationProvider } from "../lib/loom/loom-canvas-navigation";
+import type { LoomScreenshotConfig } from "../lib/loom/screenshot-settings";
+import {
+  captureScreenForOverlay,
+  copyScreenshotDataUrl,
+  dataUrlToPngFile,
+  loadScreenshotConfig,
+  matchesAccelerator,
+  onScreenshotConfigChanged,
+  readLocalScreenshotConfig,
+} from "../lib/loom/screenshot-settings";
+import { useChatCanvasSync } from "../lib/loom/use-chat-canvas-sync";
 import { PagesProvider, usePagesForChat } from "../lib/pages/pages";
 import { desktopBridge } from "../lib/platform/desktop";
 import { usePreloadRecoveryState } from "../lib/platform/preload-recovery";
 import { botsSidebarDensityPreference } from "../lib/preferences/bots-sidebar-density-pref";
 import { chatPreferencesQuery, useChatPreferences } from "../lib/preferences/chat-preferences";
+import { workspaceModePreference } from "../lib/preferences/workspace-mode-pref";
 import { queryClient, spaceQueries } from "../lib/query/query";
 import type { RpcClient } from "../lib/query/rpc";
 import { createSpaceRpc, selectedSpaceId } from "../lib/query/rpc";
@@ -32,6 +60,7 @@ import type { CreateBotDialogInput } from "./shell/bots/create-bot-dialog";
 import { useTeaching } from "./shell/bots/use-teaching";
 import { ChatColumn } from "./shell/chat/chat-column";
 import { useChatMenu } from "./shell/chat/chat-context-menu";
+import type { WorkspaceMode } from "./shell/chat/chat-header";
 import { ChatHeader } from "./shell/chat/chat-header";
 import { Transcript } from "./shell/chat/transcript";
 import { useChatRead } from "./shell/chat/use-chat-read";
@@ -41,6 +70,9 @@ import { useReadAloud } from "./shell/chat/use-read-aloud";
 import { useThreadState } from "./shell/chat/use-thread-state";
 import { useThreadSync } from "./shell/chat/use-thread-sync";
 import { useTranscriptView } from "./shell/chat/use-transcript-view";
+import type { FocusedCanvasCard } from "./shell/composer/canvas-focus-context";
+import { parseFocusedCanvasCards } from "./shell/composer/canvas-focus-context";
+import type { CanvasDetailComposerScope } from "./shell/composer/chat-composer-area";
 import { ChatComposerArea } from "./shell/composer/chat-composer-area";
 import { useComposerActions } from "./shell/composer/use-composer-actions";
 import { useComposerMentions } from "./shell/composer/use-composer-mentions";
@@ -50,11 +82,38 @@ import { ComputerPanel } from "./shell/computers/computer-panel";
 import { useComputerControls, useComputerState } from "./shell/computers/use-computer";
 import { HostComputerPrompt } from "./shell/host-computer-prompt";
 import { KeyboardShortcutsDialog } from "./shell/keyboard-shortcuts-dialog";
+import { LoomAgentDockOverlay } from "./shell/loom/LoomAgentDock";
+import type { InspirationHubTab } from "./shell/loom/LoomInspirationView";
+import { LoomInspirationView } from "./shell/loom/LoomInspirationView";
+import { LoomLibraryView } from "./shell/loom/LoomLibraryView";
+import { LoomMarketplaceView } from "./shell/loom/LoomMarketplaceView";
+import { LoomScheduleView } from "./shell/loom/LoomScheduleView";
+import type { ScreenshotActionKind } from "./shell/loom/LoomScreenshotOverlay";
+import { LoomScreenshotOverlay } from "./shell/loom/LoomScreenshotOverlay";
+import type { ScreenshotLibraryDraft } from "./shell/loom/LoomScreenshotSaveLibraryModal";
+import { LoomScreenshotSaveLibraryModal } from "./shell/loom/LoomScreenshotSaveLibraryModal";
+import { LoomWorkflowsView } from "./shell/loom/LoomWorkflowsView";
+import { useLoomProjects } from "./shell/loom/use-loom-projects";
 import { rightPanelStorageKey } from "./shell/right-panel-state";
 import { ShellDialogs, useShellDialogs } from "./shell/shell-dialogs";
-import { AppOverlays, SettingsOverlays } from "./shell/shell-overlays";
+import {
+  AppOverlays,
+  PeerMessagesOverlayHost,
+  preloadSettingsOverlay,
+  SettingsOverlays,
+} from "./shell/shell-overlays";
 import { isApplePlatform } from "./shell/shell-shortcuts";
+import type { ShellTopBarOwner } from "./shell/shell-topbar-context";
+import { ShellTopBarProvider, ShellTrafficZone } from "./shell/shell-topbar-context";
 import { ShellSidePanel } from "./shell/side-panel";
+
+const loadLoomCanvasStage = () =>
+  import("./shell/loom/LoomCanvasStage").then((m) => ({ default: m.LoomCanvasStage }));
+const LoomCanvasStage = lazy(loadLoomCanvasStage);
+const LoomFigmaImportModalView = lazy(() =>
+  import("@loom/canvas-host/canvas").then((m) => ({ default: m.LoomFigmaImportModalView })),
+);
+
 import { ArchivedChats } from "./shell/sidebar/archived-chats";
 import { ShellSidebar } from "./shell/sidebar/shell-sidebar";
 import { BotsSidebarLayout } from "./shell/sidebar/sidebar-layout";
@@ -73,6 +132,7 @@ import {
   useSpaceRoster,
   useSpaceRosterSeed,
 } from "./shell/sidebar/use-space-roster";
+import { WorkspacePageRail } from "./shell/sidebar/workspace-page-rail";
 import { useSpaceEpoch } from "./shell/space-switch";
 import { TimezonePrompt, withSavedTimezone } from "./shell/timezone-prompt";
 import { useActiveChat } from "./shell/use-active-chat";
@@ -81,8 +141,6 @@ import { useBrowserNotifications } from "./shell/use-browser-notifications";
 import { usePaletteActions } from "./shell/use-palette-actions";
 import { useReportedUiLocale } from "./shell/use-reported-ui-locale";
 import { useRightPanel, useRightPanelRestore } from "./shell/use-right-panel";
-import { useRoutineEditor } from "./shell/use-routine-editor";
-import { useRoutineList } from "./shell/use-routine-list";
 import { useShellNavigation } from "./shell/use-shell-navigation";
 import { useShellReadyMarks } from "./shell/use-shell-ready-marks";
 import { useShellSettings } from "./shell/use-shell-settings";
@@ -167,6 +225,78 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const botsSidebarDensity = botsSidebarDensityPreference.use();
   const rightPanel = useRightPanel({ searchParams, setSearchParams });
   const { panel, setPanel, modelFocusRequest, setModelFocusRequest } = rightPanel;
+  const workspaceMode = workspaceModePreference.use();
+  const [inspirationOpen, setInspirationOpen] = useState(false);
+  const [inspirationTab, setInspirationTab] = useState<InspirationHubTab>("gallery");
+  const [figmaImportOpen, setFigmaImportOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [canvasDetailTabOpen, setCanvasDetailTabOpen] = useState(false);
+  const [canvasDetailScope, setCanvasDetailScope] = useState<CanvasDetailComposerScope | null>(
+    null,
+  );
+  const [selectedCanvasCards, setSelectedCanvasCards] = useState<FocusedCanvasCard[]>([]);
+  const [dismissedCanvasCardIds, setDismissedCanvasCardIds] = useState<string[]>([]);
+  const prevSelectedCardKeyRef = useRef("");
+  const [canvasChatOpen, setCanvasChatOpen] = useState(false);
+  const canvasTranscriptScrollRef = useRef<HTMLDivElement | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleInitialRoutineId, setScheduleInitialRoutineId] = useState<string | null>(null);
+  const [scheduleInitialDraft, setScheduleInitialDraft] = useState<{
+    name: string;
+    prompt: string;
+    botId?: string;
+  } | null>(null);
+  const [marketplaceOpen, setMarketplaceOpen] = useState(false);
+  const [marketplaceTab, setMarketplaceTab] = useState<"apps" | "assistants" | "skills">("apps");
+  const [workflowsOpen, setWorkflowsOpen] = useState(false);
+  const [topbarSlotEl, setTopbarSlotEl] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (overlay) {
+      setInspirationOpen(false);
+      setLibraryOpen(false);
+      setScheduleOpen(false);
+      setMarketplaceOpen(false);
+      setWorkflowsOpen(false);
+    }
+  }, [overlay]);
+  const [canvasMounted, setCanvasMounted] = useState(() => workspaceMode === "canvas");
+  useEffect(() => {
+    if (workspaceMode === "canvas" && !canvasMounted) {
+      setCanvasMounted(true);
+    }
+  }, [workspaceMode, canvasMounted]);
+  const lastPanelBeforeCanvasRef = useRef<typeof panel>(workspaceMode === "canvas" ? null : panel);
+  useEffect(() => {
+    if (workspaceMode === "canvas" && panel !== null) {
+      lastPanelBeforeCanvasRef.current = panel;
+      setPanel(null);
+    }
+  }, [workspaceMode, panel, setPanel]);
+  const handleWorkspaceModeChange = useCallback(
+    (nextMode: WorkspaceMode) => {
+      if (nextMode === workspaceMode) {
+        if (nextMode === "canvas") {
+          window.dispatchEvent(new CustomEvent("loom:canvas-focus-main"));
+        }
+        return;
+      }
+      workspaceModePreference.set(nextMode);
+      if (nextMode === "canvas") {
+        setCanvasMounted(true);
+        lastPanelBeforeCanvasRef.current = panel;
+        setPanel(null);
+      } else {
+        setPanel(lastPanelBeforeCanvasRef.current);
+      }
+    },
+    [panel, setPanel, workspaceMode],
+  );
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadLoomCanvasStage();
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [peerConversation, setPeerConversation] = usePreloadRecoveryState<{
     peerBotId: string;
     peerBotName: string;
@@ -202,6 +332,47 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   });
   const { inGroup, routeChat, active, activeGroup, activeBotId, activeGroupId, userBubble } =
     useActiveChat({ botId, groupId, startChat, bots, groups, now: snoozeNow });
+  const loomAgentId = activeGroup ? `group-${activeGroup.id}` : (active?.id ?? "default");
+  const loom = useLoomProjects(loomAgentId);
+  useEffect(() => {
+    if (workspaceMode === "chat" && canvasMounted) {
+      void loom.refreshProjects();
+    }
+  }, [workspaceMode, canvasMounted, loom.refreshProjects]);
+  const [projectFocusDismissed, setProjectFocusDismissed] = useState(false);
+  useEffect(() => {
+    setProjectFocusDismissed(false);
+  }, [loomAgentId, loom.activeProjectId]);
+  const handleSelectLoomProject = useCallback(
+    async (projectId: string) => {
+      setProjectFocusDismissed(false);
+      await loom.selectProject(projectId);
+    },
+    [loom],
+  );
+  const handleCreateLoomProject = useCallback(async () => {
+    const created = await loom.createProject();
+    if (created) {
+      setProjectFocusDismissed(false);
+    }
+  }, [loom]);
+  const [locateCardRequest, setLocateCardRequest] = useState<{
+    projectId: string;
+    cardId: string;
+    nonce: number;
+  } | null>(null);
+  const handleOpenCanvasCard = useCallback(
+    async (ref: CanvasCardRef) => {
+      setCanvasMounted(true);
+      setCanvasChatOpen(false);
+      handleWorkspaceModeChange("canvas");
+      if (ref.projectId && ref.projectId !== "active" && ref.projectId !== loom.activeProjectId) {
+        await loom.selectProject(ref.projectId);
+      }
+      setLocateCardRequest({ projectId: ref.projectId, cardId: ref.cardId, nonce: Date.now() });
+    },
+    [handleWorkspaceModeChange, loom],
+  );
   const selectBot = useCallback(
     (id: string) => {
       setMobileSidebarOpen(false);
@@ -294,28 +465,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     markGroupReadOnReply: read.markGroupReadOnReply,
     meId: userId,
   });
-  const {
-    editorProps: routineEditorProps,
-    deleteDialogProps: deleteRoutineDialogProps,
-    editingRoutine,
-    restoreRoutine,
-    editRoutine,
-    startRoutine,
-    resetRoutineTarget,
-    leaveRoutine,
-    addSkillRoutine,
-  } = useRoutineEditor({
-    rpc,
-    active,
-    activeBotId,
-    timezone: bootstrapMe?.timezone,
-    inboundOrigin: bootstrapMe?.inboundOrigin,
-    setBots,
-    refreshThread,
-    openGroup: (id) => navigate(`/app/g/${id}`),
-    setPanel,
-    messageProviders: messagingProviders,
-  });
   // Until this visit's read lands, a bot shows the skills it had last time.
   const activeTaughtSkills = !active
     ? []
@@ -395,6 +544,19 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     openSpaceChatRef.current = openSpaceChat;
   }, [openSpaceChat]);
 
+  useEffect(() => {
+    const idleWin = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof idleWin.requestIdleCallback === "function") {
+      const id = idleWin.requestIdleCallback(() => preloadSettingsOverlay(), { timeout: 2000 });
+      return () => idleWin.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => preloadSettingsOverlay(), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const view = useTranscriptView({
     snapshot,
     inGroup,
@@ -406,6 +568,19 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     meId: userId,
   });
   const { activeSnapshot, transcript, composerRunning } = view;
+  const prevRunningRef = useRef(composerRunning);
+  useEffect(() => {
+    const wasRunning = prevRunningRef.current;
+    prevRunningRef.current = composerRunning;
+    if (wasRunning && !composerRunning) {
+      void loom.refreshProjects();
+    }
+  }, [composerRunning, loom.refreshProjects]);
+  useEffect(() => {
+    if (workspaceMode === "chat" && panel === "workspace") {
+      void loom.refreshProjects();
+    }
+  }, [workspaceMode, panel, loom.refreshProjects]);
   const { composerMentionTargets, footerLogos, setFooterLogos } = useComposerMentions({
     rpc,
     queries,
@@ -415,6 +590,8 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     groupId,
     integrationsOpen: overlay?.kind === "integrations",
     initialBotsLoaded,
+    loomAgentId,
+    activeLoomProjectId: loom.activeProjectId,
   });
   // Not while the shell is leaving: a roster with nothing anywhere is on its way to onboarding,
   // and a reopened group chat is on its way to that group.
@@ -442,6 +619,38 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     ready: shellReady,
   });
 
+  const openScheduleRoutine = useCallback((routineId: string) => {
+    setInspirationOpen(false);
+    setLibraryOpen(false);
+    setMarketplaceOpen(false);
+    setWorkflowsOpen(false);
+    setScheduleInitialRoutineId(routineId);
+    setScheduleOpen(true);
+  }, []);
+
+  const addSkillRoutine = useCallback(
+    (name: string, prompt: string) => {
+      setInspirationOpen(false);
+      setLibraryOpen(false);
+      setMarketplaceOpen(false);
+      setWorkflowsOpen(false);
+      setScheduleInitialDraft({ name, prompt, botId: active?.id });
+      setScheduleOpen(true);
+    },
+    [active?.id],
+  );
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<{ routineId?: string }>).detail;
+      if (detail?.routineId) {
+        openScheduleRoutine(detail.routineId);
+      }
+    };
+    window.addEventListener("loom:open-routine", handler);
+    return () => window.removeEventListener("loom:open-routine", handler);
+  }, [openScheduleRoutine]);
+
   const { scrollRequest, clearScrollRequest, jumpToReplyMessage } = useMessageJump({
     rpc,
     queries,
@@ -455,10 +664,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     activeGroupId,
     searchParams,
     setSearchParams,
-    setPanel,
-    setPanelState: rightPanel.setPanelState,
-    editRoutine,
-    resetRoutineTarget,
+    onOpenRoutine: openScheduleRoutine,
   });
   const computerControls = useComputerControls({
     rpc,
@@ -500,18 +706,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     flushPendingBrowserNotifications,
   });
   const { sending, sendError, stopRun } = composer;
-  const routineList = useRoutineList({
-    rpc,
-    queries,
-    thread,
-    active,
-    inGroup,
-    activeBotId,
-    refreshThread,
-    startRoutine,
-    stopRun,
-    setSendError: composer.setSendError,
-  });
+
   function openChatSettings(kind: "bot" | "group", id: string) {
     const destKey =
       userId && bootstrapMe?.spaceId
@@ -528,13 +723,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     spaceId: bootstrapMe?.spaceId,
     inGroup,
     panelTarget: inGroup ? activeGroup?.id : active?.id,
-    activeId: active?.id,
-    routines: thread.routines,
-    routinesBotId: thread.routinesBotId,
     searchParams,
-    editingRoutineId: editingRoutine?.id,
-    restoreRoutine,
-    leaveRoutine,
   });
   const rosterDrop = useRosterDrop({
     rpc,
@@ -619,363 +808,1490 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     openChatSettings,
     navigate,
   });
-  const shell = (
-    <BotsSidebarLayout
-      userId={userId}
-      collapsed={sidebar.collapsed}
-      onCollapsedChange={sidebar.setCollapsedPref}
-      onPreviewCollapsedChange={sidebar.setCollapsed}
-      computerOpen={computerOpen}
-      data-testid="shell-root"
-      data-ready={shellReady}
-      className="relative flex h-full min-h-0 min-w-0 overflow-hidden bg-background text-foreground/90 [&[data-resizing-sidebar]_*[data-slot=sidebar-gap]]:transition-none [&[data-resizing-sidebar]_*[data-slot=sidebar-container]]:transition-none"
-      {...swipeHandlers}
-    >
-      <ComputerUpdateProgress
-        onCompleted={() => {
-          if (active) void refreshThread(active.id);
-        }}
-      />
-      {bootstrapMe !== undefined ? (
-        <HostComputerPrompt initialMe={bootstrapMe ?? undefined} onMeUpdated={setBootstrapMe} />
-      ) : null}
-      {userId && bootstrapMe ? (
-        <TimezonePrompt
-          key={userId}
-          userId={userId}
-          timezone={bootstrapMe.timezone}
-          onSaved={(me, adopted) => setBootstrapMe((prev) => withSavedTimezone(prev, me, adopted))}
-        />
-      ) : null}
-      <ShellSidebar
-        scrollRef={sidebarScrollRef}
-        isMobile={isMobileSidebar}
-        mobileOpen={mobileSidebarOpen}
-        setMobileOpen={setMobileSidebarOpen}
-        density={botsSidebarDensity}
-        collapsed={sidebar.collapsed}
-        mini={sidebar.mini}
-        setCollapsedPref={sidebar.setCollapsedPref}
-        createMenuOpen={createMenuOpen}
-        setCreateMenuOpen={setCreateMenuOpen}
-        search={search}
-        bots={bots}
-        groups={groups}
-        collapsedSidebarSections={collapsedSidebarSections}
-        toggleSidebarSection={toggleSidebarSection}
-        setPanel={setPanel}
-        navigate={navigate}
-        setNewSpaceOpen={dialogs.setNewSpaceOpen}
-        setCreateBotOpen={dialogs.setCreateBotOpen}
-        chatMenu={chatMenu}
-        roster={
-          <SidebarRoster
-            mini={sidebar.mini}
-            sidebarGroups={sidebar.sidebarGroups}
-            collapsedSidebarSections={collapsedSidebarSections}
-            bootstrapMe={bootstrapMe}
-            botSections={botSections}
-            spaces={spaces}
-            rosterDropKey={rosterDrop.rosterDropKey}
-            setRosterDropKey={rosterDrop.setRosterDropKey}
-            rosterDropAction={rosterDrop.rosterDropAction}
-            applyRosterDrop={rosterDrop.applyRosterDrop}
-            openSpaceChat={openSpaceChat}
-            openSpaceSettings={openSpaceSettings}
-            setRenameSectionTarget={dialogs.setRenameSectionTarget}
-            setDeleteSectionTarget={dialogs.setDeleteSectionTarget}
-            toggleSidebarSection={toggleSidebarSection}
-            inGroup={inGroup}
-            active={active}
-            activeGroup={activeGroup}
-            botsSidebarDensity={botsSidebarDensity}
-            dismissedRunErrorIds={composer.dismissedRunErrorIds}
-            displayedRunError={composer.displayedRunError}
-            draggedBotId={rosterDrop.draggedBotId}
-            setDraggedBotId={rosterDrop.setDraggedBotId}
-            chatMenu={chatMenu}
-            reorderRosterBot={roster.reorderRosterBot}
-            activeSnapshot={activeSnapshot}
-          />
-        }
-        archived={
-          <>
-            <SnoozedChats
-              snoozed={sidebar.snoozed}
-              showSpaceSearch={search.showSpaceSearch}
-              now={snoozeNow}
-              snooze={snooze}
-              openSpaceChat={openSpaceChat}
-            />
-            <ArchivedChats
-              archivedBots={archivedBots}
-              archivedGroups={archivedGroups}
-              showSpaceSearch={search.showSpaceSearch}
-              rpc={rpc}
-              refreshBots={refreshBots}
-              setDeleteTarget={dialogs.setDeleteTarget}
-              setDeleteGroupTarget={dialogs.setDeleteGroupTarget}
-            />
-          </>
-        }
-        footerLogos={footerLogos}
-        user={session.data?.user}
-        boardEnabled={hasLab(bootstrapMe?.labs, "board")}
-        navLinks={desktopBridge() ? [] : (bootstrapMe?.navLinks ?? [])}
-        openSettings={openSettings}
-        openIntegrations={() => setOverlay({ kind: "integrations" })}
-        openSkills={() => setOverlay({ kind: "skills" })}
-        openAgentImport={() => setOverlay({ kind: "import" })}
-        openSpaceChat={openSpaceChat}
-      />
+  const activeMessages = activeSnapshot?.messages ?? [];
+  const activeThreadId = activeSnapshot?.threadId;
+  const activeChatKey = inGroup ? `group:${groupId}` : active?.id ? `bot:${active.id}` : undefined;
+  const { items: activeQueuedMessages } = useComposerQueue(activeChatKey);
+  const { unseenCanvasCount, locateChatArtifact, locatePendingAttachment } = useChatCanvasSync({
+    agentId: activeGroup || active ? loomAgentId : undefined,
+    projectId: loom.activeProjectId,
+    artifactTarget: view.artifactTarget,
+    messages: activeMessages,
+    pendingAttachments: composer.activePendingAttachments,
+    workspaceMode,
+    onOpenCanvasCard: handleOpenCanvasCard,
+  });
 
-      <ChatColumn
-        drawerOpen={mobileSidebarOpen}
-        covered={panelCoversChat}
-        findOpen={findOpen}
-        findInputRef={findInputRef}
-        onCloseFind={() => {
-          setFindOpen(false);
-          focusComposer();
-        }}
-        header={
-          <ChatHeader
-            inGroup={inGroup}
-            active={active}
-            activeGroup={activeGroup}
-            activeSnapshot={activeSnapshot}
-            phoneCallsEnabled={Boolean(bootstrapMe?.phoneCallsEnabled)}
-            meetingsEnabled={Boolean(bootstrapMe?.meetingsEnabled)}
-            voiceReady={Boolean(voiceStatus?.ready)}
-            inCall={Boolean(active) && call?.botId === active?.id}
-            panelOpen={chatPanelOpen}
-            onOpenNavigation={() => setMobileSidebarOpen(true)}
-            onTogglePanel={toggleChatPanel}
-            onCall={openCall}
-          />
+  useEffect(() => {
+    const onSelectionChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ selectedNodes?: unknown }>).detail;
+      const nextCards = parseFocusedCanvasCards(detail?.selectedNodes);
+      const idsKey = nextCards.map((c) => c.id).join(",");
+      if (idsKey !== prevSelectedCardKeyRef.current) {
+        prevSelectedCardKeyRef.current = idsKey;
+        setDismissedCanvasCardIds([]);
+      }
+      setSelectedCanvasCards((prev) => {
+        if (
+          prev.length === nextCards.length &&
+          prev.every(
+            (card, idx) =>
+              card.id === nextCards[idx]?.id &&
+              card.title === nextCards[idx]?.title &&
+              card.kind === nextCards[idx]?.kind &&
+              card.browserUrl === nextCards[idx]?.browserUrl &&
+              card.filePath === nextCards[idx]?.filePath,
+          )
+        ) {
+          return prev;
         }
-        composer={
-          <ChatComposerArea
-            composer={composer}
-            inGroup={inGroup}
-            groupId={groupId}
-            active={active}
-            activeGroup={activeGroup}
-            activeSnapshot={activeSnapshot}
-            meId={userId}
-            memberName={view.resolveMemberName}
-            recordingSkill={Boolean(recordingSkill)}
-            running={composerRunning}
-            enterToSend={enterToSend}
-            sendColors={userBubble}
-            modelPicker={chatPreferences.composerModelPicker ? modelShortcuts.pickerProps : null}
+        return nextCards;
+      });
+    };
+    window.addEventListener("loom:canvas-selection-changed", onSelectionChanged);
+    return () => window.removeEventListener("loom:canvas-selection-changed", onSelectionChanged);
+  }, []);
+
+  useEffect(() => {
+    prevSelectedCardKeyRef.current = "";
+    setSelectedCanvasCards([]);
+    setDismissedCanvasCardIds([]);
+  }, [loom.activeProjectId, loomAgentId]);
+
+  const visibleFocusedCanvasCards =
+    workspaceMode === "canvas" && !canvasDetailTabOpen && !canvasDetailScope
+      ? selectedCanvasCards.filter((card) => !dismissedCanvasCardIds.includes(card.id))
+      : [];
+
+  const renderSharedTranscript = (scrollRef: RefObject<HTMLDivElement | null>) => (
+    <Transcript
+      key={activeSnapshot?.threadId}
+      meId={userId}
+      scrollRef={scrollRef}
+      scrollRequest={scrollRequest}
+      onScrollRequestHandled={clearScrollRequest}
+      {...view.transcriptProps}
+      {...composer.transcriptProps}
+      markedUnreadMessageId={read.markedUnreadMessageId}
+      showToolActivity={showToolActivity}
+      unreadAfterSeq={read.unreadAfterSeq}
+      loadingOlder={loadingOlder}
+      userBubble={userBubble}
+      onCallBack={
+        bootstrapMe?.phoneCallsEnabled && !inGroup && active ? () => callBot(active) : undefined
+      }
+      onLoadOlder={loadOlder}
+      onOpenBot={openBot}
+      onAnswer={composer.answerMessage}
+      onReply={replyToMessage}
+      onMarkUnread={markMessageUnread}
+      onQuote={quoteMessage}
+      onQuoteShortcutChange={registerQuoteShortcut}
+      onReact={composer.reactToMessage}
+      onJumpToMessage={jumpToReplyMessage}
+      onOpenPeerMessages={openPeerMessages}
+      onRefresh={refreshActiveThread}
+      onBotChanged={refreshBots}
+      onAddRoutine={addSkillRoutine}
+      voiceReady={Boolean(voiceStatus?.ready)}
+      speakingMessageId={speakingMessageId}
+      callHoldsSpeaker={callHoldsSpeaker}
+      onSpeak={speakMessage}
+      onOpenComputer={computerControls.onOpenComputer}
+      onReleaseComputer={computerControls.onReleaseComputer}
+      onOpenImportSetup={openImportSetup}
+      onOpenAgentImport={openAgentImport}
+      rpc={rpc}
+    />
+  );
+
+  const canvasFloatingDrawer =
+    workspaceMode === "canvas" && !canvasDetailTabOpen ? (
+      <>
+        <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-black/[0.06] bg-white px-4 dark:border-border/70 dark:bg-card">
+          <div className="flex min-w-0 items-center gap-2">
+            {active ? (
+              <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-lg ring-1 ring-[#C7BEDB]/60">
+                <BotAvatar
+                  avatarSet={active.avatarSet}
+                  color={active.color}
+                  identity={active.id}
+                  size={24}
+                  status={active.status}
+                />
+              </span>
+            ) : null}
+            <span className="truncate text-[13.5px] font-semibold text-foreground">
+              {active?.name || activeGroup?.name || "AI 助手"}
+            </span>
+            {loom.activeProject?.title ? (
+              <span className="truncate text-[12px] text-muted-foreground">
+                · {loom.activeProject.title}
+              </span>
+            ) : null}
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F4F2F7] px-2 py-0.5 text-[11px] font-medium text-foreground dark:bg-muted">
+              <span
+                className={`size-1.5 rounded-full bg-[#2E9E5B] ${composerRunning ? "animate-pulse" : ""}`}
+              />
+              <span>{composerRunning ? "正在回复…" : "聚焦画布"}</span>
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setCanvasChatOpen(false);
+                handleWorkspaceModeChange("chat");
+              }}
+              title="展开全屏对话"
+              aria-label="展开全屏对话"
+              className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[#F5F5F7] hover:text-foreground dark:hover:bg-muted"
+            >
+              <Maximize2 className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCanvasChatOpen(false)}
+              title="收起为输入框"
+              aria-label="收起为输入框"
+              className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[#F5F5F7] hover:text-foreground dark:hover:bg-muted"
+            >
+              <ChevronDown className="size-4" />
+            </button>
+          </div>
+        </div>
+        <div className="rk-canvas-mini-transcript relative flex h-[var(--floating-drawer-height,340px)] max-h-[78vh] min-h-0 flex-col overflow-hidden bg-muted/35 dark:bg-muted/15">
+          {renderSharedTranscript(canvasTranscriptScrollRef)}
+        </div>
+      </>
+    ) : null;
+
+  const [screenshotConfig, setScreenshotConfig] = useState<LoomScreenshotConfig>(() =>
+    readLocalScreenshotConfig(),
+  );
+  const screenshotConfigRef = useRef(screenshotConfig);
+  screenshotConfigRef.current = screenshotConfig;
+  const [screenshotSession, setScreenshotSession] = useState<{
+    dataUrl: string;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [screenshotLibraryDraft, setScreenshotLibraryDraft] =
+    useState<ScreenshotLibraryDraft | null>(null);
+
+  const lastScreenshotTriggerRef = useRef(0);
+  const handleScreenshotActionRef = useRef<
+    | ((
+        action: ScreenshotActionKind,
+        rendered: { dataUrl: string; width: number; height: number },
+      ) => Promise<void>)
+    | null
+  >(null);
+
+  const openScreenshotResult = useCallback(
+    (result: {
+      ok: boolean;
+      dataUrl?: string;
+      width?: number;
+      height?: number;
+      error?: string;
+    }) => {
+      if (result.ok && result.dataUrl) {
+        setScreenshotSession({
+          dataUrl: result.dataUrl,
+          width: result.width ?? window.innerWidth,
+          height: result.height ?? window.innerHeight,
+        });
+      } else if (result.error && result.error !== "已取消截图") {
+        toast.error(result.error);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    let active = true;
+    void loadScreenshotConfig().then((cfg) => {
+      if (active) setScreenshotConfig(cfg);
+    });
+    const offChanged = onScreenshotConfigChanged((next) => setScreenshotConfig(next));
+    const offCaptured = desktopBridge()?.screenshot?.onCaptured((result) => {
+      if (!screenshotConfigRef.current.enabled) return;
+      lastScreenshotTriggerRef.current = Date.now();
+      openScreenshotResult(result);
+    });
+    const offAction = desktopBridge()?.screenshot?.onAction?.((payload) => {
+      if (!payload?.action) return;
+      if (payload.action === "copy") {
+        toast.success("已复制截图到剪贴板");
+        return;
+      }
+      if (!payload.dataUrl) return;
+      void handleScreenshotActionRef.current?.(payload.action, {
+        dataUrl: payload.dataUrl,
+        width: payload.width,
+        height: payload.height,
+      });
+    });
+    return () => {
+      active = false;
+      offChanged();
+      offCaptured?.();
+      offAction?.();
+    };
+  }, [openScreenshotResult]);
+
+  const triggerScreenshotCapture = useCallback(async () => {
+    const now = Date.now();
+    if (now - lastScreenshotTriggerRef.current < 450) return;
+    lastScreenshotTriggerRef.current = now;
+    const cfg = screenshotConfigRef.current;
+    if (!cfg.enabled) {
+      toast.info("截图功能已关闭，可在「设置 → 截图」中开启");
+      return;
+    }
+    const result = await captureScreenForOverlay({ hideWindow: cfg.hideWindowOnCapture });
+    openScreenshotResult(result);
+  }, [openScreenshotResult]);
+
+  useEffect(() => {
+    const onTriggerEvent = () => {
+      void triggerScreenshotCapture();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const cfg = screenshotConfigRef.current;
+      if (!cfg.enabled || !cfg.shortcut) return;
+      if (matchesAccelerator(event, cfg.shortcut)) {
+        event.preventDefault();
+        void triggerScreenshotCapture();
+      }
+    };
+    window.addEventListener("loom:trigger-screenshot", onTriggerEvent);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("loom:trigger-screenshot", onTriggerEvent);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [triggerScreenshotCapture]);
+
+  const handleScreenshotAction = useCallback(
+    async (
+      action: ScreenshotActionKind,
+      rendered: { dataUrl: string; width: number; height: number },
+    ) => {
+      const cfg = screenshotConfigRef.current;
+      const base64 = rendered.dataUrl.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
+      const stamp = new Date()
+        .toISOString()
+        .replace(/[-:T.Z]/g, "")
+        .slice(0, 14);
+      const filename = `screenshot-${stamp}.png`;
+
+      if (action === "copy") {
+        const ok = await copyScreenshotDataUrl(rendered.dataUrl);
+        setScreenshotSession(null);
+        if (ok) toast.success("已复制截图到剪贴板");
+        else toast.error("复制失败，请检查剪贴板权限");
+        return;
+      }
+
+      if (cfg.autoCopy) {
+        void copyScreenshotDataUrl(rendered.dataUrl);
+      }
+
+      if (action === "send-to-ai") {
+        const file = await dataUrlToPngFile(rendered.dataUrl, "screenshot");
+        setScreenshotSession(null);
+        setOverlay(null);
+        setInspirationOpen(false);
+        setLibraryOpen(false);
+        setScheduleOpen(false);
+        setMarketplaceOpen(false);
+        setWorkflowsOpen(false);
+        if (workspaceMode === "canvas") {
+          setCanvasChatOpen(true);
+        } else {
+          handleWorkspaceModeChange("chat");
+        }
+        const attached = composer.onAttachmentPick([file]);
+        if (!attached && !active && !inGroup && bots[0]) {
+          openBot(bots[0].id);
+          window.setTimeout(() => {
+            composer.onAttachmentPick([file]);
+            focusComposer();
+          }, 120);
+        } else {
+          window.setTimeout(() => focusComposer(), 80);
+        }
+        toast.success("截图已填入对话框，输入指令即可发给 AI");
+        return;
+      }
+
+      if (action === "save-to-library") {
+        setScreenshotSession(null);
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const ss = String(now.getSeconds()).padStart(2, "0");
+        setScreenshotLibraryDraft({
+          dataUrl: rendered.dataUrl,
+          width: rendered.width,
+          height: rendered.height,
+          defaultName: `屏幕截图 ${hh}:${mm}:${ss}`,
+          autoAnalyze: cfg.autoAiSummary,
+        });
+        return;
+      }
+
+      if (action === "add-to-canvas") {
+        setScreenshotSession(null);
+        try {
+          const relPath = `assets/${filename}`;
+          const backend = createRakazoLoomBackend({ getAgents: () => bots });
+          await backend.writeFile({
+            agentId: loomAgentId,
+            path: relPath,
+            base64,
+          });
+          setOverlay(null);
+          setInspirationOpen(false);
+          setLibraryOpen(false);
+          setScheduleOpen(false);
+          setMarketplaceOpen(false);
+          setWorkflowsOpen(false);
+          handleWorkspaceModeChange("canvas");
+          window.setTimeout(() => {
+            window.dispatchEvent(
+              new CustomEvent("loom:browser-spawn-image", {
+                detail: {
+                  path: relPath,
+                  title: `截图 ${stamp.slice(8, 10)}:${stamp.slice(10, 12)}`,
+                },
+              }),
+            );
+          }, 120);
+          toast.success("截图已添加到当前画布");
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "添加到画布失败");
+        }
+      }
+    },
+    [
+      active,
+      bots,
+      composer,
+      focusComposer,
+      handleWorkspaceModeChange,
+      inGroup,
+      loomAgentId,
+      openBot,
+      setOverlay,
+      workspaceMode,
+    ],
+  );
+  handleScreenshotActionRef.current = handleScreenshotAction;
+
+  const settingsOpen =
+    overlay?.kind === "settings" && (settingsSpaceId === null || Boolean(settingsSpace));
+
+  const activeTopBarOwner: ShellTopBarOwner = settingsOpen
+    ? "settings"
+    : inspirationOpen
+      ? "inspiration"
+      : libraryOpen
+        ? "library"
+        : scheduleOpen
+          ? "schedule"
+          : marketplaceOpen
+            ? "marketplace"
+            : workflowsOpen
+              ? "workflows"
+              : "chat";
+
+  const shell = (
+    <ShellTopBarProvider slotElement={topbarSlotEl} activeOwner={activeTopBarOwner}>
+      <div className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background">
+        {/* Ambient Ethereal Mist Glows behind frosted chrome */}
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          <div
+            style={{ backgroundColor: "rgba(199, 190, 219, 0.25)" }}
+            className="absolute -top-24 left-1/4 size-96 rounded-full blur-3xl dark:opacity-40"
+          />
+          <div
+            style={{ backgroundColor: "rgba(240, 182, 153, 0.20)" }}
+            className="absolute right-1/5 bottom-0 size-96 rounded-full blur-3xl dark:opacity-40"
+          />
+        </div>
+
+        {/* Unified 48px Full-Width Frosted macOS Titlebar */}
+        <header
+          data-testid="shell-topbar"
+          className="app-drag relative z-40 flex h-12 w-full shrink-0 items-center border-b border-border/50 bg-card/85 pr-4 backdrop-blur-md"
+        >
+          <ShellTrafficZone />
+          <div
+            ref={setTopbarSlotEl}
+            data-testid="shell-topbar-slot"
+            className="flex min-w-0 flex-1 items-center justify-between gap-3 pl-2"
+          />
+        </header>
+
+        {/* Main Workspace Row: Slim 56px Left Rail + Active Page */}
+        <div className="relative z-10 flex min-h-0 min-w-0 flex-1 overflow-hidden">
+          <WorkspacePageRail
+            overlay={overlay}
+            setOverlay={setOverlay}
+            panel={panel}
+            setPanel={setPanel}
+            inspirationOpen={inspirationOpen}
+            onToggleInspiration={() => {
+              setLibraryOpen(false);
+              setScheduleOpen(false);
+              setMarketplaceOpen(false);
+              setWorkflowsOpen(false);
+              setInspirationOpen((prev) => !prev);
+            }}
+            onCloseInspiration={() => setInspirationOpen(false)}
+            libraryOpen={libraryOpen}
+            onToggleLibrary={() => {
+              setInspirationOpen(false);
+              setScheduleOpen(false);
+              setMarketplaceOpen(false);
+              setWorkflowsOpen(false);
+              setLibraryOpen((prev) => !prev);
+            }}
+            onCloseLibrary={() => setLibraryOpen(false)}
+            scheduleOpen={scheduleOpen}
+            onToggleSchedule={() => {
+              setInspirationOpen(false);
+              setLibraryOpen(false);
+              setMarketplaceOpen(false);
+              setWorkflowsOpen(false);
+              setScheduleOpen((prev) => !prev);
+            }}
+            onCloseSchedule={() => setScheduleOpen(false)}
+            marketplaceOpen={marketplaceOpen}
+            onToggleMarketplace={() => {
+              setInspirationOpen(false);
+              setLibraryOpen(false);
+              setScheduleOpen(false);
+              setWorkflowsOpen(false);
+              setMarketplaceTab("apps");
+              setMarketplaceOpen((prev) => !prev);
+            }}
+            onCloseMarketplace={() => setMarketplaceOpen(false)}
+            workflowsOpen={workflowsOpen}
+            onToggleWorkflows={() => {
+              setInspirationOpen(false);
+              setLibraryOpen(false);
+              setScheduleOpen(false);
+              setMarketplaceOpen(false);
+              setWorkflowsOpen((prev) => !prev);
+            }}
+            onCloseWorkflows={() => setWorkflowsOpen(false)}
+            activityMode={search.activityMode}
+            toggleActivityMode={search.toggleActivityMode}
+            bots={bots}
+            activeBot={active}
             onBotSaved={(updated) =>
               setBots((current) => current.map((bot) => (bot.id === updated.id ? updated : bot)))
             }
-            phoneCallsEnabled={bootstrapMe?.phoneCallsEnabled === true}
-            dictationTranscribe={voiceStatus ? Boolean(voiceStatus.transcribe) : undefined}
-            artifactTarget={view.artifactTarget}
-            mentionTargets={composerMentionTargets}
-            agentSkills={agentSkills}
-            onSlashOpen={refreshAgentSkills}
+            user={session.data?.user}
+            boardEnabled={hasLab(bootstrapMe?.labs, "board")}
+            navLinks={desktopBridge() ? [] : (bootstrapMe?.navLinks ?? [])}
+            navigate={navigate}
             openSettings={openSettings}
-            openChatSettings={openChatSettings}
-            setPanel={setPanel}
-            setModelFocusRequest={setModelFocusRequest}
+            openIntegrations={() => setOverlay({ kind: "integrations" })}
+            openSkills={() => setOverlay({ kind: "skills" })}
+            openAgentImport={() => setOverlay({ kind: "import" })}
+            openSpaceChat={openSpaceChat}
           />
-        }
-      >
-        {showNewBotPrompt ? (
-          <div className="grid flex-1 place-items-center">
-            <Button onClick={() => dialogs.setCreateBotOpen(true)}>
-              <Plus size={16} aria-hidden="true" />
-              <Trans>New bot</Trans>
-            </Button>
-          </div>
-        ) : (
-          <Transcript
-            key={activeSnapshot?.threadId}
-            meId={userId}
-            scrollRef={thread.messageScroll}
-            scrollRequest={scrollRequest}
-            onScrollRequestHandled={clearScrollRequest}
-            {...view.transcriptProps}
-            {...composer.transcriptProps}
-            markedUnreadMessageId={read.markedUnreadMessageId}
-            showToolActivity={showToolActivity}
-            unreadAfterSeq={read.unreadAfterSeq}
-            loadingOlder={loadingOlder}
-            userBubble={userBubble}
-            onCallBack={
-              bootstrapMe?.phoneCallsEnabled && !inGroup && active
-                ? () => callBot(active)
-                : undefined
-            }
-            onLoadOlder={loadOlder}
-            onOpenBot={openBot}
-            onAnswer={composer.answerMessage}
-            onReply={replyToMessage}
-            onMarkUnread={markMessageUnread}
-            onQuote={quoteMessage}
-            onQuoteShortcutChange={registerQuoteShortcut}
-            onReact={composer.reactToMessage}
-            onJumpToMessage={jumpToReplyMessage}
-            onOpenPeerMessages={openPeerMessages}
-            onRefresh={refreshActiveThread}
-            onBotChanged={refreshBots}
-            onAddRoutine={addSkillRoutine}
-            voiceReady={Boolean(voiceStatus?.ready)}
-            speakingMessageId={speakingMessageId}
-            callHoldsSpeaker={callHoldsSpeaker}
-            onSpeak={speakMessage}
-            onOpenComputer={computerControls.onOpenComputer}
-            onReleaseComputer={computerControls.onReleaseComputer}
-            onOpenImportSetup={openImportSetup}
-            onOpenAgentImport={openAgentImport}
-            rpc={rpc}
-          />
-        )}
-      </ChatColumn>
+          <div className="relative flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">
+            {settingsOpen ? (
+              <div className="absolute inset-0 z-30 flex min-h-0 min-w-0 overflow-hidden bg-background">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-gradient-to-br from-background via-secondary/50 to-background dark:via-background"
+                >
+                  <div
+                    style={{ backgroundColor: "rgba(199, 190, 219, 0.22)" }}
+                    className="absolute -top-24 right-1/4 size-[420px] rounded-full blur-3xl dark:opacity-45"
+                  />
+                  <div
+                    style={{ backgroundColor: "rgba(240, 182, 153, 0.18)" }}
+                    className="absolute right-10 bottom-0 size-[340px] rounded-full blur-3xl dark:opacity-45"
+                  />
+                </div>
+                <Suspense fallback={null}>
+                  <SettingsOverlays
+                    rpc={rpc}
+                    queries={queries}
+                    overlay={overlay}
+                    setOverlay={setOverlay}
+                    settingsSpace={settingsSpace}
+                    showSettings={settingsSpaceId === null || Boolean(settingsSpace)}
+                    spaces={spaces}
+                    renameSpace={renameSpace}
+                    removeSpace={removeSpace}
+                    leftSpace={leftSpace}
+                    refreshSpaces={() => refreshBots()}
+                    alive={alive}
+                    user={session.data?.user}
+                    refetchSession={() => session.refetch({ query: { disableCookieCache: true } })}
+                    bootstrapMe={bootstrapMe}
+                    setBootstrapMe={setBootstrapMe}
+                    messagingEnabled={messagingSurfaceEnabled}
+                    memoryConfig={memoryProviderConfig}
+                    openNewSpace={() => dialogs.setNewSpaceOpen(true)}
+                  />
+                </Suspense>
+              </div>
+            ) : null}
+            {inspirationOpen ? (
+              <LoomInspirationView
+                initialTab={inspirationTab}
+                marketplaceProps={{
+                  activeBotId: active?.id,
+                  bots,
+                  onConnectedAppsChange: setFooterLogos,
+                  onOpenCustomMcp: () => setOverlay({ kind: "mcp" }),
+                  onOpenSkillsOverlay: () => setOverlay({ kind: "skills" }),
+                  onOpenBot: (bot) => {
+                    setInspirationOpen(false);
+                    openCreatedBot(bot);
+                  },
+                }}
+                onRemix={async (payload) => {
+                  let attachedFile: File | null = null;
+                  let stagedPath: string | null = null;
+                  try {
+                    const added = await loomInspirationApi.addToCanvas({
+                      agentId: loomAgentId,
+                      projectId: loom.activeProjectId,
+                      url: payload.originalUrl,
+                      fallbackUrl: payload.thumbnailRawUrl,
+                      itemId: payload.itemId,
+                      itemType: payload.itemType,
+                      title: payload.title,
+                      prompt: payload.prompt,
+                      source: payload.sourceLabel,
+                    });
+                    stagedPath = added.relPath;
+                    window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
+                    const ext = extensionFromMime(added.contentType);
+                    const filename = `inspiration-ref-${Date.now()}.${ext}`;
+                    const blobRes = await fetch(added.src, { credentials: "include" });
+                    if (blobRes.ok) {
+                      const blob = await blobRes.blob();
+                      attachedFile = new File([blob], filename, {
+                        type: added.contentType || blob.type || "image/webp",
+                      });
+                    }
+                  } catch {
+                    // Continue with text-only draft if reference image fetch fails
+                  }
+                  setInspirationOpen(false);
+                  handleWorkspaceModeChange("chat");
+                  const prefix =
+                    !projectFocusDismissed && loom.activeProject
+                      ? `[当前聚焦项目：${loom.activeProject.title} (project_id: ${loom.activeProject.id})]\n`
+                      : "";
+                  const canvasNote = stagedPath
+                    ? `\n（参考图与提示词已同步加入当前项目画布：${stagedPath}）`
+                    : "";
+                  const text = `${prefix}参考灵感「${payload.title}」（来源：${payload.sourceLabel}${payload.aspect ? `，比例：${payload.aspect}` : ""}），帮我做同款风格创作：${canvasNote}\n${payload.prompt || "请根据这张灵感的视觉氛围与构图风格帮我生成新的创作方案。"}`;
+                  if (attachedFile) {
+                    composer.onAttachmentPick([attachedFile]);
+                  }
+                  const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
+                  replaceComposerDraft(chatKey, text, []);
+                  focusComposer();
+                  toast.success("已带入画布并填入对话框，可编辑后再发送");
+                }}
+                onSaveToLibrary={async (payload) => {
+                  const imgData = await loomInspirationApi.fetchOriginalImage({
+                    url: payload.originalUrl,
+                    itemId: payload.itemId,
+                    itemType: payload.itemType,
+                  });
+                  const ext = extensionFromMime(imgData.contentType);
+                  const created = await loomPersonalAssetsApi.create({
+                    name: payload.title.slice(0, 60) || "灵感图片",
+                    kind: "image",
+                    description: payload.description || payload.prompt || undefined,
+                    style: payload.style,
+                    usage: payload.purpose,
+                    tags: payload.tags,
+                    ...(payload.rating ? { rating: payload.rating } : {}),
+                    ...(payload.spaceId ? { spaceId: payload.spaceId } : {}),
+                    base64: imgData.base64,
+                    mime: imgData.contentType,
+                    filename: `inspiration-${Date.now()}.${ext}`,
+                    source: { url: payload.originalUrl },
+                    skipAutoAnalyze: true,
+                  });
+                  if (payload.prompt?.trim()) {
+                    await loomPersonalAssetsApi
+                      .patch(created.id, {
+                        prompt: {
+                          text: payload.prompt.trim(),
+                          versionId: created.versions[0]?.id ?? "v1",
+                          generatedAt: Date.now(),
+                        },
+                      })
+                      .catch(() => undefined);
+                  }
+                  toast.success("已保存到个人素材库");
+                }}
+                onAddToCanvas={async (payload) => {
+                  const added = await loomInspirationApi.addToCanvas({
+                    agentId: loomAgentId,
+                    projectId: loom.activeProjectId,
+                    url: payload.originalUrl,
+                    fallbackUrl: payload.thumbnailRawUrl,
+                    itemId: payload.itemId,
+                    itemType: payload.itemType,
+                    title: payload.title,
+                    prompt: payload.prompt,
+                    source: payload.sourceLabel,
+                  });
+                  setInspirationOpen(false);
+                  await handleOpenCanvasCard({
+                    projectId: loom.activeProjectId || "active",
+                    cardId: added.cardId,
+                  });
+                  window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
+                  toast.success("已加入画布，提示词已预填到图片卡输入框");
+                }}
+                onChatAboutReportItem={(payload) => {
+                  setInspirationOpen(false);
+                  handleWorkspaceModeChange("chat");
+                  const prefix =
+                    !projectFocusDismissed && loom.activeProject
+                      ? `[当前聚焦项目：${loom.activeProject.title} (project_id: ${loom.activeProject.id})]\n`
+                      : "";
+                  let text: string;
+                  if (
+                    payload.mode === "topic-summary" &&
+                    payload.items &&
+                    payload.items.length > 1
+                  ) {
+                    const listLines = payload.items
+                      .map((item, idx) =>
+                        [
+                          `${idx + 1}. **${item.title}**（来源：${item.source}）`,
+                          item.summary ? `   摘要：${item.summary}` : "",
+                          item.href ? `   原文：${item.href}` : "",
+                        ]
+                          .filter(Boolean)
+                          .join("\n"),
+                      )
+                      .join("\n\n");
+                    text = `${prefix}请帮我把下面 ${payload.items.length} 条行业资讯整合成一份结构化的「专题总结」：\n\n${listLines}\n\n请重点提炼：\n1. 核心趋势与共同信号\n2. 值得跟进的产品 / 设计亮点\n3. 可直接应用到我们当前工作的动作建议`;
+                  } else {
+                    const kindLabel = payload.kind === "ai" ? "AI 与模型资讯" : "设计与创意资讯";
+                    const metaLines = [
+                      `- 标题：${payload.headline}`,
+                      payload.source ? `- 来源：${payload.source}` : "",
+                      payload.href ? `- 原文链接：${payload.href}` : "",
+                      payload.summary ? `- 摘要：${payload.summary}` : "",
+                    ].filter(Boolean);
+                    text = `${prefix}请帮我深度解读这篇来自「${kindLabel}」的报道：\n\n${metaLines.join("\n")}\n\n请结合内容帮我提炼：\n1. 核心观点与关键变化\n2. 对我们当前设计或产品工作流的可落地启发`;
+                  }
+                  const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
+                  replaceComposerDraft(chatKey, text, []);
+                  focusComposer();
+                  toast.success("已填入对话框，可补充需求后再发送");
+                }}
+                onAddNewsToCanvas={async (items) => {
+                  const { cardIds } = await appendNewsNotesToCanvas({
+                    agentId: loomAgentId,
+                    projectId: loom.activeProjectId,
+                    items: items.map((item) => ({
+                      title: item.title,
+                      summary: item.summary,
+                      source: item.source,
+                      href: item.href,
+                      category: item.category,
+                      timeLabel: item.timeLabel,
+                    })),
+                  });
+                  setInspirationOpen(false);
+                  if (cardIds[0]) {
+                    await handleOpenCanvasCard({
+                      projectId: loom.activeProjectId || "active",
+                      cardId: cardIds[0],
+                    });
+                  }
+                  window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
+                  toast.success(
+                    items.length > 1
+                      ? `已将 ${items.length} 条资讯笔记加入画布`
+                      : "已将资讯笔记加入画布",
+                  );
+                }}
+                onSaveNewsToLibrary={async (items) => {
+                  const encoder = new TextEncoder();
+                  for (const item of items) {
+                    const md = [
+                      `# ${item.title}`,
+                      `> 来源：${item.source}${item.timeLabel ? ` · ${item.timeLabel}` : ""}`,
+                      item.summary || "",
+                      item.href ? `原文链接：${item.href}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join("\n\n");
+                    const bytes = encoder.encode(md);
+                    let binary = "";
+                    const chunk = 0x8000;
+                    for (let i = 0; i < bytes.length; i += chunk) {
+                      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+                    }
+                    await loomPersonalAssetsApi.create({
+                      name: item.title.slice(0, 60) || "行业资讯笔记",
+                      kind: "text",
+                      description: item.summary.slice(0, 240) || `来自 ${item.source} 的资讯`,
+                      usage: item.category === "ai" ? "AI 资讯" : "设计资讯",
+                      tags: [
+                        item.category === "ai" ? "AI 资讯" : "设计资讯",
+                        item.source,
+                        ...(item.kicker ? [item.kicker] : []),
+                      ].filter(Boolean),
+                      base64: btoa(binary),
+                      mime: "text/markdown",
+                      filename: `news-${Date.now()}-${Math.random().toString(36).slice(2, 5)}.md`,
+                      ...(item.href ? { source: { url: item.href } } : {}),
+                      skipAutoAnalyze: true,
+                    });
+                  }
+                  toast.success(
+                    items.length > 1 ? `已将 ${items.length} 条资讯存入资料库` : "已存入个人资料库",
+                  );
+                }}
+              />
+            ) : libraryOpen ? (
+              <LoomLibraryView
+                bots={bots}
+                onUseInChat={async (selected) => {
+                  setLibraryOpen(false);
+                  handleWorkspaceModeChange("chat");
+                  const prefix =
+                    !projectFocusDismissed && loom.activeProject
+                      ? `[当前聚焦项目：${loom.activeProject.title} (project_id: ${loom.activeProject.id})]\n`
+                      : "";
+                  const filesToAttach: File[] = [];
+                  const lines: string[] = [];
 
-      <PageViewHost />
-      <CallCard onSettings={() => openSettings("voice")} />
-      <IncomingCall
-        bots={bootstrapMe?.phoneCallsEnabled ? bots : []}
-        transcribe={voiceStatus ? Boolean(voiceStatus.transcribe) : undefined}
-        onAnswered={(botId) => navigate(`/app/${botId}`)}
-      />
+                  for (const item of selected) {
+                    let stagedPath: string | undefined;
+                    if (item.sourceType === "personal") {
+                      try {
+                        const used = await loomPersonalAssetsApi.useInWorkspace({
+                          assetId: item.id,
+                          agentId: loomAgentId,
+                        });
+                        stagedPath = used.file.path;
+                      } catch {
+                        // Workspace staging is best-effort; still attach the binary file below.
+                      }
+                      if (item.previewUrl) {
+                        try {
+                          const resp = await fetch(item.previewUrl, { credentials: "include" });
+                          if (resp.ok) {
+                            const blob = await resp.blob();
+                            filesToAttach.push(
+                              new File([blob], item.name, {
+                                type: item.mimeType || blob.type || "application/octet-stream",
+                              }),
+                            );
+                          }
+                        } catch {
+                          // Ignore fetch error for individual attachment
+                        }
+                      }
+                    }
+                    const tags = item.tags.length > 0 ? ` · 标签：${item.tags.join(", ")}` : "";
+                    const desc = item.description ? `（${item.description}）` : "";
+                    const workspaceNote = stagedPath ? ` · 工作区路径：${stagedPath}` : "";
+                    lines.push(`- ${item.name} [${item.extLabel}]${desc}${tags}${workspaceNote}`);
+                  }
 
-      <ShellSidePanel
-        rpc={rpc}
-        panel={panel}
-        setPanel={setPanel}
-        active={active}
-        activeGroup={activeGroup}
-        bots={bots}
-        groups={groups}
-        setBots={setBots}
-        setGroups={setGroups}
-        navigate={navigate}
-        refreshBots={refreshBots}
-        refreshGroupThread={refreshGroupThread}
-        discardChatAttachments={composer.discardThreadAttachments}
-        onCoversChat={setPanelCoversChat}
-        onOverlays={setPanelOverlays}
-        computerOpen={computerOpen}
-        computerPanel={
-          active ? (
-            <ComputerPanel
-              {...computerControls.panelProps(active)}
-              sandboxProvider={bootstrapMe?.sandboxProvider}
-              onRecovered={(sandboxProvider) => {
-                setBootstrapMe((prev) => (prev ? { ...prev, sandboxProvider } : prev));
-                computerControls.holdComputerRecovery();
-              }}
-              onOpenComputerSettings={
-                bootstrapMe?.computerSettingsEnabled === true
-                  ? () => openSettings("computer")
-                  : undefined
+                  if (filesToAttach.length > 0) {
+                    composer.onAttachmentPick(filesToAttach);
+                  }
+                  const text = `${prefix}请结合资料库里的以下资料协助我推进创作：\n${lines.join("\n")}`;
+                  const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
+                  replaceComposerDraft(chatKey, text, []);
+                  focusComposer();
+                  toast.success(
+                    filesToAttach.length > 0
+                      ? `已将 ${filesToAttach.length} 项资料作为真实附件并填入对话框`
+                      : "已将资料信息填入对话框",
+                  );
+                }}
+                onAddToCanvas={async (selected) => {
+                  await appendLibraryItemsToCanvas({
+                    agentId: loomAgentId,
+                    projectId: loom.activeProjectId,
+                    items: selected,
+                  });
+                  void loom.refreshProjects();
+                }}
+              />
+            ) : scheduleOpen ? (
+              <LoomScheduleView
+                bots={bots}
+                groups={groups}
+                rpc={rpc}
+                viewerTimezone={bootstrapMe?.timezone}
+                activeBotId={active?.id}
+                messageProviders={messagingProviders}
+                inboundOrigin={bootstrapMe?.inboundOrigin}
+                initialRoutineId={scheduleInitialRoutineId}
+                onConsumeInitialRoutine={() => setScheduleInitialRoutineId(null)}
+                initialDraft={scheduleInitialDraft}
+                onConsumeInitialDraft={() => setScheduleInitialDraft(null)}
+                onOpenBotChat={(targetBotId, messageId) => {
+                  setScheduleOpen(false);
+                  navigate(
+                    messageId
+                      ? `/app/${encodeURIComponent(targetBotId)}?m=${encodeURIComponent(messageId)}`
+                      : `/app/${encodeURIComponent(targetBotId)}`,
+                  );
+                }}
+                onOpenGroupChat={(targetGroupId, messageId) => {
+                  setScheduleOpen(false);
+                  navigate(
+                    messageId
+                      ? `/app/g/${encodeURIComponent(targetGroupId)}?m=${encodeURIComponent(messageId)}`
+                      : `/app/g/${encodeURIComponent(targetGroupId)}`,
+                  );
+                }}
+                onBotUpdated={(targetBotId, patch) => {
+                  setBots((current) =>
+                    current.map((item) => (item.id === targetBotId ? { ...item, ...patch } : item)),
+                  );
+                }}
+                onRoutineMutated={(targetBotId) => {
+                  if (active?.id === targetBotId && !inGroup) {
+                    void refreshThread(targetBotId);
+                  }
+                }}
+              />
+            ) : marketplaceOpen ? (
+              <LoomMarketplaceView
+                activeBotId={active?.id}
+                bots={bots}
+                initialTab={marketplaceTab}
+                onConnectedAppsChange={setFooterLogos}
+                onOpenCustomMcp={() => setOverlay({ kind: "mcp" })}
+                onOpenSkillsOverlay={() => setOverlay({ kind: "skills" })}
+                onOpenBot={(bot) => {
+                  setMarketplaceOpen(false);
+                  openCreatedBot(bot);
+                }}
+              />
+            ) : workflowsOpen ? (
+              <LoomWorkflowsView
+                agentId={loomAgentId}
+                projectId={loom.activeProjectId}
+                bots={bots.map((b) => ({
+                  id: b.id,
+                  name: b.name,
+                  model: b.modelId || b.modelProvider || null,
+                  color: b.color,
+                  avatarSet: b.avatarSet,
+                }))}
+                onOpenLibrary={() => {
+                  setWorkflowsOpen(false);
+                  setLibraryOpen(true);
+                }}
+                onOpenMessagingSettings={() => openSettings("messaging")}
+              />
+            ) : null}
+            <BotsSidebarLayout
+              userId={userId}
+              collapsed={sidebar.collapsed}
+              onCollapsedChange={sidebar.setCollapsedPref}
+              onPreviewCollapsedChange={sidebar.setCollapsed}
+              computerOpen={computerOpen || workspaceMode === "canvas"}
+              data-testid="shell-root"
+              data-ready={shellReady}
+              aria-hidden={settingsOpen || undefined}
+              className={
+                inspirationOpen || libraryOpen || scheduleOpen || marketplaceOpen || workflowsOpen
+                  ? "hidden"
+                  : settingsOpen
+                    ? "invisible pointer-events-none relative z-10 flex h-full min-h-0 min-w-0 flex-1 overflow-hidden bg-transparent text-foreground/90"
+                    : "relative z-10 flex h-full min-h-0 min-w-0 flex-1 overflow-hidden bg-transparent text-foreground/90 [&[data-resizing-sidebar]_*[data-slot=sidebar-gap]]:transition-none [&[data-resizing-sidebar]_*[data-slot=sidebar-container]]:transition-none"
               }
-            />
-          ) : null
-        }
-        routineList={routineList}
-        routineEditorProps={routineEditorProps}
-        openBot={openBot}
-        modelFocusRequest={modelFocusRequest}
-        onClearBot={(bot) => dialogs.setClearTarget({ kind: "bot", chat: bot })}
-      />
+              {...swipeHandlers}
+            >
+              <ComputerUpdateProgress
+                onCompleted={() => {
+                  if (active) void refreshThread(active.id);
+                }}
+              />
+              {bootstrapMe !== undefined ? (
+                <HostComputerPrompt
+                  initialMe={bootstrapMe ?? undefined}
+                  onMeUpdated={setBootstrapMe}
+                />
+              ) : null}
+              {userId && bootstrapMe ? (
+                <TimezonePrompt
+                  key={userId}
+                  userId={userId}
+                  timezone={bootstrapMe.timezone}
+                  onSaved={(me, adopted) =>
+                    setBootstrapMe((prev) => withSavedTimezone(prev, me, adopted))
+                  }
+                />
+              ) : null}
+              <ShellSidebar
+                scrollRef={sidebarScrollRef}
+                isMobile={isMobileSidebar}
+                mobileOpen={mobileSidebarOpen}
+                setMobileOpen={setMobileSidebarOpen}
+                density={botsSidebarDensity}
+                collapsed={sidebar.collapsed}
+                mini={sidebar.mini}
+                hiddenForCanvas={workspaceMode === "canvas"}
+                setCollapsedPref={sidebar.setCollapsedPref}
+                createMenuOpen={createMenuOpen}
+                setCreateMenuOpen={setCreateMenuOpen}
+                search={search}
+                bots={bots}
+                groups={groups}
+                collapsedSidebarSections={collapsedSidebarSections}
+                toggleSidebarSection={toggleSidebarSection}
+                setPanel={setPanel}
+                navigate={navigate}
+                setNewSpaceOpen={dialogs.setNewSpaceOpen}
+                setCreateBotOpen={dialogs.setCreateBotOpen}
+                chatMenu={chatMenu}
+                roster={
+                  <SidebarRoster
+                    mini={false}
+                    sidebarGroups={sidebar.sidebarGroups}
+                    collapsedSidebarSections={collapsedSidebarSections}
+                    bootstrapMe={bootstrapMe}
+                    botSections={botSections}
+                    spaces={spaces}
+                    rosterDropKey={rosterDrop.rosterDropKey}
+                    setRosterDropKey={rosterDrop.setRosterDropKey}
+                    rosterDropAction={rosterDrop.rosterDropAction}
+                    applyRosterDrop={rosterDrop.applyRosterDrop}
+                    openSpaceChat={openSpaceChat}
+                    openSpaceSettings={openSpaceSettings}
+                    setRenameSectionTarget={dialogs.setRenameSectionTarget}
+                    setDeleteSectionTarget={dialogs.setDeleteSectionTarget}
+                    toggleSidebarSection={toggleSidebarSection}
+                    inGroup={inGroup}
+                    active={active}
+                    activeGroup={activeGroup}
+                    botsSidebarDensity={botsSidebarDensity}
+                    dismissedRunErrorIds={composer.dismissedRunErrorIds}
+                    displayedRunError={composer.displayedRunError}
+                    draggedBotId={rosterDrop.draggedBotId}
+                    setDraggedBotId={rosterDrop.setDraggedBotId}
+                    chatMenu={chatMenu}
+                    reorderRosterBot={roster.reorderRosterBot}
+                    activeSnapshot={activeSnapshot}
+                  />
+                }
+                archived={
+                  <>
+                    <SnoozedChats
+                      snoozed={sidebar.snoozed}
+                      showSpaceSearch={search.showSpaceSearch}
+                      now={snoozeNow}
+                      snooze={snooze}
+                      openSpaceChat={openSpaceChat}
+                    />
+                    <ArchivedChats
+                      archivedBots={archivedBots}
+                      archivedGroups={archivedGroups}
+                      showSpaceSearch={search.showSpaceSearch}
+                      rpc={rpc}
+                      refreshBots={refreshBots}
+                      setDeleteTarget={dialogs.setDeleteTarget}
+                      setDeleteGroupTarget={dialogs.setDeleteGroupTarget}
+                    />
+                  </>
+                }
+                footerLogos={footerLogos}
+                user={session.data?.user}
+                boardEnabled={hasLab(bootstrapMe?.labs, "board")}
+                navLinks={desktopBridge() ? [] : (bootstrapMe?.navLinks ?? [])}
+                openSettings={openSettings}
+                openIntegrations={() => setOverlay({ kind: "integrations" })}
+                openSkills={() => setOverlay({ kind: "skills" })}
+                openAgentImport={() => setOverlay({ kind: "import" })}
+                openSpaceChat={openSpaceChat}
+              />
 
-      <Suspense fallback={null}>
-        <ShellDialogs
-          dialogs={dialogs}
-          rpc={rpc}
+              <ChatColumn
+                drawerOpen={mobileSidebarOpen}
+                covered={panelCoversChat}
+                hideTopFade={workspaceMode === "canvas"}
+                floatingComposer={workspaceMode === "canvas"}
+                floatingDrawerOpen={
+                  workspaceMode === "canvas" && !canvasDetailTabOpen && canvasChatOpen
+                }
+                floatingDrawer={canvasFloatingDrawer}
+                floatingStatus={
+                  workspaceMode === "canvas" &&
+                  !canvasDetailTabOpen &&
+                  !canvasChatOpen &&
+                  activeQueuedMessages.length === 0 &&
+                  (composerRunning || view.transcriptProps.running) ? (
+                    <ActiveBotGlyph
+                      bots={view.transcriptProps.workingBots}
+                      label={
+                        liveActivityLine(
+                          composer.transcriptProps.transcript?.messages ??
+                            view.transcriptProps.transcript?.messages ??
+                            [],
+                        ) ??
+                        (view.transcriptProps.workingRoutine
+                          ? `Running ${view.transcriptProps.workingRoutine}…`
+                          : "思考中…")
+                      }
+                    />
+                  ) : null
+                }
+                onFloatingComposerInteract={() => {
+                  if (!canvasChatOpen) setCanvasChatOpen(true);
+                }}
+                onFloatingDrawerClose={() => setCanvasChatOpen(false)}
+                findOpen={findOpen}
+                findInputRef={findInputRef}
+                onCloseFind={() => {
+                  setFindOpen(false);
+                  if (workspaceMode !== "canvas" || canvasChatOpen) {
+                    focusComposer();
+                  }
+                }}
+                header={
+                  <ChatHeader
+                    inGroup={inGroup}
+                    active={active}
+                    activeGroup={activeGroup}
+                    activeSnapshot={activeSnapshot}
+                    bots={bots}
+                    loomProjects={loom.projects}
+                    activeLoomProjectId={loom.activeProjectId}
+                    workspaceMode={workspaceMode}
+                    unseenCanvasCount={unseenCanvasCount}
+                    onWorkspaceModeChange={handleWorkspaceModeChange}
+                    onSelectBot={(botId) => openBot(botId)}
+                    onSelectLoomProject={(projectId) => void handleSelectLoomProject(projectId)}
+                    onCreateLoomProject={() => void handleCreateLoomProject()}
+                    phoneCallsEnabled={Boolean(bootstrapMe?.phoneCallsEnabled)}
+                    meetingsEnabled={Boolean(bootstrapMe?.meetingsEnabled)}
+                    voiceReady={Boolean(voiceStatus?.ready)}
+                    inCall={Boolean(active) && call?.botId === active?.id}
+                    panelOpen={chatPanelOpen}
+                    onOpenNavigation={() => setMobileSidebarOpen(true)}
+                    onTogglePanel={toggleChatPanel}
+                    onCall={openCall}
+                    onNewChat={() => dialogs.setCreateBotOpen(true)}
+                  />
+                }
+                composer={
+                  workspaceMode === "canvas" && canvasDetailTabOpen ? null : (
+                    <ChatComposerArea
+                      composer={composer}
+                      inGroup={inGroup}
+                      groupId={groupId}
+                      active={active}
+                      activeGroup={activeGroup}
+                      activeSnapshot={activeSnapshot}
+                      meId={userId}
+                      memberName={view.resolveMemberName}
+                      recordingSkill={Boolean(recordingSkill)}
+                      running={composerRunning}
+                      enterToSend={enterToSend}
+                      modelPicker={
+                        chatPreferences.composerModelPicker ? modelShortcuts.pickerProps : null
+                      }
+                      onBotSaved={(updated) =>
+                        setBots((current) =>
+                          current.map((bot) => (bot.id === updated.id ? updated : bot)),
+                        )
+                      }
+                      phoneCallsEnabled={bootstrapMe?.phoneCallsEnabled === true}
+                      dictationTranscribe={
+                        voiceStatus ? Boolean(voiceStatus.transcribe) : undefined
+                      }
+                      artifactTarget={view.artifactTarget}
+                      mentionTargets={composerMentionTargets}
+                      agentSkills={agentSkills}
+                      onSlashOpen={refreshAgentSkills}
+                      openSettings={openSettings}
+                      openChatSettings={openChatSettings}
+                      setPanel={setPanel}
+                      setModelFocusRequest={setModelFocusRequest}
+                      focusedLoomProject={
+                        workspaceMode !== "canvas" && !projectFocusDismissed && loom.activeProject
+                          ? { id: loom.activeProject.id, title: loom.activeProject.title }
+                          : null
+                      }
+                      onDismissFocusedLoomProject={() => setProjectFocusDismissed(true)}
+                      activeCanvasProject={
+                        workspaceMode === "canvas" && loom.activeProject
+                          ? { id: loom.activeProject.id, title: loom.activeProject.title }
+                          : null
+                      }
+                      focusedCanvasCards={visibleFocusedCanvasCards}
+                      onDismissFocusedCanvasCard={(id) =>
+                        setDismissedCanvasCardIds((prev) =>
+                          prev.includes(id) ? prev : [...prev, id],
+                        )
+                      }
+                      onImportFigma={() => setFigmaImportOpen(true)}
+                      onTeachTask={
+                        !inGroup && active ? () => void openComputer(active.id, true) : undefined
+                      }
+                      onStopTeaching={recordingSkill ? () => void stopTeaching() : undefined}
+                      loomAgentId={loomAgentId}
+                      onOpenLibrary={() => {
+                        setInspirationOpen(false);
+                        setScheduleOpen(false);
+                        setMarketplaceOpen(false);
+                        setWorkflowsOpen(false);
+                        setLibraryOpen(true);
+                      }}
+                      onOpenWorkflows={() => {
+                        setInspirationOpen(false);
+                        setLibraryOpen(false);
+                        setScheduleOpen(false);
+                        setMarketplaceOpen(false);
+                        setWorkflowsOpen(true);
+                      }}
+                      onOpenSchedule={() => {
+                        setInspirationOpen(false);
+                        setLibraryOpen(false);
+                        setMarketplaceOpen(false);
+                        setWorkflowsOpen(false);
+                        setScheduleOpen(true);
+                      }}
+                      onOpenInspiration={() => {
+                        setLibraryOpen(false);
+                        setScheduleOpen(false);
+                        setMarketplaceOpen(false);
+                        setWorkflowsOpen(false);
+                        setInspirationOpen(true);
+                      }}
+                      teachBusy={teachBusy}
+                      canvasDetailScope={workspaceMode === "canvas" ? canvasDetailScope : null}
+                    />
+                  )
+                }
+              >
+                {canvasMounted ? (
+                  <div
+                    className={
+                      workspaceMode === "canvas"
+                        ? "canvas-dot-grid relative flex min-h-0 flex-1 flex-col overflow-hidden"
+                        : "hidden"
+                    }
+                  >
+                    <Suspense
+                      fallback={
+                        <div className="canvas-dot-grid flex flex-1 items-center justify-center text-body-sm text-muted-foreground">
+                          正在准备画布…
+                        </div>
+                      }
+                    >
+                      <LoomCanvasStage
+                        agentId={loomAgentId}
+                        projectId={loom.activeProjectId}
+                        projectTitle={loom.activeProject?.title ?? "默认项目"}
+                        bots={bots}
+                        transcript={activeSnapshot?.messages ?? []}
+                        isAgentRunning={composerRunning}
+                        isActive={workspaceMode === "canvas"}
+                        locateCardRequest={locateCardRequest}
+                        onProjectsMutated={() => void loom.refreshProjects()}
+                        onSendMessage={async (text, attachments) => {
+                          const accepted = await composer.sendMessage(
+                            text,
+                            [],
+                            crypto.randomUUID(),
+                            undefined,
+                            attachments,
+                          );
+                          if (!accepted) {
+                            throw new Error("当前对话正在运行中或未能发送指令，请稍后重试");
+                          }
+                        }}
+                        onStageAttachments={(files) => {
+                          composer.onAttachmentPick(files);
+                        }}
+                        onSwitchToChat={() => handleWorkspaceModeChange("chat")}
+                        onActiveTabChange={setCanvasDetailTabOpen}
+                        onDetailComposerScopeChange={setCanvasDetailScope}
+                      />
+                    </Suspense>
+                  </div>
+                ) : null}
+                {workspaceMode === "canvas" ? null : showNewBotPrompt ? (
+                  <div className="grid flex-1 place-items-center">
+                    <Button onClick={() => dialogs.setCreateBotOpen(true)}>
+                      <Plus size={16} aria-hidden="true" />
+                      <Trans>New bot</Trans>
+                    </Button>
+                  </div>
+                ) : (
+                  renderSharedTranscript(thread.messageScroll)
+                )}
+              </ChatColumn>
+
+              <PageViewHost />
+              <CallCard onSettings={() => openSettings("voice")} />
+              <IncomingCall
+                bots={bootstrapMe?.phoneCallsEnabled ? bots : []}
+                transcribe={voiceStatus ? Boolean(voiceStatus.transcribe) : undefined}
+                onAnswered={(botId) => navigate(`/app/${botId}`)}
+              />
+
+              {workspaceMode === "canvas" ? null : (
+                <ShellSidePanel
+                  rpc={rpc}
+                  panel={panel}
+                  setPanel={setPanel}
+                  active={active}
+                  activeGroup={activeGroup}
+                  bots={bots}
+                  groups={groups}
+                  loomProjects={loom.projects}
+                  activeLoomProjectId={loom.activeProjectId}
+                  loadingLoomProjects={loom.loading}
+                  routinesCount={thread.routines.length}
+                  onOpenLoomProject={(projectId) => void handleSelectLoomProject(projectId)}
+                  onCreateLoomProject={() => void handleCreateLoomProject()}
+                  onRenameLoomProject={(projectId, title) =>
+                    void loom.renameProject(projectId, title)
+                  }
+                  onDeleteLoomProject={(projectId) => void loom.deleteProject(projectId)}
+                  onOpenLibrary={() => {
+                    setInspirationOpen(false);
+                    setScheduleOpen(false);
+                    setMarketplaceOpen(false);
+                    setLibraryOpen(true);
+                  }}
+                  onOpenSchedule={() => {
+                    setInspirationOpen(false);
+                    setLibraryOpen(false);
+                    setMarketplaceOpen(false);
+                    setScheduleOpen(true);
+                  }}
+                  onOpenUsage={() => openSettings("usage")}
+                  onOpenMarketplace={(tab) => {
+                    setLibraryOpen(false);
+                    setScheduleOpen(false);
+                    setMarketplaceOpen(false);
+                    setWorkflowsOpen(false);
+                    setInspirationTab(tab ?? "apps");
+                    setInspirationOpen(true);
+                  }}
+                  onOpenSkillsOverlay={() => setOverlay({ kind: "skills" })}
+                  setBots={setBots}
+                  setGroups={setGroups}
+                  navigate={navigate}
+                  refreshBots={refreshBots}
+                  refreshGroupThread={refreshGroupThread}
+                  discardChatAttachments={composer.discardThreadAttachments}
+                  onCoversChat={setPanelCoversChat}
+                  onOverlays={setPanelOverlays}
+                  computerOpen={computerOpen}
+                  computerPanel={
+                    active ? (
+                      <ComputerPanel
+                        {...computerControls.panelProps(active)}
+                        sandboxProvider={bootstrapMe?.sandboxProvider}
+                        onRecovered={(sandboxProvider) => {
+                          setBootstrapMe((prev) => (prev ? { ...prev, sandboxProvider } : prev));
+                          computerControls.holdComputerRecovery();
+                        }}
+                        onOpenComputerSettings={
+                          bootstrapMe?.computerSettingsEnabled === true
+                            ? () => openSettings("computer")
+                            : undefined
+                        }
+                      />
+                    ) : null
+                  }
+                  openBot={openBot}
+                  modelFocusRequest={modelFocusRequest}
+                  onClearBot={(bot) => dialogs.setClearTarget({ kind: "bot", chat: bot })}
+                />
+              )}
+
+              <Suspense fallback={null}>
+                <ShellDialogs
+                  dialogs={dialogs}
+                  rpc={rpc}
+                  bots={bots}
+                  activeId={active?.id}
+                  activeGroupId={activeGroup?.id}
+                  alive={alive}
+                  navigate={navigate}
+                  setPanel={setPanel}
+                  refreshBots={refreshBots}
+                  closeMobileSidebar={() => setMobileSidebarOpen(false)}
+                  createBot={createBot}
+                  botAvatarSet={bootstrapMe?.botAvatarSet ?? DEFAULT_NEW_BOT_AVATAR_SET}
+                  discardChatAttachments={composer.discardThreadAttachments}
+                  clearOpenThread={thread.clearOpenThread}
+                  paletteActions={paletteActions}
+                />
+                <AppOverlays
+                  overlay={overlay}
+                  setOverlay={setOverlay}
+                  activeBotId={activeBotId.current}
+                  stdioEnabled={bootstrapMe?.mcpStdioEnabled === true}
+                  messagingEnabled={messagingSurfaceEnabled}
+                  onConnectedAppsChange={setFooterLogos}
+                  onOpenBot={(bot) => {
+                    openCreatedBot(bot);
+                    void bestEffort("refresh bots after opening one", refreshBots());
+                  }}
+                />
+              </Suspense>
+
+              <Suspense fallback={null}>
+                <PeerMessagesOverlayHost
+                  peerConversation={peerConversation}
+                  setPeerConversation={setPeerConversation}
+                  active={active}
+                  peerBot={view.resolveBot}
+                />
+              </Suspense>
+
+              <KeyboardShortcutsDialog
+                open={shortcutsOpen}
+                onOpenChange={setShortcutsOpen}
+                host={{ desktop: Boolean(desktopBridge()), apple: isApplePlatform() }}
+                dictation={Boolean(bootstrapMe?.phoneCallsEnabled)}
+                modelPicker={chatPreferences.composerModelPicker}
+              />
+
+              {computerOpen && computerBot ? (
+                <ComputerOverlay
+                  {...computerControls.screenProps}
+                  bot={computerBot}
+                  computerViewport={computerState.computerViewport}
+                  recordingSkill={recordingSkill}
+                  teachBusy={teachBusy}
+                  hasControl={computerControls.hasControl}
+                  composerRunning={composerRunning}
+                  sending={sending}
+                  sendError={sendError}
+                  onStopTeaching={stopTeaching}
+                  onStopRun={() => void stopRun()}
+                  onRelease={computerControls.releaseComputer}
+                  onTakeControl={() => void openComputer(computerBot.id, true)}
+                  onStart={() => void openComputer(computerBot.id)}
+                  onRefreshTeaching={refreshActiveTeaching}
+                  onClose={() => setComputerOpen(false)}
+                />
+              ) : null}
+              {figmaImportOpen ? (
+                <Suspense fallback={null}>
+                  <LoomFigmaImportModalView
+                    open={figmaImportOpen}
+                    agentId={loomAgentId}
+                    onClose={() => setFigmaImportOpen(false)}
+                    onImportFigmaFile={async ({ filename, base64, notes }) => {
+                      const result = await loomFigmaApi.importFile({
+                        agentId: loomAgentId,
+                        filename,
+                        base64,
+                        notes,
+                      });
+                      void loom.refreshProjects();
+                      return result;
+                    }}
+                    onStageFileResult={({ promptText, filename }) => {
+                      setFigmaImportOpen(false);
+                      const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
+                      replaceComposerDraft(
+                        chatKey,
+                        `请参考已导入的 ${filename} 设计稿还原页面`,
+                        [],
+                      );
+                      window.dispatchEvent(
+                        new CustomEvent("loom:stage-composer-context", {
+                          detail: {
+                            id: `figma-file:${filename}`,
+                            kind: "figma",
+                            label: `Figma · ${filename}`,
+                            hiddenContext: promptText,
+                          },
+                        }),
+                      );
+                      focusComposer();
+                      toast.success(`已将 ${filename} 作为设计稿引用加入输入框`);
+                    }}
+                    onStageUrlPrompt={(promptText) => {
+                      setFigmaImportOpen(false);
+                      const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
+                      replaceComposerDraft(chatKey, "请解析并参考这个 Figma 设计稿进行设计", []);
+                      window.dispatchEvent(
+                        new CustomEvent("loom:stage-composer-context", {
+                          detail: {
+                            id: "figma-url",
+                            kind: "figma",
+                            label: "Figma 链接",
+                            hiddenContext: promptText,
+                          },
+                        }),
+                      );
+                      focusComposer();
+                      toast.success("已将 Figma 设计稿引用加入输入框");
+                    }}
+                    onOpenPluginSetup={() => {
+                      setFigmaImportOpen(false);
+                      setOverlay({ kind: "integrations" });
+                    }}
+                  />
+                </Suspense>
+              ) : null}
+            </BotsSidebarLayout>
+          </div>
+        </div>
+        <LoomAgentDockOverlay
           bots={bots}
-          activeId={active?.id}
-          activeGroupId={activeGroup?.id}
-          alive={alive}
-          navigate={navigate}
-          setPanel={setPanel}
-          refreshBots={refreshBots}
-          closeMobileSidebar={() => setMobileSidebarOpen(false)}
-          createBot={createBot}
-          botAvatarSet={bootstrapMe?.botAvatarSet ?? DEFAULT_NEW_BOT_AVATAR_SET}
-          discardChatAttachments={composer.discardThreadAttachments}
-          clearOpenThread={thread.clearOpenThread}
-          deleteRoutineDialogProps={deleteRoutineDialogProps}
-          paletteActions={paletteActions}
-        />
-        <AppOverlays
-          overlay={overlay}
-          setOverlay={setOverlay}
-          activeBotId={activeBotId.current}
-          stdioEnabled={bootstrapMe?.mcpStdioEnabled === true}
-          messagingEnabled={messagingSurfaceEnabled}
-          onConnectedAppsChange={setFooterLogos}
-          onOpenBot={(bot) => {
-            openCreatedBot(bot);
-            void bestEffort("refresh bots after opening one", refreshBots());
+          activeBotId={active?.id}
+          onOpenSettings={() => openSettings("agent-dock")}
+          onOpenInMain={(botIdToOpen) => {
+            setOverlay(null);
+            setInspirationOpen(false);
+            setLibraryOpen(false);
+            setScheduleOpen(false);
+            setMarketplaceOpen(false);
+            setWorkflowsOpen(false);
+            openBot(botIdToOpen);
           }}
         />
-      </Suspense>
-
-      <Suspense fallback={null}>
-        <SettingsOverlays
-          rpc={rpc}
-          queries={queries}
-          overlay={overlay}
-          setOverlay={setOverlay}
-          settingsSpace={settingsSpace}
-          showSettings={settingsSpaceId === null || Boolean(settingsSpace)}
-          spaces={spaces}
-          renameSpace={renameSpace}
-          removeSpace={removeSpace}
-          leftSpace={leftSpace}
-          refreshSpaces={() => refreshBots()}
-          alive={alive}
-          user={session.data?.user}
-          refetchSession={() => session.refetch({ query: { disableCookieCache: true } })}
-          bootstrapMe={bootstrapMe}
-          setBootstrapMe={setBootstrapMe}
-          messagingEnabled={messagingSurfaceEnabled}
-          memoryConfig={memoryProviderConfig}
-          peerConversation={peerConversation}
-          setPeerConversation={setPeerConversation}
-          active={active}
-          peerBot={view.resolveBot}
-          openNewSpace={() => dialogs.setNewSpaceOpen(true)}
+        {screenshotSession ? (
+          <LoomScreenshotOverlay
+            imageDataUrl={screenshotSession.dataUrl}
+            imageWidth={screenshotSession.width}
+            imageHeight={screenshotSession.height}
+            onClose={() => setScreenshotSession(null)}
+            onAction={handleScreenshotAction}
+          />
+        ) : null}
+        <LoomScreenshotSaveLibraryModal
+          draft={screenshotLibraryDraft}
+          onClose={() => setScreenshotLibraryDraft(null)}
         />
-      </Suspense>
-
-      <KeyboardShortcutsDialog
-        open={shortcutsOpen}
-        onOpenChange={setShortcutsOpen}
-        host={{ desktop: Boolean(desktopBridge()), apple: isApplePlatform() }}
-        dictation={Boolean(bootstrapMe?.phoneCallsEnabled)}
-        modelPicker={chatPreferences.composerModelPicker}
-      />
-
-      {computerOpen && computerBot ? (
-        <ComputerOverlay
-          {...computerControls.screenProps}
-          bot={computerBot}
-          computerViewport={computerState.computerViewport}
-          recordingSkill={recordingSkill}
-          teachBusy={teachBusy}
-          hasControl={computerControls.hasControl}
-          composerRunning={composerRunning}
-          sending={sending}
-          sendError={sendError}
-          onStopTeaching={stopTeaching}
-          onStopRun={() => void stopRun()}
-          onRelease={computerControls.releaseComputer}
-          onTakeControl={() => void openComputer(computerBot.id, true)}
-          onStart={() => void openComputer(computerBot.id)}
-          onRefreshTeaching={refreshActiveTeaching}
-          onClose={() => setComputerOpen(false)}
-        />
-      ) : null}
-    </BotsSidebarLayout>
+      </div>
+    </ShellTopBarProvider>
   );
 
   // Render nothing until the first bot list lands so the chat chrome does not flash a bot-less state.
@@ -983,7 +2299,15 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     <SpaceRpcProvider spaceId={shellSpaceId}>
       {initialBotsLoaded || initialLoadFailed ? (
         <InboundOriginProvider value={bootstrapMe?.inboundOrigin}>
-          <PagesProvider value={pages}>{shell}</PagesProvider>
+          <LoomCanvasNavigationProvider
+            agentId={loomAgentId}
+            activeProjectId={loom.activeProjectId}
+            onOpenCanvasCard={handleOpenCanvasCard}
+            onLocateChatArtifact={locateChatArtifact}
+            onLocatePendingAttachment={locatePendingAttachment}
+          >
+            <PagesProvider value={pages}>{shell}</PagesProvider>
+          </LoomCanvasNavigationProvider>
         </InboundOriginProvider>
       ) : (
         <PageLoading />

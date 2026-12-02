@@ -1,0 +1,285 @@
+/*
+ * Unified Google Stitch-style iridescent wave for canvas generating states:
+ * - variant="create" (0 -> 1): soft full-card pastel rainbow mist drifting smoothly
+ * - variant="revise" (1 -> N): clockwise-sweeping pastel rainbow wave + rim glow over existing content
+ */
+
+.canvas-workbench .canvas-generating-wave {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  z-index: 6;
+}
+
+.canvas-workbench .canvas-generating-wave-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ─── 0 -> 1 Creation Wave ─────────────────────────────────────────────── */
+
+.canvas-workbench .canvas-generating-wave[data-wave-variant='create'] {
+  z-index: 2;
+  background: #f4f5fa;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+.canvas-workbench .canvas-wave-create-ribbon {
+  position: absolute;
+  top: -18%;
+  left: 0;
+  width: 240%;
+  height: 136%;
+  background: linear-gradient(
+    102deg,
+    #e7ddff 0%,
+    #d9efff 13%,
+    #d7f6ee 25%,
+    #e2e6ff 37%,
+    #f5e0f1 46%,
+    #e7ddff 50%,
+    #d9efff 63%,
+    #d7f6ee 75%,
+    #e2e6ff 87%,
+    #f5e0f1 96%,
+    #e7ddff 100%
+  );
+  opacity: 0.92;
+  will-change: transform;
+  animation: loomCanvasWaveDrift 4.4s linear infinite;
+}
+
+.canvas-workbench .canvas-wave-create-sheen {
+  position: absolute;
+  inset: -12% -35%;
+  background: linear-gradient(
+    106deg,
+    rgba(255, 255, 255, 0) 24%,
+    rgba(255, 255, 255, 0.48) 48%,
+    rgba(255, 255, 255, 0.18) 58%,
+    rgba(255, 255, 255, 0) 76%
+  );
+  will-change: transform;
+  animation: loomCanvasWaveSheen 3.6s ease-in-out infinite alternate;
+}
+
+[data-theme='dark'] .canvas-workbench .canvas-generating-wave[data-wave-variant='create'],
+.dark .canvas-workbench .canvas-generating-wave[data-wave-variant='create'] {
+  background: #191c24;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+[data-theme='dark'] .canvas-workbench .canvas-wave-create-ribbon,
+.dark .canvas-workbench .canvas-wave-create-ribbon {
+  background: linear-gradient(
+    102deg,
+    rgba(146, 126, 246, 0.34) 0%,
+    rgba(98, 178, 248, 0.32) 13%,
+    rgba(92, 216, 198, 0.28) 25%,
+    rgba(130, 146, 246, 0.30) 37%,
+    rgba(218, 136, 218, 0.28) 46%,
+    rgba(146, 126, 246, 0.34) 50%,
+    rgba(98, 178, 248, 0.32) 63%,
+    rgba(92, 216, 198, 0.28) 75%,
+    rgba(130, 146, 246, 0.30) 87%,
+    rgba(218, 136, 218, 0.28) 96%,
+    rgba(146, 126, 246, 0.34) 100%
+  );
+  opacity: 0.96;
+}
+
+[data-theme='dark'] .canvas-workbench .canvas-wave-create-sheen,
+.dark .canvas-workbench .canvas-wave-create-sheen {
+  background: linear-gradient(
+    106deg,
+    rgba(255, 255, 255, 0) 24%,
+    rgba(255, 255, 255, 0.12) 48%,
+    rgba(255, 255, 255, 0.05) 58%,
+    rgba(255, 255, 255, 0) 76%
+  );
+}
+
+/* ─── 1 -> N Clockwise Revision Wave (Over Existing Content) ───────────── */
+
+.canvas-workbench .canvas-generating-wave[data-wave-variant='revise'] {
+  container-type: size;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.canvas-workbench .canvas-wave-revise-field {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  -webkit-mask-image: radial-gradient(
+    ellipse 72% 72% at 50% 50%,
+    rgba(0, 0, 0, 0.14) 0%,
+    rgba(0, 0, 0, 0.28) 42%,
+    rgba(0, 0, 0, 0.92) 82%,
+    #000 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 72% 72% at 50% 50%,
+    rgba(0, 0, 0, 0.14) 0%,
+    rgba(0, 0, 0, 0.28) 42%,
+    rgba(0, 0, 0, 0.92) 82%,
+    #000 100%
+  );
+}
+
+.canvas-workbench .canvas-wave-revise-rotor {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(200cqw, 200cqh);
+  height: max(200cqw, 200cqh);
+  min-width: 200%;
+  min-height: 200%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0) 0deg,
+    rgba(166, 240, 224, 0.42) 45deg,
+    rgba(148, 208, 255, 0.54) 110deg,
+    rgba(196, 174, 255, 0.56) 185deg,
+    rgba(248, 188, 232, 0.48) 255deg,
+    rgba(255, 255, 255, 0) 325deg,
+    rgba(255, 255, 255, 0) 360deg
+  );
+  filter: blur(24px);
+  will-change: transform;
+  animation: loomCanvasWaveClockwise 3.4s linear infinite;
+}
+
+.canvas-workbench .canvas-wave-revise-rim {
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  overflow: hidden;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.canvas-workbench .canvas-wave-revise-rim-rotor {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(200cqw, 200cqh);
+  height: max(200cqw, 200cqh);
+  min-width: 200%;
+  min-height: 200%;
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0) 0deg,
+    rgba(146, 236, 218, 0.72) 55deg,
+    rgba(130, 196, 255, 0.85) 120deg,
+    rgba(182, 158, 255, 0.85) 195deg,
+    rgba(246, 176, 226, 0.74) 260deg,
+    rgba(255, 255, 255, 0) 330deg,
+    rgba(255, 255, 255, 0) 360deg
+  );
+  will-change: transform;
+  animation: loomCanvasWaveClockwise 3.4s linear infinite;
+}
+
+[data-theme='dark'] .canvas-workbench .canvas-generating-wave[data-wave-variant='revise'],
+.dark .canvas-workbench .canvas-generating-wave[data-wave-variant='revise'] {
+  background: rgba(15, 18, 26, 0.14);
+  opacity: 0.84;
+}
+
+[data-theme='dark'] .canvas-workbench .canvas-wave-revise-rotor,
+.dark .canvas-workbench .canvas-wave-revise-rotor {
+  background: conic-gradient(
+    from 0deg,
+    rgba(20, 22, 30, 0) 0deg,
+    rgba(92, 216, 198, 0.34) 45deg,
+    rgba(98, 178, 248, 0.42) 110deg,
+    rgba(146, 126, 246, 0.44) 185deg,
+    rgba(218, 136, 218, 0.38) 255deg,
+    rgba(20, 22, 30, 0) 325deg,
+    rgba(20, 22, 30, 0) 360deg
+  );
+}
+
+[data-theme='dark'] .canvas-workbench .canvas-wave-revise-rim-rotor,
+.dark .canvas-workbench .canvas-wave-revise-rim-rotor {
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0) 0deg,
+    rgba(92, 216, 198, 0.65) 55deg,
+    rgba(98, 178, 248, 0.78) 120deg,
+    rgba(156, 136, 255, 0.78) 195deg,
+    rgba(226, 146, 226, 0.68) 260deg,
+    rgba(255, 255, 255, 0) 330deg,
+    rgba(255, 255, 255, 0) 360deg
+  );
+}
+
+/* ─── Pending / Result Card Container Helper ───────────────────────────── */
+
+.canvas-workbench .canvas-result-loading-wave-shell {
+  position: relative;
+  width: 100%;
+  min-height: 120px;
+  border-radius: var(--openbot-radius-grouped);
+  overflow: hidden;
+}
+
+.canvas-workbench .canvas-result-revise-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: var(--openbot-radius-grouped);
+  overflow: hidden;
+}
+
+@keyframes loomCanvasWaveDrift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes loomCanvasWaveSheen {
+  0% {
+    transform: translate3d(-32%, 0, 0);
+  }
+  100% {
+    transform: translate3d(32%, 0, 0);
+  }
+}
+
+@keyframes loomCanvasWaveClockwise {
+  0% {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-workbench .canvas-wave-create-ribbon,
+  .canvas-workbench .canvas-wave-create-sheen,
+  .canvas-workbench .canvas-wave-revise-rotor,
+  .canvas-workbench .canvas-wave-revise-rim-rotor {
+    animation: none;
+  }
+}

@@ -1,0 +1,40 @@
+.composerSlot {
+  position: absolute;
+  z-index: 35;
+  bottom: 40px;
+  left: 50%;
+  width: min(720px, calc(100% - 48px));
+  transform: translateX(-50%);}
+.cardAction {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 18px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-subtle);}
+.cardAction > button[aria-pressed] {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  height: 28px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  color: var(--text-secondary);
+  font-size: 12px;}
+.cardAction > button[aria-pressed]:hover,
+.cardAction > button[aria-pressed][aria-pressed='true'] { background: var(--bg-subtle); color: var(--text-strong);}
+.focused { outline: 1px solid var(--border-strong); outline-offset: 2px;}
+:global(.loom-workbench) .composerSlot :global(.dock-workflow-anchor) { position: relative;}
+:global(.loom-workbench) .composerSlot :global(.dock-primary) {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-strong);
+  box-shadow: none;}
+:global(.loom-workbench) .composerSlot :global(.dock-primary:hover) { background: var(--bg-subtle); color: var(--text-strong);}
+@media (max-width: 800px) {
+  .composerSlot { width: calc(100% - 28px); bottom: 34px;}
+}

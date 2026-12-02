@@ -573,6 +573,7 @@ export function VoiceSettingsOverlay({
                   {selected && managesConnection && credential ? (
                     <Button
                       variant="secondary"
+                      className="rounded-full"
                       // A sign-in finishing after a disconnect would connect voice again.
                       disabled={busy || signingIn}
                       onClick={() => void disconnectProvider()}
@@ -766,7 +767,7 @@ export function VoiceSettingsOverlay({
                     {(keyless && credential) || linked || keyFolded ? null : (
                       <Button
                         type="button"
-                        className="mt-3"
+                        className="mt-3 rounded-full px-4"
                         variant={offersModelConnection ? "outline" : "default"}
                         disabled={busy || signingIn || !canConnect}
                         onClick={() => void connect()}
@@ -845,6 +846,7 @@ export function VoiceSettingsOverlay({
                   <Button
                     variant="ghost"
                     size="icon"
+                    className="rounded-full"
                     aria-label={pending === "test" ? t`Playing…` : t`Hear a sample`}
                     disabled={busy || !status?.ready || call !== null}
                     onClick={() => void testVoice()}

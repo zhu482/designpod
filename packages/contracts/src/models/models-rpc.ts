@@ -135,6 +135,26 @@ export const modelsRpc = {
         }),
       )
       .output(z.object({ models: z.array(z.string()) })),
+    testConnection: oc
+      .input(
+        z.object({
+          provider: z.string().trim().min(1),
+          credentialId: Id.optional(),
+          apiKey: z.string().optional(),
+          baseUrl: z.string().optional(),
+          apiProtocol: ModelApiProtocolSchema.optional(),
+          headers: ModelHeadersSchema.optional(),
+          modelId: z.string().optional(),
+        }),
+      )
+      .output(
+        z.object({
+          ok: z.boolean(),
+          latencyMs: z.number().int().nonnegative(),
+          message: z.string(),
+          modelCount: z.number().int().nonnegative().optional(),
+        }),
+      ),
     beginOAuth: oc
       .input(
         z.object({

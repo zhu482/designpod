@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { SpaceRpcProvider } from "../../lib/query/space-rpc";
 import { ConfirmDialog } from "../ConfirmDialog";
-import { SettingsGroup, SettingsRow } from "./SettingsRows";
+import { SETTINGS_PILL_BUTTON, SettingsGroup, SettingsRow } from "./SettingsRows";
 
 export function McpClientsSettings() {
   return (
@@ -39,6 +39,7 @@ function McpClientList() {
               <Button
                 variant="secondary"
                 size="sm"
+                className={SETTINGS_PILL_BUTTON}
                 aria-label={t`Disconnect ${name}`}
                 onClick={() => setSelected({ id, label: name })}
               >

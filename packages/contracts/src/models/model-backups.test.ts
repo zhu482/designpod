@@ -486,3 +486,49 @@ it("accepts distinct unpinned and credit-funded backups but rejects duplicate fu
     ModelRoleSettingsSchema.safeParse({ primary: null, backups: [credit, credit] }).success,
   ).toBe(false);
 });
+
+it("omits models from disabled credentials in connectedBackupOptions", () => {
+  const options = connectedBackupOptions(
+    [
+      {
+        provider: "openai",
+        id: "gpt-5.4",
+        label: "GPT-5.4",
+        billing: "",
+      },
+      {
+        provider: "anthropic",
+        id: "claude-sonnet-4-6",
+        label: "Claude Sonnet 4.6",
+        billing: "",
+      },
+    ],
+    [
+      {
+        id: "cred-openai",
+        provider: "openai",
+        label: "OpenAI",
+        hasKey: true,
+        isDefault: true,
+        disabled: true,
+      },
+      {
+        id: "cred-ant",
+        provider: "anthropic",
+        label: "Anthropic",
+        hasKey: true,
+        isDefault: false,
+      },
+      {
+        id: "cred-compat",
+        provider: "openai-compatible",
+        label: "Custom API",
+        hasKey: true,
+        isDefault: false,
+        enabledModelIds: ["custom-1"],
+        disabled: true,
+      },
+    ],
+  );
+  expect(options.map((item) => item.provider)).toEqual(["anthropic"]);
+});

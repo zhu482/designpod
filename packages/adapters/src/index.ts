@@ -36,6 +36,7 @@ export {
   createApnsVoipProvider,
 } from "./calls/apns-voip-config.js";
 export { loadUserIncomingCalls, settleCallRequest } from "./calls/call-request.js";
+export { isLocalCliProvider, LOCAL_CLI_PROVIDER_IDS } from "./cli-models/agent-clis.js";
 export * from "./cloud-agents/cloud-agent-emulator.js";
 export * from "./cloud-agents/cloud-agent-factory.js";
 export * from "./cloud-agents/cloud-agent-poll.js";
@@ -151,6 +152,7 @@ export * from "./models/model-connect.js";
 export * from "./models/model-connect-check.js";
 export * from "./models/model-credential-list.js";
 export * from "./models/model-credential-refresh.js";
+export * from "./models/model-oneshot.js";
 export * from "./models/model-provider-allowlist.js";
 export * from "./models/model-roles.js";
 export * from "./models/model-secret.js";
@@ -222,6 +224,7 @@ export {
   routineEndInZone,
   runBeforeEnd,
 } from "./routines/routine-end.js";
+export * from "./routines/routine-extras-store.js";
 export * from "./routines/routine-notice.js";
 export * from "./routines/routine-owner-computer.js";
 export { routineGroupThreadId } from "./routines/routine-thread.js";

@@ -479,6 +479,18 @@ export function useThreadSync({
             else void snapshotRefresh.invalidate().catch(() => undefined);
           }
         }
+        if (
+          event.type === "thread.meta" &&
+          event.payload &&
+          typeof event.payload === "object" &&
+          "loomCanvas" in event.payload &&
+          event.payload.loomCanvas &&
+          typeof event.payload.loomCanvas === "object"
+        ) {
+          window.dispatchEvent(
+            new CustomEvent("loom:canvas-refresh-now", { detail: event.payload.loomCanvas }),
+          );
+        }
         if (isRunTerminalEvent(event)) refreshRoutineHistory(event.runId);
       },
     });
@@ -569,6 +581,18 @@ export function useThreadSync({
         const computerBotId = computerBotIdRef.current;
         if (isComputerStatusEvent(event) && computerBotId && event.botId === computerBotId) {
           readControlEventScreen(computerBotId, event);
+        }
+        if (
+          event.type === "thread.meta" &&
+          event.payload &&
+          typeof event.payload === "object" &&
+          "loomCanvas" in event.payload &&
+          event.payload.loomCanvas &&
+          typeof event.payload.loomCanvas === "object"
+        ) {
+          window.dispatchEvent(
+            new CustomEvent("loom:canvas-refresh-now", { detail: event.payload.loomCanvas }),
+          );
         }
         if (isRunTerminalEvent(event)) refreshRoutineHistory(event.runId);
       },

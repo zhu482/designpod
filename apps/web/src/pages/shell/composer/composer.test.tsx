@@ -737,24 +737,35 @@ describe("Composer", () => {
     expect(container?.querySelector('[data-testid="mention-chip"]')?.textContent).toBe("@Alice");
   });
 
-  it.each([false, true])(
-    "draws an idle Send button with the primary disabled tokens (running: %s)",
-    (running) => {
-      renderComposer(vi.fn(), { running });
-      const send = container?.querySelector<HTMLButtonElement>('button[aria-label="Send"]');
-      expect(send?.disabled).toBe(true);
-      expect(send?.className.split(" ")).toEqual(
-        expect.arrayContaining([
-          "bg-primary",
-          "hover:bg-primary-hover",
-          "disabled:bg-primary-disabled",
-          "disabled:text-foreground/30",
-          "disabled:opacity-100",
-        ]),
-      );
-      expect(send?.className).not.toContain("disabled:opacity-50");
-    },
-  );
+  it("draws an idle Send button with the primary disabled tokens when not running", () => {
+    renderComposer(vi.fn(), { running: false });
+    const send = container?.querySelector<HTMLButtonElement>('button[aria-label="Send"]');
+    expect(container?.querySelector('button[aria-label="Stop"]')).toBeNull();
+    expect(send?.disabled).toBe(true);
+    expect(send?.className.split(" ")).toEqual(
+      expect.arrayContaining([
+        "bg-primary",
+        "hover:bg-primary-hover",
+        "disabled:bg-primary-disabled",
+        "disabled:text-foreground/30",
+        "disabled:opacity-100",
+      ]),
+    );
+    expect(send?.className).not.toContain("disabled:opacity-50");
+  });
+
+  it("replaces Send with Stop while a reply is running and invokes onStop on click", () => {
+    const onStop = vi.fn(async () => {});
+    renderComposer(vi.fn(), { running: true, onStop });
+    expect(container?.querySelector('button[aria-label="Send"]')).toBeNull();
+    const stop = container?.querySelector<HTMLButtonElement>('button[aria-label="Stop"]');
+    expect(stop).not.toBeNull();
+    expect(stop?.disabled).toBe(false);
+    act(() => {
+      stop?.click();
+    });
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
 
   it("clears the draft once the message is sent", async () => {
     const onSend = vi.fn().mockResolvedValue(true);
@@ -2871,4 +2882,202 @@ it("preserves mixed file and text paste without offering to attach the text agai
   expect(onAttachmentPick).toHaveBeenCalledWith([file]);
   expect(textarea.value).toBe(text);
   expect(container!.querySelector('[aria-label="Large paste"]')).toBeNull();
+});
+
+it("opens the plus capability menu without voice and wires skill picker + side question", () => {
+  const onImportFigma = vi.fn();
+  const onTeachTask = vi.fn();
+  const onToggleSideQuestion = vi.fn();
+  renderComposer(async () => true, {
+    onImportFigma,
+    onTeachTask,
+    onToggleSideQuestion,
+  });
+
+  const plusTrigger = container!.querySelector<HTMLButtonElement>(
+    '[data-testid="composer-plus-trigger"]',
+  );
+  expect(plusTrigger).not.toBeNull();
+  act(() => {
+    plusTrigger!.click();
+  });
+
+  const bodyText = document.body.textContent ?? "";
+  expect(bodyText).toContain("附加文件");
+  expect(bodyText).toContain("使用技能");
+  expect(bodyText).toContain("导入 Figma");
+  expect(bodyText).toContain("教一项任务");
+  expect(bodyText).toContain("旁问");
+  expect(bodyText).not.toContain("语音");
+
+  const skillBtn = [...document.body.querySelectorAll("button")].find((btn) =>
+    btn.textContent?.includes("使用技能"),
+  );
+  expect(skillBtn).toBeDefined();
+  act(() => {
+    skillBtn!.click();
+  });
+  expect(container!.querySelector('[data-testid="slash-picker"]')).not.toBeNull();
+});
+
+it("renders the side-question chip and placeholder when sideQuestionMode is active", () => {
+  const textarea = renderComposer(async () => true, {
+    sideQuestionMode: true,
+    onClearSideQuestion: vi.fn(),
+  });
+  const chip = container!.querySelector('[data-testid="side-question-chip"]');
+  expect(chip?.textContent).toContain("旁问");
+  expect(textarea.getAttribute("placeholder")).toBe("顺便问一句，不打断当前话题…");
+});
+
+it("docks focused project and attachments inside composer-bar with audio chip and add-more", () => {
+  const onDismissFocusedProject = vi.fn();
+  const audioFile = new File(["audio"], "review.m4a", { type: "audio/mp4" });
+  renderComposer(async () => true, {
+    focusedProject: { id: "proj-1", title: "Brand Refresh" },
+    onDismissFocusedProject,
+    pendingAttachments: [{ id: "att-audio", threadKey: "bot:bot-1", file: audioFile }],
+  });
+
+  const bar = container!.querySelector('[data-testid="composer-bar"]');
+  const topStrip = bar?.querySelector('[data-testid="composer-top-strip"]');
+  expect(topStrip).not.toBeNull();
+  const projectChip = topStrip?.querySelector('[data-testid="focused-project-chip"]');
+  expect(projectChip?.textContent).toContain("Brand Refresh");
+  expect(projectChip?.textContent).not.toContain("聚焦：");
+  expect(
+    topStrip?.querySelector('[data-testid="pending-attachments-strip"]')?.textContent,
+  ).toContain("review.m4a");
+  expect(topStrip?.querySelector('button[aria-label="继续添加附件"]')).not.toBeNull();
+
+  act(() => {
+    projectChip?.querySelector<HTMLButtonElement>('button[aria-label="取消项目聚焦"]')?.click();
+  });
+  expect(onDismissFocusedProject).toHaveBeenCalledOnce();
+});
+
+it("renders canvas card focus chips without project chip when in canvas mode and supports dismiss", () => {
+  const onDismissCard = vi.fn();
+  renderComposer(async () => true, {
+    focusedProject: null,
+    contextChips: [
+      {
+        id: "focus-card:basic-browser-1",
+        label: "Pinterest · 浏览器",
+        variant: "focus",
+        testId: "focused-card-chip",
+        removeLabel: "取消聚焦 Pinterest",
+        onRemove: onDismissCard,
+      },
+    ],
+  });
+
+  const bar = container!.querySelector('[data-testid="composer-bar"]');
+  const topStrip = bar?.querySelector('[data-testid="composer-top-strip"]');
+  expect(topStrip).not.toBeNull();
+  expect(topStrip?.querySelector('[data-testid="focused-project-chip"]')).toBeNull();
+
+  const cardChip = topStrip?.querySelector('[data-testid="focused-card-chip"]');
+  expect(cardChip?.textContent).toContain("Pinterest · 浏览器");
+  expect(cardChip?.textContent).not.toContain("聚焦：");
+
+  act(() => {
+    cardChip?.querySelector<HTMLButtonElement>('button[aria-label="取消聚焦 Pinterest"]')?.click();
+  });
+  expect(onDismissCard).toHaveBeenCalledOnce();
+});
+
+it("filters SlashPicker categories while keeping keyboard selection synchronized", () => {
+  const onSend = vi.fn().mockResolvedValue(true);
+  const onSlashAction = vi.fn();
+  const textarea = renderComposer(onSend, { onSlashAction });
+  type(textarea, "/s");
+
+  const picker = () => container?.querySelector('[data-testid="slash-picker"]');
+  const tabs = [...(picker()?.querySelectorAll("button") ?? [])];
+  const actionsTab = tabs.find((btn) => btn.textContent === "系统设置");
+  expect(actionsTab).toBeDefined();
+  act(() => {
+    actionsTab?.click();
+  });
+
+  expect(picker()?.querySelector('[aria-label="Skill summarize"]')).toBeNull();
+  const selected = picker()?.querySelector('[aria-selected="true"]');
+  expect(selected?.getAttribute("aria-label")).toBe("Chat Settings");
+  act(() => {
+    textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  expect(onSlashAction).toHaveBeenCalledWith("chat-settings");
+});
+
+it("supports Loom ecosystem slash commands (prompt chip + action trigger) and categorized @ mentions", async () => {
+  const { LOOM_SLASH_COMMANDS } = await import("./loom-composer-ecosystem");
+  const onSend = vi.fn().mockResolvedValue(true);
+  const onLoomCommandAction = vi.fn();
+  const mentionTargets = [
+    {
+      kind: "canvas_card" as const,
+      id: "card-1",
+      name: "一只柴犬",
+      subtitle: "当前画布 · 图片",
+      cardKind: "image",
+      aliases: ["图", "图片", "画布"],
+    },
+    {
+      kind: "bot" as const,
+      id: "b1",
+      name: "Chief",
+      subtitle: "Bot",
+    },
+  ];
+  const textarea = renderComposer(onSend, {
+    loomCommands: LOOM_SLASH_COMMANDS,
+    onLoomCommandAction,
+    mentionTargets,
+  });
+
+  // 1. Typing /生 prompts Loom creation command chip + wraps sent prompt, without system settings clutter
+  type(textarea, "/");
+  const slashPickerText =
+    container?.querySelector('[data-testid="slash-picker"]')?.textContent ?? "";
+  expect(slashPickerText).not.toContain("系统设置");
+  expect(slashPickerText).not.toContain("Chat Settings");
+
+  type(textarea, "/生");
+  const createBtn = [
+    ...(container?.querySelectorAll('[data-testid="slash-picker"] [role="option"]') ?? []),
+  ].find((btn) => btn.getAttribute("aria-label") === "画布生图") as HTMLButtonElement | undefined;
+  expect(createBtn).toBeDefined();
+  act(() => createBtn?.click());
+  expect(container?.querySelector('[data-testid="loom-command-chip"]')?.textContent).toContain(
+    "画布生图",
+  );
+
+  type(textarea, "赛博朋克猫");
+  act(() => {
+    textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  expect(onSend).toHaveBeenCalledWith(
+    "[创作指令：请在当前画布生成一张图片卡片并同步展示]\n赛博朋克猫",
+    [],
+    expect.any(String),
+  );
+
+  // 2. Typing /工作流 triggers action callback without sending
+  type(textarea, "/工作流");
+  const workflowBtn = [
+    ...(container?.querySelectorAll('[data-testid="slash-picker"] [role="option"]') ?? []),
+  ].find((btn) => btn.getAttribute("aria-label") === "工作流编排") as HTMLButtonElement | undefined;
+  expect(workflowBtn).toBeDefined();
+  act(() => workflowBtn?.click());
+  expect(onLoomCommandAction).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "open-workflows", mode: "action" }),
+  );
+
+  // 3. Typing @ shows category filter tabs and matches canvas alias
+  type(textarea, "@");
+  const mentionPicker = container?.querySelector('[data-testid="mention-picker"]');
+  expect(mentionPicker?.textContent).toContain("画布");
+  expect(mentionPicker?.textContent).toContain("协作");
+  expect(mentionPicker?.textContent).toContain("@一只柴犬");
 });

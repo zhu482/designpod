@@ -74,6 +74,11 @@ import { loadBotForRemoval } from "../bots/bot-removal.js";
 import { createBotFromTemplate, listBotTemplates } from "../bots/bot-templates.js";
 import { botIntroPrompt } from "../bots/hidden-turns.prompt.js";
 import {
+  formatWorkspacePersonalityPrompt,
+  LoomWorkspaceSettingsStore,
+  mergePersonalityIntoInstructions,
+} from "../loom/loom-workspace-settings.js";
+import {
   botEmailAddress,
   botEmailAddresses,
   claimBotEmailAddress,
@@ -348,7 +353,26 @@ export function botsRoutes(ctx: RouterContext) {
       create: authed.bots.create.handler(async ({ context, input }) => {
         // Older apps always send Original, which would pin every new bot to it.
         const { avatarSet: _ignored, ...request } = input;
-        const bot = await repos.createBot(context.actor, request);
+        const workspaceSettings = new LoomWorkspaceSettingsStore(deps.dataDir).get(
+          context.actor.spaceId,
+        );
+        const personalityPrompt = formatWorkspacePersonalityPrompt(workspaceSettings.personality);
+        const baseInstructions =
+          request.instructions?.trim() ||
+          workspaceSettings.botDefaults.defaultInstructions.trim() ||
+          "";
+        const mergedInstructions = mergePersonalityIntoInstructions(
+          baseInstructions,
+          personalityPrompt,
+        );
+        const bot = await repos.createBot(context.actor, {
+          ...request,
+          instructions: mergedInstructions,
+          replyMode: workspaceSettings.botDefaults.replyMode,
+          computerMode: request.computerMode ?? workspaceSettings.botDefaults.computerMode,
+          notifyOnFinish: request.notifyOnFinish ?? workspaceSettings.botDefaults.notifyOnFinish,
+          dailyCheckIns: request.dailyCheckIns ?? workspaceSettings.botDefaults.dailyCheckIns,
+        });
         await enqueueBotIntroRun(deps, context.actor, bot).catch((error) => {
           getLogger().error("bot intro run enqueue", error);
         });

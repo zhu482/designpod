@@ -1,0 +1,61 @@
+import type { CopyShape } from './copy-shape';
+import { resolveCanvasLocale } from './node-catalog';
+
+const EN = {
+  title: 'Rotate image',
+  angle: 'Angle',
+  quickActions: 'Quick actions',
+  rotateLeft90: 'Rotate 90° left',
+  rotateRight90: 'Rotate 90° right',
+  flipHorizontal: 'Flip horizontal',
+  flipVertical: 'Flip vertical',
+  framing: 'Canvas framing',
+  framingContain: 'Keep full image',
+  framingFill: 'Fill without edges',
+  outputSize: 'Output size',
+  reset: 'Reset angle',
+  cancel: 'Cancel',
+  apply: 'Apply rotation',
+  processing: 'Saving…',
+  loading: 'Loading image…',
+  retry: 'Retry loading',
+  hint: 'Drag any corner to rotate. Hold Shift to snap every 15°.',
+  dragCorner: 'Drag corner to rotate',
+  loadFailed: 'Could not load the original image. Please try again.',
+  saveFailed: 'Could not save this rotation. Your angle is preserved; please try again.',
+  nw: 'Rotate from top left corner',
+  ne: 'Rotate from top right corner',
+  se: 'Rotate from bottom right corner',
+  sw: 'Rotate from bottom left corner',
+} as const;
+
+const ZH = {
+  title: '旋转图片',
+  angle: '角度',
+  quickActions: '快捷操作',
+  rotateLeft90: '左转 90°',
+  rotateRight90: '右转 90°',
+  flipHorizontal: '水平翻转',
+  flipVertical: '垂直翻转',
+  framing: '画布适配',
+  framingContain: '完整保留',
+  framingFill: '无留白填充',
+  outputSize: '输出尺寸',
+  reset: '重置角度',
+  cancel: '取消',
+  apply: '应用旋转',
+  processing: '保存中…',
+  loading: '读取原图…',
+  retry: '重新加载',
+  hint: '拖动四角自由旋转，按住 Shift 以 15° 吸附',
+  dragCorner: '拖动旋转图片',
+  loadFailed: '原图加载失败，请重试。',
+  saveFailed: '旋转保存失败，已保留当前角度，请重试。',
+  nw: '拖动左上角旋转',
+  ne: '拖动右上角旋转',
+  se: '拖动右下角旋转',
+  sw: '拖动左下角旋转',
+} satisfies CopyShape<typeof EN>;
+
+export const rotateCopy = (locale: string) =>
+  resolveCanvasLocale(locale) === 'zh-CN' ? ZH : EN;

@@ -4,12 +4,15 @@ import type { MessageBlock } from "@rakazo/contracts";
 import { appConnectedInput, appConnectRequest, appConnectState, waitForSignIn } from "@rakazo/core";
 import { Button, Dialog, DialogClose, DialogContent, DialogTitle } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { X, LocateFixed } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BuiCard, SuccessPop } from "../../../components/ai/primitives";
 import { ErrorNotice } from "../../../components/ErrorNotice";
+import { IconTooltip } from "../../../components/IconTooltip";
 import { OptionRow } from "../../../components/messages/OptionRow";
 import { connectMcpOauth } from "../../../lib/integrations/mcp-connect";
+import { chatImageCardId } from "../../../lib/loom/chat-canvas-sync-layout";
+import { useLocateChatArtifact } from "../../../lib/loom/loom-canvas-navigation";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { chartViewport } from "../../../lib/pages/chart-viewport";
 import { useArtifactImage } from "../../../lib/pages/use-artifact-image";
@@ -540,19 +543,22 @@ export function ArtifactImage({
   target,
   artifactId,
   name,
+  role = "bot",
 }: {
   target: ArtifactTarget;
   artifactId: string;
   name: string;
+  role?: "user" | "bot" | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const visible = useNearViewport(container);
   const src = useArtifactImage(target, artifactId, visible);
   const openImage = useOpenImage();
+  const locateChatArtifact = useLocateChatArtifact();
 
   return (
-    <div ref={container}>
+    <div ref={container} className="group relative">
       {src ? (
         <button
           type="button"
@@ -567,6 +573,32 @@ export function ArtifactImage({
       ) : (
         <div className="rounded-2xl bg-muted px-4 py-3 text-body text-muted-foreground">{name}</div>
       )}
+      {src && locateChatArtifact ? (
+        <div className="pointer-events-none absolute end-2 top-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+          <IconTooltip label="在画布中定位">
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              aria-label="在画布中定位"
+              onClick={(event) => {
+                event.stopPropagation();
+                void locateChatArtifact({
+                  cardId: chatImageCardId(artifactId),
+                  artifactId,
+                  kind: "image",
+                  name,
+                  zone: role === "user" ? "moodboard" : "creation",
+                  artifactTarget: target,
+                });
+              }}
+              className="pointer-events-auto size-7 rounded-full border border-white/80 bg-background/90 text-foreground shadow-sm backdrop-blur-sm hover:bg-card dark:border-border"
+            >
+              <LocateFixed className="size-3.5" strokeWidth={1.9} />
+            </Button>
+          </IconTooltip>
+        </div>
+      ) : null}
       {src && open && !openImage ? (
         <ImageLightbox
           images={[{ artifactId, name, target }]}

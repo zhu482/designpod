@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ModelCreditsSettings } from "../../components/billing/ModelCredits";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
+import { SETTINGS_PILL_BUTTON } from "../../components/settings/SettingsRows";
 
 /** `client` is the window's space: another tab can select another organization at any time. */
 export function BillingSettingsPanel({ client }: { client: RpcClient }) {
@@ -55,7 +56,10 @@ export function BillingSettingsPanel({ client }: { client: RpcClient }) {
     );
 
   return (
-    <div data-testid="billing-settings" className="rounded-xl border border-border px-4 py-4">
+    <div
+      data-testid="billing-settings"
+      className="rounded-2xl border border-border/60 bg-card/95 px-4 py-4 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none"
+    >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           {status ? (
@@ -81,6 +85,7 @@ export function BillingSettingsPanel({ client }: { client: RpcClient }) {
           <Button
             variant="secondary"
             size="sm"
+            className={SETTINGS_PILL_BUTTON}
             disabled={portal.pending}
             onClick={() => portal.run()}
           >

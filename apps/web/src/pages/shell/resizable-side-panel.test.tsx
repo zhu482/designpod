@@ -113,7 +113,7 @@ describe("ResizableSidePanel", () => {
 });
 
 describe("ResizableSidePanel keyboard", () => {
-  function Harness({ panel }: { panel: "settings" | "routine" }) {
+  function Harness({ panel }: { panel: "settings" | "pages" }) {
     const [open, setOpen] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     return (
@@ -162,7 +162,7 @@ describe("ResizableSidePanel keyboard", () => {
     });
     return event;
   }
-  function openFromButton(panel: "settings" | "routine") {
+  function openFromButton(panel: "settings" | "pages") {
     sidebarWidth = 0;
     window.innerWidth = 1500;
     act(() => root.render(<Harness panel={panel} />));
@@ -199,7 +199,7 @@ describe("ResizableSidePanel keyboard", () => {
   });
 
   it("leaves a form panel open on Escape", () => {
-    openFromButton("routine");
+    openFromButton("pages");
     pressEscape(byId("close"));
     expect(panelOpen()).toBe(true);
   });

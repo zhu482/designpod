@@ -1,0 +1,49 @@
+{
+  "name": "@loom/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts",
+    "./fs-utils": "./src/fs-utils.ts",
+    "./canvas-store": "./src/canvas-store.ts",
+    "./canvas-context": "./src/canvas-context.ts",
+    "./surgical-edits": "./src/surgical-edits.ts",
+    "./project-meta": "./src/project-meta.ts",
+    "./personal-assets-store": "./src/personal-assets-store.ts",
+    "./personal-asset-recall": "./src/personal-asset-recall.ts",
+    "./personal-asset-analysis": "./src/personal-asset-analysis.ts",
+    "./browser-capture-contract": "./src/browser-capture-contract.ts",
+    "./browser/agent-browser-service": "./src/browser/agent-browser-service.ts",
+    "./cli-runtime-manager": "./src/cli-runtime-manager.ts",
+    "./local-model-probe": "./src/local-model-probe.ts",
+    "./image-size": "./src/image-size.ts",
+    "./agent-tools/library-assets": "./src/agent-tools/library-assets.ts",
+    "./figma/fig-decode": "./src/figma/fig-decode.ts",
+    "./figma/figma-import": "./src/figma/figma-import.ts",
+    "./figma/kiwi-decode": "./src/figma/kiwi-decode.ts",
+    "./media/api-providers": "./src/media/api-providers.ts",
+    "./media/cli-adapter": "./src/media/cli-adapter.ts",
+    "./media/local-cli-adapter": "./src/media/local-cli-adapter.ts",
+    "./media/config-store": "./src/media/config-store.ts",
+    "./media/media-service": "./src/media/media-service.ts",
+    "./media/models": "./src/media/models.ts",
+    "./media/runtime": "./src/media/runtime.ts",
+    "./inspiration/*": "./src/inspiration/*.ts",
+    "./inspiration/daily-report/*": "./src/inspiration/daily-report/*.ts",
+    "./workflows/*": "./src/workflows/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@loom/contracts": "workspace:*",
+    "effect": "3.22.4",
+    "fflate": "0.8.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2"
+  }
+}

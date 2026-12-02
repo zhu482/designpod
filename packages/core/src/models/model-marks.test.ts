@@ -13,6 +13,20 @@ describe("modelMark", () => {
     );
   });
 
+  it("recognizes newly added local CLI, cloud, and media provider marks", () => {
+    expect(modelMark({ provider: "cursor-agent" })).toBeDefined();
+    expect(modelMark({ provider: "grok" })).toBe(modelMark({ provider: "xai" }));
+    expect(modelMark({ provider: "kimi" })).toBe(modelMark({ provider: "moonshot" }));
+    expect(modelMark({ provider: "hermes" })).toBeDefined();
+    expect(modelMark({ provider: "deepseek-cli" })).toBe(modelMark({ provider: "deepseek" }));
+    expect(modelMark({ provider: "volcengine" })).toBeDefined();
+    expect(modelMark({ provider: "zhipu" })).toBeDefined();
+    expect(modelMark({ provider: "opencode" })).toBeDefined();
+    expect(modelMark({ provider: "antigravity" })).toBeDefined();
+    expect(modelMark({ provider: "midjourney" })).toBeDefined();
+    expect(modelMark({ provider: "ollama" })).toBeDefined();
+  });
+
   it("has no mark for a maker it does not know", () => {
     expect(modelMark({ provider: "my-server", modelId: "local-model" })).toBeUndefined();
   });

@@ -1,9 +1,12 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@rakazo/ui-web";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, LocateFixed, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { IconTooltip } from "../../../components/IconTooltip";
+import { chatImageCardId } from "../../../lib/loom/chat-canvas-sync-layout";
+import { useLocateChatArtifact } from "../../../lib/loom/loom-canvas-navigation";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { ArtifactImageKeeper } from "../../../lib/pages/use-artifact-image";
 import { useArtifactImage, useArtifactImageKeeper } from "../../../lib/pages/use-artifact-image";
@@ -34,9 +37,16 @@ export function galleryImageKey(image: GalleryImage) {
  * The pictures one message carries, as one row. The first two stay whole and the third carries a
  * count of the rest; every tile opens the chat's lightbox at its own picture.
  */
-export function MessageImageRow({ images }: { images: GalleryImage[] }) {
+export function MessageImageRow({
+  images,
+  role = "bot",
+}: {
+  images: GalleryImage[];
+  role?: "user" | "bot" | undefined;
+}) {
   const { t } = useLingui();
   const openImage = useOpenImage();
+  const locateChatArtifact = useLocateChatArtifact();
   const row = useRef<HTMLDivElement>(null);
   const visible = useNearViewport(row);
   const shown = images.slice(0, 3);
@@ -49,24 +59,54 @@ export function MessageImageRow({ images }: { images: GalleryImage[] }) {
       {shown.map((image, position) => {
         const counts = images.length > 3 && position === shown.length - 1;
         return (
-          <button
+          <div
             key={`${galleryImageKey(image)}-${position}`}
-            type="button"
-            aria-label={
-              counts
-                ? t`${plural(images.length, { one: "Show all # picture", other: "Show all # pictures" })}`
-                : t`Show ${image.name}`
-            }
-            onClick={() => openImage?.(image)}
-            className="relative aspect-[2/3] min-w-0 shrink basis-[10.5rem] overflow-hidden rounded-xl bg-muted"
+            className="group relative aspect-[2/3] min-w-0 shrink basis-[10.5rem] overflow-hidden rounded-xl bg-muted"
           >
-            <TileImage image={image} name={counts ? "" : image.name} visible={visible} />
-            {counts ? (
-              <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-heading1 font-medium text-white tabular-nums">
-                {`+${rest}`}
-              </span>
+            <button
+              type="button"
+              aria-label={
+                counts
+                  ? t`${plural(images.length, { one: "Show all # picture", other: "Show all # pictures" })}`
+                  : t`Show ${image.name}`
+              }
+              onClick={() => openImage?.(image)}
+              className="block size-full"
+            >
+              <TileImage image={image} name={counts ? "" : image.name} visible={visible} />
+              {counts ? (
+                <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-heading1 font-medium text-white tabular-nums">
+                  {`+${rest}`}
+                </span>
+              ) : null}
+            </button>
+            {!counts && locateChatArtifact ? (
+              <div className="pointer-events-none absolute end-1.5 top-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                <IconTooltip label="在画布中定位">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon"
+                    aria-label="在画布中定位"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void locateChatArtifact({
+                        cardId: chatImageCardId(image.artifactId),
+                        artifactId: image.artifactId,
+                        kind: "image",
+                        name: image.name,
+                        zone: role === "user" ? "moodboard" : "creation",
+                        artifactTarget: image.target,
+                      });
+                    }}
+                    className="pointer-events-auto size-7 rounded-full border border-white/80 bg-background/90 text-foreground shadow-sm backdrop-blur-sm hover:bg-card dark:border-border"
+                  >
+                    <LocateFixed className="size-3.5" strokeWidth={1.9} />
+                  </Button>
+                </IconTooltip>
+              </div>
             ) : null}
-          </button>
+          </div>
         );
       })}
     </div>

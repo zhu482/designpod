@@ -1,0 +1,432 @@
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Actor } from "@rakazo/contracts";
+import { Hono } from "hono";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mountLoomRoutes } from "./loom-routes.js";
+
+describe("Loom HTTP routes (/api/loom/*)", () => {
+  let tmpDir: string;
+  let app: Hono;
+  let closeLoom: () => void;
+  let currentActor: Actor | null;
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), "rakazo-loom-test-"));
+    currentActor = {
+      userId: "user-1",
+      spaceId: "space-a",
+      email: "user1@example.com",
+      isDeploymentOwner: true,
+    };
+    app = new Hono();
+    const mounted = mountLoomRoutes(app, {
+      dataDir: tmpDir,
+      encryptionKey: "test-encryption-key-32-bytes-long",
+      sessionActor: async () => currentActor,
+    });
+    closeLoom = mounted.close;
+  });
+
+  afterEach(() => {
+    closeLoom();
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("rejects unauthenticated requests with 401", async () => {
+    currentActor = null;
+    const res = await app.request("/api/loom/agents/bot-1/projects");
+    expect(res.status).toBe(401);
+  });
+
+  it("supports project CRUD, canvas state merge, project meta, and GET/HEAD raw file serving", async () => {
+    // 1. Default project exists on first list
+    const list1 = await app.request("/api/loom/agents/bot-1/projects");
+    expect(list1.status).toBe(200);
+    const list1Body = (await list1.json()) as {
+      activeProjectId: string;
+      projects: Array<{ id: string; title: string }>;
+    };
+    expect(list1Body.activeProjectId).toBe("default");
+    expect(list1Body.projects).toHaveLength(1);
+
+    // 2. Create and rename a project
+    const created = await app.request("/api/loom/agents/bot-1/projects", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Q3 视觉方案" }),
+    });
+    expect(created.status).toBe(201);
+    const createdBody = (await created.json()) as { id: string; title: string };
+    expect(createdBody.title).toBe("Q3 视觉方案");
+
+    const renamed = await app.request(`/api/loom/agents/bot-1/projects/${createdBody.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Q3 品牌升级" }),
+    });
+    expect(renamed.status).toBe(200);
+    expect(((await renamed.json()) as { title: string }).title).toBe("Q3 品牌升级");
+
+    // 3. Patch canvas state and verify revision bump
+    const patchRes = await app.request("/api/loom/agents/bot-1/canvas/state", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        projectId: createdBody.id,
+        expectedRevision: 0,
+        base: { workbenchBasicNodes: [] },
+        changes: {
+          workbenchBasicNodes: [
+            {
+              id: "node-1",
+              kind: "text",
+              title: "需求简报",
+              text: "Hello Rakazo Loom",
+              x: 100,
+              y: 100,
+            },
+          ],
+        },
+      }),
+    });
+    expect(patchRes.status).toBe(200);
+    const patchBody = (await patchRes.json()) as {
+      revision: number;
+      state: Record<string, unknown>;
+    };
+    expect(patchBody.revision).toBe(1);
+
+    const revRes = await app.request(
+      `/api/loom/agents/bot-1/canvas/revision?projectId=${encodeURIComponent(createdBody.id)}`,
+    );
+    expect(((await revRes.json()) as { revision: number }).revision).toBe(1);
+
+    // 3b. Project list exposes latest output preview (doc first, then image when present)
+    const listWithDoc = await app.request("/api/loom/agents/bot-1/projects");
+    expect(listWithDoc.status).toBe(200);
+    const listWithDocBody = (await listWithDoc.json()) as {
+      projects: Array<{ id: string; coverPreview?: unknown }>;
+    };
+    expect(listWithDocBody.projects.find((p) => p.id === createdBody.id)?.coverPreview).toEqual({
+      kind: "doc",
+      title: "需求简报",
+      excerpt: "Hello Rakazo Loom",
+    });
+    expect(listWithDocBody.projects.find((p) => p.id === "default")?.coverPreview).toBeUndefined();
+
+    const patchImageRes = await app.request("/api/loom/agents/bot-1/canvas/state", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        projectId: createdBody.id,
+        expectedRevision: 1,
+        base: { workbenchImages: [] },
+        changes: {
+          workbenchImages: [
+            { id: "img-1", path: "media/cover.png", name: "首图", status: "ready" },
+          ],
+        },
+      }),
+    });
+    expect(patchImageRes.status).toBe(200);
+
+    const listWithImg = await app.request("/api/loom/agents/bot-1/projects");
+    expect(listWithImg.status).toBe(200);
+    const listWithImgBody = (await listWithImg.json()) as {
+      projects: Array<{ id: string; coverPreview?: unknown }>;
+    };
+    expect(listWithImgBody.projects.find((p) => p.id === createdBody.id)?.coverPreview).toEqual({
+      kind: "image",
+      imagePath: "media/cover.png",
+      title: "首图",
+    });
+
+    // 4. Write workspace file and read back via text API + raw GET/HEAD file URL
+    const writeRes = await app.request("/api/loom/agents/bot-1/files", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        path: "pages/demo.html",
+        text: "<!doctype html><html><body><h1>Loom on Rakazo</h1></body></html>",
+      }),
+    });
+    expect(writeRes.status).toBe(200);
+
+    const headRes = await app.request("/api/loom/files/agent/bot-1/pages/demo.html", {
+      method: "HEAD",
+    });
+    expect(headRes.status).toBe(200);
+    expect(headRes.headers.get("content-type")).toContain("text/html");
+    expect(headRes.headers.get("etag")).toBeTruthy();
+
+    const getRes = await app.request("/api/loom/files/agent/bot-1/pages/demo.html");
+    expect(getRes.status).toBe(200);
+    expect(await getRes.text()).toContain("Loom on Rakazo");
+
+    // 5. Path traversal is blocked with 403
+    const traversal = await app.request("/api/loom/agents/bot-1/files/text?path=../../etc/passwd");
+    expect(traversal.status).toBe(403);
+
+    // 6. Tenant isolation across Spaces
+    currentActor = {
+      userId: "user-2",
+      spaceId: "space-b",
+      email: "user2@example.com",
+      isDeploymentOwner: false,
+    };
+    const otherSpaceFile = await app.request("/api/loom/files/agent/bot-1/pages/demo.html");
+    expect(otherSpaceFile.status).toBe(404);
+  });
+
+  it("supports personal assets creation, listing, file serving, and workspace materialization", async () => {
+    const createRes = await app.request("/api/loom/personal-assets", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "品牌口号参考",
+        kind: "text",
+        content: "让每个创意都在无限画布上自然生长",
+        tags: ["品牌", "文案"],
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const asset = (await createRes.json()) as { id: string; versions: Array<{ id: string }> };
+
+    const rawRes = await app.request(`/api/loom/files/personal-asset/${asset.id}`);
+    expect(rawRes.status).toBe(200);
+    expect(await rawRes.text()).toContain("无限画布");
+
+    const useRes = await app.request("/api/loom/personal-assets/use-in-workspace", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ assetId: asset.id, agentId: "bot-1" }),
+    });
+    expect(useRes.status).toBe(200);
+    const used = (await useRes.json()) as { file: { path: string } };
+    expect(used.file.path).toMatch(/^inputs\/assets\//);
+  });
+
+  it("supports per-bot skill assignment and disabling", async () => {
+    const initialRes = await app.request("/api/loom/bot-skills");
+    expect(initialRes.status).toBe(200);
+    expect(await initialRes.json()).toEqual({ ok: true, disabledByBot: {} });
+
+    const assignRes = await app.request("/api/loom/bot-skills/assign", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        skillName: "competitor-audit",
+        enabledBotIds: ["bot-1"],
+        allBotIds: ["bot-1", "bot-2"],
+      }),
+    });
+    expect(assignRes.status).toBe(200);
+    expect(await assignRes.json()).toEqual({
+      ok: true,
+      disabledByBot: { "bot-2": ["competitor-audit"] },
+    });
+
+    const putRes = await app.request("/api/loom/bot-skills/bot-1", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ disabledSkillNames: ["brand-guidelines"] }),
+    });
+    expect(putRes.status).toBe(200);
+    expect(await putRes.json()).toEqual({
+      ok: true,
+      botId: "bot-1",
+      disabledSkillNames: ["brand-guidelines"],
+    });
+
+    const afterRes = await app.request("/api/loom/bot-skills");
+    expect(await afterRes.json()).toEqual({
+      ok: true,
+      disabledByBot: {
+        "bot-1": ["brand-guidelines"],
+        "bot-2": ["competitor-audit"],
+      },
+    });
+  });
+
+  it("exposes POST /api/loom/media/test for provider connectivity diagnostics", async () => {
+    const invalidRes = await app.request("/api/loom/media/test", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    expect(invalidRes.status).toBe(400);
+
+    const testRes = await app.request("/api/loom/media/test", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ provider: "codex" }),
+    });
+    expect(testRes.status).toBe(200);
+    const body = (await testRes.json()) as { ok: boolean; message: string };
+    expect(typeof body.ok).toBe("boolean");
+    expect(typeof body.message).toBe("string");
+    expect(body.message.length).toBeGreaterThan(0);
+
+    const probeRes = await app.request("/api/loom/local-models/probe");
+    expect(probeRes.status).toBe(200);
+    const probeBody = (await probeRes.json()) as {
+      scannedAt: string;
+      servers: Array<{ id: string; baseUrl: string; reachable: boolean }>;
+    };
+    expect(probeBody.scannedAt).toBeTruthy();
+    expect(probeBody.servers.map((s) => s.id)).toEqual(["ollama-local", "lm-studio", "vllm-local"]);
+
+    const cliListRes = await app.request("/api/loom/cli-providers");
+    expect(cliListRes.status).toBe(200);
+    const cliList = (await cliListRes.json()) as {
+      managementEnabled: boolean;
+      providers: Array<{ id: string }>;
+    };
+    expect(cliList.providers.map((p) => p.id)).toEqual([
+      "claude-code",
+      "codex",
+      "cursor-agent",
+      "grok",
+      "gemini-cli",
+      "opencode",
+      "antigravity",
+      "kimi",
+      "hermes",
+      "deepseek-cli",
+      "devin",
+      "pi",
+      "trae-cli",
+    ]);
+
+    const cliConfigRes = await app.request("/api/loom/cli-providers/claude-code/config", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        envVars: [
+          { key: "ANTHROPIC_BASE_URL", value: "https://proxy.example.com" },
+          { key: "ANTHROPIC_AUTH_TOKEN", value: "top-secret-token" },
+        ],
+        advanced: { promptCacheTtl: "1h", compactWindowTokens: 160000 },
+      }),
+    });
+    expect(cliConfigRes.status).toBe(200);
+    const cliSaved = (await cliConfigRes.json()) as {
+      envVars: Array<{ key: string; value: string; sensitive: boolean; stored: boolean }>;
+      advanced: { promptCacheTtl?: string; compactWindowTokens?: number };
+    };
+    expect(cliSaved.envVars).toEqual([
+      {
+        key: "ANTHROPIC_BASE_URL",
+        value: "https://proxy.example.com",
+        sensitive: false,
+        stored: true,
+      },
+      { key: "ANTHROPIC_AUTH_TOKEN", value: "", sensitive: true, stored: true },
+    ]);
+    expect(cliSaved.advanced).toEqual({ promptCacheTtl: "1h", compactWindowTokens: 160000 });
+
+    currentActor = {
+      userId: "user-2",
+      spaceId: "space-a",
+      email: "member@example.com",
+      isDeploymentOwner: false,
+    };
+    const forbiddenActionRes = await app.request("/api/loom/cli-providers/claude-code/action", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "login" }),
+    });
+    expect(forbiddenActionRes.status).toBe(403);
+    const forbiddenConfigRes = await app.request("/api/loom/cli-providers/claude-code/config", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ advanced: { promptCacheTtl: "5m" } }),
+    });
+    expect(forbiddenConfigRes.status).toBe(403);
+  });
+
+  it("supports silent background canvas text and storyboard generation", async () => {
+    const seenImagePaths: string[] = [];
+    const mockRunPrompt = vi.fn(
+      async (
+        _scope: { userId: string; spaceId: string },
+        prompt: string,
+        imagePaths?: readonly string[],
+      ) => {
+        if (imagePaths?.length) {
+          seenImagePaths.push(...imagePaths);
+          expect(existsSync(imagePaths[0]!)).toBe(true);
+        }
+        return `RESULT:${prompt.slice(0, 12)}`;
+      },
+    );
+
+    const localApp = new Hono();
+    const mounted = mountLoomRoutes(localApp, {
+      dataDir: tmpDir,
+      encryptionKey: "test-encryption-key-32-bytes-long",
+      sessionActor: async () => currentActor,
+      runPersonalAssetPrompt: mockRunPrompt,
+    });
+
+    try {
+      const badRes = await localApp.request("/api/loom/agents/bot-1/canvas/generate-text", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ prompt: "   " }),
+      });
+      expect(badRes.status).toBe(400);
+
+      const textRes = await localApp.request("/api/loom/agents/bot-1/canvas/generate-text", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ prompt: "Write brand intro", outputKind: "text" }),
+      });
+      expect(textRes.status).toBe(200);
+      expect(await textRes.json()).toEqual({ content: "RESULT:Write brand " });
+      expect(mockRunPrompt).toHaveBeenLastCalledWith(
+        { userId: "user-1", spaceId: "space-a" },
+        "Write brand intro",
+        undefined,
+        {
+          agentId: "bot-1",
+          executionMode: "agent",
+          maxTokens: 4096,
+          timeoutMs: 90_000,
+        },
+      );
+
+      const tinyPngBase64 = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).toString("base64");
+      const storyboardRes = await localApp.request(
+        "/api/loom/agents/group-g1/canvas/generate-text",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            prompt: "Generate 4 storyboard shots",
+            outputKind: "storyboard",
+            images: [{ name: "ref.png", mimeType: "image/png", base64: tinyPngBase64 }],
+          }),
+        },
+      );
+      expect(storyboardRes.status).toBe(200);
+      expect(mockRunPrompt).toHaveBeenLastCalledWith(
+        { userId: "user-1", spaceId: "space-a" },
+        "Generate 4 storyboard shots",
+        [expect.stringMatching(/img-0\.png$/)],
+        {
+          agentId: undefined,
+          executionMode: "model",
+          maxTokens: 6000,
+          timeoutMs: 120_000,
+        },
+      );
+      expect(seenImagePaths).toHaveLength(1);
+      expect(existsSync(seenImagePaths[0]!)).toBe(false);
+    } finally {
+      mounted.close();
+    }
+  });
+});

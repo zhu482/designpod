@@ -1,4 +1,5 @@
 import { chatSnoozed, chatWoke, groupBotsForSidebar } from "@rakazo/core";
+import type { ChatSortOrder } from "../../../lib/preferences/loom-personal-preferences";
 
 type SidebarChat = {
   id: string;
@@ -7,6 +8,8 @@ type SidebarChat = {
   pinned: boolean;
   sectionId: string | null;
   snoozedUntil?: string | null;
+  unread?: boolean;
+  updatedAt?: string;
 };
 
 type SidebarSpace<TBot extends SidebarChat, TGroup extends SidebarChat> = {
@@ -36,6 +39,7 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
   query: string,
   labels?: { pinned: string; unassigned: string },
   now = Date.now(),
+  sortOrder: ChatSortOrder = "manual",
 ) {
   const needle = query.toLowerCase();
   const showSpaceNames = spaces.length > 1;
@@ -80,13 +84,29 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
       ];
       grouped.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
     }
+    const sortBots = <Item extends { chat: SidebarChat }>(items: Item[]): Item[] => {
+      if (sortOrder === "manual") return items;
+      return [...items].sort((a, b) => {
+        if (sortOrder === "unread_first") {
+          return Number(Boolean(b.chat.unread)) - Number(Boolean(a.chat.unread));
+        }
+        const bTime = Date.parse(b.chat.updatedAt ?? "") || 0;
+        const aTime = Date.parse(a.chat.updatedAt ?? "") || 0;
+        return bTime - aTime;
+      });
+    };
     // Pinned chats show as tiles under no heading of their own, so without saved sections the
     // list after them is simply the Space's.
-    const headed = grouped.map((group) =>
-      group.key === "pinned" || (group.key === "unassigned" && space.botSections.length === 0)
-        ? { ...group, title: null }
-        : group,
-    );
+    const headed = grouped.map((group) => {
+      const sortedGroup =
+        group.key === "pinned" || sortOrder === "manual"
+          ? group
+          : { ...group, bots: sortBots(group.bots) };
+      return sortedGroup.key === "pinned" ||
+        (sortedGroup.key === "unassigned" && space.botSections.length === 0)
+        ? { ...sortedGroup, title: null }
+        : sortedGroup;
+    });
     // A Space whose chats are all pinned keeps its name above the tiles.
     const listIndex = headed.findIndex((group) => group.key !== "pinned");
     const firstHeader = Math.max(listIndex, 0);

@@ -226,4 +226,141 @@ describe("ChatModelPicker", () => {
       collisionAvoidance: { side: "flip", align: "shift", fallbackAxisSide: "none" },
     });
   });
+
+  it("renders horizontal provider pills in compact mode, cycles providers by keyboard, and opens onConnect without duplicate list row", () => {
+    const onConnect = vi.fn();
+    const multiProviderChoices: ChatModelChoice[] = [
+      {
+        key: "openai::gpt-5",
+        label: "GPT-5 (OpenAI)",
+        provider: "openai",
+        providerLabel: "OpenAI",
+        modelLabel: "GPT-5",
+        modelId: "gpt-5",
+      },
+      {
+        key: "anthropic::claude-sonnet-5",
+        label: "Claude Sonnet 5 (Anthropic)",
+        provider: "anthropic",
+        providerLabel: "Anthropic",
+        modelLabel: "Claude Sonnet 5",
+        modelId: "claude-sonnet-5",
+      },
+    ];
+    act(() =>
+      root.render(
+        <ChatModelPicker
+          compact
+          choices={multiProviderChoices}
+          value="openai::gpt-5"
+          onChange={onChange}
+          onConnect={onConnect}
+        />,
+      ),
+    );
+    const trigger = container.querySelector<HTMLButtonElement>(
+      "button[data-composer-model-trigger]",
+    )!;
+    act(() => trigger.click());
+
+    const rail = document.querySelector('[data-testid="chat-model-provider-rail"]');
+    expect(rail?.getAttribute("aria-orientation")).toBe("horizontal");
+    const tabs = [...(rail?.querySelectorAll('button[role="tab"]') ?? [])] as HTMLButtonElement[];
+    expect(tabs.map((tab) => tab.getAttribute("aria-label"))).toEqual(["OpenAI", "Anthropic"]);
+    expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
+    expect(options().map((opt) => opt.getAttribute("aria-label"))).toEqual(["GPT-5 (OpenAI)"]);
+
+    act(() => {
+      tabs[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    expect(tabs[1]?.getAttribute("aria-selected")).toBe("true");
+    expect(options().map((opt) => opt.getAttribute("aria-label"))).toEqual([
+      "Claude Sonnet 5 (Anthropic)",
+    ]);
+
+    const addButton = document.querySelector<HTMLButtonElement>(
+      '[data-testid="chat-model-rail-add"]',
+    )!;
+    act(() => addButton.click());
+    expect(onConnect).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-testid="chat-model-provider-rail"]')).toBeNull();
+  });
+
+  it("renders compact context window badges and places search in the top-right header when long", () => {
+    const longChoices: ChatModelChoice[] = [
+      ...choices(11).slice(1),
+      {
+        key: "google::gemini-3.1-pro-preview",
+        label: "Gemini 3.1 Pro Preview (Google)",
+        provider: "google",
+        providerLabel: "Google",
+        modelLabel: "Gemini 3.1 Pro Preview",
+        modelId: "gemini-3.1-pro-preview",
+        contextWindow: 1_048_576,
+      },
+      {
+        key: "grok-cli::grok-4.7-build-fast",
+        label: "Grok 4.7 Build Fast (Grok CLI)",
+        provider: "grok-cli",
+        providerLabel: "Grok CLI",
+        modelLabel: "Grok 4.7 Build Fast",
+        modelId: "grok-4.7-build-fast",
+        contextWindow: 256_000,
+      },
+    ];
+    act(() =>
+      root.render(
+        <ChatModelPicker
+          compact
+          choices={longChoices}
+          value="grok-cli::grok-4.7-build-fast"
+          onChange={onChange}
+          onConnect={vi.fn()}
+        />,
+      ),
+    );
+    const trigger = container.querySelector<HTMLButtonElement>(
+      "button[data-composer-model-trigger]",
+    )!;
+    act(() => trigger.click());
+
+    const headerSearch = document.querySelector<HTMLInputElement>(
+      'input[aria-label="Search models"]',
+    );
+    expect(headerSearch).not.toBeNull();
+    expect(
+      [...document.querySelectorAll('[data-testid="model-context-window"]')].map(
+        (el) => el.textContent,
+      ),
+    ).toContain("256K");
+
+    const googleTab = document.querySelector<HTMLButtonElement>(
+      '[data-testid="chat-model-provider-rail"] button[aria-label="Google"]',
+    )!;
+    act(() => googleTab.click());
+    expect(
+      [...document.querySelectorAll('[data-testid="model-context-window"]')].map(
+        (el) => el.textContent,
+      ),
+    ).toContain("1M");
+  });
+
+  it("shows all model versions expanded by default in compact mode", () => {
+    const versions = ["4.5", "5.5", "5"].map((version) => ({
+      key: `openrouter::vendor/model-${version}`,
+      label: `Model ${version} (OpenRouter)`,
+      provider: "openrouter",
+      providerLabel: "OpenRouter",
+      modelLabel: `Model ${version}`,
+      modelId: `vendor/model-${version}`,
+    }));
+    act(() =>
+      root.render(<ChatModelPicker compact choices={versions} value="" onChange={onChange} open />),
+    );
+    expect(options().map((opt) => opt.getAttribute("aria-label"))).toEqual([
+      "Model 5.5 (OpenRouter)",
+      "Model 5 (OpenRouter)",
+      "Model 4.5 (OpenRouter)",
+    ]);
+  });
 });

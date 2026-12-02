@@ -836,4 +836,118 @@ describe("connectionForModelChoice", () => {
     expect(pick("glm-other")).toBe("preferred");
     expect(pick("glm-flash", "newest")).toBe("newest");
   });
+
+  it("filters official catalog providers by enabledModelIds while preserving labels and image support", () => {
+    const catalog = [
+      {
+        provider: "anthropic",
+        providerName: "Anthropic",
+        id: "claude-sonnet-5",
+        label: "Claude Sonnet 5",
+        images: true,
+      },
+      {
+        provider: "anthropic",
+        providerName: "Anthropic",
+        id: "claude-opus-5-5",
+        label: "Claude Opus 5.5",
+        images: true,
+      },
+      {
+        provider: "anthropic",
+        providerName: "Anthropic",
+        id: "claude-haiku-5-5",
+        label: "Claude Haiku 5.5",
+        images: false,
+      },
+    ];
+    const choices = connectedModelChoices(
+      [
+        {
+          id: "cred-ant",
+          provider: "anthropic",
+          label: "Anthropic",
+          modelId: "claude-sonnet-5",
+          enabledModelIds: ["claude-sonnet-5", "claude-opus-5-5"],
+        },
+      ],
+      catalog,
+    );
+    expect(choices.map((c) => c.modelId)).toEqual(["claude-sonnet-5", "claude-opus-5-5"]);
+    expect(choices.map((c) => c.modelLabel)).toEqual(["Claude Sonnet 5", "Claude Opus 5.5"]);
+    expect(choices.every((c) => c.images === true)).toBe(true);
+  });
+
+  it("omits models from credentials marked disabled", () => {
+    const disabledTestCatalog = [
+      {
+        provider: "deepseek",
+        providerName: "DeepSeek",
+        id: "deepseek-chat",
+        label: "DeepSeek V3",
+      },
+      {
+        provider: "openai",
+        providerName: "OpenAI",
+        id: "gpt-5.4",
+        label: "GPT-5.4",
+      },
+    ];
+    const choices = connectedModelChoices(
+      [
+        {
+          id: "cred-disabled",
+          provider: "deepseek",
+          label: "DeepSeek",
+          disabled: true,
+        },
+        {
+          id: "cred-active",
+          provider: "openai",
+          label: "OpenAI",
+        },
+      ],
+      disabledTestCatalog,
+    );
+    expect(choices.map((c) => c.provider)).toEqual(["openai"]);
+  });
+
+  it("forwards contextWindow from catalog entries and per-model credential overrides", () => {
+    const contextCatalog = [
+      {
+        provider: "openai",
+        providerName: "OpenAI",
+        id: "gpt-5.4",
+        label: "GPT-5.4",
+        contextWindow: 400_000,
+      },
+      {
+        provider: "anthropic",
+        providerName: "Anthropic",
+        id: "claude-sonnet-4-6",
+        label: "Claude Sonnet 4.6",
+        contextWindow: 200_000,
+      },
+    ];
+    const choices = connectedModelChoices(
+      [
+        {
+          id: "cred-openai",
+          provider: "openai",
+          label: "OpenAI",
+        },
+        {
+          id: "cred-anthropic",
+          provider: "anthropic",
+          label: "Anthropic",
+          modelSettings: {
+            "claude-sonnet-4-6": { contextWindow: 1_000_000 },
+          },
+        },
+      ],
+      contextCatalog,
+    );
+    expect(choices.find((c) => c.modelId === "gpt-5.4")?.contextWindow).toBe(400_000);
+    expect(choices.find((c) => c.modelId === "claude-sonnet-4-6")?.contextWindow).toBe(1_000_000);
+  });
 });

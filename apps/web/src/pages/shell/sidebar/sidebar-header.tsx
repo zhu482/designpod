@@ -1,27 +1,32 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@rakazo/contracts";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@rakazo/ui-web";
-import { Bell, PanelLeft, PanelLeftClose, Plus, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, PanelLeft, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { WindowChrome } from "../../../components/WindowChrome";
 import { desktopBridge, windowChromeKind } from "../../../lib/platform/desktop";
 import { useAppRail } from "../app-rail";
 import { BotCreatePicker } from "../bots/bot-picker";
 import type { Panel } from "../right-panel-state";
+import { ChatTopBarLeftSlot, useShellTopBar } from "../shell-topbar-context";
 
-// A size class, since the Button sizes any svg without one to 16px.
 const ICON = "size-4";
 const TOGGLE_ICON = `${ICON} rtl:rotate-180`;
 const STROKE = 1.75;
 
 export function SidebarHeader({
   mini = false,
+  isMobile = false,
   createMenuOpen,
   setCreateMenuOpen,
   activityMode,
-  toggleActivityMode,
-  searchOpen = false,
-  onSearch,
+  searchQuery = "",
+  onSearchQueryChange,
+  onClearSearch,
+  activityFiltersExpanded = false,
+  onToggleActivityFilters,
+  activityFiltersId,
+  activityFilterCount = 0,
   setBotsSidebarCollapsedPref,
   bots,
   setMobileSidebarOpen,
@@ -32,12 +37,20 @@ export function SidebarHeader({
   setCreateBotOpen,
 }: {
   mini?: boolean;
+  isMobile?: boolean;
   createMenuOpen: boolean;
   setCreateMenuOpen: (open: boolean) => void;
   activityMode: boolean;
-  toggleActivityMode: () => void;
+  toggleActivityMode?: () => void;
   searchOpen?: boolean;
   onSearch?: () => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (value: string) => void;
+  onClearSearch?: () => void;
+  activityFiltersExpanded?: boolean;
+  onToggleActivityFilters?: () => void;
+  activityFiltersId?: string;
+  activityFilterCount?: number;
   setBotsSidebarCollapsedPref: (collapsed: boolean) => void;
   bots: Bot[];
   setMobileSidebarOpen: (open: boolean) => void;
@@ -48,135 +61,203 @@ export function SidebarHeader({
   setCreateBotOpen: (open: boolean) => void;
 }) {
   const { t } = useLingui();
+  const shellTopBar = useShellTopBar();
   const chromeKind = windowChromeKind(desktopBridge());
   const hasWindowChrome = chromeKind !== "none";
-  // The rail holds the window controls from md up; the phone drawer still needs them.
   const rail = useAppRail();
-  const toggleLabel = mini ? t`Show bots` : t`Minimize bots`;
-  // In the icon rail the actions stack, so a label above or below covers its neighbour.
   const labelSide = mini ? "inline-end" : undefined;
-  // In the rail the buttons share the bot tiles' box, so hover shapes line up. Elsewhere they
-  // float like the chat header's.
   const railTile = mini ? "size-12 rounded-xl text-muted-foreground" : "";
-  // Beside the macOS traffic lights the toggle keeps the spot it has in the open sidebar.
-  const pinnedToggle = chromeKind === "darwin" && !rail;
-  const toggle = (
-    <IconTooltip label={toggleLabel} side={labelSide}>
-      <Button
-        variant={mini && !pinnedToggle ? "ghost" : "floating"}
-        size="icon"
-        className={`app-no-drag hidden md:inline-flex ${mini && pinnedToggle ? "fixed start-23 top-2.5 z-20" : railTile}`}
-        aria-label={toggleLabel}
-        data-testid={mini ? "restore-bots-sidebar" : "minimize-bots-sidebar"}
-        onClick={() => setBotsSidebarCollapsedPref(!mini)}
-      >
-        {mini ? (
-          <PanelLeft className={TOGGLE_ICON} strokeWidth={STROKE} aria-hidden="true" />
-        ) : (
-          <PanelLeftClose className={TOGGLE_ICON} strokeWidth={STROKE} aria-hidden="true" />
-        )}
-      </Button>
-    </IconTooltip>
+
+  const createPopover = (
+    <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
+      <IconTooltip label={t`Create`} side={labelSide}>
+        <PopoverTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              className={`app-no-drag shrink-0 ${mini ? railTile : "size-8.5 rounded-lg text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"}`}
+            />
+          }
+          aria-label={t`Create`}
+          data-testid="create-menu-trigger"
+        >
+          <Plus className={ICON} strokeWidth={STROKE} aria-hidden="true" />
+        </PopoverTrigger>
+      </IconTooltip>
+      {createMenuOpen ? (
+        <PopoverContent
+          align="end"
+          className="app-no-drag w-auto gap-0 overflow-hidden p-0 data-closed:animate-none"
+        >
+          <BotCreatePicker
+            bots={bots}
+            onCreateBot={() => {
+              setCreateMenuOpen(false);
+              setMobileSidebarOpen(false);
+              setCreateBotOpen(true);
+            }}
+            onImportAgent={() => {
+              setCreateMenuOpen(false);
+              setMobileSidebarOpen(false);
+              openAgentImport();
+            }}
+            onOpenBot={(id) => {
+              setCreateMenuOpen(false);
+              setMobileSidebarOpen(false);
+              navigate(`/app/${id}`);
+            }}
+            onCreateGroup={() => {
+              setCreateMenuOpen(false);
+              setMobileSidebarOpen(false);
+              setPanel("create-group");
+            }}
+            onCreateSpace={() => {
+              setCreateMenuOpen(false);
+              setMobileSidebarOpen(false);
+              setNewSpaceOpen(true);
+            }}
+          />
+        </PopoverContent>
+      ) : null}
+    </Popover>
   );
-  return (
-    <div
-      className={`app-drag flex items-center ${mini ? `flex-col gap-1 px-0 pb-3 ${hasWindowChrome && !rail ? "pt-5" : "pt-2"}` : "justify-between px-3 pt-2.5 pb-3"}`}
-    >
-      <div className={`flex items-center ${mini ? "flex-col gap-2" : "gap-2"}`}>
+
+  if (mini) {
+    return (
+      <div
+        className={`app-drag flex flex-col items-center gap-1 px-0 pb-3 ${hasWindowChrome && !rail ? "pt-5" : "pt-2.5"}`}
+      >
         {hasWindowChrome ? <WindowChrome className={rail ? "md:hidden" : undefined} /> : null}
-        {toggle}
+        <IconTooltip label={t`Show bots`} side="inline-end">
+          <Button
+            variant="ghost"
+            size="icon"
+            className={`app-no-drag hidden md:inline-flex ${railTile}`}
+            aria-label={t`Show bots`}
+            data-testid="restore-bots-sidebar"
+            onClick={() => setBotsSidebarCollapsedPref(false)}
+          >
+            <PanelLeft className={TOGGLE_ICON} strokeWidth={STROKE} aria-hidden="true" />
+          </Button>
+        </IconTooltip>
+        {createPopover}
       </div>
-      {/* Fits beside the macOS window controls at the narrowest sidebar width. */}
-      <div className={`relative flex items-center gap-1 ${mini ? "flex-col" : ""}`}>
-        {onSearch && !mini ? (
-          <IconTooltip label={t`Search`} side={labelSide}>
+    );
+  }
+
+  const titleRow = (
+    <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-1">
+        {hasWindowChrome && isMobile ? <WindowChrome className="md:hidden" /> : null}
+        <h2 className="truncate text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
+          AI 助手
+        </h2>
+        <div className="app-no-drag ms-0.5 flex items-center gap-0.5">
+          <IconTooltip label="返回上一页">
             <Button
-              variant="floating"
-              size="icon"
-              aria-label={t`Search`}
-              aria-pressed={searchOpen}
-              data-testid="sidebar-search-trigger"
-              onClick={onSearch}
-              className="app-no-drag"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="返回上一页"
+              onClick={() => window.history.back()}
+              className="size-7 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
-              <Search className={ICON} strokeWidth={STROKE} aria-hidden="true" />
+              <ArrowLeft className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
             </Button>
           </IconTooltip>
+          <IconTooltip label="前进下一页">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label="前进下一页"
+              onClick={() => window.history.forward()}
+              className="size-7 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              <ArrowRight className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+            </Button>
+          </IconTooltip>
+          <IconTooltip label={t`Minimize bots`}>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t`Minimize bots`}
+              data-testid="minimize-bots-sidebar"
+              onClick={() => setBotsSidebarCollapsedPref(true)}
+              className="hidden size-7 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground md:inline-flex"
+            >
+              <PanelLeft className="size-3.5" strokeWidth={STROKE} aria-hidden="true" />
+            </Button>
+          </IconTooltip>
+        </div>
+      </div>
+      <div className="[&_button]:size-7 [&_button]:rounded-full [&_button]:text-muted-foreground [&_button]:hover:bg-secondary [&_button]:hover:text-foreground">
+        {createPopover}
+      </div>
+    </div>
+  );
+
+  const portalToTopBar = Boolean(shellTopBar) && !isMobile;
+
+  return (
+    <div className="flex flex-col gap-2.5 px-3 pt-3 pb-2.5">
+      {portalToTopBar ? (
+        <ChatTopBarLeftSlot active={true}>{titleRow}</ChatTopBarLeftSlot>
+      ) : (
+        <div className="flex items-center justify-between gap-2 px-1">{titleRow}</div>
+      )}
+
+      {/* Full-pill pure-white search bar matching 5.html */}
+      <div
+        data-testid="sidebar-search"
+        className="app-no-drag flex h-8 min-w-0 items-center gap-2 rounded-full border border-border/70 bg-card px-3 text-muted-foreground transition-colors focus-within:border-foreground/25 focus-within:ring-1 focus-within:ring-border"
+      >
+        <Search className="size-3.5 shrink-0 opacity-75" strokeWidth={1.9} aria-hidden="true" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => onSearchQueryChange?.(e.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.nativeEvent.isComposing || event.keyCode === 229)
+              return;
+            event.preventDefault();
+            onClearSearch?.();
+            event.currentTarget.blur();
+          }}
+          placeholder={activityMode ? t`Search runs` : "搜索助手或会话..."}
+          aria-label={activityMode ? t`Search runs` : t`Search`}
+          autoComplete="off"
+          name="sidebar-search"
+          className="min-w-0 flex-1 bg-transparent text-body-sm text-foreground placeholder:text-faint-foreground outline-none"
+        />
+        {searchQuery ? (
+          <button
+            type="button"
+            aria-label={t`Clear search`}
+            onClick={() => onClearSearch?.()}
+            className="grid size-4 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+          >
+            <X className="size-3" strokeWidth={2} aria-hidden="true" />
+          </button>
         ) : null}
-        {mini ? null : (
-          <IconTooltip label={t`Activity`} side={labelSide}>
-            <Button
-              variant="floating"
-              size="icon"
-              aria-label={t`Activity`}
-              aria-pressed={activityMode}
-              data-activity-mode={activityMode ? "on" : "off"}
-              onClick={toggleActivityMode}
-              className={`app-no-drag ${activityMode ? "text-foreground" : ""}`}
-            >
-              {/* A filled bell marks Activity on, so on and hovered never look alike. */}
-              <Bell
-                className={ICON}
-                strokeWidth={STROKE}
-                fill={activityMode ? "currentColor" : "none"}
+        {activityMode && onToggleActivityFilters ? (
+          <button
+            type="button"
+            aria-label={t`Filters`}
+            aria-expanded={activityFiltersExpanded}
+            aria-controls={activityFiltersId}
+            onClick={onToggleActivityFilters}
+            className="relative grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+            {activityFilterCount > 0 ? (
+              <span
+                data-testid="activity-filter-indicator"
                 aria-hidden="true"
+                className="absolute end-0.5 top-0.5 size-1.5 rounded-full bg-primary"
               />
-            </Button>
-          </IconTooltip>
-        )}
-        <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
-          <IconTooltip label={t`Create`} side={labelSide}>
-            <PopoverTrigger
-              render={
-                <Button
-                  variant={mini ? "ghost" : "floating"}
-                  size="icon"
-                  className={`app-no-drag ${railTile}`}
-                />
-              }
-              aria-label={t`Create`}
-              data-testid="create-menu-trigger"
-            >
-              <Plus className={ICON} strokeWidth={STROKE} aria-hidden="true" />
-            </PopoverTrigger>
-          </IconTooltip>
-          {/* Unmount with the state change so the panel it opens never coexists with the menu. */}
-          {createMenuOpen ? (
-            <PopoverContent
-              align="end"
-              className="app-no-drag w-auto gap-0 overflow-hidden p-0 data-closed:animate-none"
-            >
-              <BotCreatePicker
-                bots={bots}
-                onCreateBot={() => {
-                  setCreateMenuOpen(false);
-                  setMobileSidebarOpen(false);
-                  setCreateBotOpen(true);
-                }}
-                onImportAgent={() => {
-                  setCreateMenuOpen(false);
-                  setMobileSidebarOpen(false);
-                  openAgentImport();
-                }}
-                onOpenBot={(id) => {
-                  setCreateMenuOpen(false);
-                  setMobileSidebarOpen(false);
-                  navigate(`/app/${id}`);
-                }}
-                onCreateGroup={() => {
-                  setCreateMenuOpen(false);
-                  setMobileSidebarOpen(false);
-                  setPanel("create-group");
-                }}
-                onCreateSpace={() => {
-                  setCreateMenuOpen(false);
-                  setMobileSidebarOpen(false);
-                  setNewSpaceOpen(true);
-                }}
-              />
-            </PopoverContent>
-          ) : null}
-        </Popover>
+            ) : null}
+          </button>
+        ) : null}
       </div>
     </div>
   );

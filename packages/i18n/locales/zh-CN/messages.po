@@ -14144,3 +14144,28 @@ msgstr "零数据保留"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "ZIP or postal code"
 msgstr "邮政编码"
+
+
+#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+msgid "No external memory provider connected"
+msgstr "暂未连接外部记忆源"
+
+#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+msgid "Connect a vector store or external notes service to sync memory across chats."
+msgstr "可接入本地向量库或云端笔记同步。"
+
+#: apps/web/src/components/settings/ApprovalRulesSettings.tsx
+msgid "No custom rules yet"
+msgstr "暂无自定义审批规则"
+
+#: apps/web/src/components/settings/ApprovalRulesSettings.tsx
+msgid "Add a rule to always allow, ask, or block specific tools."
+msgstr "添加规则以针对特定工具设置始终允许、询问或阻止。"
+
+#: apps/web/src/components/vault/VaultSettings.tsx
+msgid "No saved items yet"
+msgstr "保管库暂无条目"
+
+#: apps/web/src/components/vault/VaultSettings.tsx
+msgid "Add logins, API keys, or variables your bots can use safely."
+msgstr "添加登录凭据、API 密钥或变量，供助手安全调用。"

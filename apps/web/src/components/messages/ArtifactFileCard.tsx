@@ -13,11 +13,29 @@ import {
   DialogContent,
   DialogTitle,
   Spinner,
+  toast,
 } from "@rakazo/ui-web";
-import { Check, Code2, Copy, Download, FileText, Play, X } from "lucide-react";
+import {
+  BookmarkPlus,
+  Check,
+  Code2,
+  Copy,
+  Download,
+  FileText,
+  Loader2,
+  LocateFixed,
+  Play,
+  X,
+} from "lucide-react";
 import type { RefObject } from "react";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useCopyText } from "../../lib/copy-text";
+import {
+  chatFileCardId,
+  classifyChatFileSyncKind,
+} from "../../lib/loom/chat-canvas-sync-layout";
+import { loomPersonalAssetsApi } from "../../lib/loom/loom-api-client";
+import { useLocateChatArtifact } from "../../lib/loom/loom-canvas-navigation";
 import type { ArtifactTarget } from "../../lib/pages/artifact-open";
 import {
   downloadArtifact,
@@ -41,6 +59,7 @@ type ArtifactFileCardProps = {
   name: string;
   mimeType: string;
   size: number;
+  zone?: "moodboard" | "creation";
 };
 
 function isTextPreview(mimeType: string) {
@@ -54,6 +73,21 @@ function isPreviewable(mimeType: string) {
 
 export function ArtifactFileCard(props: ArtifactFileCardProps) {
   const { t } = useLingui();
+  const locateChatArtifact = useLocateChatArtifact();
+  const syncKind = classifyChatFileSyncKind(props.mimeType, props.name);
+  const canLocateOnCanvas = Boolean(locateChatArtifact && syncKind);
+  const handleLocate = () => {
+    if (!locateChatArtifact || !syncKind) return;
+    void locateChatArtifact({
+      cardId: chatFileCardId(props.artifactId, syncKind),
+      artifactId: props.artifactId,
+      kind: syncKind,
+      name: props.name,
+      mimeType: props.mimeType,
+      zone: props.zone ?? "creation",
+      artifactTarget: props.target,
+    });
+  };
   const previewable = isPreviewable(props.mimeType);
   const previewButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -90,6 +124,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
           key={JSON.stringify([props.target, props.artifactId, props.mimeType])}
           {...props}
           onDownload={startDownload}
+          onLocate={canLocateOnCanvas ? handleLocate : undefined}
         />
         {downloadError ? <DownloadError message={downloadError} /> : null}
       </div>
@@ -97,6 +132,50 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
   }
 
   if (!previewable) {
+    if (canLocateOnCanvas) {
+      return (
+        <div>
+          <BuiCard className="flex min-w-[280px] overflow-hidden text-start text-foreground">
+            <button
+              type="button"
+              onClick={() => void startDownload()}
+              className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-start hover:bg-accent"
+            >
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-muted text-foreground">
+                <FileText size={21} strokeWidth={1.8} />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-body font-medium">{props.name}</span>
+                <span className="mt-0.5 block text-body-sm text-muted-foreground">
+                  {formatSize(props.size)}
+                </span>
+              </span>
+            </button>
+            <IconTooltip label="在画布中定位">
+              <button
+                type="button"
+                aria-label="在画布中定位"
+                onClick={handleLocate}
+                className="grid w-12 shrink-0 place-items-center border-s border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                <LocateFixed size={18} strokeWidth={1.85} />
+              </button>
+            </IconTooltip>
+            <IconTooltip label={t`Download ${props.name}`}>
+              <button
+                type="button"
+                aria-label={t`Download ${props.name}`}
+                onClick={() => void startDownload()}
+                className="grid w-14 shrink-0 place-items-center border-s border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                <Download size={19} strokeWidth={1.8} />
+              </button>
+            </IconTooltip>
+          </BuiCard>
+          {downloadError ? <DownloadError message={downloadError} /> : null}
+        </div>
+      );
+    }
     return (
       <div>
         <button
@@ -140,6 +219,18 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
               </span>
             </span>
           </button>
+          {canLocateOnCanvas ? (
+            <IconTooltip label="在画布中定位">
+              <button
+                type="button"
+                aria-label="在画布中定位"
+                onClick={handleLocate}
+                className="grid w-12 shrink-0 place-items-center border-s border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                <LocateFixed size={18} strokeWidth={1.85} />
+              </button>
+            </IconTooltip>
+          ) : null}
           <IconTooltip label={t`Download ${props.name}`}>
             <button
               type="button"
@@ -188,6 +279,8 @@ function FilePreview({
     | { status: "error"; message: string }
   >({ status: "loading" });
   const [copied, copy, copyFailed, resetCopy, copyFailedText] = useCopyText();
+  const [savingToLib, setSavingToLib] = useState(false);
+  const [savedToLib, setSavedToLib] = useState(false);
   const targetBotId = "botId" in target ? target.botId : undefined;
   const targetGroupId = "groupId" in target ? target.groupId : undefined;
 
@@ -249,6 +342,44 @@ function FilePreview({
           text={copyFailedText}
           label={t`Copy ${name}`}
         />
+        {state.status === "ready" ? (
+          <IconTooltip label={savedToLib ? "已存入资料库" : "存入资料库"}>
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              disabled={savingToLib}
+              className="rounded-full text-muted-foreground"
+              aria-label={savedToLib ? "已存入资料库" : "存入资料库"}
+              onClick={() =>
+                void (async () => {
+                  setSavingToLib(true);
+                  setDownloadError(null);
+                  try {
+                    await loomPersonalAssetsApi.createFromBytes({
+                      name,
+                      mime: mimeType,
+                      bytes: state.bytes,
+                    });
+                    setSavedToLib(true);
+                    toast.success(`已将「${name}」存入个人资料库`);
+                  } catch {
+                    setDownloadError(`存入资料库失败，请重试。`);
+                  } finally {
+                    setSavingToLib(false);
+                  }
+                })()
+              }
+            >
+              {savingToLib ? (
+                <Loader2 className="animate-spin" />
+              ) : savedToLib ? (
+                <Check className="text-[#2E9E5B]" />
+              ) : (
+                <BookmarkPlus />
+              )}
+            </Button>
+          </IconTooltip>
+        ) : null}
         <IconTooltip label={t`Download ${name}`}>
           <Button
             variant="ghost"
@@ -362,6 +493,7 @@ function useArtifactPlayback({ target, artifactId, mimeType }: ArtifactFileCardP
 
 type PlayableArtifactProps = ArtifactFileCardProps & {
   onDownload: (src?: string) => Promise<void>;
+  onLocate?: (() => void) | undefined;
 };
 
 function AudioArtifactPreview({ onDownload, ...props }: PlayableArtifactProps) {
@@ -423,7 +555,7 @@ function AudioArtifactPreview({ onDownload, ...props }: PlayableArtifactProps) {
   );
 }
 
-function VideoArtifactPreview({ onDownload, ...props }: PlayableArtifactProps) {
+function VideoArtifactPreview({ onDownload, onLocate, ...props }: PlayableArtifactProps) {
   const { t } = useLingui();
   const { name } = props;
   const { state, loadMedia, playbackFailed } = useArtifactPlayback(props);
@@ -502,7 +634,20 @@ function VideoArtifactPreview({ onDownload, ...props }: PlayableArtifactProps) {
             </Button>
           </IconTooltip>
         )}
-        <div className="absolute end-2 top-2">
+        <div className="absolute end-2 top-2 flex items-center gap-1.5">
+          {onLocate ? (
+            <IconTooltip label="在画布中定位">
+              <Button
+                variant="secondary"
+                size="icon"
+                className={state.status === "ready" ? "bg-background hover:bg-card" : undefined}
+                aria-label="在画布中定位"
+                onClick={onLocate}
+              >
+                <LocateFixed />
+              </Button>
+            </IconTooltip>
+          ) : null}
           <IconTooltip label={t`Download ${name}`}>
             <Button
               variant="secondary"

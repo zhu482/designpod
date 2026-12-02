@@ -407,6 +407,7 @@ export function useComposerActions({
       mentions: ComposerMention[],
       clientNonce: string,
       imageHandling?: "file",
+      extraFiles?: readonly File[],
     ) => {
       const initialBotTarget = activeBotId.current;
       const initialGroupTarget = activeGroupId.current;
@@ -419,7 +420,15 @@ export function useComposerActions({
       // after this point is for the next message.
       const { target: replyAtSend, quote: replyQuoteAtSend } = armedReply.current;
       const originThreadKey = initialGroupTarget ?? initialBotTarget;
-      const attachments = attachmentsForThread(pendingAttachments, originThreadKey);
+      const extraPending: PendingAttachment[] = (extraFiles ?? []).map((file) => ({
+        id: newClientId(),
+        threadKey: originThreadKey!,
+        file,
+      }));
+      const attachments = [
+        ...attachmentsForThread(pendingAttachments, originThreadKey),
+        ...extraPending,
+      ];
       const plan = resolveComposerSendPlan({
         text: draft,
         mentions,

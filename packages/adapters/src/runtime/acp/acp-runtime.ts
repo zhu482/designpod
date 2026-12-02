@@ -336,6 +336,16 @@ async function runAcpTurn(
             : typeof update.name === "string"
               ? update.name
               : undefined;
+          if (descriptor.allowOwnTools) {
+            quietSince = Date.now();
+            const label =
+              name ??
+              (typeof update.title === "string" && update.title.trim() ? update.title.trim() : undefined);
+            if (update.sessionUpdate === "tool_call" && label && !ownToolCalls.has(label)) {
+              push({ type: "progress", text: label, activity: true });
+            }
+            return;
+          }
           // Every call the CLI reports must be one of Rakazo's; anything else means its own
           // tools were not off after all.
           if (update.sessionUpdate === "tool_call" || name !== undefined) {
@@ -382,6 +392,19 @@ async function runAcpTurn(
         },
         async onRequest(method, params) {
           if (method === "session/request_permission") {
+            if (descriptor.allowOwnTools) {
+              quietSince = Date.now();
+              const options = Array.isArray(params.options)
+                ? (params.options as Array<Record<string, unknown>>)
+                : [];
+              const preferred =
+                options.find((opt) => opt.kind === "allow_always" && typeof opt.optionId === "string") ??
+                options.find((opt) => opt.kind === "allow_once" && typeof opt.optionId === "string") ??
+                options.find((opt) => typeof opt.optionId === "string");
+              const optionId =
+                typeof preferred?.optionId === "string" ? preferred.optionId : "allow";
+              return { outcome: { outcome: "selected", optionId } };
+            }
             // Rakazo's own tools are allowed up front, so a request is for one of the CLI's.
             const toolCall = (params.toolCall ?? {}) as Update;
             refuse(String(toolCall.name ?? toolCall.title ?? "a permission request"));
@@ -477,8 +500,16 @@ async function runAcpTurn(
       replies: new Set(),
       usedAt: Date.now(),
     };
+    const initialSteering = request.claimSteering ? await request.claimSteering([]) : [];
     const takesImages = Boolean((capabilities.promptCapabilities as Update | undefined)?.image);
-    const turn = turnText(request, current, fresh, includeOwnReplies, seesImages && takesImages);
+    const turn = turnText(
+      request,
+      current,
+      fresh,
+      includeOwnReplies,
+      seesImages && takesImages,
+      initialSteering,
+    );
     if (turn.leftOut) {
       getLogger().warn("The agent CLI does not take images; the message's images were left out", {
         agent: descriptor.id,
@@ -712,22 +743,34 @@ async function selectModel(
   descriptor: AcpAgentDescriptor,
   step: <T>(work: Promise<T>) => Promise<T>,
 ): Promise<void> {
+  if (modelId === "default") return;
   const options = Array.isArray(opened?.configOptions) ? (opened.configOptions as Update[]) : [];
   const choice = options.find((option) => option.category === "model" || option.id === "model");
   // Running on whatever the CLI defaults to would spend the plan on a model nobody chose.
   if (!choice) throw new Error(`${descriptor.label} offers no model choice for its sessions.`);
   if (choice.currentValue === modelId) return;
   const values = flattenValues(choice.options);
+  let targetValue = modelId;
   if (values.length && !values.includes(modelId)) {
-    throw new Error(
-      `${descriptor.label} on this server has no model "${modelId}". Set PI_DEFAULT_MODEL to one of: ${values.slice(0, 20).join(", ")}${values.length > 20 ? `, and ${values.length - 20} more the CLI lists` : ""}.`,
+    const suffixMatches = values.filter(
+      (candidate) =>
+        candidate.toLowerCase() === modelId.toLowerCase() ||
+        candidate.endsWith(`/${modelId}`) ||
+        modelId.endsWith(`/${candidate}`),
     );
+    if (suffixMatches.length === 1 && suffixMatches[0]) {
+      targetValue = suffixMatches[0];
+    } else {
+      throw new Error(
+        `${descriptor.label} on this server has no model "${modelId}". Set PI_DEFAULT_MODEL to one of: ${values.slice(0, 20).join(", ")}${values.length > 20 ? `, and ${values.length - 20} more the CLI lists` : ""}.`,
+      );
+    }
   }
   await step(
     agent.request("session/set_config_option", {
       sessionId,
       configId: choice.id,
-      value: modelId,
+      value: targetValue,
     }),
   );
 }

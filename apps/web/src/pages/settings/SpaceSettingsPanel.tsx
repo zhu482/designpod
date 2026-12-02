@@ -113,7 +113,11 @@ export function SpaceSettingsPanel({
         onBusyChange={setOverridesBusy}
       />
       {space.canDelete ? (
-        <Button variant="destructive-secondary" onClick={() => setConfirmingDelete(true)}>
+        <Button
+          variant="destructive-secondary"
+          className="rounded-full px-4"
+          onClick={() => setConfirmingDelete(true)}
+        >
           <Trash2 data-icon="inline-start" />
           <Trans>Delete space</Trans>
         </Button>

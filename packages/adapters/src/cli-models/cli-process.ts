@@ -1,7 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { getLogger } from "@rakazo/logging";
 
 /**
@@ -75,6 +75,20 @@ export function cliEnv(
     if (value !== undefined && (PASSTHROUGH_ENV.has(key) || ownNames.includes(key))) {
       env[key] = value;
     }
+  }
+  const current = (env.PATH ?? "").split(delimiter).filter(Boolean);
+  if (current.includes("/usr/bin") || current.includes("/bin")) {
+    const home = env.HOME || source.HOME || homedir();
+    const extraPaths = [
+      join(home, ".local", "bin"),
+      join(home, ".kimi-code", "bin"),
+      join(home, ".grok", "bin"),
+      join(home, ".hermes", "bin"),
+      join(home, ".npm-global", "bin"),
+      "/opt/homebrew/bin",
+      "/usr/local/bin",
+    ];
+    env.PATH = [...new Set([...current, ...extraPaths])].join(delimiter);
   }
   return env;
 }

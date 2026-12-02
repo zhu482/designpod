@@ -3,10 +3,12 @@ import { MarkdownLinkPromptProvider } from "@rakazo/chat-ui/web";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import { useTrustedLinkSites } from "../../lib/integrations/trusted-link-sites";
+import { externalLinkBehaviorPreference } from "../../lib/preferences/loom-personal-preferences";
 
 export function MarkdownLinkPrompt({ children }: { children: ReactNode }) {
   const { t } = useLingui();
   const { sites, trust } = useTrustedLinkSites();
+  const linkBehavior = externalLinkBehaviorPreference.use();
   // Stable while the locale is, so the chat below does not redraw with every app render.
   const copy = useMemo(
     () => ({
@@ -17,6 +19,9 @@ export function MarkdownLinkPrompt({ children }: { children: ReactNode }) {
     }),
     [t],
   );
+  if (linkBehavior === "browser_direct") {
+    return <>{children}</>;
+  }
   return (
     <MarkdownLinkPromptProvider copy={copy} trustedSites={sites} trustSite={trust}>
       {children}

@@ -1,4 +1,3 @@
-import type { Routine } from "@rakazo/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SetURLSearchParams } from "react-router-dom";
 import type { Panel, RightPanelState } from "./right-panel-state";
@@ -77,26 +76,14 @@ export function useRightPanelRestore({
   spaceId,
   inGroup,
   panelTarget,
-  activeId,
-  routines,
-  routinesBotId,
   searchParams,
-  editingRoutineId,
-  restoreRoutine,
-  leaveRoutine,
 }: {
   rightPanel: RightPanel;
   userId: string | undefined;
   spaceId: string | undefined;
   inGroup: boolean;
   panelTarget: string | undefined;
-  activeId: string | undefined;
-  routines: Routine[];
-  routinesBotId: string | null;
   searchParams: URLSearchParams;
-  editingRoutineId: string | undefined;
-  restoreRoutine: (routine: Routine | null) => void;
-  leaveRoutine: () => void;
 }) {
   const {
     panel,
@@ -116,12 +103,6 @@ export function useRightPanelRestore({
   panelStorageKeyRef.current = panelStorageKey;
 
   useEffect(() => {
-    if (panel !== "routine") {
-      leaveRoutine();
-    }
-  }, [panel]);
-
-  useEffect(() => {
     if (!panelStorageKey) return;
     if (observedPanelKey.current !== panelStorageKey) {
       observedPanelKey.current = panelStorageKey;
@@ -138,31 +119,18 @@ export function useRightPanelRestore({
     }
     const saved = pendingPanelRestore.current;
     if (!saved) return;
-    // Explicit routine links take precedence over a local layout preference.
     if (searchParams.has("routine")) {
       pendingPanelRestore.current = null;
       return;
     }
-    if (saved.panel === "routine" && saved.routineId && routinesBotId !== activeId) return;
-    let next = saved.panel;
-    if (next === "routine") {
-      const routine = saved.routineId
-        ? routines.find((item) => item.id === saved.routineId)
-        : undefined;
-      if (saved.routineId && !routine) next = "routines";
-      restoreRoutine(routine ?? null);
-    }
     pendingPanelRestore.current = null;
-    setPanelState(next);
+    setPanelState(saved.panel);
     setRestoredPanelKey(panelStorageKey);
-  }, [panelStorageKey, activeId, routinesBotId, routines, searchParams]);
+  }, [panelStorageKey, searchParams]);
 
   useEffect(() => {
-    // Do not gate writes on ?routine= staying in the URL — a stuck/failed routine
-    // list would freeze layout prefs. Deep-link handling uses setPanelState for the
-    // bot-switch close so restoredPanelKey stays unset until an intentional setPanel.
     if (!panelStorageKey || restoredPanelKey !== panelStorageKey || pendingPanelRestore.current)
       return;
-    writeRightPanelState(panelStorageKey, panel, editingRoutineId);
-  }, [panelStorageKey, restoredPanelKey, panel, editingRoutineId]);
+    writeRightPanelState(panelStorageKey, panel);
+  }, [panelStorageKey, restoredPanelKey, panel]);
 }

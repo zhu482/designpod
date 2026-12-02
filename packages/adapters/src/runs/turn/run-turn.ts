@@ -31,6 +31,10 @@ import {
   STEERING_RESETS_MAX_PER_RUN,
   USER_PROGRESS_MESSAGE_MAX_LENGTH,
 } from "../lifecycle/user-progress.js";
+import {
+  cleanupUnresolvedPrecreatedCanvasCards,
+  precreateLoomCanvasCardForStream,
+} from "../tools/run-tools-loom-shared.js";
 import { pauseForAnswer, pauseForTakeover } from "./run-turn-pause.js";
 import { onToolCalled } from "./run-turn-tools.js";
 import { takeoverCheckpointOf } from "./takeover-resume.js";
@@ -122,6 +126,8 @@ export async function consumeRunEvents(
       } else if (event.type === "takeover") {
         await pauseForTakeover(ctx, event);
         return true;
+      } else if (event.type === "tool_preview") {
+        await precreateLoomCanvasCardForStream(ctx, event);
       } else if (event.type === "tool") {
         if (await onToolCalled(ctx, event)) return true;
       } else if (event.type === "yielded") {
@@ -157,6 +163,7 @@ export async function consumeRunEvents(
   } finally {
     watching = false;
     await watch.stop();
+    await cleanupUnresolvedPrecreatedCanvasCards(ctx).catch(() => {});
     // Run completion clears thinking too; never let this replace the turn's own outcome.
     await publishThinking(false).catch(() => {});
   }

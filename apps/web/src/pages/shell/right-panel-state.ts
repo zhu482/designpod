@@ -1,15 +1,9 @@
-export type Panel =
-  | "routines"
-  | "pages"
-  | "settings"
-  | "routine"
-  | "create-group"
-  | "group-settings"
-  | null;
-export type RightPanelState = { panel: Panel; routineId?: string };
+export type Panel = "workspace" | "pages" | "settings" | "create-group" | "group-settings" | null;
+export type RightPanelState = { panel: Panel };
 
 /** Panels that are safe to remember across reloads. */
 const durablePanels: readonly (string | null)[] = [
+  "workspace",
   "computer",
   "routines",
   "pages",
@@ -25,12 +19,19 @@ export function rightPanelStorageKey(
   kind: "bot" | "group",
   targetId: string,
 ): string {
-  return `rakazo:right-panel-state:${userId}:${spaceId}:${kind}:${targetId}`;
+  return `rakazo:right-panel-state-v2:${userId}:${spaceId}:${kind}:${targetId}`;
 }
 
 export function readRightPanelState(key: string): RightPanelState {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    const raw = localStorage.getItem(key);
+    // Default to the Loom-style Workspace Hub on desktop when no preference is stored yet.
+    if (raw === null) {
+      return {
+        panel: typeof window !== "undefined" && window.innerWidth >= 1100 ? "workspace" : null,
+      };
+    }
+    const value: unknown = JSON.parse(raw);
     if (
       !value ||
       typeof value !== "object" ||
@@ -40,12 +41,6 @@ export function readRightPanelState(key: string): RightPanelState {
       return { panel: null };
     return {
       panel: restoredPanel(value.panel as string | null),
-      ...(value.panel === "routine" &&
-      "routineId" in value &&
-      typeof value.routineId === "string" &&
-      value.routineId
-        ? { routineId: value.routineId }
-        : {}),
     };
   } catch {
     return { panel: null };
@@ -53,23 +48,19 @@ export function readRightPanelState(key: string): RightPanelState {
 }
 
 /**
- * A bot's panel reopens on the panel itself: a whole list is somewhere it led to, and the
- * computer tab an older version stored is gone.
+ * Legacy side-panel views (`computer`, `routines`, `routine`, `pages`) reopen on the Workspace Hub.
  */
 function restoredPanel(panel: string | null): Panel {
-  return panel === "computer" || panel === "routines" || panel === "pages"
-    ? "settings"
+  return panel === "computer" || panel === "routines" || panel === "routine" || panel === "pages"
+    ? "workspace"
     : (panel as Panel);
 }
 
-export function writeRightPanelState(key: string, panel: Panel, routineId?: string) {
+export function writeRightPanelState(key: string, panel: Panel) {
   // Keep the last durable preference while create-group is open.
   if (panel === "create-group") return;
   try {
-    localStorage.setItem(
-      key,
-      JSON.stringify({ panel, ...(panel === "routine" && routineId ? { routineId } : {}) }),
-    );
+    localStorage.setItem(key, JSON.stringify({ panel }));
   } catch {
     // Restricted storage must not prevent opening or closing the panel.
   }

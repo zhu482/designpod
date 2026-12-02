@@ -1,7 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import type { Bot, BotAvatarSet, BotSection, Group } from "@rakazo/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { ComponentProps, RefObject } from "react";
+import type { RefObject } from "react";
 import { useDeferredValue, useState } from "react";
 import { PAGE_PARAM } from "../../lib/pages/pages";
 import { useSpaceQueries } from "../../lib/query/query";
@@ -75,7 +75,6 @@ export function ShellDialogs({
   botAvatarSet,
   clearOpenThread,
   discardChatAttachments,
-  deleteRoutineDialogProps,
   paletteActions,
 }: {
   dialogs: ShellDialogsState;
@@ -94,7 +93,6 @@ export function ShellDialogs({
   clearOpenThread: () => void;
   /** Drops a deleted chat's pending attachments with their previews. */
   discardChatAttachments: (threadKey: string) => void;
-  deleteRoutineDialogProps: ComponentProps<typeof DeleteItemDialog> | null;
   paletteActions: CommandPaletteAction[];
 }) {
   const {
@@ -283,8 +281,6 @@ export function ShellDialogs({
           }}
         />
       ) : null}
-
-      {deleteRoutineDialogProps ? <DeleteItemDialog {...deleteRoutineDialogProps} /> : null}
     </>
   );
 }

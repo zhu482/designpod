@@ -1,0 +1,168 @@
+.button {
+  /* Center icon + label on one line so a button with an <Icon> child reads as
+     vertically aligned instead of baseline-offset. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-8, 8px);
+  font-family: var(--openbot-font-sans);
+  height: var(--openbot-control-lg);
+  padding: 0 var(--spacing-16, 16px);
+  font-size: var(--openbot-text-md);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text, var(--openbot-text-primary));
+  background: var(--bg-panel, var(--openbot-bg-control));
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-md);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-ultra-fast, 50ms) var(--curve-easy-ease, ease),
+    border-color var(--duration-ultra-fast, 50ms) var(--curve-easy-ease, ease),
+    color var(--duration-ultra-fast, 50ms) var(--curve-easy-ease, ease),
+    transform var(--duration-faster, 100ms) var(--curve-easy-ease, ease),
+    box-shadow var(--duration-ultra-fast, 50ms) var(--curve-easy-ease, ease);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--openbot-bg-control-hover);
+  border-color: var(--openbot-border-strong);
+}
+
+.button:focus-visible {
+  outline: 1px solid var(--openbot-border-focus);
+  outline-offset: 2px;
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.primary {
+  background: var(--openbot-surface-light);
+  border-color: var(--openbot-surface-light);
+  color: var(--openbot-text-on-light);
+}
+
+.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--openbot-surface-light) 86%, var(--openbot-bg-canvas));
+  border-color: color-mix(in srgb, var(--openbot-surface-light) 86%, var(--openbot-bg-canvas));
+}
+
+.primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--openbot-surface-light) 72%, var(--openbot-bg-canvas));
+  border-color: color-mix(in srgb, var(--openbot-surface-light) 72%, var(--openbot-bg-canvas));
+}
+
+.primaryGhost {
+  background: var(--bg-subtle, var(--openbot-bg-control-hover));
+  border-color: transparent;
+  color: var(--text-strong, var(--openbot-text-primary));
+}
+
+.primaryGhost:hover:not(:disabled) {
+  background: var(--bg-muted, var(--openbot-bg-control-active));
+}
+
+.primaryGhost:active:not(:disabled) {
+  background: var(--openbot-border-strong);
+}
+
+.secondary {
+  background: var(--bg-subtle, var(--openbot-bg-grouped));
+  border-color: var(--openbot-border);
+  color: var(--text, var(--openbot-text-primary));
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--openbot-bg-control-hover);
+  border-color: var(--openbot-border-strong);
+}
+
+.outline {
+  background: transparent;
+  border-color: var(--openbot-border);
+  color: var(--text, var(--openbot-text-primary));
+}
+
+.outline:hover:not(:disabled) {
+  background: var(--openbot-bg-control-hover);
+  border-color: var(--openbot-border-strong);
+}
+
+.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text, var(--openbot-text-primary));
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--bg-subtle, var(--openbot-bg-control-hover));
+  border-color: transparent;
+}
+
+.ghost:active:not(:disabled) {
+  background: var(--bg-muted, var(--openbot-bg-control-active));
+}
+
+.subtle {
+  background: var(--bg-subtle, var(--openbot-bg-control-hover));
+  border-color: transparent;
+  color: var(--text-strong, var(--openbot-text-primary));
+}
+
+.subtle:hover:not(:disabled) {
+  background: var(--bg-muted, var(--openbot-bg-control-active));
+}
+
+.subtle:active:not(:disabled) {
+  background: var(--openbot-border-strong);
+}
+
+.sm {
+  height: var(--openbot-control-sm, 30px);
+  padding: 0 11px;
+  gap: 6px;
+  font-size: var(--openbot-text-sm, 12px);
+  border-radius: var(--openbot-radius-md);
+}
+
+.xs {
+  height: 26px;
+  padding: 0 8px;
+  gap: 5px;
+  font-size: var(--openbot-text-sm, 12px);
+  border-radius: var(--openbot-radius-sm, 6px);
+}
+
+.icon {
+  min-width: var(--openbot-control-lg);
+  height: var(--openbot-control-lg);
+  padding: 0;
+  border-radius: var(--openbot-radius-md);
+}
+
+.iconSm {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--openbot-radius-md);
+}
+
+.iconXs {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: var(--openbot-radius-sm, 6px);
+}
+
+.button:disabled {
+  background: var(--bg-subtle, var(--openbot-bg-control-hover));
+  border-color: transparent;
+  color: var(--text-faint, var(--openbot-text-muted));
+  cursor: not-allowed;
+  transform: none;
+}

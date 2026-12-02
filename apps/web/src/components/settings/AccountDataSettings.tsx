@@ -8,7 +8,7 @@ import { recheckSessionOnUnauthorized } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { useIdentityConfirmation } from "../account/ConfirmIdentityDialog";
 import { SuccessPop } from "../ai/primitives";
-import { SettingsRow } from "./SettingsRows";
+import { SETTINGS_PILL_BUTTON, SettingsRow } from "./SettingsRows";
 
 export function AccountDataSettings({
   onImported,
@@ -80,6 +80,7 @@ export function AccountDataSettings({
             <Button
               variant="secondary"
               size="sm"
+              className={SETTINGS_PILL_BUTTON}
               aria-label={t`Export data`}
               data-testid="account-export"
               disabled={pending !== null}
@@ -92,6 +93,7 @@ export function AccountDataSettings({
             <Button
               variant="secondary"
               size="sm"
+              className={SETTINGS_PILL_BUTTON}
               aria-label={t`Import data`}
               data-testid="account-import"
               disabled={pending !== null}
@@ -129,6 +131,7 @@ export function AccountDataSettings({
             <Button
               variant="secondary"
               size="sm"
+              className={SETTINGS_PILL_BUTTON}
               aria-label={t`Import an agent`}
               data-testid="agent-import-open"
               disabled={pending !== null}

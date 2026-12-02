@@ -1,4 +1,9 @@
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
+import {
+  appendRoutineActivity,
+  matchesRoutineWebhookFilter,
+  readRoutineExtras,
+} from "@rakazo/adapters";
 import { hasValidBearerToken } from "@rakazo/core/node/secrets-guard";
 import type { Hono } from "hono";
 import { readBoundedBytes } from "../http/http-body.js";
@@ -101,6 +106,28 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
     }
 
     const payload = parseWebhookPayload(raw, c.req.header("content-type"));
+    const headerEventType = c.req.header("x-event-type") ?? c.req.header("x-webhook-event") ?? null;
+    const matchedRoutines = webhookRoutines.filter((routine) => {
+      const extras = readRoutineExtras(routine.id);
+      const match = matchesRoutineWebhookFilter(
+        extras.config.webhookFilter,
+        payload,
+        headerEventType,
+      );
+      if (!match.matched) {
+        appendRoutineActivity(routine.id, {
+          kind: "ignored",
+          at: new Date().toISOString(),
+          reason: match.reason === "event-type" ? "事件类型不匹配" : "字段过滤未命中",
+          detail: match.detail,
+        });
+        return false;
+      }
+      return true;
+    });
+    if (matchedRoutines.length === 0) {
+      return c.json({ ok: true, ignored: true });
+    }
     const eventPrompt = formatWebhookPrompt(payload);
 
     // A payload id often names the resource, not the delivery, so only byte-identical retries collapse.
@@ -118,7 +145,7 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
       c,
       deliverWebhookEvent(deps, target, {
         prompt: eventPrompt,
-        routines: webhookRoutines,
+        routines: matchedRoutines,
         source: "webhook",
         idempotencyKey,
       }),

@@ -436,6 +436,7 @@ export async function assertRunCanWriteHistory(
       firstResponseAt: Date | null;
       userId: string;
       leaseOwner: string | null;
+      sourceMessage?: { seq: number } | null;
     }
   | undefined
 > {
@@ -451,6 +452,7 @@ export async function assertRunCanWriteHistory(
       userId: true,
       leaseOwner: true,
       leaseFence: true,
+      sourceMessage: { select: { seq: true } },
     },
   });
   if (!run || (run.status === "cancelled" && !options?.allowCancelled)) {

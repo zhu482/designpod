@@ -1,11 +1,30 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { AppIcon } from "@rakazo/contracts";
+import type {
+  AppIcon,
+  RakazoDesktopAppBehavior,
+  RakazoDesktopScreenshotCaptureResult,
+  RakazoDesktopScreenshotConfig,
+} from "@rakazo/contracts";
 import { DEFAULT_APP_ICON } from "@rakazo/contracts";
 import { requestDeadline, withAbort } from "@rakazo/core";
 import type { Session } from "electron";
-import { app, BrowserWindow, Menu, nativeTheme, net, screen, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  desktopCapturer,
+  globalShortcut,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  net,
+  screen,
+  session,
+  shell,
+  systemPreferences,
+} from "electron";
 import {
   mcpLoopbackRefusalFrom,
   mcpOAuthCallbackFrom,
@@ -32,8 +51,10 @@ import { reportDesktopError } from "../system/monitoring.js";
 import { LAUNCH_CHECK_DELAY_MS } from "../updates/auto-update.js";
 import type { AppDocumentState } from "./app-document-state.js";
 import { waitForMountedAppDocument } from "./app-document-state.js";
+import { syncAgentDockTarget } from "./agent-dock-window.js";
 import { contextMenuTemplate } from "./context-menu.js";
 import { historyTarget } from "./history-navigation.js";
+import { openNativeScreenshotOverlay } from "./screenshot-window.js";
 import {
   bundledRendererCandidates,
   bundledRendererHeaders,
@@ -99,6 +120,357 @@ export async function startAppIcon(userDataDir: string) {
       reportDesktopError(error, "desktop.ipc"),
     ),
   );
+}
+
+const DEFAULT_APP_BEHAVIOR: RakazoDesktopAppBehavior = {
+  launchAtLogin: false,
+  closeToTray: true,
+  globalShortcut: "",
+};
+let currentAppBehavior: RakazoDesktopAppBehavior = { ...DEFAULT_APP_BEHAVIOR };
+let registeredGlobalShortcut = "";
+
+function applyGlobalShortcut(accelerator: string) {
+  if (registeredGlobalShortcut) {
+    try {
+      globalShortcut.unregister(registeredGlobalShortcut);
+    } catch {
+      // Ignore invalid/unregistered shortcuts during updates.
+    }
+    registeredGlobalShortcut = "";
+  }
+  const trimmed = accelerator.trim();
+  if (!trimmed) return;
+  try {
+    const ok = globalShortcut.register(trimmed, () => {
+      const win = desktop.mainWindow;
+      if (win && !win.isDestroyed()) {
+        if (win.isMinimized()) win.restore();
+        win.show();
+        win.focus();
+      }
+    });
+    if (ok) registeredGlobalShortcut = trimmed;
+  } catch {
+    // Unsupported or conflicting accelerator: leave unregistered without crashing.
+  }
+}
+
+function applyAppBehavior(behavior: RakazoDesktopAppBehavior) {
+  try {
+    app.setLoginItemSettings({ openAtLogin: behavior.launchAtLogin });
+  } catch {
+    // Non-packaged or unsupported platform: persist preference cleanly.
+  }
+  applyGlobalShortcut(behavior.globalShortcut);
+}
+
+export async function startAppBehavior(userDataDir: string) {
+  const filePath = path.join(userDataDir, "app-behavior.json");
+  try {
+    const raw = await readFile(filePath, "utf8");
+    const parsed = JSON.parse(raw) as Partial<RakazoDesktopAppBehavior>;
+    currentAppBehavior = {
+      launchAtLogin:
+        typeof parsed.launchAtLogin === "boolean"
+          ? parsed.launchAtLogin
+          : DEFAULT_APP_BEHAVIOR.launchAtLogin,
+      closeToTray:
+        typeof parsed.closeToTray === "boolean"
+          ? parsed.closeToTray
+          : DEFAULT_APP_BEHAVIOR.closeToTray,
+      globalShortcut:
+        typeof parsed.globalShortcut === "string"
+          ? parsed.globalShortcut.trim()
+          : DEFAULT_APP_BEHAVIOR.globalShortcut,
+    };
+  } catch {
+    currentAppBehavior = { ...DEFAULT_APP_BEHAVIOR };
+  }
+  applyAppBehavior(currentAppBehavior);
+
+  handleIpc("desktop.appBehavior.get", () => currentAppBehavior);
+  handleIpc("desktop.appBehavior.set", async (_event, rawPatch) => {
+    const patch =
+      rawPatch && typeof rawPatch === "object"
+        ? (rawPatch as Partial<RakazoDesktopAppBehavior>)
+        : {};
+    const next: RakazoDesktopAppBehavior = {
+      launchAtLogin:
+        typeof patch.launchAtLogin === "boolean"
+          ? patch.launchAtLogin
+          : currentAppBehavior.launchAtLogin,
+      closeToTray:
+        typeof patch.closeToTray === "boolean"
+          ? patch.closeToTray
+          : currentAppBehavior.closeToTray,
+      globalShortcut:
+        typeof patch.globalShortcut === "string"
+          ? patch.globalShortcut.trim()
+          : currentAppBehavior.globalShortcut,
+    };
+    currentAppBehavior = next;
+    applyAppBehavior(next);
+    try {
+      mkdirSync(userDataDir, { recursive: true });
+      await writeFile(filePath, JSON.stringify(next, null, 2), "utf8");
+    } catch (error) {
+      reportDesktopError(error, "desktop.ipc");
+    }
+    return currentAppBehavior;
+  });
+
+  await startScreenshotSupport(userDataDir);
+}
+
+const DEFAULT_SCREENSHOT_CONFIG: RakazoDesktopScreenshotConfig = {
+  enabled: true,
+  shortcut: "CommandOrControl+Shift+X",
+  hideWindowOnCapture: false,
+  autoCopy: false,
+  autoAiSummary: true,
+};
+let currentScreenshotConfig: RakazoDesktopScreenshotConfig = { ...DEFAULT_SCREENSHOT_CONFIG };
+let registeredScreenshotShortcut = "";
+
+async function captureActiveDisplay(
+  hideWindow: boolean,
+): Promise<RakazoDesktopScreenshotCaptureResult> {
+  if (process.platform === "darwin") {
+    try {
+      const status = systemPreferences.getMediaAccessStatus("screen");
+      if (status === "denied" || status === "restricted") {
+        return {
+          ok: false,
+          permissionDenied: true,
+          error: "请在「系统设置 → 隐私与安全性 → 录屏与系统录音」中开启权限后重试。",
+        };
+      }
+    } catch {
+      // Proceed to desktopCapturer if status check is unavailable.
+    }
+  }
+
+  const win = desktop.mainWindow;
+  const shouldRestore = Boolean(hideWindow && win && !win.isDestroyed() && win.isVisible());
+  if (shouldRestore && win) {
+    win.hide();
+    await new Promise((resolve) => setTimeout(resolve, 220));
+  }
+
+  try {
+    const cursor = screen.getCursorScreenPoint();
+    const display = screen.getDisplayNearestPoint(cursor) ?? screen.getPrimaryDisplay();
+    const scale = Math.min(Math.max(display.scaleFactor || 1, 1), 2);
+    const targetW = Math.min(Math.round(display.size.width * scale), 3840);
+    const targetH = Math.min(Math.round(display.size.height * scale), 2160);
+
+    const sources = await desktopCapturer.getSources({
+      types: ["screen"],
+      thumbnailSize: { width: targetW, height: targetH },
+      fetchWindowIcons: false,
+    });
+    const matched =
+      sources.find((s) => String(s.display_id) === String(display.id)) ?? sources[0];
+    if (!matched || matched.thumbnail.isEmpty()) {
+      return {
+        ok: false,
+        permissionDenied: process.platform === "darwin",
+        error:
+          process.platform === "darwin"
+            ? "未能获取屏幕画面，请确认已授予「录屏与系统录音」权限。"
+            : "未能获取屏幕画面，请重试。",
+      };
+    }
+
+    const size = matched.thumbnail.getSize();
+    return {
+      ok: true,
+      dataUrl: matched.thumbnail.toDataURL(),
+      width: size.width,
+      height: size.height,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "截图失败，请重试。",
+    };
+  } finally {
+    if (shouldRestore && win && !win.isDestroyed()) {
+      win.show();
+      win.focus();
+    }
+  }
+}
+
+function applyScreenshotShortcut(config: RakazoDesktopScreenshotConfig) {
+  if (registeredScreenshotShortcut) {
+    try {
+      globalShortcut.unregister(registeredScreenshotShortcut);
+    } catch {
+      // Ignore already-unregistered shortcuts.
+    }
+    registeredScreenshotShortcut = "";
+  }
+  const accel = config.shortcut.trim();
+  if (!config.enabled || !accel) return;
+  try {
+    const ok = globalShortcut.register(accel, () => {
+      void (async () => {
+        const result = await openNativeScreenshotOverlay(
+          currentScreenshotConfig.hideWindowOnCapture,
+        );
+        if (!result.ok) {
+          const win = desktop.mainWindow;
+          if (win && !win.isDestroyed()) {
+            if (win.isMinimized()) win.restore();
+            win.show();
+            win.focus();
+            win.webContents.send("desktop.screenshot.captured", result);
+          }
+        }
+      })();
+    });
+    if (ok) registeredScreenshotShortcut = accel;
+  } catch {
+    // Unsupported or conflicting accelerator: keep app stable.
+  }
+}
+
+async function startScreenshotSupport(userDataDir: string) {
+  const filePath = path.join(userDataDir, "screenshot-config.json");
+  try {
+    const raw = await readFile(filePath, "utf8");
+    const parsed = JSON.parse(raw) as Partial<RakazoDesktopScreenshotConfig>;
+    currentScreenshotConfig = {
+      enabled:
+        typeof parsed.enabled === "boolean" ? parsed.enabled : DEFAULT_SCREENSHOT_CONFIG.enabled,
+      shortcut:
+        typeof parsed.shortcut === "string"
+          ? parsed.shortcut.trim()
+          : DEFAULT_SCREENSHOT_CONFIG.shortcut,
+      hideWindowOnCapture:
+        typeof parsed.hideWindowOnCapture === "boolean"
+          ? parsed.hideWindowOnCapture
+          : DEFAULT_SCREENSHOT_CONFIG.hideWindowOnCapture,
+      autoCopy:
+        typeof parsed.autoCopy === "boolean" ? parsed.autoCopy : DEFAULT_SCREENSHOT_CONFIG.autoCopy,
+      autoAiSummary:
+        typeof parsed.autoAiSummary === "boolean"
+          ? parsed.autoAiSummary
+          : DEFAULT_SCREENSHOT_CONFIG.autoAiSummary,
+    };
+  } catch {
+    currentScreenshotConfig = { ...DEFAULT_SCREENSHOT_CONFIG };
+  }
+  applyScreenshotShortcut(currentScreenshotConfig);
+
+  handleIpc("desktop.screenshot.get", () => currentScreenshotConfig);
+  handleIpc("desktop.screenshot.set", async (_event, rawPatch) => {
+    const patch =
+      rawPatch && typeof rawPatch === "object"
+        ? (rawPatch as Partial<RakazoDesktopScreenshotConfig>)
+        : {};
+    const next: RakazoDesktopScreenshotConfig = {
+      enabled:
+        typeof patch.enabled === "boolean" ? patch.enabled : currentScreenshotConfig.enabled,
+      shortcut:
+        typeof patch.shortcut === "string" ? patch.shortcut.trim() : currentScreenshotConfig.shortcut,
+      hideWindowOnCapture:
+        typeof patch.hideWindowOnCapture === "boolean"
+          ? patch.hideWindowOnCapture
+          : currentScreenshotConfig.hideWindowOnCapture,
+      autoCopy:
+        typeof patch.autoCopy === "boolean" ? patch.autoCopy : currentScreenshotConfig.autoCopy,
+      autoAiSummary:
+        typeof patch.autoAiSummary === "boolean"
+          ? patch.autoAiSummary
+          : currentScreenshotConfig.autoAiSummary,
+    };
+    currentScreenshotConfig = next;
+    applyScreenshotShortcut(next);
+    try {
+      mkdirSync(userDataDir, { recursive: true });
+      await writeFile(filePath, JSON.stringify(next, null, 2), "utf8");
+    } catch (error) {
+      reportDesktopError(error, "desktop.ipc");
+    }
+    return currentScreenshotConfig;
+  });
+  handleIpc("desktop.screenshot.capture", async (_event, rawOptions) => {
+    const opts =
+      rawOptions && typeof rawOptions === "object"
+        ? (rawOptions as { hideWindow?: boolean })
+        : undefined;
+    const hideWindow =
+      typeof opts?.hideWindow === "boolean"
+        ? opts.hideWindow
+        : currentScreenshotConfig.hideWindowOnCapture;
+    return openNativeScreenshotOverlay(hideWindow);
+  });
+  handleIpc("desktop.screenshot.copyImage", (_event, rawDataUrl) => {
+    if (typeof rawDataUrl !== "string" || !rawDataUrl.startsWith("data:image/")) return false;
+    try {
+      const img = nativeImage.createFromDataURL(rawDataUrl);
+      if (img.isEmpty()) return false;
+      clipboard.writeImage(img);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const loadCoreGraphicsScreenFns = async (): Promise<{
+    preflight: () => boolean;
+    request: () => boolean;
+  } | null> => {
+    if (process.platform !== "darwin") return null;
+    try {
+      const koffiMod = await import("koffi");
+      const koffi = koffiMod.default ?? koffiMod;
+      const cg = koffi.load("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics");
+      return {
+        preflight: cg.func("bool CGPreflightScreenCaptureAccess()") as () => boolean,
+        request: cg.func("bool CGRequestScreenCaptureAccess()") as () => boolean,
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  handleIpc("desktop.screenshot.permissionStatus", async () => {
+    if (process.platform !== "darwin") return "granted";
+    try {
+      const cg = await loadCoreGraphicsScreenFns();
+      if (cg && cg.preflight()) return "granted";
+      const status = systemPreferences.getMediaAccessStatus("screen");
+      if (
+        status === "granted" ||
+        status === "denied" ||
+        status === "not-determined" ||
+        status === "restricted"
+      ) {
+        return status;
+      }
+      return "unknown";
+    } catch {
+      return "unknown";
+    }
+  });
+  handleIpc("desktop.screenshot.openPermissionSettings", async () => {
+    if (process.platform !== "darwin") return true;
+    try {
+      // Trigger macOS's official native Screen Recording permission prompt & register the app in TCC.
+      const cg = await loadCoreGraphicsScreenFns();
+      const alreadyGranted = cg ? cg.request() : false;
+      if (alreadyGranted) return true;
+      await shell.openExternal(
+        "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 /** The icon the person picked, else the development icon for unpackaged launches. */
 export function windowIcon() {
@@ -357,6 +729,7 @@ export function createWindow(url: string, partition: string | null) {
   );
   desktop.mainWindow = win;
   appWindowTargets.set(win, url);
+  syncAgentDockTarget(url, partition);
   rememberWindowBounds(win);
   const targetOrigin = safeOrigin(url);
   // Intentional OAuth flows open the provider's authorize page via a named
@@ -460,16 +833,18 @@ export function createWindow(url: string, partition: string | null) {
   });
   win.on("close", (event) => {
     if (
-      process.platform === "darwin" &&
+      currentAppBehavior.closeToTray &&
       !desktop.quitting &&
       process.env.RAKAZO_DISABLE_WARM_WINDOW !== "1"
     ) {
       event.preventDefault();
       win.hide();
-      clearTimeout(desktop.warmWindowTimer);
-      desktop.warmWindowTimer = setTimeout(() => {
-        if (desktop.mainWindow === win && !win.isDestroyed() && !win.isVisible()) win.destroy();
-      }, WARM_WINDOW_TTL_MS);
+      if (process.platform === "darwin") {
+        clearTimeout(desktop.warmWindowTimer);
+        desktop.warmWindowTimer = setTimeout(() => {
+          if (desktop.mainWindow === win && !win.isDestroyed() && !win.isVisible()) win.destroy();
+        }, WARM_WINDOW_TTL_MS);
+      }
     }
   });
   win.once("closed", () => {

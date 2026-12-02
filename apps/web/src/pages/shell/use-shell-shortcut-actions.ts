@@ -71,8 +71,8 @@ export function useShellShortcutActions({
 }) {
   const inGroup = Boolean(groupId);
   const chatPanelOpen = inGroup
-    ? panel === "group-settings"
-    : panel === "routines" || panel === "pages" || panel === "settings" || panel === "routine";
+    ? panel === "workspace" || panel === "group-settings"
+    : panel === "workspace" || panel === "pages" || panel === "settings";
   const cycleBots = useMemo(
     () =>
       groupBotsForSidebar(
@@ -99,10 +99,9 @@ export function useShellShortcutActions({
   }, []);
   function toggleChatPanel() {
     if (chatPanelOpen) setPanel(null);
-    else if (inGroup) setPanel("group-settings");
+    else if (inGroup) setPanel("workspace");
     else if (active) {
-      setPanel("settings");
-      // Refresh run/computer so Take control isn't stuck on a stale busyBotName.
+      setPanel("workspace");
       void bestEffort("refresh thread for chat panel", refreshThread(active.id));
     } else return false;
     return true;

@@ -23,6 +23,10 @@ vi.mock("../../../lib/query/rpc", () => {
       ]),
     },
     me: vi.fn(async () => ({ defaultProvider: "acme", defaultModel: "fast" })),
+    usage: {
+      limits: vi.fn(async () => []),
+      breakdown: vi.fn(async () => ({ range: "7d", models: [] })),
+    },
   };
   return {
     rpc,
@@ -322,6 +326,85 @@ describe("ComposerModelPicker", () => {
 
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated, "low"));
     expect(rpc.bots.update).toHaveBeenLastCalledWith({ botId: "bot-1", thinkingLevel: "low" });
+  });
+
+  it("renders a visual thinking progress slider and saves changes from it", async () => {
+    const onSaved = vi.fn();
+    const updated = { ...bot, modelProvider: "acme", modelId: "deep", thinkingLevel: "low" };
+    vi.mocked(rpc.bots.update).mockResolvedValue(updated as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <ComposerModelPicker
+            bot={{ ...bot, modelProvider: "acme", modelId: "deep", thinkingLevel: "high" } as Bot}
+            onSaved={onSaved}
+            onConnect={vi.fn()}
+            open
+          />
+        </QueryClientProvider>,
+      ),
+    );
+    const slider = await vi.waitFor(() => {
+      const el = document.querySelector<HTMLInputElement>('[data-testid="thinking-level-slider"]');
+      if (!el) throw new Error("slider not shown");
+      return el;
+    });
+    expect(slider.min).toBe("0");
+    expect(slider.max).toBe("2");
+    expect(slider.value).toBe("2");
+    expect(document.querySelector('[data-testid="thinking-level-badge"]')?.textContent).toBe(
+      "High",
+    );
+
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider, "0");
+      slider.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated, "low"));
+    expect(rpc.bots.update).toHaveBeenLastCalledWith({ botId: "bot-1", thinkingLevel: "low" });
+  });
+
+  it("shows provider quota micro-rings and model context window badges", async () => {
+    vi.mocked(rpc.models.credentials).mockResolvedValueOnce([
+      { id: "cred-acme", provider: "acme", label: "Acme", authKind: "oauth", hasKey: true },
+    ] as never);
+    vi.mocked(rpc.models.list).mockResolvedValueOnce([
+      {
+        provider: "acme",
+        providerName: "Acme",
+        id: "deep",
+        label: "Deep",
+        contextWindow: 256_000,
+        thinkingLevels: ["low", "medium", "high"],
+      },
+    ] as never);
+    vi.mocked(rpc.usage.limits).mockResolvedValueOnce([
+      {
+        credentialId: "cred-acme",
+        name: "Acme",
+        windows: [{ period: "week", usedPercent: 30, resetsAt: "2026-12-09T00:00:00.000Z" }],
+      },
+    ] as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <ComposerModelPicker
+            bot={{ ...bot, modelProvider: "acme", modelId: "deep" } as Bot}
+            onSaved={vi.fn()}
+            onConnect={vi.fn()}
+            open
+          />
+        </QueryClientProvider>,
+      ),
+    );
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-testid="composer-provider-ring-acme"]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-testid="model-context-window"]')?.textContent).toBe(
+      "256K",
+    );
   });
 
   it("still shows with nothing connected, and offers to connect a model", async () => {

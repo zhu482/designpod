@@ -35,6 +35,7 @@ import { useSpaceRpc } from "../../lib/query/space-rpc";
 import { errorCode, errorText } from "../../lib/query/user-error";
 import { useIdentityConfirmation } from "../account/ConfirmIdentityDialog";
 import { useOwnSpaces } from "../integrations/space-availability";
+import { SETTINGS_PILL_BUTTON, SettingsEmptyState } from "../settings/SettingsRows";
 import { BotEmailAddresses } from "./BotEmailAddresses";
 import { useVaultKindLabels, useVaultSubtitle, VaultTile } from "./kinds";
 import { VaultImportPage } from "./VaultImport";
@@ -357,7 +358,7 @@ export function VaultSettings({
 
   return (
     <section data-testid="vault" className="space-y-3">
-      <div className="flex items-center justify-between gap-3 px-3.5">
+      <div className="flex items-center justify-between gap-3 px-0.5">
         <SectionHeading variant="heading">
           <Trans>Items</Trans>
         </SectionHeading>
@@ -365,7 +366,7 @@ export function VaultSettings({
           <DropdownMenuTrigger
             data-testid="vault-new"
             disabled={busy}
-            render={<Button variant="secondary" />}
+            render={<Button variant="secondary" size="sm" className={SETTINGS_PILL_BUTTON} />}
           >
             <Plus data-icon="inline-start" />
             <Trans>New</Trans>
@@ -458,17 +459,20 @@ export function VaultSettings({
         </p>
       ) : null}
       {shown.length ? (
-        <ul data-testid="vault-card" className="overflow-hidden rounded-xl bg-muted/50">
+        <ul
+          data-testid="vault-card"
+          className="overflow-hidden divide-y divide-border/50 rounded-2xl border border-border/60 bg-card/95 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none"
+        >
           {shown.map((item) => {
             const kind = item.auth ? vaultKind(item.auth.type) : null;
             const line = item.auth ? subtitle(item) : "";
             return (
-              <li key={item.name} className="border-t border-border first:border-t-0">
+              <li key={item.name}>
                 <button
                   type="button"
                   data-testid="vault-credential-row"
                   data-name={item.name}
-                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-start hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
                   onClick={() => {
                     setDetailError(null);
                     setOpened(item.name);
@@ -505,6 +509,11 @@ export function VaultSettings({
         <p className="py-6 text-center text-body-sm text-muted-foreground">
           <Trans>No matches</Trans>
         </p>
+      ) : !listQuery.isPending && !listQuery.isError && !items?.length ? (
+        <SettingsEmptyState
+          title={<Trans>No saved items yet</Trans>}
+          description={<Trans>Add logins, API keys, or variables your bots can use safely.</Trans>}
+        />
       ) : null}
       {error ? (
         <p role="alert" className="text-body-sm text-destructive">

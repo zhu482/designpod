@@ -1,0 +1,69 @@
+.empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  width: min(440px, calc(100% - 40px));
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+  text-align: center;}
+
+.instruction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;}
+.gesture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-md, 10px);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);}
+.pointer {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  stroke: var(--text-muted);
+  fill: none;
+  filter: none;
+  animation: pointer-drift 4s cubic-bezier(0.23, 1, 0.32, 1) infinite;}
+.ripple {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: inherit;
+  opacity: 0;
+  animation: pointer-ripple 4s cubic-bezier(0.23, 1, 0.32, 1) infinite;}
+.hint { margin: 0; color: var(--text-tertiary); font-size: 12px; line-height: 1.6;}
+
+@keyframes pointer-drift {
+  0%, 15%, 100% { transform: translate(4px, 5px);}
+  38%, 55% { transform: translate(-3px, -3px);}
+  65% { transform: translate(-3px, -3px) scale(0.94);}
+}
+@keyframes pointer-ripple {
+  0%, 48%, 100% { opacity: 0; transform: scale(0.9);}
+  55% { opacity: 0.45; transform: scale(0.9);}
+  80% { opacity: 0; transform: scale(1.5);}
+}
+@media (max-width: 640px) {
+  .instruction { gap: 10px; font-size: 14px;}
+  .hint { max-width: 240px;}
+}
+@media (prefers-reduced-motion: reduce) {
+  .pointer, .ripple { animation: none;}
+}

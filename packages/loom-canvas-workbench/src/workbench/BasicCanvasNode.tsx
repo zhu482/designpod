@@ -1,0 +1,2471 @@
+'use client';
+
+import { CanvasFailedState } from './CanvasFailedState';
+import { bn } from '../locales/basic-node';
+import { cr } from '../locales/canvas-remainder';
+import { useCanvasCascade, useRegisterCascadeRunner } from './canvas-cascade-refresh';
+import { TextGenerationOptionControls } from './TextGenerationOptionControls';
+import { type ArtifactTextOptions, type ArtifactPageOptions, type ArtifactPresentationOptions } from '@loom/contracts';
+import { PageGenerationOptionControls } from './PageGenerationOptionControls';import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
+import { storyboardShotReferences, storyboardReferenceContext, storyboardReferenceImage, storyboardReferenceImageLabels } from './storyboard-assets';
+import { selectedStoryboardShotImage } from './storyboard-shot-images';
+
+import React from 'react';
+import { ArrowUp, ChevronLeft, ChevronRight, Clapperboard, Copy, FilePenLine, Globe, Maximize2, Minimize2, Monitor, MousePointer2, Pencil, Pointer, Presentation, Smartphone, Sparkles, Tablet, Undo2 } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
+import { CanvasTextToolbar } from './CanvasTextToolbar';
+import textToolbarStyles from './CanvasTextToolbar.module.css';
+import type { CanvasResultSnapshot } from '@loom/contracts';
+import { CanvasResultHistory } from './CanvasResultHistory';
+import { CanvasNodeRenderBoundary, useCanvasRenderDetail } from './CanvasRenderPolicy';
+import { CANVAS_INPUT_SELECTOR, releaseCanvasInputFocus } from './canvas-interaction';
+import { Button } from '@loom/components';
+import { useCanvasUiHost } from '../platform/ui-host';
+import type { ArtifactDescriptor } from '@loom/contracts';
+import { canvasArtifactProjection, PROJECT_LAYOUT, projectLayoutPath } from '@loom/contracts';
+import { Icon, type IconName } from '../ui/Icon';
+import {
+  Handle,
+  NodeResizer,
+  Position,
+  type Node,
+  type NodeProps,
+} from '@xyflow/react';
+import { ResultCard } from './ResultCard';
+import type { ImageConnectedNodeKind, ImageConnectedNodeOrigin } from './ImageAssetNode';
+import { CanvasNodeSourceHandle } from './CanvasNodeSourceHandle';
+import { CanvasNodeActions } from './CanvasNodeActions';
+import { CanvasWorkflowStepBadge, type CanvasWorkflowStepBadgeInfo } from './CanvasWorkflowStepBadge';
+import { submitAgentTask } from '../platform/agent-bridge';
+import { useCanvasInteractionStatus, useCanvasFlush } from '../platform/canvas-compat';
+import { projectFileUrl, getCanvasHostContext } from '../platform/api-base';
+import { stageCanvasObject, canvasObjectReference } from '../platform/object-bridge';
+import {
+  openArtifact,
+  openTextDocument,
+} from '../platform/artifact-bridge';
+import {
+  linkedAttachmentsFingerprint,
+  reorderAttachmentPaths,
+  type CanvasLinkedAttachment,
+} from './canvas-linked-attachments';
+import type { CanvasReferenceResource } from './ImageReferenceResourcePicker';
+import { CompositionSafeInput, CompositionSafeTextarea } from './CompositionSafeField';
+import { createPresentationGenerationTask, normalizeCanvasPresentationGenerationIntent } from './presentation-generation-launch';
+import {
+  HtmlHistoryStack,
+  WEBPAGE_FOLD_HEIGHTS,
+  WEBPAGE_LONG_PAGE_THRESHOLD,
+  WEBPAGE_VIEWPORT_WIDTHS,
+  applyImageReplace,
+  computeWebpageCardHeight,
+  formatElementChipLabel,
+  imageSrcToUploadFile,
+  matchClosestImageRatio,
+  replaceHtmlImageBySelector,
+  serializeDocumentHtml,
+  type WebpageElementAnchor,
+  type WebpageInteractionMode,
+  type WebpageViewportPreset,
+} from './webpage-dom-editor';
+import { WebpageDirectEditor } from './WebpageDirectEditor';
+import {
+  createWebpageGenerationTask,
+  normalizeCanvasWebpageGenerationIntent,
+} from './webpage-generation-launch';
+import {
+  StoryboardCanvasBody,
+  StoryboardEntryBody,
+  StoryboardGenerationComposer,
+  type StoryboardEntryMode,
+} from './StoryboardCanvasNode';
+import { VideoCanvasNode } from './VideoCanvasNode';
+import { ClipCanvasNode } from './ClipCanvasNode';
+import type { CanvasClipTimeline } from './clip-timeline';
+import { CanvasOutputFrame, CanvasOutputNode, CanvasOutputStatus } from './CanvasOutputNode';
+import { CanvasGeneratingWave } from './CanvasGeneratingWave';
+import { CanvasNodeStarter } from './CanvasNodeStarter';
+import { excludedCanvasDownstreamKinds } from './canvas-node-catalog';
+import { resolveVideoFrameSize } from './video-frame-size';
+import { HTML_PAGE_CARD_SIZE } from './visual-node-size';
+import {
+  BROWSER_CARD_DEFAULT_HEIGHT,
+  BROWSER_CARD_DEFAULT_WIDTH,
+  BrowserCanvasNode,
+} from './BrowserCanvasNode';
+import { canvasTextDocumentPath } from './model/canvas-text-files';
+import type { VideoCameraMove } from './video-camera-move';
+import {
+  CanvasComposerAttachment,
+  CanvasComposerHeader,
+  CanvasComposerShell,
+} from './CanvasComposerChrome';
+import {
+  buildStoryboardGenerationPrompt,
+  buildStoryboardShotPrompt,
+  createDefaultStoryboardPlan,
+  type StoryboardGenerationType,
+  type StoryboardPlan,
+} from './storyboard-card';
+
+export type CanvasBasicNodeKind = 'text' | 'sketch' | 'page' | 'image' | 'artifact' | 'storyboard' | 'video' | 'clip' | 'browser';
+
+export const TEXT_CARD_DEFAULT_WIDTH = 420;
+export const TEXT_CARD_DEFAULT_HEIGHT = 520;
+export const STORYBOARD_CARD_DEFAULT_WIDTH = TEXT_CARD_DEFAULT_WIDTH;
+export const STORYBOARD_CARD_DEFAULT_HEIGHT = 520;
+// Compact storyboard board/list editor defaults to a readable 3-column cinema card grid (980px).
+export const STORYBOARD_EDITOR_DEFAULT_WIDTH = 980;
+export const STORYBOARD_EDITOR_MIN_WIDTH = 760;
+export const STORYBOARD_EDITOR_MIN_HEIGHT = 320;
+export const STORYBOARD_EDITOR_MAX_HEIGHT = 760;
+const STORYBOARD_EDITOR_CHROME_HEIGHT = 128;
+
+export function storyboardEditorHeight(shotCount: number): number {
+  const rows = Math.max(1, Math.ceil(Math.max(1, Math.floor(shotCount)) / 3));
+  const contentHeight = STORYBOARD_EDITOR_CHROME_HEIGHT + Math.min(rows, 2) * 332;
+  return Math.max(STORYBOARD_EDITOR_MIN_HEIGHT, contentHeight);
+}
+
+export const STORYBOARD_SOURCE_EXAMPLE = bn().sampleScript;
+
+export type CanvasVideoResult = {
+  id: string;
+  path: string;
+  createdAt: number;
+  model: string;
+  aspect: string;
+  length: number;
+  resolution: string;
+};
+
+export type CanvasBasicNode = {
+  id: string;
+  kind: CanvasBasicNodeKind;
+  x: number;
+  y: number;
+  width?: number;
+  height?: number;
+  title: string;
+  text?: string;
+  /** Built-in live browser node URL/title/mode persistence. */
+  browserUrl?: string;
+  browserTitle?: string;
+  browserMode?: 'desktop' | 'mobile';
+  /** Once entered, a text card remains in its inline editor across selection changes and reloads. */
+  textEntryMode?: 'edit';
+  textInstruction?: string;
+  textOptions?: ArtifactTextOptions;
+  videoModel?: string;
+  videoMode?: 't2v' | 'i2v' | 'firstlast' | 'omni';
+  /** Explicit storyboard frame slots must not be replaced by generic upstream references. */
+  storyboardVideoSource?: { storyboardId: string; shotId: string };
+  storyboardVideoFrames?: CanvasLinkedAttachment[];
+  /** Frame images picked or uploaded directly on this card; merged after linked image attachments. */
+  videoReferenceFrames?: CanvasLinkedAttachment[];
+  /** Optional external video or audio URLs used in omni reference mode. */
+  videoReferenceMedia?: Array<{ id: string; kind: 'video' | 'audio'; url: string; label?: string }>;
+  /** Swap order between slot 0 and slot 1 in first/last frame mode. */
+  videoFramesSwapped?: boolean;
+  /** Provider-compatible public URL used as the first frame for i2v. */
+  videoFirstFrameUrl?: string;
+  /** Provider-compatible public URL used as the last frame for first/last-frame video. */
+  videoLastFrameUrl?: string;
+  videoCameraMove?: VideoCameraMove;
+  videoAspect?: string;
+  videoLength?: number;
+  videoSubmitRequestId?: string;
+  videoResolution?: string;
+  videoTask?: {
+    backendOwned?: boolean;
+    id: string;
+    status: 'running' | 'done' | 'failed';
+    path?: string;
+    error?: string;
+    progress?: string[];
+    model?: string;
+    aspect?: string;
+    length?: number;
+    resolution?: string;
+    createdAt?: number;
+  };
+  videoResults?: CanvasVideoResult[];
+  activeVideoResultId?: string;
+  clipTimeline?: CanvasClipTimeline;
+  /** Rendered composition identity; stale output must not flow downstream. */
+  clipExportKey?: string;
+  /** Desired format while this is still a creation brief. */
+  artifactFormat?: 'html' | 'presentation';
+  viewportPreset?: WebpageViewportPreset;
+  contentCollapsed?: boolean;
+  /** Linked image-generation cards that auto-backfill specific webpage image slots on completion. */
+  webpageImageBindings?: Array<{
+    imageNodeId: string;
+    selector: string;
+    appliedImagePath?: string;
+  }>;
+  presentationOptions?: ArtifactPresentationOptions & { length: NonNullable<ArtifactPresentationOptions['length']>; template: string };
+  webpageOptions?: ArtifactPageOptions;
+  /** Existing project file represented by this canvas node. */
+  projectFilePath?: string;
+  /** Only a newly inserted blank card may create its backing file on first open. */
+  sketchPending?: boolean;
+  resultHistory?: CanvasResultSnapshot[];
+  sourceMime?: string;
+  /** A durable reference to a project or live artifact; its editor remains in the host workspace. */
+  artifact?: ArtifactDescriptor;
+  /** Project-backed inputs derived from incoming canvas edges. */
+  linkedAttachments?: CanvasLinkedAttachment[];
+  /** Canvas layout zone tag persisted for Moodboard vs. Creation separation. */
+  chatSyncZone?: 'creation' | 'moodboard';
+  /** User-defined ordering of linked input paths (persisted via drag-reorder). */
+  linkedAttachmentOrder?: string[];
+  /** Deterministic fingerprint of linked inputs when this card last generated. */
+  lastGeneratedInputsHash?: string;
+  /** Canvas-native shot order and generation intent. Media remains in image/video nodes. */
+  storyboard?: StoryboardPlan;
+  /** Empty storyboard cards choose generation or direct editing before materializing shots. */
+  storyboardEntryMode?: StoryboardEntryMode;
+  /** User-authored context layered on top of connected text when generating shots. */
+  storyboardPrompt?: string;
+  storyboardRequirements?: import('@loom/contracts').ReportStoryboardRequirements;
+  /** First delivery only; manual movement is never continuously constrained. */
+  storyboardInitialLayoutPending?: boolean;
+  /** One-time marker after Plan A (Text → Assets → Storyboard) alignment has been applied. */
+  storyboardFlowAligned?: boolean;
+  /** Planner profile selected in the storyboard generation composer. */
+  storyboardGenerationType?: StoryboardGenerationType;
+  source?: {
+    workflowRunId: string;
+    stepRunId: string;
+    nodeId: string;
+    agentStepRunId?: string;
+    resultId?: string;
+    itemIds?: string[];
+  };
+  generation?: {
+    requestId: string;
+    baseStoryboard?: string;
+    baseText?: string;
+    candidateText?: string;
+    runId?: string;
+    appliedRequestId?: string;
+    status: 'running' | 'succeeded' | 'failed' | 'canceled';
+    previewPath?: string;
+    totalSlides?: number;
+    error?: string;
+  };
+};
+
+export type BasicCanvasNodeData = {
+  storyboardLibrary?: import('./storyboard-assets').StoryboardAssetLibrary;
+  onSelect?: (id: string) => void;
+  onFocus?: (id: string) => void;
+  node: CanvasBasicNode;
+  generationProgress?: import('../platform/agent-bridge').CanvasArtifactGenerationResult;
+  onPatch: (id: string, patch: Partial<CanvasBasicNode>) => void;
+  onRemoveReference?: (targetId: string, sourceId: string) => void;
+  onRemove: (id: string) => void;
+  onDuplicate: (id: string) => void;
+  onPickImage: (id: string, file: File) => void;
+  onUploadReference?: (file: File) => Promise<{ path: string; src?: string }>;
+  canvasMediaResources?: CanvasReferenceResource[];
+  onAddConnectedNode: (sourceId: string, kind: ImageConnectedNodeKind, origin: ImageConnectedNodeOrigin) => string | void;
+  onAddUpstreamTextNode?: (targetId: string, origin: ImageConnectedNodeOrigin) => void;
+  onSendStoryboardToTimeline?: (nodeId: string) => void;
+  workflowStepBadge?: CanvasWorkflowStepBadgeInfo;
+};
+
+function NodeGlyph({ kind }: { kind: CanvasBasicNodeKind }) {
+  const names: Record<CanvasBasicNodeKind, IconName> = {
+    text: 'text',
+    sketch: 'edit',
+    page: 'code',
+    image: 'image',
+    artifact: 'layers',
+    storyboard: 'storyboard',
+    video: 'video',
+    clip: 'storyboard',
+    browser: 'browser',
+  };
+  return <Icon name={names[kind]} size={18} />;
+}
+
+export function CanvasNodeLabel({ kind, title, actions }: {
+  kind: CanvasBasicNodeKind;
+  title: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div className="basic-canvas-label node-drag-surface">
+      <span className="basic-node-kind-icon"><NodeGlyph kind={kind} /></span>
+      {title}
+      {actions}
+    </div>
+  );
+}
+
+export function TextDocumentIcon({ size = 20 }: { size?: number }) {
+  return <Icon name="file" size={size} />;
+}
+
+function resolveFriendlyTextTitle(title: string | undefined, text: string | undefined, fallback: string): string {
+  const cleaned = (title || '').trim();
+  const isInternalId = /^(?:canvas-)?basic-text-[a-z0-9-]+$/i.test(cleaned);
+  if (cleaned && !isInternalId) return cleaned;
+  const firstLine = (text || '')
+    .split(/\r?\n/)
+    .map(line => line.replace(/^#{1,6}\s+/, '').replace(/^[-*+]\s+/, '').trim())
+    .find(Boolean);
+  if (firstLine) return firstLine.length > 20 ? `${firstLine.slice(0, 20)}…` : firstLine;
+  return fallback;
+}
+
+function countTextChars(text: string | undefined): number {
+  if (!text) return 0;
+  return text.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/[#*_`~>\-\s]+/g, '').length;
+}
+
+function isBasicNodeUpstreamUpdated(node: CanvasBasicNode, hasOutput: boolean): boolean {
+  if (!hasOutput || !node.lastGeneratedInputsHash) return false;
+  const linked = node.linkedAttachments || [];
+  if (linked.length === 0) return false;
+  return linkedAttachmentsFingerprint(linked) !== node.lastGeneratedInputsHash;
+}
+
+async function loadLinkedAttachmentFile(attachment: CanvasLinkedAttachment): Promise<File> {
+  if (attachment.validationError) throw new Error(attachment.validationError);
+  const ensureTextFileName = (rawName: string, mimeType: string) => {
+    const trimmed = rawName.trim() || 'document';
+    if (/\.[a-z0-9]{1,8}$/i.test(trimmed)) return trimmed;
+    if (mimeType === 'text/markdown' || mimeType === 'text/plain' || !mimeType) {
+      return `${trimmed}.md`;
+    }
+    return trimmed;
+  };
+  if (attachment.content !== undefined) {
+    const mimeType = attachment.mimeType || 'text/markdown';
+    return new File([attachment.content], ensureTextFileName(attachment.name, mimeType), {
+      type: mimeType,
+    });
+  }
+  const response = await fetch(projectFileUrl(attachment.path), { credentials: 'include' });
+  if (!response.ok) throw new Error(bn().prompts.linkedAttachmentHttp(attachment.name, response.status));
+  const blob = await response.blob();
+  const mimeType = attachment.mimeType || blob.type || 'text/markdown';
+  return new File([blob], ensureTextFileName(attachment.name, mimeType), {
+    type: mimeType,
+  });
+}
+
+function TextArtifactNode({
+  data,
+  selected,
+}: Pick<NodeProps<Node<BasicCanvasNodeData>>, 'data' | 'selected'>) {
+  const item = data.node;
+  const textUiHost = useCanvasUiHost();
+  const selectText = () => data.onSelect?.(item.id);
+  const [editingInline, setEditingInline] = React.useState(item.textEntryMode === 'edit');
+  const [editorFocused, setEditorFocused] = React.useState(false);
+  React.useEffect(() => {
+    if (!selected) setEditorFocused(false);
+  }, [selected]);
+  const [toolbarContainer, setToolbarContainer] = React.useState<HTMLElement | null>(null);
+  const [composerExpanded, setComposerExpanded] = React.useState(false);
+  const [draggingAttachmentPath, setDraggingAttachmentPath] = React.useState<string | null>(null);
+  const [dropAttachmentPath, setDropAttachmentPath] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
+  const submissionRef = React.useRef(false);
+  const lastInstructionRef = React.useRef('');
+  const running = submitting || item.generation?.status === 'running';
+  const linkedAttachments = item.linkedAttachments || [];
+  const prompt = item.textInstruction || '';
+  const hasInstruction = Boolean(prompt.trim() || item.textOptions?.templatePrompt?.trim());
+  const canRetryText = hasInstruction || Boolean(lastInstructionRef.current);
+
+  async function generateText(useLastInstruction = false) {
+    const rawInstruction = (prompt.trim() || (useLastInstruction ? lastInstructionRef.current : '')).trim();
+    const runnable = Boolean(rawInstruction || item.textOptions?.templatePrompt?.trim());
+    if (submissionRef.current || running || !runnable) return;
+    if (rawInstruction) lastInstructionRef.current = rawInstruction;
+    submissionRef.current = true;
+    setSubmitting(true);
+    const requestId = globalThis.crypto.randomUUID();
+    const inputsHash = linkedAttachmentsFingerprint(linkedAttachments);
+    data.onPatch(item.id, {
+      ...(inputsHash ? { lastGeneratedInputsHash: inputsHash } : {}),
+      ...(prompt.trim() ? { textInstruction: '' } : {}),
+      generation: { requestId, status: 'running', baseText: item.text || '' },
+    });
+    try {
+      textUiHost?.getExecutionSnapshot?.();
+      const files = await Promise.all(linkedAttachments.map(loadLinkedAttachmentFile));
+      await submitAgentTask(bn().prompts.textGeneration(rawInstruction, item.text || '', item.textOptions || {}), {
+        kind: 'instruction-card', title: bn().actions.generateText, visiblePrompt: rawInstruction || item.textOptions?.templateTitle || bn().actions.generateText,
+        canvasTextGeneration: { requestId, nodeId: item.id },
+        taskContext: {
+          targetLabel: item.title || bn().labels.text,
+          baseVersionKind: 'target-snapshot',
+          baseVersionSource: JSON.stringify({ text: item.text || '', prompt: rawInstruction, options: item.textOptions || {}, attachments: linkedAttachments.map(({name, path}) => ({name, path})) }),
+        },
+      }, files);
+    } catch (error) {
+      data.onPatch(item.id, { generation: { requestId, status: 'failed', error: error instanceof Error ? error.message : bn().errors.startFailed } });
+    } finally {
+      submissionRef.current = false;
+      setSubmitting(false);
+    }
+  }
+  const inlineEditorRef = React.useRef<HTMLDivElement>(null);
+  const focusEditorRequestedRef = React.useRef(false);
+  const beginInlineEditing = (focusEditor = true, selectNode = true) => {
+    if (running) return;
+    if (selectNode) selectText();
+    focusEditorRequestedRef.current = focusEditor;
+    setEditingInline(true);
+    if (item.textEntryMode !== 'edit') data.onPatch(item.id, { textEntryMode: 'edit' });
+  };
+  React.useEffect(() => {
+    if (!focusEditorRequestedRef.current || !selected) return;
+    const input = inlineEditorRef.current?.querySelector<HTMLElement>(CANVAS_INPUT_SELECTOR);
+    if (!input) return;
+    focusEditorRequestedRef.current = false;
+    input.focus({ preventScroll: true });
+  }, [editingInline, selected]);
+
+  const enterTextEditing = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    beginInlineEditing();
+  };
+  const [openingDocument, setOpeningDocument] = React.useState(false);
+
+  const documentPath = canvasTextDocumentPath(item);
+
+  const artifact = React.useMemo<ArtifactDescriptor>(() => ({
+    id: `canvas-text-${item.id}`,
+    projectId: '',
+    title: item.title || bn().labels.text,
+    renderer: 'document',
+    resource: { kind: 'project-file', path: documentPath, mimeType: 'text/markdown' },
+    preview: item.text?.trim() ? { markdown: item.text } : undefined,
+    capabilities: ['edit'],
+    status: 'ready',
+    updatedAt: new Date(0).toISOString(),
+  }), [documentPath, item.id, item.text, item.title]);
+
+  async function openEditor() {
+    if (openingDocument) return;
+    setOpeningDocument(true);
+    try {
+      const result = await openTextDocument({
+        preferContent: true,
+        path: documentPath,
+        title: item.title || bn().labels.text,
+        content: item.text || '',
+      });
+      if (result.content !== (item.text || '')) {
+        data.onPatch(item.id, { text: result.content });
+      }
+    } catch {
+      // Detail view is optional; keep the inline document available on failure.
+    } finally {
+      setOpeningDocument(false);
+    }
+  }
+
+  function startConnected(kind: ImageConnectedNodeKind) {
+    if (running) return;
+    data.onAddConnectedNode(item.id, kind, {
+      x: item.x, y: item.y, width: item.width || TEXT_CARD_DEFAULT_WIDTH, height: item.height || TEXT_CARD_DEFAULT_HEIGHT,
+      ...(kind === 'storyboard' ? { storyboardEntryMode: 'generate' as const } : {}),
+    });
+    // Creating a downstream card does not opt the source into manual writing.
+    // Selection and composer ownership remain with the newly created card.
+  }
+
+  const isEmpty = !item.text?.trim();
+  const textFailed = item.generation?.status === 'failed';
+  const displayTitle = resolveFriendlyTextTitle(item.title, item.text, bn().labels.text);
+  const textCharCount = countTextChars(item.text);
+  const upstreamUpdated = isBasicNodeUpstreamUpdated(item, !isEmpty);
+  useRegisterCascadeRunner(item.id, {
+    title: () => displayTitle,
+    trigger: () => generateText(true),
+    isRunning: () => running,
+    isStale: () => upstreamUpdated,
+    canRun: () => !running && canRetryText,
+  });
+  const showInlineEditor = !getCanvasHostContext().preview && (editingInline || item.textEntryMode === 'edit');
+  // Editing mode persists after leaving a card; only active focus owns the formatting bar.
+  const showInlineToolbar = Boolean(selected && showInlineEditor && editorFocused);
+  const contextActions = getCanvasHostContext().preview || !selected ? null : (
+    <div className="basic-text-context-actions nodrag nopan" role="group" aria-label={bn().actions.continueFromText} onDoubleClick={event => event.stopPropagation()}>
+      <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('storyboard'); }}><Icon name="storyboard" size={14} /><span>{bn().actions.splitStoryboard}</span></Button>
+      <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('image'); }}><Icon name="image" size={14} /><span>{bn().actions.generateImage}</span></Button>
+      <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('video'); }}><Icon name="video" size={14} /><span>{bn().actions.textToVideo}</span></Button>
+    </div>
+  );
+
+  return (
+    <article
+      ref={setToolbarContainer}
+      data-canvas-node-surface
+      className={`basic-text-artifact-node${selected ? ' is-selected' : ''}${isEmpty ? ' is-empty' : ' is-filled'}${openingDocument ? ' is-opening-document' : ''}`}
+      tabIndex={0}
+    >
+      <NodeResizer
+        isVisible={selected}
+        minWidth={200}
+        minHeight={100}
+        lineClassName="basic-node-resizer-line"
+        handleClassName="basic-node-resizer-handle"
+        onResizeEnd={(_, params) => data.onPatch(item.id, { width: params.width, height: params.height })}
+      />
+      <CanvasNodeLabel
+        kind="text"
+        title={(
+          <>
+            <span className="basic-node-label-text">{displayTitle}</span>
+            {upstreamUpdated && (
+              hasInstruction && !running ? (
+                <button
+                  type="button"
+                  className="canvas-upstream-stale-badge is-clickable nodrag nopan"
+                  title={cr().upstreamUpdatedHint}
+                  onPointerDown={event => event.stopPropagation()}
+                  onClick={event => {
+                    event.stopPropagation();
+                    void generateText();
+                  }}
+                >
+                  {cr().upstreamUpdated} ↻
+                </button>
+              ) : (
+                <span className="canvas-upstream-stale-badge" title={cr().upstreamUpdatedHint}>
+                  {cr().upstreamUpdated}
+                </span>
+              )
+            )}
+            <span className="basic-text-char-count">{textCharCount} 字</span>
+          </>
+        )}
+        actions={undefined}
+      />
+      {!getCanvasHostContext().preview && selected && isEmpty && !editorFocused && !running && !textFailed && (
+        <div
+          className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
+          role="group"
+          aria-label={bn().actions.editText}
+          onPointerDown={event => event.stopPropagation()}
+          onDoubleClick={event => event.stopPropagation()}
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            className="basic-output-open loom-tooltip"
+            data-tooltip={bn().panels.writeYourself}
+            onClick={() => beginInlineEditing()}
+          >
+            <Pencil size={14.5} strokeWidth={1.85} aria-hidden="true" /><span>自己编写</span>
+          </Button>
+          <span className="basic-output-primary-divider" aria-hidden="true" />
+          <CanvasCardMoreMenu
+            onDuplicate={() => data.onDuplicate(item.id)}
+            onRemove={() => data.onRemove(item.id)}
+          />
+        </div>
+      )}
+      {!getCanvasHostContext().preview && selected && !isEmpty && !editorFocused && !running && (
+        <div
+          className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
+          role="group"
+          aria-label={bn().actions.editText}
+          onPointerDown={event => event.stopPropagation()}
+          onDoubleClick={event => event.stopPropagation()}
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            className="basic-output-open loom-tooltip"
+            data-tooltip={bn().actions.editText}
+            onClick={enterTextEditing}
+          >
+            <Pencil size={14.5} strokeWidth={1.85} aria-hidden="true" /><span>{bn().actions.editText}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="basic-output-open loom-tooltip"
+            data-tooltip="打开详情文档"
+            onClick={event => {
+              event.stopPropagation();
+              void openEditor();
+            }}
+          >
+            <Maximize2 size={14.5} strokeWidth={1.85} aria-hidden="true" /><span>预览</span>
+          </Button>
+          <span className="basic-output-primary-divider" aria-hidden="true" />
+          <CanvasSendToChatButton node={item} />
+          <CanvasSaveAssetButton nodeId={item.id} />
+          <span className="basic-output-primary-divider" aria-hidden="true" />
+          <CanvasCardMoreMenu
+            extraItems={[
+              {
+                id: 'copy-full-text',
+                label: '复制全文',
+                icon: <Copy size={14} strokeWidth={1.85} aria-hidden="true" />,
+                onSelect: () => {
+                  if (item.text?.trim()) void navigator.clipboard?.writeText(item.text);
+                },
+              },
+            ]}
+            onDuplicate={() => data.onDuplicate(item.id)}
+            onRemove={() => data.onRemove(item.id)}
+          />
+        </div>
+      )}
+      {showInlineEditor ? (
+        <div ref={inlineEditorRef} className="basic-text-inline-editor nodrag nopan nowheel"
+          onFocusCapture={() => { setEditingInline(true); setEditorFocused(true); if (!selected) selectText(); }}
+          onBlurCapture={event => {
+            const next = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+            if (next && (inlineEditorRef.current?.contains(next) || (next instanceof Element && next.closest('.basic-text-floating-toolbar-host')))) {
+              return;
+            }
+            setEditorFocused(false);
+          }}
+          onPointerDown={event => { if (!selected) selectText(); event.stopPropagation(); }}
+          onDoubleClick={event => event.stopPropagation()}
+          onKeyDownCapture={event => {
+            if (!event.nativeEvent.isComposing && event.key === 'Escape' && releaseCanvasInputFocus(event.target)) {
+              event.preventDefault();
+              event.stopPropagation();
+              setEditorFocused(false);
+            }
+          }}
+          onKeyDown={event => {
+            // Portal toolbars share this React ancestry, but are not text inputs.
+            // Only the editor owns typing keys; card controls must reach canvas shortcuts.
+            if (!(event.target instanceof Element) || !event.target.closest(CANVAS_INPUT_SELECTOR)) return;
+            if (!event.defaultPrevented && !event.nativeEvent.isComposing && event.key === 'Escape' && releaseCanvasInputFocus(event.target)) {
+              event.preventDefault();
+              setEditorFocused(false);
+            }
+            event.stopPropagation();
+          }}
+          onWheel={event => event.stopPropagation()}>
+          <div className={`basic-text-inline-body ${textToolbarStyles.body}`}>
+            {textUiHost?.renderTextEditor
+              ? textUiHost.renderTextEditor({
+                markdown: item.text || '',
+                onChange: text => data.onPatch(item.id, { text }),
+                onOpenDetail: () => { void openEditor(); },
+                // Keep the floating toolbar outside the editor's clipped, scrollable body.
+                renderToolbar: toolbar => {
+                  if (!showInlineToolbar || !toolbarContainer) return null;
+                  const trailing = (
+                    <>
+                      <span className="markdown-word-toolbar-divider" aria-hidden="true" />
+                      <button
+                        type="button"
+                        className="markdown-word-tool loom-tooltip"
+                        data-tooltip="打开详情文档"
+                        aria-label="打开详情文档"
+                        onMouseDown={event => event.preventDefault()}
+                        onClick={event => {
+                          event.stopPropagation();
+                          void openEditor();
+                        }}
+                      >
+                        <Maximize2 size={14.5} strokeWidth={1.85} aria-hidden="true" />
+                      </button>
+                      {!isEmpty ? (
+                        <>
+                          <CanvasSendToChatButton node={item} />
+                          <CanvasSaveAssetButton nodeId={item.id} className="markdown-word-tool" />
+                        </>
+                      ) : null}
+                      <span className="markdown-word-toolbar-divider" aria-hidden="true" />
+                      <CanvasCardMoreMenu
+                        extraItems={isEmpty ? [] : [
+                          {
+                            id: 'copy-full-text',
+                            label: '复制全文',
+                            icon: <Copy size={14} strokeWidth={1.85} aria-hidden="true" />,
+                            onSelect: () => {
+                              if (item.text?.trim()) void navigator.clipboard?.writeText(item.text);
+                            },
+                          },
+                        ]}
+                        onDuplicate={() => data.onDuplicate(item.id)}
+                        onRemove={() => data.onRemove(item.id)}
+                      />
+                    </>
+                  );
+                  const mergedToolbar = React.isValidElement<{ children?: React.ReactNode }>(toolbar)
+                    ? React.cloneElement(toolbar, undefined, toolbar.props.children, trailing)
+                    : <>{toolbar}{trailing}</>;
+                  return createPortal(
+                    <CanvasTextToolbar container={toolbarContainer}>
+                      {mergedToolbar}
+                    </CanvasTextToolbar>,
+                    toolbarContainer,
+                  );
+                },
+              })
+              : <CompositionSafeTextarea aria-label={bn().panels.bodyInCard} value={item.text || ''} onValueChange={text => data.onPatch(item.id, { text })} />}
+          </div>
+          {contextActions}
+        </div>
+      ) : running && isEmpty ? (
+        <CanvasOutputFrame state="generating">
+          <CanvasOutputStatus detail={(item.generation as { detail?: string } | undefined)?.detail} />
+        </CanvasOutputFrame>
+      ) : textFailed && isEmpty ? (
+        <CanvasOutputFrame state="failed">
+          <CanvasFailedState
+            kind="text"
+            error={item.generation?.error}
+            onRetry={canRetryText ? () => { void generateText(true); } : undefined}
+          />
+        </CanvasOutputFrame>
+      ) : isEmpty ? (
+        <div className="basic-text-starter-card node-drag-surface">
+          <CanvasNodeStarter
+            icon="text"
+            actions={<>
+              <Button type="button" variant="ghost" onDoubleClick={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); beginInlineEditing(); }}><Icon name="edit" size={15} /><span>{bn().panels.writeYourself}</span></Button>
+              <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('storyboard'); }}><Icon name="storyboard" size={15} /><span>{bn().actions.splitStoryboard}</span></Button>
+              <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('image'); }}><Icon name="image" size={15} /><span>{bn().actions.generateImage}</span></Button>
+              <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('video'); }}><Icon name="video" size={15} /><span>{bn().actions.textToVideo}</span></Button>
+            </>}
+          />
+        </div>
+      ) : (
+        <div className="basic-text-result article-review-node node-drag-surface" data-generating={running ? 'true' : undefined}>
+          <ResultCard
+            artifact={artifact}
+            showHeader={false}
+            showFooter={false}
+            openLabel={bn().actions.selectTextCard}
+            onOpen={event => { event.stopPropagation(); selectText(); }}
+          />
+          {contextActions}
+          {running ? (
+            <CanvasGeneratingWave
+              variant="revise"
+              label={(item.generation as { detail?: string } | undefined)?.detail || bn().status.generating}
+            />
+          ) : null}
+          {!running && textFailed ? (
+            <CanvasFailedState
+              compact
+              kind="text"
+              error={item.generation?.error}
+              onRetry={canRetryText ? () => { void generateText(true); } : undefined}
+            />
+          ) : null}
+        </div>
+      )}
+      {selected && !showInlineEditor && (
+        <CanvasComposerShell
+          ownerId={item.id}
+          expanded={composerExpanded}
+          className="basic-output-composer basic-text-composer"
+          aria-label={bn().panels.textGenerationPanel}
+          onSubmit={event => { event.preventDefault(); void generateText(); }}
+          data-action-ui-id="text-generation-composer"
+        >
+          <CanvasComposerHeader
+            attachmentsLabel={bn().panels.textReferences}
+            addLabel={bn().actions.addReference}
+            addDisabled={!textUiHost?.selectTextReference || running}
+            onAdd={() => textUiHost?.selectTextReference?.(item.id)}
+            expanded={composerExpanded}
+            onExpand={() => setComposerExpanded(current => !current)}
+          >
+            {linkedAttachments.map((attachment, idx) => (
+              <CanvasComposerAttachment
+                key={`${attachment.sourceNodeId}:${attachment.path}`}
+                name={attachment.name}
+                mimeType={attachment.mimeType}
+                src={attachment.mimeType.startsWith('image/') ? projectFileUrl(attachment.path) : undefined}
+                className="is-linked"
+                indexLabel={linkedAttachments.length > 1 ? String(idx + 1) : undefined}
+                draggable={linkedAttachments.length > 1 && !running}
+                dropTarget={dropAttachmentPath === attachment.path && draggingAttachmentPath !== attachment.path}
+                onDragStart={() => setDraggingAttachmentPath(attachment.path)}
+                onDragOver={event => {
+                  if (!draggingAttachmentPath || draggingAttachmentPath === attachment.path) return;
+                  event.preventDefault();
+                  setDropAttachmentPath(attachment.path);
+                }}
+                onDragLeave={() => {
+                  if (dropAttachmentPath === attachment.path) setDropAttachmentPath(null);
+                }}
+                onDrop={event => {
+                  event.preventDefault();
+                  if (draggingAttachmentPath && draggingAttachmentPath !== attachment.path) {
+                    const nextOrder = reorderAttachmentPaths(
+                      linkedAttachments.map(entry => entry.path),
+                      draggingAttachmentPath,
+                      attachment.path,
+                    );
+                    data.onPatch(item.id, { linkedAttachmentOrder: nextOrder });
+                  }
+                  setDraggingAttachmentPath(null);
+                  setDropAttachmentPath(null);
+                }}
+                onDragEnd={() => {
+                  setDraggingAttachmentPath(null);
+                  setDropAttachmentPath(null);
+                }}
+              />
+            ))}
+          </CanvasComposerHeader>
+          <div className="minimax-image-prompt-wrap basic-output-prompt-wrap">
+            <CompositionSafeTextarea
+              aria-label={bn().panels.textPrompt}
+              value={prompt}
+              placeholder={bn().panels.textPromptPlaceholder}
+              maxLength={7500}
+              disabled={running}
+              onValueChange={textInstruction => data.onPatch(item.id, { textInstruction })}
+              onKeyDown={event => {
+                if (event.key !== 'Enter' || event.shiftKey) return;
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }}
+            />
+          </div>
+          <div className="minimax-image-toolbar basic-output-toolbar">
+            <div className="minimax-image-toolbar-left basic-output-options">
+              <TextGenerationOptionControls value={item.textOptions || {}} onChange={textOptions => data.onPatch(item.id, { textOptions })}/>
+            </div>
+            <div className="minimax-image-toolbar-right"><Button type="submit" variant="primary" size="icon" className="minimax-image-submit basic-output-submit" disabled={running || !hasInstruction} aria-busy={running} aria-label={running ? bn().status.generating : bn().actions.generateText}>{running ? <span className="basic-output-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.2} aria-hidden="true" />}</Button></div>
+          </div>
+        </CanvasComposerShell>
+      )}
+      <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" />
+      <CanvasNodeSourceHandle
+        excludedKinds={excludedCanvasDownstreamKinds('text')}
+        onAddNode={kind => startConnected(kind)}
+      />
+    </article>
+  );
+}
+
+function OutputIcon({ format, size = 15 }: { format: 'html' | 'presentation'; size?: number }) {
+  return format === 'html'
+    ? <Globe size={size} strokeWidth={1.8} aria-hidden="true" />
+    : <Presentation size={size} strokeWidth={1.8} aria-hidden="true" />;
+}
+
+function PageBody({
+  node,
+  selected,
+  generationProgress,
+  versions,
+  canvasMediaResources,
+  onSelect,
+  onUploadReference,
+  onAddConnectedNode,
+  onDuplicate,
+  onRemove,
+  onRemoveReference,
+  onReorderReferences,
+  onPatch,
+  onCommit,
+  onProjectFilePathChange,
+  onPresentationOptionsChange,
+  onWebpageOptionsChange,
+  onGeneration,
+  onNaturalHeightChange,
+}: {
+  node: CanvasBasicNode;
+  selected: boolean;
+  generationProgress?: BasicCanvasNodeData['generationProgress'];
+  versions?: React.ReactNode;
+  canvasMediaResources?: BasicCanvasNodeData['canvasMediaResources'];
+  onSelect?: BasicCanvasNodeData['onSelect'];
+  onUploadReference?: BasicCanvasNodeData['onUploadReference'];
+  onAddConnectedNode?: (kind: ImageConnectedNodeKind, origin: ImageConnectedNodeOrigin) => string | void;
+  onDuplicate?: () => void;
+  onRemove?: () => void;
+  onRemoveReference?: BasicCanvasNodeData['onRemoveReference'];
+  onReorderReferences?: (order: string[]) => void;
+  onPatch: (patch: Partial<CanvasBasicNode>) => void;
+  onCommit: (text: string) => void;
+  onProjectFilePathChange: (projectFilePath: string) => void;
+  onPresentationOptionsChange: (options: NonNullable<CanvasBasicNode['presentationOptions']>) => void;
+  onWebpageOptionsChange: (options: NonNullable<CanvasBasicNode['webpageOptions']>) => void;
+  onGeneration: (generation: CanvasBasicNode['generation'], lastGeneratedInputsHash?: string) => void;
+  onNaturalHeightChange?: (height: number) => void;
+}) {
+  const uiHost = useCanvasUiHost();
+  const { detail, nearby } = useCanvasRenderDetail();
+  const isCanvasInteractionActive = useCanvasInteractionStatus();
+  const [value, setValue] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(false);
+  const [draggingAttachmentPath, setDraggingAttachmentPath] = React.useState<string | null>(null);
+  const [dropAttachmentPath, setDropAttachmentPath] = React.useState<string | null>(null);
+  const [interactionMode, setInteractionMode] = React.useState<WebpageInteractionMode>('select');
+  const [inlineTextEditing, setInlineTextEditing] = React.useState(false);
+  const [attachedElements, setAttachedElements] = React.useState<WebpageElementAnchor[]>([]);
+  const [naturalHeight, setNaturalHeight] = React.useState<number>(() => WEBPAGE_FOLD_HEIGHTS[node.viewportPreset ?? 'desktop']);
+  const [, setHistoryTick] = React.useState(0);
+  const historyRef = React.useRef<HtmlHistoryStack>(new HtmlHistoryStack());
+  const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const cancelReference = React.useRef<(() => void) | void>(undefined);
+  React.useEffect(() => () => cancelReference.current?.(), [selected, node.id]);
+  React.useEffect(() => {
+    if (!selected) {
+      setInteractionMode('select');
+      setInlineTextEditing(false);
+    }
+  }, [selected]);
+  const format = node.artifactFormat ?? 'html';
+  const isPresentation = format === 'presentation';
+  const viewportPreset: WebpageViewportPreset = node.viewportPreset ?? 'desktop';
+  const viewportWidth = WEBPAGE_VIEWPORT_WIDTHS[viewportPreset];
+  const cardWidth = Math.max(node.width || HTML_PAGE_CARD_SIZE.width, 320);
+  const cardHeight = Math.max(node.height || HTML_PAGE_CARD_SIZE.height, 240);
+  const presentationOptions: NonNullable<CanvasBasicNode['presentationOptions']> = node.presentationOptions ?? { length: 'standard', template: 'smart', templateTitle: bn().lengths.smartMatch };
+  const webpageOptions: NonNullable<CanvasBasicNode['webpageOptions']> = node.webpageOptions ?? {};
+  const linkedAttachments = node.linkedAttachments || [];
+  const nodeGenStatus = node.generation?.status;
+  const nodeGenTerminal = nodeGenStatus === 'succeeded' || nodeGenStatus === 'failed' || nodeGenStatus === 'canceled';
+  const progressStatus = !nodeGenTerminal && generationProgress?.binding.requestId === node.generation?.requestId
+    ? generationProgress?.status
+    : undefined;
+  const running = busy || progressStatus === 'running' || (!progressStatus && nodeGenStatus === 'running');
+  const failed = !running && (progressStatus ? progressStatus === 'failed' : nodeGenStatus === 'failed');
+  const generationError = (progressStatus ? generationProgress?.error : undefined) || node.generation?.error || bn().status.retryAfterEdit;
+  const previewPath = node.projectFilePath || node.generation?.previewPath;
+  const totalSlides = node.generation?.totalSlides ?? 0;
+  const [filePreviewRevision, setFilePreviewRevision] = React.useState(0);
+  const fileFingerprintRef = React.useRef('');
+  const previewFrameRef = React.useRef<HTMLIFrameElement | null>(null);
+  const eventPreviewRevision = generationProgress?.previewRevision ?? 0;
+  const previewRevision = Math.max(eventPreviewRevision, filePreviewRevision);
+  // Candidate progress is not evidence that the published project file exists.
+  const [verifiedPreviewUrl, setVerifiedPreviewUrl] = React.useState('');
+  const previewUrl = previewPath ? projectFileUrl(previewPath) : '';
+  const previewReady = Boolean(previewUrl && verifiedPreviewUrl === previewUrl);
+  const previewSrc = previewUrl.startsWith('blob:') ? previewUrl : previewUrl
+    ? `${previewUrl}${previewUrl.includes('?') ? '&' : '?'}live=${filePreviewRevision}`
+    : '';
+  const completedSlides = Math.max(0, Math.min(totalSlides, previewRevision - 1));
+  const progressDetail = generationProgress?.detail
+    || (node.generation as { detail?: string } | undefined)?.detail
+    || (previewRevision === 0
+      ? bn().status.planningOutline
+      : filePreviewRevision > 0 && eventPreviewRevision === 0
+        ? bn().status.livePreviewUpdated
+        : previewRevision === 1
+          ? bn().status.deckSkeleton
+          : bn().status.slidesProgress(completedSlides, totalSlides));
+  React.useEffect(() => {
+    fileFingerprintRef.current = '';
+    setFilePreviewRevision(0);
+  }, [previewUrl]);
+  React.useEffect(() => {
+    if (!previewUrl) return;
+    let disposed = false;
+    let inFlight = false;
+    // Completed previews still get their initial probe. Live revisions catch up
+    // on the next tick after interaction; keep the existing iframe mounted.
+    const deferLiveRefresh = () => running && (
+      document.visibilityState !== 'visible' || isCanvasInteractionActive()
+    );
+    const probe = async () => {
+      if (disposed || inFlight || deferLiveRefresh()) return;
+      inFlight = true;
+      try {
+        const response = await fetch(previewUrl, { method: 'HEAD', cache: 'no-store' });
+        if (disposed || deferLiveRefresh()) return;
+        if (!response.ok) { setVerifiedPreviewUrl(''); return; }
+        setVerifiedPreviewUrl(previewUrl);
+        const fingerprint = [
+          response.headers.get('etag'),
+          response.headers.get('last-modified'),
+          response.headers.get('content-length'),
+        ].filter(Boolean).join(':');
+        if (fingerprint !== fileFingerprintRef.current || !fileFingerprintRef.current) {
+          fileFingerprintRef.current = fingerprint;
+          setFilePreviewRevision(revision => revision + 1);
+        }
+      } catch {
+        // The stable output path returns 404 until the first valid preview exists.
+      } finally {
+        inFlight = false;
+      }
+    };
+    void probe();
+    if (!running) return () => { disposed = true; };
+    const timer = window.setInterval(() => { void probe(); }, 1_000);
+    return () => { disposed = true; window.clearInterval(timer); };
+  }, [previewUrl, running, isCanvasInteractionActive]);
+  React.useEffect(() => {
+    if (!previewPath) return;
+    const normalizedPreviewPath = previewPath.replace(/\\/g, '/').replace(/^\/+/, '');
+    const eventName = isPresentation ? 'loom:presentation-saved' : 'loom:webpage-saved';
+    const handleSaved = (event: Event) => {
+      const detailEvent = (event as CustomEvent<{ path?: string }>).detail;
+      const savedPath = typeof detailEvent?.path === 'string'
+        ? detailEvent.path.replace(/\\/g, '/').replace(/^\/+/, '')
+        : '';
+      if (!savedPath || savedPath !== normalizedPreviewPath) return;
+      if (previewUrl) setVerifiedPreviewUrl(previewUrl);
+      setFilePreviewRevision(revision => revision + 1);
+    };
+    window.addEventListener(eventName, handleSaved);
+    return () => window.removeEventListener(eventName, handleSaved);
+  }, [isPresentation, previewPath, previewUrl]);
+  const [openingDetail, setOpeningDetail] = React.useState(false);
+
+  async function openHtmlDetail(kind: 'web' | 'presentation') {
+    if (running || openingDetail) return;
+    const safeNodeSuffix = node.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(-12) || Date.now().toString(36);
+    const defaultPath =
+      kind === 'presentation'
+        ? projectLayoutPath(PROJECT_LAYOUT.presentations, `canvas-ppt-${safeNodeSuffix}.html`)
+        : projectLayoutPath(PROJECT_LAYOUT.pages, `canvas-web-${safeNodeSuffix}.html`);
+    const targetPath = previewPath || defaultPath;
+    setOpeningDetail(true);
+    try {
+      if (!previewReady) {
+        if (kind === 'presentation') {
+          await uiHost?.createPresentationFile?.({ path: targetPath, title: node.title });
+        } else {
+          await uiHost?.createWebPageFile?.({ path: targetPath, title: node.title });
+        }
+      }
+      if (targetPath !== node.projectFilePath) {
+        onProjectFilePathChange(targetPath);
+      }
+      const nextUrl = projectFileUrl(targetPath);
+      if (nextUrl) setVerifiedPreviewUrl(nextUrl);
+      setFilePreviewRevision(revision => revision + 1);
+      await openArtifact({ kind: 'project-file', path: targetPath, mimeType: 'text/html' });
+    } finally {
+      setOpeningDetail(false);
+    }
+  }
+  function preparePreviewFrame(frame: HTMLIFrameElement) {
+    previewFrameRef.current = frame;
+    if (!uiHost?.renderArtifactPreview) uiHost?.cacheArtifactThumbnail?.(previewSrc, frame);
+    if (!isPresentation) return;
+    try {
+      const document = frame.contentDocument;
+      if (!document || document.querySelector('style[data-da-canvas-preview]')) return;
+      const style = document.createElement('style');
+      style.dataset.daCanvasPreview = 'true';
+      // Hide only presentation navigation, not generic .controls inside slide
+      // content. Keep the DOM alive: the host pager invokes its click handlers.
+      style.textContent = bn().pagerHideCss;
+      document.head.appendChild(style);
+    } catch {
+      // The preview remains readable even when a non-standard renderer blocks DOM access.
+    }
+  }
+
+  function stepPreview(direction: 'previous' | 'next') {
+    const frame = previewFrameRef.current;
+    const contentWindow = frame?.contentWindow;
+    const document = frame?.contentDocument;
+    if (!contentWindow || !document) return;
+    const label = direction === 'previous' ? bn().actions.prev : bn().actions.next;
+    const button = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+      .find(candidate => candidate.getAttribute('aria-label') === label || candidate.textContent?.trim() === label);
+    if (button) {
+      button.click();
+      return;
+    }
+    contentWindow.dispatchEvent(new KeyboardEvent('keydown', {
+      key: direction === 'previous' ? 'ArrowLeft' : 'ArrowRight',
+      bubbles: true,
+    }));
+  }
+
+  const canCascadePage = !running && (Boolean(value.trim()) || Boolean(node.text?.trim()) || linkedAttachments.length > 0);
+  const pageStale = isBasicNodeUpstreamUpdated(node, Boolean(node.projectFilePath || node.generation?.previewPath));
+  useRegisterCascadeRunner(node.id, {
+    title: () => node.title || (isPresentation ? 'PPT' : bn().labels.web),
+    trigger: () => submit({ useSavedPrompt: true }),
+    isRunning: () => running,
+    isStale: () => pageStale,
+    canRun: () => canCascadePage,
+  });
+
+  async function submit(options?: { useSavedPrompt?: boolean }) {
+    const submittedText = value.trim();
+    const fallbackSaved = options?.useSavedPrompt ? (node.text?.trim() || '') : '';
+    if (running || (!submittedText && !fallbackSaved && linkedAttachments.length === 0)) return;
+        const promptText = submittedText || fallbackSaved;
+        const effectivePrompt = promptText || (isPresentation
+          ? bn().prompts.pptFromAttachments
+          : bn().prompts.webFromAttachments);
+        const requestId = globalThis.crypto.randomUUID();
+        const presentationTask = isPresentation ? createPresentationGenerationTask(
+          normalizeCanvasPresentationGenerationIntent({ prompt: effectivePrompt, ...presentationOptions }),
+          requestId,
+        ) : null;
+        const webpageTask = !isPresentation ? createWebpageGenerationTask(
+          normalizeCanvasWebpageGenerationIntent({ prompt: effectivePrompt, ...webpageOptions }),
+          requestId,
+        ) : null;
+        const hasElementTargets = !isPresentation && attachedElements.length > 0 && Boolean(previewPath);
+        const outputPath = hasElementTargets
+          ? previewPath!
+          : (presentationTask?.outputPath ?? webpageTask!.outputPath);
+        const totalSlides = presentationTask?.totalSlides;
+        if (submittedText) {
+          onCommit(submittedText);
+          setValue('');
+        }
+        onGeneration(
+          { requestId, status: 'running', previewPath: outputPath, ...(totalSlides ? { totalSlides } : {}) },
+          linkedAttachmentsFingerprint(linkedAttachments) || undefined,
+        );
+        setBusy(true);
+        try {
+          const attachmentFiles = await Promise.all(linkedAttachments.map(loadLinkedAttachmentFile));
+          const elementContextBlock = hasElementTargets
+            ? [
+                `请只修改网页 ${outputPath} 中以下用户选中的元素，不要改动页面其他无关区域：`,
+                ...attachedElements.map((el, idx) => [
+                  `[元素 ${idx + 1}] <${el.tag}> (${el.selector})`,
+                  el.textPreview ? `文本：${el.textPreview}` : '',
+                  el.imageSrc ? `图片：${el.imageSrc}` : '',
+                  `HTML：\n${el.outerHtmlSnippet}`,
+                ].filter(Boolean).join('\n')),
+                `用户修改要求：\n${effectivePrompt}`,
+              ].join('\n\n')
+            : '';
+          const executionPrompt = hasElementTargets
+            ? `${elementContextBlock}${attachmentFiles.length > 0 ? bn().prompts.webKeepUpstream : ''}`
+            : presentationTask
+              ? `${presentationTask.agentPrompt}${attachmentFiles.length > 0 ? bn().prompts.pptKeepUpstream : ''}`
+              : `${webpageTask!.agentPrompt}${attachmentFiles.length > 0 ? bn().prompts.webKeepUpstream : ''}`;
+          await submitAgentTask(executionPrompt, {
+            kind: 'instruction-card',
+            title: hasElementTargets
+              ? bn().actions.webAskAi
+              : isPresentation ? bn().actions.generatePpt : bn().actions.generateWeb,
+            visiblePrompt: hasElementTargets
+              ? `${attachedElements.map(formatElementChipLabel).join(' · ')} — ${effectivePrompt}`
+              : isPresentation
+                ? presentationTask?.visiblePrompt
+                : webpageTask?.visiblePrompt,
+            canvasArtifactGeneration: {
+              requestId,
+              nodeId: node.id,
+              format,
+              outputPath,
+              ...(previewPath && previewPath !== outputPath ? { sourcePath: previewPath } : {}),
+            },
+            ...(webpageTask && !hasElementTargets ? { skillIds: webpageTask.skillIds } : {}),
+            taskContext: {
+              targetLabel: isPresentation ? bn().labels.pptCard : bn().labels.webCard,
+              baseVersionKind: 'target-snapshot',
+              baseVersionSource: JSON.stringify({
+                text: promptText,
+                format,
+                options: isPresentation ? presentationOptions : webpageOptions,
+                attachments: linkedAttachments.map(attachment => ({
+                  name: attachment.name,
+                  path: attachment.path,
+                })),
+              }),
+            },
+            ...(!isPresentation && webpageTask?.designSystemId
+              ? { designSystemId: webpageTask.designSystemId }
+              : {}),
+          }, attachmentFiles);
+          if (hasElementTargets) setAttachedElements([]);
+        } catch (error) { onGeneration({ requestId, status: 'failed', error: error instanceof Error ? error.message : bn().errors.startFailed }); } finally { setBusy(false); }
+  }
+
+  const handleContentHeightChange = React.useCallback((measured: number) => {
+    setNaturalHeight(measured);
+    onNaturalHeightChange?.(measured);
+    if (isPresentation || running) return;
+    const targetHeight = computeWebpageCardHeight({
+      cardWidth,
+      viewportPreset,
+      naturalHeight: measured,
+      collapsed: node.contentCollapsed,
+    });
+    if (Math.abs((node.height || HTML_PAGE_CARD_SIZE.height) - targetHeight) > 8) {
+      onPatch({ height: targetHeight });
+    }
+  }, [isPresentation, running, cardWidth, viewportPreset, node.contentCollapsed, node.height, onPatch, onNaturalHeightChange]);
+
+  const handleToggleViewport = React.useCallback((nextPreset: WebpageViewportPreset) => {
+    if (nextPreset === viewportPreset) return;
+    const nextWidth = nextPreset === 'mobile' ? 390 : nextPreset === 'tablet' ? 520 : HTML_PAGE_CARD_SIZE.width;
+    const nextHeight = computeWebpageCardHeight({
+      cardWidth: nextWidth,
+      viewportPreset: nextPreset,
+      naturalHeight,
+      collapsed: node.contentCollapsed,
+    });
+    onPatch({ viewportPreset: nextPreset, width: nextWidth, height: nextHeight });
+  }, [viewportPreset, naturalHeight, node.contentCollapsed, onPatch]);
+
+  const handleAttachElementToComposer = React.useCallback((anchor: WebpageElementAnchor) => {
+    setAttachedElements(prev => (
+      prev.some(item => item.selector === anchor.selector)
+        ? prev.map(item => (item.selector === anchor.selector ? anchor : item))
+        : [...prev, anchor]
+    ));
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, []);
+
+  const handleToggleCollapse = React.useCallback(() => {
+    const nextCollapsed = !node.contentCollapsed;
+    const nextHeight = computeWebpageCardHeight({
+      cardWidth,
+      viewportPreset,
+      naturalHeight,
+      collapsed: nextCollapsed,
+    });
+    onPatch({ contentCollapsed: nextCollapsed, height: nextHeight });
+  }, [node.contentCollapsed, cardWidth, viewportPreset, naturalHeight, onPatch]);
+
+  const handlePersistHtml = React.useCallback(async (html: string, notify = false) => {
+    if (!previewPath || !uiHost?.writeWebPageFile) return;
+    await uiHost.writeWebPageFile({ path: previewPath, html, notify });
+  }, [previewPath, uiHost]);
+
+  const handleUndoDirectEdit = React.useCallback(async () => {
+    const doc = previewFrameRef.current?.contentDocument;
+    if (!doc || !previewPath || !historyRef.current.canUndo) return;
+    const previous = historyRef.current.undo(serializeDocumentHtml(doc));
+    if (!previous) return;
+    setHistoryTick(tick => tick + 1);
+    try {
+      await handlePersistHtml(previous, true);
+      setFilePreviewRevision(revision => revision + 1);
+    } catch {
+      /* ignore save error */
+    }
+  }, [previewPath, handlePersistHtml]);
+
+  const handleSubmitElementAi = React.useCallback(async (input: {
+    agentPrompt: string;
+    visiblePrompt: string;
+    anchor: import('./webpage-dom-editor').WebpageElementAnchor;
+  }) => {
+    if (!previewPath || running) return;
+    const requestId = globalThis.crypto.randomUUID();
+    onGeneration({ requestId, status: 'running', previewPath });
+    setBusy(true);
+    try {
+      await submitAgentTask(input.agentPrompt, {
+        kind: 'instruction-card',
+        title: bn().actions.webAskAi,
+        visiblePrompt: input.visiblePrompt,
+        canvasArtifactGeneration: { requestId, nodeId: node.id, format, outputPath: previewPath },
+        taskContext: {
+          targetLabel: `${bn().labels.webCard} · ${input.anchor.selector}`,
+          baseVersionKind: 'target-snapshot',
+          baseVersionSource: JSON.stringify({
+            selector: input.anchor.selector,
+            kind: input.anchor.kind,
+            path: previewPath,
+          }),
+        },
+      });
+    } catch (error) {
+      onGeneration({ requestId, status: 'failed', error: error instanceof Error ? error.message : bn().errors.startFailed });
+    } finally {
+      setBusy(false);
+    }
+  }, [previewPath, running, onGeneration, node.id, format]);
+
+  const handleExtractImageToCanvas = React.useCallback((src: string, label: string) => {
+    if (!onAddConnectedNode) return;
+    onAddConnectedNode('image', {
+      x: node.x,
+      y: node.y,
+      width: cardWidth,
+      height: cardHeight,
+      prompt: `参考网页图片（${label}）：${src}`,
+      skipSourceContext: true,
+    });
+  }, [onAddConnectedNode, node.x, node.y, cardWidth, cardHeight]);
+
+  const handleSpawnImageGenerator = React.useCallback(async (anchor: WebpageElementAnchor) => {
+    if (!onAddConnectedNode) return;
+    let attachments: Array<{ name: string; path: string; size: number; mimeType: string }> = [];
+    if (anchor.imageSrc && onUploadReference) {
+      const refFile = await imageSrcToUploadFile(anchor.imageSrc, `${node.title || 'webpage'}-img.png`);
+      if (refFile) {
+        try {
+          const uploaded = await onUploadReference(refFile);
+          if (uploaded?.path) {
+            attachments = [{
+              name: refFile.name,
+              path: uploaded.path,
+              size: refFile.size,
+              mimeType: refFile.type || 'image/png',
+            }];
+          }
+        } catch {
+          /* continue spawning image card even if reference upload fails */
+        }
+      }
+    }
+    const matchedRatio = matchClosestImageRatio(anchor.aspectWidth, anchor.aspectHeight);
+    const imageNodeId = onAddConnectedNode('image', {
+      x: node.x,
+      y: node.y,
+      width: cardWidth,
+      height: cardHeight,
+      attachments,
+      imageRatio: matchedRatio,
+      skipSourceContext: true,
+    });
+    if (typeof imageNodeId === 'string' && imageNodeId) {
+      const existing = node.webpageImageBindings ?? [];
+      const nextBindings = [
+        ...existing.filter(item => item.imageNodeId !== imageNodeId),
+        { imageNodeId, selector: anchor.selector },
+      ];
+      onPatch({ webpageImageBindings: nextBindings });
+      onSelect?.(imageNodeId);
+    }
+  }, [onAddConnectedNode, onUploadReference, node.title, node.x, node.y, node.webpageImageBindings, cardWidth, cardHeight, onPatch, onSelect]);
+
+  const backfillingKeysRef = React.useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    if (isPresentation || !previewPath || !uiHost?.writeWebPageFile) return;
+    const bindings = node.webpageImageBindings;
+    if (!bindings?.length || !canvasMediaResources?.length) return;
+
+    const pendingUpdates = bindings.flatMap(binding => {
+      const produced = canvasMediaResources
+        .filter(item => item.kind === 'image' && item.sourceInstanceId === binding.imageNodeId && Boolean(item.path))
+        .at(-1);
+      if (!produced?.path || produced.path === binding.appliedImagePath) return [];
+      const lockKey = `${binding.imageNodeId}:${produced.path}`;
+      if (backfillingKeysRef.current.has(lockKey)) return [];
+      return [{ binding, produced, lockKey }];
+    });
+    if (pendingUpdates.length === 0) return;
+
+    let cancelled = false;
+    void (async () => {
+      let nextBindings = bindings;
+      let mutated = false;
+      for (const { binding, produced, lockKey } of pendingUpdates) {
+        backfillingKeysRef.current.add(lockKey);
+        try {
+          // Always resolve via canonical projectFileUrl(path) so the iframe can load the image on the same route.
+          const nextSrc = produced.path ? projectFileUrl(produced.path) : (produced.src || '');
+          const doc = previewFrameRef.current?.contentDocument;
+          let updatedHtml: string | null = null;
+          let updatedSelector = binding.selector;
+          if (doc) {
+            const targetEl = doc.querySelector(binding.selector);
+            const parentEl = targetEl?.parentElement;
+            const childIndex = targetEl && parentEl ? Array.from(parentEl.children).indexOf(targetEl) : -1;
+            if (targetEl && applyImageReplace(targetEl, nextSrc, produced.name)) {
+              const replacement = parentEl && childIndex >= 0 ? parentEl.children[childIndex] : targetEl;
+              if (replacement && replacement !== targetEl) {
+                replacement.setAttribute('data-loom-slot', binding.imageNodeId);
+                updatedSelector = `[data-loom-slot="${binding.imageNodeId}"]`;
+              }
+              updatedHtml = serializeDocumentHtml(doc);
+            }
+          }
+          if (!updatedHtml && previewUrl) {
+            const rawHtml = await fetch(previewUrl, { cache: 'no-store' }).then(res => (res.ok ? res.text() : '')).catch(() => '');
+            if (rawHtml) {
+              updatedHtml = replaceHtmlImageBySelector(rawHtml, binding.selector, nextSrc);
+            }
+          }
+          if (updatedHtml && !cancelled) {
+            await uiHost.writeWebPageFile!({ path: previewPath, html: updatedHtml, notify: true });
+            nextBindings = nextBindings.map(item => (
+              item.imageNodeId === binding.imageNodeId
+                ? { ...item, selector: updatedSelector, appliedImagePath: produced.path }
+                : item
+            ));
+            mutated = true;
+          }
+        } catch {
+          backfillingKeysRef.current.delete(lockKey);
+        }
+      }
+      if (mutated && !cancelled) {
+        onPatch({ webpageImageBindings: nextBindings });
+        setFilePreviewRevision(revision => revision + 1);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isPresentation, previewPath, previewUrl, node.webpageImageBindings, canvasMediaResources, uiHost, onPatch]);
+
+  // Only enable raw iframe pointer events in interact mode or active inline text editing
+  // so wheel/trackpad panning over the card flows natively to the canvas in select mode.
+  const allowWebPointerEvents = !isPresentation && selected && previewReady && (interactionMode === 'interact' || inlineTextEditing);
+  const isLongWebpage = !isPresentation && previewReady && naturalHeight > WEBPAGE_LONG_PAGE_THRESHOLD;
+  const canvasImageChoices = React.useMemo(
+    () => (canvasMediaResources || []).filter(item => item.kind === 'image'),
+    [canvasMediaResources],
+  );
+
+  return (
+    <>
+      <div
+        style={{ display: 'contents' }}
+        onDoubleClick={event => {
+          if (running) return;
+          if (!isPresentation && selected && previewReady) return;
+          event.stopPropagation();
+          void openHtmlDetail(isPresentation ? 'presentation' : 'web');
+        }}
+      >
+        <CanvasOutputFrame
+          state={running ? 'generating' : failed ? 'failed' : previewReady ? 'preview' : 'empty'}
+          hasContent={previewReady}
+          generatingLabel={progressDetail}
+        >
+          {previewReady ? <>
+            {uiHost?.renderArtifactPreview ? uiHost.renderArtifactPreview({
+              src: previewSrc,
+              title: node.title,
+              presentation: isPresentation,
+              detail,
+              nearby,
+              viewportWidth: isPresentation ? undefined : viewportWidth,
+              allowPointerEvents: allowWebPointerEvents,
+              onContentHeightChange: isPresentation ? undefined : handleContentHeightChange,
+              onFrameReady: preparePreviewFrame,
+            }) : (nearby || detail) ? <iframe
+              ref={previewFrameRef}
+              key={`${previewPath}:${previewRevision}`}
+              className="basic-output-live-preview nodrag nopan"
+              style={{ pointerEvents: allowWebPointerEvents ? 'auto' : 'none' }}
+              src={previewSrc}
+              title={isPresentation ? bn().panels.pptLivePreview : bn().panels.webLivePreview}
+              sandbox="allow-scripts allow-same-origin"
+              onLoad={event => preparePreviewFrame(event.currentTarget)}
+            /> : <div className="canvas-static-preview" data-canvas-preview="static">
+              {nearby && uiHost?.renderArtifactThumbnail ? uiHost.renderArtifactThumbnail({ src: previewSrc, title: node.title, presentation: isPresentation }) : <span>{node.title || (isPresentation ? 'PPT' : bn().labels.web)}</span>}
+            </div>}
+            {selected && isLongWebpage && (
+              <button
+                type="button"
+                className="basic-output-fold-toggle nodrag nopan"
+                onPointerDown={event => event.stopPropagation()}
+                onClick={handleToggleCollapse}
+              >
+                {node.contentCollapsed ? <Maximize2 size={13} strokeWidth={1.85} aria-hidden="true" /> : <Minimize2 size={13} strokeWidth={1.85} aria-hidden="true" />}
+                <span>{node.contentCollapsed ? bn().actions.webExpandFullPage : bn().actions.webCollapseFold}</span>
+              </button>
+            )}
+            {isPresentation && selected && <div className="basic-output-preview-nav nodrag nopan" aria-label={bn().panels.pptPager} onPointerDown={event => event.stopPropagation()}>
+              <Button variant="ghost" size="icon" aria-label={bn().actions.prevSlide} onClick={() => stepPreview('previous')}><ChevronLeft size={18} strokeWidth={1.7} aria-hidden="true" /></Button>
+              <Button variant="ghost" size="icon" aria-label={bn().actions.nextSlide} onClick={() => stepPreview('next')}><ChevronRight size={18} strokeWidth={1.7} aria-hidden="true" /></Button>
+            </div>}
+            {failed ? (
+              <CanvasFailedState
+                compact
+                kind={isPresentation ? 'presentation' : 'page'}
+                error={generationError}
+                onRetry={() => { void submit({ useSavedPrompt: true }); }}
+              />
+            ) : null}
+          </> : running ? <CanvasOutputStatus detail={progressDetail} />
+            : failed ? (
+              <CanvasFailedState
+                kind={isPresentation ? 'presentation' : 'page'}
+                error={generationError}
+                onRetry={() => { void submit({ useSavedPrompt: true }); }}
+              />
+            ) : <div className="basic-web-empty-card">
+                  <div className="basic-output-empty"><OutputIcon format={format} size={20} /></div>
+                  <span className="basic-web-empty-hint">{isPresentation ? '进入详情逐页制作，或在下方让 AI 生成演示文稿' : '进入详情可视化精修，或在下方让 AI 生成网页'}</span>
+                  <button
+                    type="button"
+                    className="basic-web-empty-btn nodrag nopan"
+                    disabled={openingDetail}
+                    onPointerDown={event => event.stopPropagation()}
+                    onClick={event => {
+                      event.stopPropagation();
+                      void openHtmlDetail(isPresentation ? 'presentation' : 'web');
+                    }}
+                  >{isPresentation ? bn().actions.editPpt : bn().actions.openDetail}</button>
+                </div>}
+        </CanvasOutputFrame>
+      </div>
+      {!isPresentation && previewPath && (
+        <WebpageDirectEditor
+          active={Boolean(selected && previewReady && !running)}
+          mode={interactionMode}
+          frameRef={previewFrameRef}
+          previewPath={previewPath}
+          viewportWidth={viewportWidth}
+          cardWidth={cardWidth}
+          cardHeight={cardHeight}
+          history={historyRef.current}
+          canvasImages={canvasImageChoices}
+          onHistoryChange={() => setHistoryTick(tick => tick + 1)}
+          onEditingTextChange={setInlineTextEditing}
+          onPersistHtml={html => handlePersistHtml(html, false)}
+          onUploadImage={onUploadReference}
+          onAttachElementToComposer={handleAttachElementToComposer}
+          onSpawnImageGenerator={handleSpawnImageGenerator}
+          onSubmitElementAi={handleSubmitElementAi}
+          onExtractImageToCanvas={handleExtractImageToCanvas}
+        />
+      )}
+      {selected && (previewReady || (!running && !failed)) && <div className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan" role="group" aria-label={isPresentation ? bn().panels.pptActions : bn().panels.webActions} onPointerDown={event => event.stopPropagation()}>
+        {!isPresentation && previewReady && (
+          <>
+            <div className="basic-output-mode-switch" role="group" aria-label={bn().panels.webActions}>
+              <button
+                type="button"
+                className={`loom-tooltip ${interactionMode === 'select' ? 'is-active' : ''}`}
+                data-tooltip={bn().actions.webSelectModeTip}
+                aria-pressed={interactionMode === 'select'}
+                onClick={() => setInteractionMode('select')}
+              >
+                <MousePointer2 size={13} strokeWidth={1.9} aria-hidden="true" />
+                <span>{bn().actions.webSelectMode}</span>
+              </button>
+              <button
+                type="button"
+                className={`loom-tooltip ${interactionMode === 'interact' ? 'is-active' : ''}`}
+                data-tooltip={bn().actions.webInteractModeTip}
+                aria-pressed={interactionMode === 'interact'}
+                onClick={() => setInteractionMode('interact')}
+              >
+                <Pointer size={13} strokeWidth={1.9} aria-hidden="true" />
+                <span>{bn().actions.webInteractMode}</span>
+              </button>
+            </div>
+            <span className="basic-output-primary-divider" aria-hidden="true" />
+            <div className="basic-output-mode-switch" role="group" aria-label="Viewport">
+              <button
+                type="button"
+                className={`is-icon loom-tooltip ${viewportPreset === 'desktop' ? 'is-active' : ''}`}
+                data-tooltip={bn().actions.webDesktopViewport}
+                aria-label={bn().actions.webDesktopViewport}
+                aria-pressed={viewportPreset === 'desktop'}
+                onClick={() => handleToggleViewport('desktop')}
+              >
+                <Monitor size={13.5} strokeWidth={1.85} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={`is-icon loom-tooltip ${viewportPreset === 'tablet' ? 'is-active' : ''}`}
+                data-tooltip={bn().actions.webTabletViewport}
+                aria-label={bn().actions.webTabletViewport}
+                aria-pressed={viewportPreset === 'tablet'}
+                onClick={() => handleToggleViewport('tablet')}
+              >
+                <Tablet size={13.5} strokeWidth={1.85} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={`is-icon loom-tooltip ${viewportPreset === 'mobile' ? 'is-active' : ''}`}
+                data-tooltip={bn().actions.webMobileViewport}
+                aria-label={bn().actions.webMobileViewport}
+                aria-pressed={viewportPreset === 'mobile'}
+                onClick={() => handleToggleViewport('mobile')}
+              >
+                <Smartphone size={13.5} strokeWidth={1.85} aria-hidden="true" />
+              </button>
+            </div>
+            {historyRef.current.canUndo && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="loom-tooltip"
+                data-tooltip={bn().actions.webUndo}
+                aria-label={bn().actions.webUndo}
+                onClick={() => { void handleUndoDirectEdit(); }}
+              >
+                <Undo2 size={14.5} strokeWidth={1.85} aria-hidden="true" />
+              </Button>
+            )}
+            <span className="basic-output-primary-divider" aria-hidden="true" />
+          </>
+        )}
+        <Button
+          variant="ghost"
+          className="basic-output-open loom-tooltip"
+          data-tooltip={isPresentation ? bn().actions.editPpt : bn().actions.openDetail}
+          disabled={openingDetail}
+          aria-label={isPresentation ? bn().actions.editPpt : bn().actions.openDetail}
+          onClick={() => {
+            void openHtmlDetail(isPresentation ? 'presentation' : 'web');
+          }}
+        ><Maximize2 size={14.5} strokeWidth={1.85} aria-hidden="true" /><span>{isPresentation ? bn().actions.editPpt : bn().actions.openDetail}</span></Button>
+        <span className="basic-output-primary-divider" aria-hidden="true" />
+        <CanvasSendToChatButton node={node} />
+        {previewReady ? <CanvasSaveAssetButton nodeId={node.id} /> : null}
+        {(onDuplicate || onRemove) ? (
+          <>
+            <span className="basic-output-primary-divider" aria-hidden="true" />
+            <CanvasCardMoreMenu
+              onDuplicate={onDuplicate}
+              onRemove={onRemove}
+            />
+          </>
+        ) : null}
+      </div>}
+      {selected && <CanvasComposerShell ownerId={node.id} expanded={expanded} className="basic-output-composer" onSubmit={event => { event.preventDefault(); void submit(); }}>
+        {versions}
+        <CanvasComposerHeader
+          attachmentsLabel={bn().panels.upstreamAttachments}
+          addLabel={bn().actions.addReference}
+          addDisabled={running || !uiHost?.selectTextReference}
+          onAdd={() => { cancelReference.current?.(); cancelReference.current = uiHost?.selectTextReference?.(node.id); }}
+          expanded={expanded}
+          onExpand={() => setExpanded(current => !current)}
+        >
+            {attachedElements.map(element => (
+              <span key={element.selector} className="basic-web-element-chip" title={element.selector}>
+                <span>{formatElementChipLabel(element)}</span>
+                <button
+                  type="button"
+                  disabled={running}
+                  aria-label={bn().actions.removeReference(element.selector)}
+                  onClick={() => setAttachedElements(prev => prev.filter(item => item.selector !== element.selector))}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            {linkedAttachments.map((attachment, idx) => (
+              <CanvasComposerAttachment
+                key={`${attachment.sourceNodeId}:${attachment.path}`}
+                name={attachment.name}
+                mimeType={attachment.mimeType}
+                src={attachment.mimeType.startsWith('image/') ? projectFileUrl(attachment.path) : undefined}
+                className="is-linked"
+                indexLabel={linkedAttachments.length > 1 ? String(idx + 1) : undefined}
+                draggable={linkedAttachments.length > 1 && !running}
+                dropTarget={dropAttachmentPath === attachment.path && draggingAttachmentPath !== attachment.path}
+                onDragStart={() => setDraggingAttachmentPath(attachment.path)}
+                onDragOver={event => {
+                  if (!draggingAttachmentPath || draggingAttachmentPath === attachment.path) return;
+                  event.preventDefault();
+                  setDropAttachmentPath(attachment.path);
+                }}
+                onDragLeave={() => {
+                  if (dropAttachmentPath === attachment.path) setDropAttachmentPath(null);
+                }}
+                onDrop={event => {
+                  event.preventDefault();
+                  if (draggingAttachmentPath && draggingAttachmentPath !== attachment.path) {
+                    const nextOrder = reorderAttachmentPaths(
+                      linkedAttachments.map(entry => entry.path),
+                      draggingAttachmentPath,
+                      attachment.path,
+                    );
+                    onReorderReferences?.(nextOrder);
+                  }
+                  setDraggingAttachmentPath(null);
+                  setDropAttachmentPath(null);
+                }}
+                onDragEnd={() => {
+                  setDraggingAttachmentPath(null);
+                  setDropAttachmentPath(null);
+                }}
+              >{onRemoveReference && <Button type="button" variant="ghost" size="icon" disabled={running} aria-label={bn().actions.removeReference(attachment.name)} onClick={() => onRemoveReference(node.id, attachment.sourceNodeId)}>×</Button>}</CanvasComposerAttachment>
+            ))}
+        </CanvasComposerHeader>
+        <div className="minimax-image-prompt-wrap basic-output-prompt-wrap">
+          <CompositionSafeTextarea
+            ref={textareaRef}
+            value={value}
+            maxLength={7500}
+            disabled={running}
+            onValueChange={setValue}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' || event.shiftKey) return;
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }}
+            placeholder={
+              previewReady && attachedElements.length === 0
+                ? (isPresentation ? bn().panels.pptFollowupPlaceholder : bn().panels.webFollowupPlaceholder)
+                : (isPresentation ? bn().panels.pptPromptPlaceholder : bn().panels.webPromptPlaceholder)
+            }
+            aria-label={isPresentation ? bn().panels.pptPrompt : bn().panels.webPrompt}
+          />
+          <span className="minimax-image-prompt-count">{value.length} / 7500</span>
+        </div>
+        <div className="minimax-image-toolbar basic-output-toolbar">
+          <div className="minimax-image-toolbar-left">
+            <PageGenerationOptionControls isPresentation={isPresentation} presentationOptions={presentationOptions} webpageOptions={webpageOptions} onPresentationOptionsChange={onPresentationOptionsChange} onWebpageOptionsChange={onWebpageOptionsChange}/>
+          </div>
+          <div className="minimax-image-toolbar-right"><Button type="submit" variant="primary" size="icon" className="minimax-image-submit basic-output-submit" disabled={running || (!value.trim() && linkedAttachments.length === 0)} aria-busy={running} aria-label={running ? bn().status.generating : isPresentation ? bn().actions.generatePpt : bn().actions.generateWeb}>{running ? <span className="basic-output-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.2} aria-hidden="true" />}</Button></div>
+        </div>
+
+      </CanvasComposerShell>}
+    </>
+  );
+}
+
+export function CanvasSendToChatButton({
+  node,
+  className,
+}: {
+  node: CanvasBasicNode;
+  className?: string;
+  variant?: 'icon' | 'pill';
+}) {
+  const [error, setError] = React.useState('');
+  const stage = () => {
+    try { stageCanvasObject(canvasObjectReference(getCanvasHostContext().projectId, node, 'reference')); setError(''); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : bn().status.cannotConnectChat); }
+  };
+  return <>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className={`loom-card-ai-btn loom-tooltip ${className || ''}`}
+      data-tooltip={error || bn().actions.sendToChat}
+      aria-label={bn().actions.sendToChat}
+      onClick={stage}
+    >
+      <Sparkles size={15} strokeWidth={1.9} aria-hidden="true" />
+    </Button>
+    {error ? <span className="sr-only" role="alert">{error}</span> : null}
+  </>;
+}
+
+function PageCanvasNode({
+  data,
+  selected,
+  versions,
+}: Pick<NodeProps<Node<BasicCanvasNodeData>>, 'data' | 'selected'> & { versions?: React.ReactNode }) {
+  const cascade = useCanvasCascade();
+  const item = data.node;
+  const isPresentation = item.artifactFormat === 'presentation';
+  const defaultTitle = isPresentation ? '演示文稿' : bn().labels.web;
+  const visibleTitle = !item.title || [bn().labels.artifact, bn().labels.page, 'PPT'].includes(item.title) ? defaultTitle : item.title;
+  const upstreamUpdated = isBasicNodeUpstreamUpdated(item, Boolean(item.projectFilePath || item.generation?.previewPath));
+  const slideCount = item.generation?.totalSlides || item.presentationOptions?.pages;
+  const viewportPreset: WebpageViewportPreset = item.viewportPreset ?? 'desktop';
+  const viewportWidth = WEBPAGE_VIEWPORT_WIDTHS[viewportPreset];
+  const [naturalHeight, setNaturalHeight] = React.useState<number>(() => WEBPAGE_FOLD_HEIGHTS[viewportPreset]);
+  const displayHeight = item.contentCollapsed ? WEBPAGE_FOLD_HEIGHTS[viewportPreset] : naturalHeight;
+  const metaBadge = isPresentation
+    ? (slideCount ? `${slideCount} 页` : '16:9')
+    : `${viewportWidth} × ${displayHeight}`;
+
+  return (
+    <CanvasOutputNode
+      className={isPresentation ? 'basic-page-node basic-presentation-node' : 'basic-page-node basic-webpage-node'}
+      excludedNodeKinds={excludedCanvasDownstreamKinds(isPresentation ? 'presentation' : 'page')}
+      selected={selected}
+      title={visibleTitle}
+      titleRight={<span className="basic-output-meta-badge">{metaBadge}</span>}
+      hideNodeActions
+      upstreamUpdated={upstreamUpdated}
+      onRefreshStale={cascade ? () => cascade.refreshNode(item.id) : undefined}
+      icon={<OutputIcon format={item.artifactFormat ?? 'html'} size={15} />}
+      minWidth={isPresentation ? HTML_PAGE_CARD_SIZE.width : 360}
+      minHeight={isPresentation ? HTML_PAGE_CARD_SIZE.height : 240}
+      keepAspectRatio={isPresentation}
+      onRemove={() => data.onRemove(item.id)}
+      onDuplicate={() => data.onDuplicate(item.id)}
+      onResizeEnd={(width, height) => data.onPatch(item.id, { width, height })}
+      sourceOrigin={{
+        x: item.x,
+        y: item.y,
+        width: Math.max(item.width || 0, HTML_PAGE_CARD_SIZE.width),
+        height: Math.max(item.height || 0, HTML_PAGE_CARD_SIZE.height),
+      }}
+      onAddConnectedNode={(kind, origin) => data.onAddConnectedNode(item.id, kind, origin)}
+    >
+      <PageBody
+        node={item}
+        selected={Boolean(selected)}
+        generationProgress={data.generationProgress}
+        versions={versions}
+        canvasMediaResources={data.canvasMediaResources}
+        onSelect={data.onSelect}
+        onUploadReference={data.onUploadReference}
+        onAddConnectedNode={(kind, origin) => data.onAddConnectedNode(item.id, kind, origin)}
+        onDuplicate={() => data.onDuplicate(item.id)}
+        onRemove={() => data.onRemove(item.id)}
+        onRemoveReference={data.onRemoveReference}
+        onReorderReferences={linkedAttachmentOrder => data.onPatch(item.id, { linkedAttachmentOrder })}
+        onPatch={patch => data.onPatch(item.id, patch)}
+        onCommit={text => data.onPatch(item.id, { text })}
+        onProjectFilePathChange={projectFilePath => data.onPatch(item.id, { projectFilePath })}
+        onPresentationOptionsChange={presentationOptions => data.onPatch(item.id, { presentationOptions })}
+        onWebpageOptionsChange={webpageOptions => data.onPatch(item.id, { webpageOptions })}
+        onGeneration={(generation, lastGeneratedInputsHash) => data.onPatch(item.id, {
+          generation,
+          ...(lastGeneratedInputsHash ? { lastGeneratedInputsHash } : {}),
+        })}
+        onNaturalHeightChange={setNaturalHeight}
+      />
+    </CanvasOutputNode>
+  );
+}
+
+function CanvasArtifactNode({
+  data,
+  selected,
+}: Pick<NodeProps<Node<BasicCanvasNodeData>>, 'data' | 'selected'>) {
+  const item = data.node;
+  const artifact = item.artifact;
+
+  if (!artifact) {
+    return (
+      <article data-canvas-node-surface className={`basic-canvas-node basic-canvas-artifact-node${selected ? ' is-selected' : ''}`}>
+        <div className="canvas-artifact-missing">{bn().status.artifactStale}</div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      data-canvas-node-surface
+      className={`basic-canvas-node basic-canvas-artifact-node${selected ? ' is-selected' : ''}`}
+      tabIndex={0}
+    >
+      <NodeResizer
+        isVisible={selected}
+        minWidth={320}
+        minHeight={260}
+        lineClassName="basic-node-resizer-line"
+        handleClassName="basic-node-resizer-handle"
+        onResizeEnd={(_, params) => data.onPatch(item.id, { width: params.width, height: params.height })}
+      />
+      {/* 复制/移出原本是 ResultCard 页脚里的两个文字按钮。挪到统一的操作条上
+          —— 页脚那两个是「卡片级」动作，和旁边的「打开详情」（内容级）混排在
+          一起读起来是同一类，实际不是；其他卡片也已经统一在右上角浮出。 */}
+      <CanvasNodeActions
+        floating
+        onDuplicate={() => data.onDuplicate(item.id)}
+        onRemove={() => data.onRemove(item.id)}
+        duplicateLabel={bn().actions.copyCard}
+        removeLabel={bn().actions.removeFromCanvas}
+      />
+      {selected && artifact.resource.kind === 'project-file' && <div className="image-action-capsule nodrag nopan"><CanvasSaveAssetButton nodeId={item.id} /></div>}
+      <ResultCard
+        artifact={artifact}
+        onOpen={() => { void openArtifact(artifact.resource); }}
+      />
+      <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" />
+      <CanvasNodeSourceHandle onAddNode={kind => data.onAddConnectedNode(item.id, kind, {
+        x: item.x,
+        y: item.y,
+        width: Math.max(item.width || 0, 320),
+        height: Math.max(item.height || 0, 260),
+      })} />
+    </article>
+  );
+}
+
+function ImageBody({ onPick }: { onPick: (file: File) => void }) {
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  return (
+    <div
+      className="basic-node-image-drop nodrag"
+      role="button"
+      tabIndex={0}
+      onClick={() => inputRef.current?.click()}
+      onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') inputRef.current?.click(); }}
+      onDragOver={event => { event.preventDefault(); event.stopPropagation(); }}
+      onDrop={event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const file = Array.from(event.dataTransfer.files).find(item => item.type.startsWith('image/'));
+        if (file) onPick(file);
+      }}
+    >
+      <NodeGlyph kind="image" />
+      <strong>{bn().actions.addImage}</strong>
+      <span>{bn().panels.clickOrDropImage}</span>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={event => {
+          const file = event.target.files?.[0];
+          if (file) onPick(file);
+          event.currentTarget.value = '';
+        }}
+      />
+    </div>
+  );
+}
+
+function StoryboardArtifactNode({
+  data,
+  selected,
+}: Pick<NodeProps<Node<BasicCanvasNodeData>>, 'data' | 'selected'>) {
+  const item = data.node;
+  const allLinkedSources = (item.linkedAttachments || []).filter(attachment => !attachment.validationError);
+  const sourceDocuments = allLinkedSources.filter(attachment => !attachment.mimeType.startsWith('image/'));
+  const sourceImages = allLinkedSources.filter(attachment => attachment.mimeType.startsWith('image/'));
+  const lastStoryboardPromptRef = React.useRef('');
+  const running = item.generation?.status === 'running';
+  const editorWidth = item.storyboard
+    ? ((item.width || 0) < STORYBOARD_EDITOR_MIN_WIDTH ? STORYBOARD_EDITOR_DEFAULT_WIDTH : item.width!)
+    : item.width || STORYBOARD_CARD_DEFAULT_WIDTH;
+  const editorHeight = item.storyboard
+    ? item.height || storyboardEditorHeight(item.storyboard.shots.length)
+    : item.height || STORYBOARD_CARD_DEFAULT_HEIGHT;
+
+  React.useEffect(() => {
+    if (!item.storyboard) return;
+    const patch: Partial<CanvasBasicNode> = {};
+    if ((item.width || 0) < STORYBOARD_EDITOR_MIN_WIDTH) patch.width = STORYBOARD_EDITOR_DEFAULT_WIDTH;
+    if (item.height !== editorHeight) patch.height = editorHeight;
+    if (Object.keys(patch).length > 0) data.onPatch(item.id, patch);
+  }, [data, editorHeight, item.height, item.id, item.storyboard, item.width]);
+
+  async function generateStoryboardScript(overridePrompt?: string, useLastPrompt = false) {
+    const supplemental = (
+      overridePrompt ?? (item.storyboardPrompt || (useLastPrompt ? lastStoryboardPromptRef.current : ''))
+    ).trim();
+    if ((allLinkedSources.length === 0 && !supplemental) || running) return;
+    if (supplemental) {
+      lastStoryboardPromptRef.current = supplemental;
+    }
+    const requestId = globalThis.crypto.randomUUID();
+    const plan = item.storyboard || createDefaultStoryboardPlan();
+    const inputsHash = linkedAttachmentsFingerprint(item.linkedAttachments);
+    data.onPatch(item.id, {
+      ...(!item.storyboard ? { storyboardInitialLayoutPending: true } : {}),
+      ...(inputsHash ? { lastGeneratedInputsHash: inputsHash } : {}),
+      ...(item.storyboardPrompt ? { storyboardPrompt: '' } : {}),
+      generation: {
+        requestId, status: 'running', baseStoryboard: JSON.stringify(item.storyboard ?? null),
+      },
+    });
+    try {
+      const files = await Promise.all(allLinkedSources.map(loadLinkedAttachmentFile));
+      const basePrompt = buildStoryboardGenerationPrompt(
+        plan,
+        supplemental,
+        item.storyboardGenerationType || 'general',
+        data.storyboardLibrary?.assets || [],
+        item.storyboardRequirements,
+      );
+      const visualRefHint = sourceImages.length > 0
+        ? `\n\n【上游视觉参考图】已附带 ${sourceImages.length} 张参考图片（${sourceImages.map(img => img.name).join('、')}），请在分镜景别、光线色调、场景氛围与角色造型描述中保持与参考图一致。`
+        : '';
+      await submitAgentTask(`${basePrompt}${visualRefHint}`, {
+        kind: 'instruction-card',
+        title: bn().actions.generateVideoStoryboard,
+        visiblePrompt: supplemental || (allLinkedSources.length ? bn().prompts.storyboardFromDoc(allLinkedSources[0]!.name) : bn().actions.generateStoryboardScript),
+        canvasTextGeneration: { requestId, nodeId: item.id, outputKind: 'storyboard' },
+        taskContext: {
+          targetLabel: bn().labels.storyboardCard,
+          baseVersionKind: 'target-snapshot',
+          baseVersionSource: JSON.stringify({
+            storyboard: plan,
+            supplemental,
+            generationType: item.storyboardGenerationType || 'general',
+            sources: allLinkedSources.map(source => ({ name: source.name, path: source.path })),
+          }),
+        },
+      }, files);
+    } catch (error) {
+      data.onPatch(item.id, {
+        generation: {
+          requestId,
+          status: 'failed',
+          error: error instanceof Error ? error.message : bn().status.chatUnavailable,
+        },
+      });
+    }
+  }
+
+  function chooseTextGeneration() {
+    if (allLinkedSources.length > 0 || !data.onAddUpstreamTextNode) {
+      data.onPatch(item.id, { storyboardEntryMode: 'generate' });
+      return;
+    }
+    data.onAddUpstreamTextNode(item.id, {
+      x: item.x,
+      y: item.y,
+      width: item.width || STORYBOARD_CARD_DEFAULT_WIDTH,
+      height: item.height || STORYBOARD_CARD_DEFAULT_HEIGHT,
+    });
+  }
+
+  const upstreamUpdated = isBasicNodeUpstreamUpdated(item, Boolean(item.storyboard?.shots.length));
+  const storyboardFailed = item.generation?.status === 'failed';
+  const canGenerateStoryboard = allLinkedSources.length > 0 || Boolean(item.storyboardPrompt?.trim());
+  const canRetryStoryboard = canGenerateStoryboard || Boolean(lastStoryboardPromptRef.current);
+  const linkedSummaryLabel = (() => {
+    const parts: string[] = [];
+    if (sourceDocuments.length > 0) parts.push(`${sourceDocuments.length} 文本`);
+    if (sourceImages.length > 0) parts.push(`${sourceImages.length} 图`);
+    return parts.length > 0 ? `已连 ${parts.join(' · ')}` : '';
+  })();
+  useRegisterCascadeRunner(item.id, {
+    title: () => item.title || bn().labels.storyboardScript,
+    trigger: () => generateStoryboardScript(undefined, true),
+    isRunning: () => running,
+    isStale: () => upstreamUpdated,
+    canRun: () => !running && canRetryStoryboard,
+  });
+
+  return (
+    <CanvasOutputNode
+      className={`storyboard-output-generator${item.storyboard ? ' is-expanded' : ' is-collapsed'}`}
+      excludedNodeKinds={excludedCanvasDownstreamKinds('storyboard')}
+      icon={<Clapperboard size={15} strokeWidth={1.8} aria-hidden="true" />}
+      title={item.title || bn().labels.storyboardScript}
+      titleRight={!item.storyboard && linkedSummaryLabel ? <span className="basic-output-meta-badge">{linkedSummaryLabel}</span> : undefined}
+      hideNodeActions
+      upstreamUpdated={upstreamUpdated}
+      onRefreshStale={() => { void generateStoryboardScript(undefined, true); }}
+      minWidth={item.storyboard ? STORYBOARD_EDITOR_MIN_WIDTH : STORYBOARD_CARD_DEFAULT_WIDTH}
+      minHeight={item.storyboard ? editorHeight : 420}
+      maxHeight={item.storyboard ? editorHeight : undefined}
+      selected={selected}
+      sourceOrigin={{
+        x: item.x,
+        y: item.y,
+        width: editorWidth,
+        height: editorHeight,
+      }}
+      onRemove={() => data.onRemove(item.id)}
+      onDuplicate={() => data.onDuplicate(item.id)}
+      extraActions={item.storyboard?.shots.length ? <CanvasSaveAssetButton nodeId={item.id} /> : undefined}
+      onResizeEnd={(width, height) => data.onPatch(item.id, {
+        width,
+        height: item.storyboard ? editorHeight : height,
+      })}
+      onAddConnectedNode={(kind, origin) => data.onAddConnectedNode(item.id, kind, origin)}
+    >
+      {selected && !running && !storyboardFailed ? (
+        <div
+          className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
+          role="group"
+          aria-label={bn().labels.storyboardCard}
+          onPointerDown={event => event.stopPropagation()}
+        >
+          <CanvasSendToChatButton node={item} />
+          {item.storyboard?.shots.length ? <CanvasSaveAssetButton nodeId={item.id} /> : null}
+          <span className="basic-output-primary-divider" aria-hidden="true" />
+          <CanvasCardMoreMenu
+            onDuplicate={() => data.onDuplicate(item.id)}
+            onRemove={() => data.onRemove(item.id)}
+          />
+        </div>
+      ) : null}
+      <CanvasOutputFrame
+        state={running ? 'generating' : item.storyboard ? 'preview' : storyboardFailed ? 'failed' : 'empty'}
+        hasContent={Boolean(item.storyboard)}
+        generatingLabel={(item.generation as { detail?: string } | undefined)?.detail || bn().status.readingForShots}
+      >
+        {item.storyboard ? (
+          <>
+            <StoryboardCanvasBody
+              onHeightChange={height => { if (item.height !== height) data.onPatch(item.id, { height }); }}
+              library={data.storyboardLibrary}
+              plan={item.storyboard}
+              isGeneratingScript={running}
+              scriptPrompt={item.storyboardPrompt || ''}
+              onRefineScript={instruction => { void generateStoryboardScript(instruction); }}
+              onSendToTimeline={data.onSendStoryboardToTimeline ? () => data.onSendStoryboardToTimeline?.(item.id) : undefined}
+              onChange={storyboard => data.onPatch(item.id, {
+                storyboard,
+                height: storyboardEditorHeight(storyboard.shots.length),
+              })}
+              onCreateImageNode={shot => {
+                const plan = item.storyboard!;
+                const assets = data.storyboardLibrary?.assets || [];
+                const refs = storyboardShotReferences(shot, assets);
+                const references = refs.map(({ asset, variant }) => ({ assetId: asset.id, name: asset.name, path: variant?.referencePath || storyboardReferenceImage(variant, data.storyboardLibrary?.images || [])?.path }));
+                const prompt = [buildStoryboardShotPrompt(plan, shot), storyboardReferenceContext(shot, assets), storyboardReferenceImageLabels(references, assets)].filter(Boolean).join('\n\n');
+                const attachments = refs.flatMap(({ asset, variant }) => {
+                  const image = storyboardReferenceImage(variant, data.storyboardLibrary?.images || []);
+                  const path = variant?.referencePath || image?.path;
+                  return path ? [{ name: bn().prompts.refImage(asset.name), path, mimeType: 'image/png', size: 0 }] : [];
+                });
+                const imageInputSignature = JSON.stringify({ prompt, attachments, ratio: plan.aspectRatio });
+                if (shot.imageNodeId && shot.imageInputSignature === imageInputSignature && data.storyboardLibrary?.imageNodeIds?.includes(shot.imageNodeId)) { data.onSelect?.(shot.imageNodeId); return; }
+                const imageNodeId = data.onAddConnectedNode(item.id, 'image', {
+                  skipSourceContext: true,
+                  x: item.x,
+                  y: item.y,
+                  width: editorWidth,
+                  height: editorHeight,
+                  prompt,
+                  attachments,
+                  imageRatio: plan.aspectRatio,
+                });
+                if (imageNodeId) data.onPatch(item.id, { storyboard: { ...plan, shots: plan.shots.map(s => s.id === shot.id ? { ...s, imageNodeId, imageInputSignature,
+                  selectedImagePath: selectedStoryboardShotImage(s, data.storyboardLibrary?.images || [])?.path,
+                  imageSources: { ...s.imageSources, [imageNodeId]: { prompt, references: refs.map(({ asset, variant }) => ({ assetId: asset.id, name: asset.name, path: variant?.referencePath, revision: asset.revision })) } },
+                  imageNodeHistoryIds: [...new Set([...(s.imageNodeHistoryIds || []), ...(s.imageNodeId ? [s.imageNodeId] : [])])], imageAssetRevisions: Object.fromEntries(refs.map(({ asset }) => [asset.id, asset.revision])) } : s) } });
+              }}
+            />
+            {storyboardFailed ? (
+              <CanvasFailedState
+                compact
+                kind="storyboard"
+                error={item.generation?.error}
+                onRetry={canRetryStoryboard ? () => { void generateStoryboardScript(undefined, true); } : undefined}
+              />
+            ) : null}
+          </>
+        ) : running ? (
+          <CanvasOutputStatus detail={(item.generation as { detail?: string } | undefined)?.detail || bn().status.readingForShots} />
+        ) : storyboardFailed ? (
+          <CanvasFailedState
+            kind="storyboard"
+            error={item.generation?.error}
+            onRetry={canRetryStoryboard ? () => { void generateStoryboardScript(undefined, true); } : undefined}
+          />
+        ) : item.storyboardEntryMode === 'generate' ? (
+          <div className="loom-storyboard-empty-card">
+            <span className="loom-storyboard-empty-badge" aria-hidden="true">
+              <Clapperboard size={20} strokeWidth={1.7} />
+            </span>
+            <strong className="loom-storyboard-empty-title">准备生成镜头脚本</strong>
+            <span className="loom-storyboard-empty-hint">
+              {allLinkedSources.length > 0
+                ? `已连入「${allLinkedSources[0]!.name}」${allLinkedSources.length > 1 ? `等 ${allLinkedSources.length} 项素材` : ''}，在下方补充风格或直接生成`
+                : '连入脚本文本或参考图，或在下方输入剧情一键拆解分镜'}
+            </span>
+          </div>
+        ) : (
+          <StoryboardEntryBody
+            onChooseGenerate={chooseTextGeneration}
+            onChooseEdit={() => data.onPatch(item.id, {
+              storyboardEntryMode: 'edit',
+              storyboard: createDefaultStoryboardPlan(),
+              storyboardInitialLayoutPending: true,
+              generation: undefined,
+              width: STORYBOARD_EDITOR_DEFAULT_WIDTH,
+              height: STORYBOARD_EDITOR_MIN_HEIGHT,
+            })}
+          />
+        )}
+      </CanvasOutputFrame>
+      {selected && !item.storyboard && item.storyboardEntryMode === 'generate' ? (
+        <StoryboardGenerationComposer
+          ownerId={item.id}
+          generationType={item.storyboardGenerationType || 'general'}
+          prompt={item.storyboardPrompt || ''}
+          linkedAttachments={item.linkedAttachments || []}
+          generation={item.generation}
+          onGenerationTypeChange={storyboardGenerationType => data.onPatch(item.id, { storyboardGenerationType })}
+          onPromptChange={storyboardPrompt => data.onPatch(item.id, { storyboardPrompt })}
+          onGenerate={() => { void generateStoryboardScript(); }}
+        />
+      ) : null}
+    </CanvasOutputNode>
+  );
+}
+
+function SketchCanvasNode({ data, selected }: { data: BasicCanvasNodeData; selected?: boolean }) {
+  const flush = useCanvasFlush();
+  const host = useCanvasUiHost();
+  const item = data.node;
+  const [opening, setOpening] = React.useState(false);
+  const [statsText, setStatsText] = React.useState('');
+  const path = item.projectFilePath || `canvas-${item.id}.reasoning.json`;
+  const pending = item.sketchPending === true;
+  const running = item.generation?.status === 'running';
+  const failed = item.generation?.status === 'failed';
+  const sketchStatusDetail = (item.generation as { detail?: string } | undefined)?.detail || '正在绘制思考白板…';
+
+  const handleCreated = React.useCallback(async () => {
+    if (item.sketchPending) {
+      data.onPatch(item.id, { sketchPending: false });
+      await flush(['workbenchBasicNodes']);
+    }
+  }, [data, flush, item.id, item.sketchPending]);
+
+  const handleOpen = React.useCallback(async () => {
+    if (opening) return;
+    setOpening(true);
+    try {
+      if (host?.openSketch) {
+        await host.openSketch({ path, pending, onCreated: handleCreated });
+      } else {
+        await openArtifact({ kind: 'project-file', path, mimeType: 'application/json' });
+      }
+    } finally {
+      setOpening(false);
+    }
+  }, [handleCreated, host, opening, path, pending]);
+
+  return <CanvasOutputNode
+    className="basic-sketch-node"
+    excludedNodeKinds={excludedCanvasDownstreamKinds('sketch')}
+    icon={<FilePenLine size={15} strokeWidth={1.8} aria-hidden="true" />}
+    title={item.title || '白板'}
+    titleRight={<span className="basic-output-meta-badge">{statsText || '0 元素'}</span>}
+    hideNodeActions
+    hideTargetHandle
+    selected={selected}
+    minWidth={280}
+    minHeight={200}
+    sourceOrigin={{ x: item.x, y: item.y, width: item.width || 420, height: item.height || 300 }}
+    onResizeEnd={(width, height) => data.onPatch(item.id, { width, height })}
+    onRemove={() => data.onRemove(item.id)}
+    onDuplicate={() => data.onDuplicate(item.id)}
+    onAddConnectedNode={(kind, origin) => data.onAddConnectedNode(item.id, kind, origin)}
+  >
+    {selected && !running && !(failed && pending) ? (
+      <div
+        className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
+        role="group"
+        aria-label={bn().panels.reasoningActions}
+        onPointerDown={event => event.stopPropagation()}
+      >
+        <Button
+          variant="ghost"
+          className="basic-output-open loom-tooltip"
+          data-tooltip={bn().actions.openReasoning}
+          disabled={opening}
+          aria-label={bn().actions.openReasoning}
+          onClick={event => {
+            event.stopPropagation();
+            void handleOpen();
+          }}
+        >
+          <Maximize2 size={14.5} strokeWidth={1.85} aria-hidden="true" />
+          <span>{bn().actions.openReasoning}</span>
+        </Button>
+        <span className="basic-output-primary-divider" aria-hidden="true" />
+        <CanvasSendToChatButton node={item} />
+        {!pending ? <CanvasSaveAssetButton nodeId={item.id} /> : null}
+        <span className="basic-output-primary-divider" aria-hidden="true" />
+        <CanvasCardMoreMenu
+          onDuplicate={() => data.onDuplicate(item.id)}
+          onRemove={() => data.onRemove(item.id)}
+        />
+      </div>
+    ) : null}
+    <CanvasOutputFrame
+      state={running ? 'generating' : failed ? 'failed' : 'preview'}
+      hasContent={!pending && Boolean(item.projectFilePath)}
+      generatingLabel={sketchStatusDetail}
+    >
+      {running && !(!pending && Boolean(item.projectFilePath)) ? (
+        <CanvasOutputStatus detail={sketchStatusDetail} />
+      ) : failed ? (
+        <CanvasFailedState kind="sketch" error={item.generation?.error} />
+      ) : (
+        host?.renderSketch?.({ path, selected: Boolean(selected), pending, onCreated: handleCreated, onStatsChange: setStatsText })
+      )}
+    </CanvasOutputFrame>
+  </CanvasOutputNode>;
+}
+
+function BasicCanvasNodeComponent({ data, selected }: NodeProps<Node<BasicCanvasNodeData>>) {
+  // Read compatibility for persisted placeholder cards; retain node identity and edges.
+  if (data.node.kind === 'artifact' && data.node.artifact) {
+    const projection = canvasArtifactProjection(data.node.artifact);
+    const projected = {...data,node:{...data.node,...projection}};
+    if (projection.kind === 'page') return <PageCanvasNode data={projected} selected={selected} />;
+    if (projection.kind === 'video') return <VideoCanvasNode data={projected} selected={selected} />;
+    if (projection.kind === 'text') return <TextArtifactNode data={projected} selected={selected} />;
+  }
+  if (data.node.kind === 'sketch') return <SketchCanvasNode data={data} selected={selected} />;
+  if (data.node.kind === 'video') return <VideoCanvasNode data={data} selected={selected} />;
+  if (data.node.kind === 'clip') return <ClipCanvasNode data={data} selected={selected} />;
+  if (data.node.kind === 'browser') return <BrowserCanvasNode data={data} selected={selected} />;
+  const item = data.node;
+  const versions = selected ? <CanvasResultHistory
+    history={item.resultHistory}
+    current={item.kind === 'page' ? { projectFilePath: item.projectFilePath } : item.kind === 'storyboard' ? { storyboard: item.storyboard } : { text: item.text }}
+    disabled={item.generation?.status === 'running'}
+    onSelect={snapshot => data.onPatch(item.id, {
+      ...(item.kind === 'page' ? { projectFilePath: snapshot.projectFilePath as string } : item.kind === 'storyboard' ? { storyboard: snapshot.storyboard as StoryboardPlan } : { text: snapshot.text as string }),
+      generation: undefined,
+    })}
+  /> : null;
+  if (item.kind === 'text') return <><TextArtifactNode data={data} selected={selected} />{versions}</>;
+  if (item.kind === 'artifact') return <CanvasArtifactNode data={data} selected={selected} />;
+  if (item.kind === 'page') return <PageCanvasNode data={data} selected={selected} versions={versions} />;
+  if (item.kind === 'storyboard') return <><StoryboardArtifactNode data={data} selected={selected} />{versions}</>;
+
+  const [renaming, setRenaming] = React.useState(false);
+  const visibleItemTitle = item.title;
+  const [title, setTitle] = React.useState(visibleItemTitle);
+  React.useEffect(() => setTitle(visibleItemTitle), [visibleItemTitle]);
+
+  function commitTitle() {
+    const next = title.trim() || bn().labels.image;
+    setTitle(next);
+    data.onPatch(item.id, { title: next });
+    setRenaming(false);
+  }
+
+  return (
+    <article
+      data-canvas-node-surface
+      className={`basic-canvas-node basic-canvas-node-${item.kind}${selected ? ' is-selected' : ''}`}
+      tabIndex={0}
+    >
+      <NodeResizer
+        isVisible={selected}
+        minWidth={260}
+        minHeight={190}
+        lineClassName="basic-node-resizer-line"
+        handleClassName="basic-node-resizer-handle"
+        onResizeEnd={(_, params) => data.onPatch(item.id, { width: params.width, height: params.height })}
+      />
+      <CanvasNodeLabel
+        kind={item.kind}
+        title={renaming ? (
+          <CompositionSafeInput
+            className="basic-node-title-input nodrag"
+            autoFocus
+            value={title}
+            onValueChange={setTitle}
+            onBlur={commitTitle}
+            onKeyDown={event => {
+              if (event.key === 'Enter') commitTitle();
+              if (event.key === 'Escape') { setTitle(item.title); setRenaming(false); }
+            }}
+          />
+        ) : (
+          <Button variant="ghost" className="basic-node-title" onDoubleClick={() => setRenaming(true)}>{item.title}</Button>
+        )}
+        actions={(
+          <CanvasNodeActions
+            onDuplicate={() => data.onDuplicate(item.id)}
+            onRemove={() => data.onRemove(item.id)}
+          />
+        )}
+      />
+
+      {item.kind === 'image' && <ImageBody onPick={file => data.onPickImage(item.id, file)} />}
+      <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" />
+      <CanvasNodeSourceHandle onAddNode={kind => data.onAddConnectedNode(item.id, kind, {
+        x: item.x,
+        y: item.y,
+        width: item.kind === 'storyboard' ? Math.max(item.width || 0, 480) : Math.max(item.width || 0, 260),
+        height: item.kind === 'storyboard' ? Math.max(item.height || 0, 380) : Math.max(item.height || 0, 190),
+      })} />
+    </article>
+  );
+}
+
+/**
+ * React Flow changes position-related node props on every drag frame. The card
+ * body does not read those props: its visual position is owned by React Flow's
+ * outer node wrapper. Keep the expensive editors, previews and media controls
+ * out of that hot path, while still re-rendering whenever business data or
+ * selection actually changes.
+ */
+export const BasicCanvasNode = React.memo(
+  function BasicCanvasNodeWithPolicy(props: NodeProps<Node<BasicCanvasNodeData>>) {
+    return (
+      <CanvasNodeRenderBoundary nodeId={props.data.node.id} selected={props.selected}>
+        <CanvasWorkflowStepBadge info={props.data.workflowStepBadge} />
+        <BasicCanvasNodeComponent {...props} />
+      </CanvasNodeRenderBoundary>
+    );
+  },
+  (previous, next) => previous.data === next.data && previous.selected === next.selected,
+);
+
+/** Construct a persistent canvas card for an already-created project artifact. */
+export function createCanvasArtifactNode(args: {
+  id: string;
+  x: number;
+  y: number;
+  artifact: ArtifactDescriptor;
+  width?: number;
+  height?: number;
+}): CanvasBasicNode {
+  return {
+    id: args.id,
+    ...canvasArtifactProjection(args.artifact),
+    x: args.x,
+    y: args.y,
+    width: args.width ?? (args.artifact.renderer === 'html' ? HTML_PAGE_CARD_SIZE.width : 420),
+    height: args.height ?? (args.artifact.renderer === 'html' ? HTML_PAGE_CARD_SIZE.height : 320),
+    title: args.artifact.title,
+    artifact: args.artifact,
+    ...(args.artifact.resource.kind === 'project-file'
+      ? {
+          projectFilePath: args.artifact.resource.path,
+          sourceMime: args.artifact.resource.mimeType,
+        }
+      : {}),
+  };
+}
+
+export function buildBasicCanvasNode(args: {
+  storyboardLibrary?: BasicCanvasNodeData['storyboardLibrary'];
+  onSelect?: BasicCanvasNodeData['onSelect'];
+  onFocus?: BasicCanvasNodeData['onFocus'];
+  node: CanvasBasicNode;
+  selected?: boolean;
+  generationProgress?: BasicCanvasNodeData['generationProgress'];
+  onPatch: BasicCanvasNodeData['onPatch'];
+  onRemoveReference?: BasicCanvasNodeData['onRemoveReference'];
+  onRemove: BasicCanvasNodeData['onRemove'];
+  onDuplicate: BasicCanvasNodeData['onDuplicate'];
+  onPickImage: BasicCanvasNodeData['onPickImage'];
+  onUploadReference?: BasicCanvasNodeData['onUploadReference'];
+  canvasMediaResources?: CanvasReferenceResource[];
+  onAddConnectedNode: BasicCanvasNodeData['onAddConnectedNode'];
+  onAddUpstreamTextNode?: BasicCanvasNodeData['onAddUpstreamTextNode'];
+  onSendStoryboardToTimeline?: BasicCanvasNodeData['onSendStoryboardToTimeline'];
+  workflowStepBadge?: CanvasWorkflowStepBadgeInfo;
+}): Node<BasicCanvasNodeData> {
+  const isHtmlPage = args.node.kind === 'page';
+  const isBrowser = args.node.kind === 'browser';
+  const isStoryboard = args.node.kind === 'storyboard';
+  const isVideo = args.node.kind === 'video';
+  const isClip = args.node.kind === 'clip';
+  const storyboardHeight = isStoryboard && args.node.storyboard
+    ? args.node.height || storyboardEditorHeight(args.node.storyboard.shots.length)
+    : undefined;
+  const videoFrame = isVideo ? resolveVideoFrameSize(args.node.width, args.node.height, args.node.videoAspect) : null;
+  return {
+    id: args.node.id,
+    type: 'basicCanvas',
+    position: { x: args.node.x, y: args.node.y },
+    width: args.node.kind === 'text' && (args.node.width === 350 || args.node.width === 440)
+      ? TEXT_CARD_DEFAULT_WIDTH
+      : isBrowser ? Math.max(args.node.width || 0, BROWSER_CARD_DEFAULT_WIDTH) : isHtmlPage ? Math.max(args.node.width || 0, HTML_PAGE_CARD_SIZE.width) : isStoryboard ? (args.node.storyboard ? ((args.node.width || 0) < STORYBOARD_EDITOR_MIN_WIDTH ? STORYBOARD_EDITOR_DEFAULT_WIDTH : args.node.width) : ((args.node.width === 480 || args.node.width === 680) ? STORYBOARD_CARD_DEFAULT_WIDTH : Math.max(args.node.width || 0, STORYBOARD_CARD_DEFAULT_WIDTH))) : isVideo ? videoFrame!.width : isClip ? Math.max(args.node.width || 0, 760) : args.node.width,
+    height: args.node.kind === 'text' && (args.node.height === 360 || args.node.height === 500 || args.node.height === 620)
+      ? TEXT_CARD_DEFAULT_HEIGHT
+      : isBrowser ? Math.max(args.node.height || 0, BROWSER_CARD_DEFAULT_HEIGHT) : isHtmlPage ? Math.max(args.node.height || 0, HTML_PAGE_CARD_SIZE.height) : isStoryboard ? (storyboardHeight ?? ((args.node.height === 420 || args.node.height === 560) ? STORYBOARD_CARD_DEFAULT_HEIGHT : Math.max(args.node.height || 0, 420))) : isVideo ? videoFrame!.height : isClip ? Math.max(args.node.height || 0, 146) : args.node.height,
+    ...(args.selected === undefined ? {} : { selected: args.selected }),
+    draggable: true,
+    dragHandle: '.node-drag-surface',
+    data: {
+      storyboardLibrary: args.storyboardLibrary,
+      onSelect: args.onSelect,
+      onFocus: args.onFocus,
+      node: args.node,
+      ...(args.generationProgress ? { generationProgress: args.generationProgress } : {}),
+      onPatch: args.onPatch,
+      onRemoveReference: args.onRemoveReference,
+      onRemove: args.onRemove,
+      onDuplicate: args.onDuplicate,
+      onPickImage: args.onPickImage,
+      onUploadReference: args.onUploadReference,
+      canvasMediaResources: args.canvasMediaResources,
+      onAddConnectedNode: args.onAddConnectedNode,
+      onAddUpstreamTextNode: args.onAddUpstreamTextNode,
+      onSendStoryboardToTimeline: args.onSendStoryboardToTimeline,
+      ...(args.workflowStepBadge ? { workflowStepBadge: args.workflowStepBadge } : {}),
+    },
+  };
+}

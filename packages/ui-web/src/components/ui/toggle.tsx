@@ -15,7 +15,7 @@ const toggleVariants = cva(
         // An option in a segmented track. `background` sits below `muted` in dark mode, so the
         // selected option takes a lighter fill there to read as raised.
         segmented:
-          "bg-transparent text-body-sm aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm dark:aria-pressed:bg-input/50",
+          "rounded-full bg-transparent text-body-sm text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:shadow-sm",
       },
       size: {
         default:
@@ -24,6 +24,7 @@ const toggleVariants = cva(
         lg: "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
       },
     },
+    compoundVariants: [{ variant: "segmented", className: "rounded-full px-3" }],
     defaultVariants: {
       variant: "default",
       size: "default",

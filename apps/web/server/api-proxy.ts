@@ -49,6 +49,7 @@ export function apiProxy(
     target,
     changeOrigin: true,
     ws: upgrades,
+    ...(!upgrades ? { timeout: 180_000, proxyTimeout: 180_000 } : {}),
     ...(upgrades
       ? {
           bypass: (req) => {

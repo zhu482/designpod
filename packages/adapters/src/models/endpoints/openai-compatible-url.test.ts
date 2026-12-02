@@ -3,6 +3,7 @@ import {
   assertAllowedOpenAiCompatibleRequestUrl,
   assertAllowedOpenAiCompatibleUrl,
   assertHttpsForKeyedOpenAiCompatibleUrl,
+  COMPATIBLE_ENDPOINT_PRESETS,
   normalizeOpenAiCompatibleBaseUrl,
   openAiCompatAllowPublicHosts,
   PRIVATE_MODEL_ENDPOINT_MESSAGE,
@@ -282,5 +283,30 @@ describe("model provider allowlist and built-in public hosts", () => {
     expect(assertAllowedOpenAiCompatibleUrl("http://127.0.0.1:8000/v1", OWNER).href).toBe(
       "http://127.0.0.1:8000/v1",
     );
+  });
+});
+
+describe("COMPATIBLE_ENDPOINT_PRESETS catalog invariants", () => {
+  it("contains 30+ presets with unique IDs, canonical URLs, and strict private-host safety for local presets", () => {
+    expect(COMPATIBLE_ENDPOINT_PRESETS.length).toBeGreaterThanOrEqual(30);
+    const ids = new Set<string>();
+    const urls = new Set<string>();
+    for (const preset of COMPATIBLE_ENDPOINT_PRESETS) {
+      expect(preset.id).toBeTruthy();
+      expect(ids.has(preset.id!)).toBe(false);
+      ids.add(preset.id!);
+      expect(normalizeOpenAiCompatibleBaseUrl(preset.baseUrl)).toBe(preset.baseUrl);
+      expect(urls.has(preset.baseUrl)).toBe(false);
+      urls.add(preset.baseUrl);
+    }
+
+    const localPresets = COMPATIBLE_ENDPOINT_PRESETS.filter((p) => p.category === "local");
+    expect(localPresets.map((p) => p.id)).toEqual(["ollama-local", "lm-studio", "vllm-local"]);
+    for (const localPreset of localPresets) {
+      expect(localPreset.keyRequired).toBe(false);
+      expect(() =>
+        assertAllowedOpenAiCompatibleUrl(localPreset.baseUrl, { allowPrivate: false }),
+      ).toThrow(PRIVATE_MODEL_ENDPOINT_MESSAGE);
+    }
   });
 });

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { SemanticMemoryProvider } from "@rakazo/adapter-kit";
 import { hasLab, resolveLabs } from "@rakazo/contracts";
 import { BACKGROUND_HELPER_TRIGGER, isMessagingChannelRun, messagingChannelId } from "@rakazo/core";
@@ -58,6 +60,27 @@ import {
 import { runReplaysToolHistory } from "../turn/tool-step-calls.js";
 import { restoreTurnCheckpoint } from "../turn/turn-checkpoint.js";
 import type { HistoryReach } from "./run-instructions.prompt.js";
+
+async function readLoomBotDisabledSkills(
+  dataDir: string | undefined,
+  spaceId: string,
+  botId: string,
+): Promise<Set<string>> {
+  if (!dataDir) return new Set();
+  try {
+    const raw = await readFile(join(dataDir, "loom", "bot-skills.json"), "utf8");
+    const parsed = JSON.parse(raw) as {
+      spaces?: Record<string, Record<string, unknown>>;
+    };
+    const list = parsed?.spaces?.[spaceId]?.[botId] ?? parsed?.spaces?.default?.[botId];
+    if (!Array.isArray(list)) return new Set();
+    return new Set(
+      list.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0),
+    );
+  } catch {
+    return new Set();
+  }
+}
 
 export async function loadSavedTurn(services: RunExecutorServices, hold: RunHold) {
   const { resolveConnectedModel } = services;
@@ -201,7 +224,7 @@ export async function loadRunRecords(
     settings,
     configuredMemory,
     savedSkills,
-    agentSkills,
+    rawAgentSkills,
     { env: initialBotCommandEnvironment, redactions: commandRedactions },
     savedLoginPasswordRedactions,
     purchaseRedactions,
@@ -288,6 +311,11 @@ export async function loadRunRecords(
     loadRunLoginRedactions(deps.prisma, deps.secretStore, run, run.id),
     loadRunCodeRedactions(deps.prisma, deps.secretStore, run, run.id),
   ]);
+  const disabledSkillNames = await readLoomBotDisabledSkills(deps.dataDir, run.spaceId, run.botId);
+  const agentSkills =
+    disabledSkillNames.size > 0
+      ? rawAgentSkills.filter((skill) => !disabledSkillNames.has(skill.name))
+      : rawAgentSkills;
   // Team chat reaches people besides the owner, so their runs get a group channel's limits.
   const conversationThread = origin?.thread ?? thread;
   const teamChatConversationId =

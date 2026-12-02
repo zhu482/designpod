@@ -54,8 +54,11 @@ describe("desktop preload bridge", () => {
     expect(globalName).toBe("rakazoDesktop");
     expect(bridge.platform).toBe("linux");
     expect(Object.keys(bridge).sort()).toEqual([
+      "agentDock",
+      "appBehavior",
       "appIcon",
       "badge",
+      "browser",
       "clipboard",
       "computer",
       "device",
@@ -67,6 +70,7 @@ describe("desktop preload bridge", () => {
       "oauth",
       "passkeys",
       "platform",
+      "screenshot",
       "server",
       "settings",
       "update",
@@ -79,6 +83,16 @@ describe("desktop preload bridge", () => {
       "toggleMaximize",
     ]);
     expect(Object.keys(bridge.update).sort()).toEqual(["check", "download", "install", "state"]);
+
+    await bridge.agentDock!.get();
+    await bridge.agentDock!.set({ enabled: true, side: "left" });
+    await bridge.agentDock!.setExpanded(true);
+    await bridge.agentDock!.openInMain("bot-1");
+    expect(invoke).toHaveBeenCalledWith("desktop.agentDock.set", { enabled: true, side: "left" });
+
+    await bridge.appBehavior!.get();
+    await bridge.appBehavior!.set({ launchAtLogin: true });
+    expect(invoke).toHaveBeenCalledWith("desktop.appBehavior.set", { launchAtLogin: true });
 
     await bridge.appIcon!.get();
     await bridge.appIcon!.set("cap");
@@ -111,6 +125,12 @@ describe("desktop preload bridge", () => {
     await bridge.update.install();
     await bridge.server!.change();
     expect(invoke.mock.calls.map(([channel]) => channel)).toEqual([
+      "desktop.agentDock.get",
+      "desktop.agentDock.set",
+      "desktop.agentDock.setExpanded",
+      "desktop.agentDock.openInMain",
+      "desktop.appBehavior.get",
+      "desktop.appBehavior.set",
       "desktop.appIcon.get",
       "desktop.appIcon.set",
       "desktop.badge.set",

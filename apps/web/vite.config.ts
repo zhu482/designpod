@@ -40,6 +40,24 @@ export default defineConfig(({ command, mode }) => {
   let proxyHosts: readonly string[] | true = [];
   const proxy = apiProxy(api, () => proxyHosts);
   return {
+    resolve: {
+      alias: [
+        {
+          find: "@blocksuite/icons/dist/lit.mjs",
+          replacement: path.resolve(
+            import.meta.dirname,
+            "../../packages/loom-canvas-host/node_modules/@blocksuite/icons/dist/lit.mjs",
+          ),
+        },
+        {
+          find: "@blocksuite/icons/lit",
+          replacement: path.resolve(
+            import.meta.dirname,
+            "../../packages/loom-canvas-host/src/blocksuite/icons-lit-shim.ts",
+          ),
+        },
+      ],
+    },
     build: {
       sourcemap: true,
       rolldownOptions: {
@@ -134,6 +152,10 @@ export default defineConfig(({ command, mode }) => {
       strictPort: true,
       allowedHosts,
       proxy,
+      watch: {
+        usePolling: true,
+        interval: 300,
+      },
     },
     preview: {
       host: "0.0.0.0",

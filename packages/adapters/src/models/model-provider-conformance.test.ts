@@ -26,6 +26,11 @@ const outsideCatalog: readonly string[] = [
   CLAUDE_CODE_PROVIDER_ID,
   OPENCODE_CLI_PROVIDER_ID,
   ANTIGRAVITY_CLI_PROVIDER_ID,
+  "gemini-cli",
+  "grok-cli",
+  "kimi-cli",
+  "hermes-cli",
+  "trae-cli",
   LOCAL_PROVIDER_ID,
 ];
 

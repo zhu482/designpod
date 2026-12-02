@@ -8,6 +8,7 @@ import type { AppTarget } from "./windows/app-frame.js";
 
 export const desktop = {
   mainWindow: null,
+  dockWindow: null,
   replacedAppWindow: null,
   setupWindow: null,
   pageAppWindow: null,
@@ -25,6 +26,7 @@ export const desktop = {
   userDevices: undefined,
 } as {
   mainWindow: BrowserWindow | null;
+  dockWindow: BrowserWindow | null;
   /**
    * The app window a server switch is replacing, from the moment the next window takes its
    * place until the switch is committed (this window is destroyed) or abandoned (it is the
@@ -59,6 +61,11 @@ function appTarget(win: BrowserWindow | null): AppTarget | null {
 /** The app window and the server it was opened for. */
 export function permissionTarget(): AppTarget | null {
   return appTarget(desktop.mainWindow);
+}
+
+/** The floating dock window and the server it was opened for. */
+export function dockPermissionTarget(): AppTarget | null {
+  return appTarget(desktop.dockWindow);
 }
 
 /** The window a server switch is replacing and the server it was opened for; null outside a switch. */

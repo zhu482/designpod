@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self';"
+    />
+    <title>Loom Screenshot</title>
+    <link rel="stylesheet" href="./screenshot.css" />
+  </head>
+  <body>
+    <div id="stage" class="stage">
+      <img id="screen-img" class="screen-img" alt="" draggable="false" />
+
+      <svg id="mask-svg" class="mask-svg" aria-hidden="true">
+        <defs>
+          <mask id="cutout-mask">
+            <rect id="mask-bg" x="0" y="0" width="100%" height="100%" fill="white" />
+            <rect id="mask-hole" x="0" y="0" width="0" height="0" rx="2" fill="black" />
+          </mask>
+        </defs>
+        <rect
+          x="0"
+          y="0"
+          width="100%"
+          height="100%"
+          fill="rgba(15, 16, 20, 0.36)"
+          mask="url(#cutout-mask)"
+        />
+      </svg>
+
+      <!-- Hover window highlight frame -->
+      <div id="hover-frame" class="hover-frame hidden">
+        <div id="hover-badge" class="dim-badge"></div>
+      </div>
+
+      <!-- Active selection box -->
+      <div id="selection-box" class="selection-box hidden">
+        <div id="selection-badge" class="dim-badge"></div>
+        <svg id="annotations-svg" class="annotations-svg"></svg>
+        <div id="notes-layer" class="notes-layer"></div>
+
+        <!-- 8 resize handles -->
+        <div class="handle handle-nw" data-handle="nw"></div>
+        <div class="handle handle-n" data-handle="n"></div>
+        <div class="handle handle-ne" data-handle="ne"></div>
+        <div class="handle handle-e" data-handle="e"></div>
+        <div class="handle handle-se" data-handle="se"></div>
+        <div class="handle handle-s" data-handle="s"></div>
+        <div class="handle handle-sw" data-handle="sw"></div>
+        <div class="handle handle-w" data-handle="w"></div>
+      </div>
+
+      <!-- Top idle hint -->
+      <div id="top-hint" class="top-hint">
+        <span>拖动自由框选</span>
+        <span class="hint-dot">·</span>
+        <span>单击选中窗口</span>
+        <span class="hint-dot">·</span>
+        <span>Esc 退出</span>
+      </div>
+
+      <!-- Inline floating note editor -->
+      <div id="note-editor" class="note-editor hidden">
+        <span id="note-editor-dot" class="note-editor-dot"></span>
+        <input
+          id="note-editor-input"
+          type="text"
+          class="note-editor-input"
+          placeholder="输入标注说明，回车确认…"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="note-editor-ok" type="button" class="note-editor-ok" title="确认 (Enter)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3.5 8.5L6.5 11.5L12.5 4.5" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Ethereal Mist floating toolbar -->
+      <div id="toolbar" class="toolbar hidden" role="toolbar" aria-label="截图工具栏">
+        <div class="tb-group">
+          <button type="button" class="tb-icon-btn" data-tool="rect" title="矩形框 + 说明 (1)">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3.5" width="12" height="11" rx="2" />
+            </svg>
+            <span>框选</span>
+          </button>
+          <button type="button" class="tb-icon-btn" data-tool="arrow" title="箭头 + 说明 (2)">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 14L14 4" />
+              <path d="M7.5 4H14V10.5" />
+            </svg>
+            <span>箭头</span>
+          </button>
+          <button type="button" class="tb-icon-btn" data-tool="text" title="文字批注 (3)">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4.5H14" />
+              <path d="M9 4.5V14" />
+              <path d="M6.8 14H11.2" />
+            </svg>
+            <span>文字</span>
+          </button>
+        </div>
+
+        <div class="tb-divider"></div>
+
+        <div class="tb-colors" role="radiogroup" aria-label="标注颜色">
+          <button type="button" class="color-dot active" data-color="#EF4444" style="--swatch:#EF4444" title="红色"></button>
+          <button type="button" class="color-dot" data-color="#F59E0B" style="--swatch:#F59E0B" title="琥珀"></button>
+          <button type="button" class="color-dot" data-color="#2563EB" style="--swatch:#2563EB" title="蓝色"></button>
+          <button type="button" class="color-dot" data-color="#18191B" style="--swatch:#18191B" title="曜石黑"></button>
+        </div>
+
+        <div class="tb-divider"></div>
+
+        <div class="tb-group">
+          <button type="button" id="btn-undo" class="tb-icon-only" title="撤销 (⌘Z)" disabled>
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5.5 6.5H11.5C13.433 6.5 15 8.067 15 10C15 11.933 13.433 13.5 11.5 13.5H7.5" />
+              <path d="M7.5 4L4.5 6.5L7.5 9" />
+            </svg>
+          </button>
+          <button type="button" id="btn-clear" class="tb-icon-only" title="清空标注" disabled>
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3.5 5H14.5" />
+              <path d="M6.5 5V3.7C6.5 3.313 6.813 3 7.2 3H10.8C11.187 3 11.5 3.313 11.5 3.7V5" />
+              <path d="M5 5L5.7 14C5.75 14.55 6.2 15 6.75 15H11.25C11.8 15 12.25 14.55 12.3 14L13 5" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="tb-divider"></div>
+
+        <div class="tb-actions">
+          <button type="button" class="tb-action-btn" data-action="copy" title="复制到剪贴板 (⌘C)">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="6" width="8.5" height="8.5" rx="1.8" />
+              <path d="M12 6V4.8C12 3.806 11.194 3 10.2 3H4.8C3.806 3 3 3.806 3 4.8V10.2C3 11.194 3.806 12 4.8 12H6" />
+            </svg>
+            <span>复制</span>
+          </button>
+          <button type="button" class="tb-action-btn" data-action="save-to-library" title="存入资料库">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3.5 5.2C3.5 4.26 4.26 3.5 5.2 3.5H7.6L9 5.1H12.8C13.74 5.1 14.5 5.86 14.5 6.8V12.8C14.5 13.74 13.74 14.5 12.8 14.5H5.2C4.26 14.5 3.5 13.74 3.5 12.8V5.2Z" />
+            </svg>
+            <span>资料库</span>
+          </button>
+          <button type="button" class="tb-action-btn" data-action="add-to-canvas" title="放进当前画布">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="12" height="12" rx="2.2" />
+              <path d="M9 6.2V11.8M6.2 9H11.8" />
+            </svg>
+            <span>画布</span>
+          </button>
+          <button type="button" class="tb-primary-btn" data-action="send-to-ai" title="发给 AI 处理">
+            <svg viewBox="0 0 16 16" fill="currentColor">
+              <path d="M8 1.5L9.45 6.05L14 7.5L9.45 8.95L8 13.5L6.55 8.95L2 7.5L6.55 6.05L8 1.5Z" />
+            </svg>
+            <span>发给 AI</span>
+          </button>
+          <button type="button" id="btn-cancel" class="tb-icon-only tb-close" title="取消 (Esc)">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M5 5L13 13M13 5L5 13" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="./screenshot.js"></script>
+  </body>
+</html>

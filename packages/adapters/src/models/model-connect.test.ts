@@ -15,7 +15,7 @@ import {
   modelCredentialDto,
   storedOpenAiCompatibleProbeKey,
 } from "./model-connect.js";
-import { parseModelSecret, serializeModelSecret } from "./model-secret.js";
+import { keptModelSettings, parseModelSecret, serializeModelSecret } from "./model-secret.js";
 import { connectionModelSettings, withModelSettings } from "./model-settings.js";
 import { filterImageReturningComputerTools, modelAcceptsImageInput } from "./model-vision.js";
 
@@ -1012,4 +1012,58 @@ it("exposes the provider ordering capability on credentials", () => {
   const row = { id: "ordering", provider: "openai-compatible", label: "Local" };
   expect(modelCredentialDto(row).preserveModelOrder).toBe(true);
   expect(modelCredentialDto({ ...row, provider: "openai" }).preserveModelOrder).toBeUndefined();
+});
+
+it("persists, inherits, resets, and projects enabledModelIds on api_key and oauth credentials", () => {
+  const initialKey = connectAsOwner({
+    provider: "anthropic",
+    apiKey: "sk-ant-12345678",
+    modelId: "claude-sonnet-5",
+    enabledModelIds: ["claude-opus-5-5"],
+  });
+  const parsedInitial = parseModelSecret(initialKey);
+  expect(parsedInitial.kind === "api_key" && parsedInitial.enabledModelIds).toEqual([
+    "claude-sonnet-5",
+    "claude-opus-5-5",
+  ]);
+  expect(
+    modelCredentialDto(
+      {
+        id: "cred-ant",
+        provider: "anthropic",
+        label: "Anthropic",
+        defaultModel: "claude-sonnet-5",
+      },
+      initialKey,
+    ).enabledModelIds,
+  ).toEqual(["claude-sonnet-5", "claude-opus-5-5"]);
+
+  const inherited = connectAsOwner({ provider: "anthropic", maxTokens: 8192 }, initialKey);
+  expect(parseModelSecret(inherited)).toMatchObject({
+    kind: "api_key",
+    maxTokens: 8192,
+    enabledModelIds: ["claude-sonnet-5", "claude-opus-5-5"],
+  });
+
+  const reset = connectAsOwner({ provider: "anthropic", enabledModelIds: [] }, inherited);
+  expect(parseModelSecret(reset).enabledModelIds).toBeUndefined();
+
+  const oauthSecret = serializeModelSecret({
+    kind: "oauth",
+    credential: {
+      type: "oauth",
+      access: "acc-1234",
+      refresh: "ref-1234",
+      expires: Date.now() + 60_000,
+    },
+    enabledModelIds: ["claude-opus-5-5"],
+  });
+  expect(keptModelSettings(parseModelSecret(oauthSecret)).enabledModelIds).toEqual([
+    "claude-opus-5-5",
+  ]);
+  const updatedOauth = connectAsOwner({ provider: "anthropic", maxTokens: 4096 }, oauthSecret);
+  expect(
+    modelCredentialDto({ id: "cred-oauth", provider: "anthropic", label: "Claude" }, updatedOauth)
+      .enabledModelIds,
+  ).toEqual(["claude-opus-5-5"]);
 });

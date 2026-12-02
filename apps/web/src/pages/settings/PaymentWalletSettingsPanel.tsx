@@ -83,7 +83,7 @@ export function PaymentWalletSettingsPanel({
             }
             control={
               status.status === "disconnected" ? (
-                <Button size="sm" disabled={pending} onClick={connect}>
+                <Button size="sm" className="rounded-full px-4" disabled={pending} onClick={connect}>
                   <Trans>Connect</Trans>
                 </Button>
               ) : status.status === "connecting" ? (
@@ -91,13 +91,20 @@ export function PaymentWalletSettingsPanel({
                   <Button
                     size="sm"
                     variant="outline"
+                    className="rounded-full"
                     disabled={pending}
                     onClick={() => openVerification(status.verificationUrl)}
                   >
                     <ExternalLink aria-hidden="true" />
                     <Trans>Open</Trans>
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={pending} onClick={disconnect}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="rounded-full"
+                    disabled={pending}
+                    onClick={disconnect}
+                  >
                     <Trans>Cancel</Trans>
                   </Button>
                 </>
@@ -105,6 +112,7 @@ export function PaymentWalletSettingsPanel({
                 <Button
                   size="sm"
                   variant="destructive-secondary"
+                  className="rounded-full"
                   disabled={pending}
                   onClick={() => setConfirming(true)}
                 >

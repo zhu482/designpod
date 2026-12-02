@@ -30,6 +30,7 @@ import {
   endRoutinePastItsEnd,
   runBeforeEnd,
 } from "../../routines/routine-end.js";
+import { appendRoutineActivity, readRoutineExtras } from "../../routines/routine-extras-store.js";
 import { routineGroupThreadId } from "../../routines/routine-thread.js";
 import {
   nextRoutineWatchAt,
@@ -159,6 +160,35 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     await endRoutinePastItsEnd(deps, routine, scheduledAt);
     return;
   }
+  const routineExtras = readRoutineExtras(routine.id);
+  const MISSED_SKIP_GRACE_MS = 5 * 60_000;
+  if (
+    routineExtras.config.missedPolicy === "skip" &&
+    routine.watch == null &&
+    !isOneShotRoutineCrons(routine.crons) &&
+    Date.now() - scheduledAt.getTime() > MISSED_SKIP_GRACE_MS
+  ) {
+    const skippedNextRunAt = runBeforeEnd(nextScheduledRunAt(routine, scheduledAt), routine.endsAt);
+    const skipped = await deps.prisma.routine.updateMany({
+      where: { id: routine.id, active: true, nextRunAt: scheduledAt },
+      data: {
+        nextRunAt: skippedNextRunAt,
+        ...(skippedNextRunAt ? {} : { active: false }),
+      },
+    });
+    if (skipped.count) {
+      if (skippedNextRunAt) {
+        await deps.jobs.enqueue(routineWakeupJob(routine.id, skippedNextRunAt));
+      }
+      appendRoutineActivity(routine.id, {
+        kind: "skipped",
+        at: new Date().toISOString(),
+        reason: "离线错过已跳过",
+        detail: scheduledAt.toISOString(),
+      });
+    }
+    return;
+  }
   if (await accountDeactivated(deps.prisma, routine.userId)) {
     // A deactivated owner's routine skips this occurrence without running. A recurring or
     // watching one keeps its schedule, so it runs again once the owner is back; a one-time
@@ -263,9 +293,13 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
       select: { prompt: true, modelProvider: true, modelId: true, thinkingLevel: true },
     });
     if (!current) return null;
+    const quietSuffix = routineExtras.config.quietNoUpdate
+      ? "\n\n[静默策略] 如果本次检查或执行没有任何值得汇报的新变化，请仅回复 NO_RESPONSE，不要输出多余说明。"
+      : "";
     const routinePrompt =
       expandSkillReferencesInPrompt(current.prompt, skillRecords) +
-      (watchTick?.run ? watchTick.note : "");
+      (watchTick?.run ? watchTick.note : "") +
+      quietSuffix;
     const timerTick = routine.watch == null && !isOneShotRoutineCrons(routine.crons);
     const timerNonce = timerTick ? routineTimerNonce(routine.id, scheduledFor) : undefined;
     if (timerNonce) {

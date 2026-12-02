@@ -20,7 +20,7 @@ describe("desktop window chrome", () => {
     const opts = browserWindowOptions("darwin", laptop);
     expect(opts.frame).toBe(true);
     expect(opts.titleBarStyle).toBe("hiddenInset");
-    expect(opts.trafficLightPosition).toEqual({ x: 16, y: 19 });
+    expect(opts.trafficLightPosition).toEqual({ x: 16, y: 18 });
   });
 
   it("uses the native Windows frame in the app and setup windows", () => {

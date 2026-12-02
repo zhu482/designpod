@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import {
+  extractStreamableLoomCardPreview,
+  isJsonStringPropClosed,
+} from "./loom-card-stream-preview.js";
+
+describe("isJsonStringPropClosed", () => {
+  it("detects when a JSON string property has lexically closed", () => {
+    expect(isJsonStringPropClosed('{"path":"outputs/pages/pri', "path")).toBe(false);
+    expect(isJsonStringPropClosed('{"path":"outputs/pages/pricing.html"', "path")).toBe(false);
+    expect(isJsonStringPropClosed('{"path":"outputs/pages/pricing.html",', "path")).toBe(true);
+    expect(
+      isJsonStringPropClosed('{"path":"outputs/pages/\\"quoted\\".html", "card_title":"Pricing"', "path"),
+    ).toBe(true);
+  });
+});
+
+describe("extractStreamableLoomCardPreview", () => {
+  it("ignores partial unclosed path for loom_write_file and triggers once path + card_title/text arrive", () => {
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_write_file",
+        { path: "outputs/pages/pri" },
+        '{"path":"outputs/pages/pri',
+      ),
+    ).toBeNull();
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_write_file",
+        { path: "outputs/pages/pricing.html", card_title: "SaaS 定价页", text: "<!doc" },
+        '{"path":"outputs/pages/pricing.html","card_title":"SaaS 定价页","text":"<!doc',
+      ),
+    ).toEqual({
+      kind: "webpage",
+      title: "SaaS 定价页",
+      filePath: "outputs/pages/pricing.html",
+      statusText: "正在设计网页…",
+    });
+  });
+
+  it("skips pre-creation when add_to_canvas is false", () => {
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_write_file",
+        { path: "outputs/pages/hidden.html", add_to_canvas: false, text: "<html/>" },
+        '{"path":"outputs/pages/hidden.html","add_to_canvas":false,"text":"<html/>',
+      ),
+    ).toBeNull();
+  });
+
+  it("extracts presentation, document, and reasoning previews from loom_write_file", () => {
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_write_file",
+        { path: "outputs/presentations/q4.html", card_title: "Q4 汇报", text: "<section" },
+        '{"path":"outputs/presentations/q4.html","card_title":"Q4 汇报","text":"<section',
+      ),
+    ).toMatchObject({ kind: "presentation", title: "Q4 汇报", statusText: "正在制作演示文稿…" });
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_write_file",
+        { path: "sources/text/prd.md", card_title: "产品 PRD", text: "# PRD" },
+        '{"path":"sources/text/prd.md","card_title":"产品 PRD","text":"# PRD',
+      ),
+    ).toMatchObject({ kind: "document", title: "产品 PRD", statusText: "正在撰写文档…" });
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_write_file",
+        { path: "outputs/sketches/flow.reasoning.json", card_title: "架构白板", text: "{" },
+        '{"path":"outputs/sketches/flow.reasoning.json","card_title":"架构白板","text":"{',
+      ),
+    ).toMatchObject({ kind: "reasoning", title: "架构白板", statusText: "正在绘制思考白板…" });
+  });
+
+  it("extracts image and video previews from loom_generate_media and respects place_on_canvas", () => {
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_generate_media",
+        { kind: "image", title: "极简咖啡海报", aspect_ratio: "3:4", prompt: "minimalist..." },
+        '{"kind":"image","title":"极简咖啡海报","aspect_ratio":"3:4","prompt":"minimalist...',
+      ),
+    ).toEqual({
+      kind: "image",
+      title: "极简咖啡海报",
+      aspectRatio: "3:4",
+      prompt: "minimalist...",
+      statusText: "正在生成图片…",
+    });
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_generate_media",
+        { kind: "video", title: "产品开场短片", prompt: "smooth camera" },
+        '{"kind":"video","title":"产品开场短片","prompt":"smooth camera',
+      ),
+    ).toMatchObject({ kind: "video", title: "产品开场短片", statusText: "正在生成视频…" });
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_generate_media",
+        { kind: "image", title: "x", place_on_canvas: false, prompt: "test" },
+        '{"kind":"image","title":"x","place_on_canvas":false,"prompt":"test"',
+      ),
+    ).toBeNull();
+  });
+
+  it("extracts storyboard preview from loom_edit_canvas and note/card from loom_upsert_canvas_card", () => {
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_edit_canvas",
+        { action: "add_storyboard", title: "品牌宣传片分镜", shots: [] },
+        '{"action":"add_storyboard","title":"品牌宣传片分镜","shots":[',
+      ),
+    ).toEqual({
+      kind: "storyboard",
+      title: "品牌宣传片分镜",
+      statusText: "正在规划分镜脚本…",
+    });
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_upsert_canvas_card",
+        { kind: "note", title: "核心卖点", card_id: "card-9", content: "第一..." },
+        '{"kind":"note","title":"核心卖点","card_id":"card-9","content":"第一...',
+      ),
+    ).toEqual({
+      kind: "note",
+      title: "核心卖点",
+      cardId: "card-9",
+      statusText: "正在撰写文档…",
+    });
+  });
+
+  it("unwraps deferred Loom calls invoked via use_tool", () => {
+    expect(
+      extractStreamableLoomCardPreview(
+        "use_tool",
+        {
+          name: "loom_edit_canvas",
+          arguments: { action: "add_storyboard", title: "30秒广告分镜", shots: [] },
+        },
+        '{"name":"loom_edit_canvas","arguments":{"action":"add_storyboard","title":"30秒广告分镜","shots":[',
+      ),
+    ).toEqual({
+      kind: "storyboard",
+      title: "30秒广告分镜",
+      statusText: "正在规划分镜脚本…",
+    });
+  });
+});

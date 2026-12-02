@@ -1,15 +1,74 @@
-import { Trans, useLingui } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
+import { buildPresentationScopedPrompt } from "@loom/canvas-host/panels/presentation";
+import { buildWebPageScopedPrompt } from "@loom/canvas-host/panels/webpage";
 import type { AgentSkillCatalogEntry, Bot, Group, ThreadSnapshot } from "@rakazo/contracts";
 import { messageAuthorName } from "@rakazo/core";
+import { toast } from "@rakazo/ui-web";
+import { Layers, Sparkles } from "lucide-react";
 import type { ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TRANSCRIPT_CONTENT_PADDING } from "../../../lib/chat/transcript-layout";
+import type { QueuedComposerMessage } from "../../../lib/composer/composer-queue";
+import {
+  clearComposerQueue,
+  enqueueComposerMessage,
+  getComposerQueue,
+  removeComposerQueuedMessage,
+  reorderComposerQueuedMessages,
+  restoreComposerQueuedMessageFront,
+  setComposerQueuePaused,
+  shiftComposerQueuedMessage,
+  updateComposerQueuedMessageText,
+  useComposerQueue,
+} from "../../../lib/composer/composer-queue";
+import type { UserMessageContextTag } from "../../../lib/loom/chat-message-display";
+import {
+  encodeHiddenContextPrompt,
+  LOOM_HIDDEN_CONTEXT_START,
+} from "../../../lib/loom/chat-message-display";
+import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
+import { LoomChatRecalledAssetsStrip } from "../loom/LoomChatRecalledAssetsStrip";
 import type { Panel } from "../right-panel-state";
 import type { SettingsSection } from "../shell-overlay-url";
+import type { FocusedCanvasCard } from "./canvas-focus-context";
+import {
+  buildFocusedCanvasCardsContext,
+  buildSilentCanvasProjectContext,
+  formatFocusedCardChipLabel,
+} from "./canvas-focus-context";
 import { Composer } from "./composer";
 import { ComposerModelPicker } from "./composer-model-picker";
+import { ComposerQueueTray } from "./composer-queue-tray";
+import { buildLoomMentionContextBlock, LOOM_SLASH_COMMANDS } from "./loom-composer-ecosystem";
 import type { useComposerActions } from "./use-composer-actions";
 
 type ComposerProps = ComponentProps<typeof Composer>;
+
+export interface CanvasDetailComposerSelection {
+  tag: string;
+  path: string;
+  label: string;
+  chipLabel: string;
+  text: string;
+  html: string;
+}
+
+export interface CanvasDetailComposerScope {
+  kind: "webpage" | "presentation";
+  filePath: string;
+  fileName: string;
+  scopeLabel: string;
+  placeholder: string;
+  slideIndex?: number;
+  totalSlides?: number;
+  slideTitle?: string;
+  outline?: string;
+  selections: readonly CanvasDetailComposerSelection[];
+  onRemoveSelection: (path: string) => void;
+  onClearSelections: () => void;
+  onBeforeSend?: () => Promise<void>;
+}
 
 /** The open chat's composer, under the transcript, with the teaching notice above it. */
 export function ChatComposerArea({
@@ -37,6 +96,21 @@ export function ChatComposerArea({
   openChatSettings,
   setPanel,
   setModelFocusRequest,
+  focusedLoomProject,
+  onDismissFocusedLoomProject,
+  focusedCanvasCards,
+  onDismissFocusedCanvasCard,
+  activeCanvasProject,
+  onImportFigma,
+  onTeachTask,
+  onStopTeaching,
+  teachBusy = false,
+  loomAgentId,
+  onOpenLibrary,
+  onOpenWorkflows,
+  onOpenSchedule,
+  onOpenInspiration,
+  canvasDetailScope,
 }: {
   composer: ReturnType<typeof useComposerActions>;
   inGroup: boolean;
@@ -49,7 +123,7 @@ export function ChatComposerArea({
   recordingSkill: boolean;
   running: boolean;
   enterToSend: boolean;
-  sendColors: ComposerProps["sendColors"];
+  sendColors?: ComposerProps["sendColors"];
   /** The model picker's keyboard state, or null when the composer shows no model. */
   modelPicker: Omit<
     ComponentProps<typeof ComposerModelPicker>,
@@ -66,9 +140,82 @@ export function ChatComposerArea({
   openChatSettings: (kind: "bot" | "group", id: string) => void;
   setPanel: (panel: Panel) => void;
   setModelFocusRequest: (request: number) => void;
+  focusedLoomProject?: { id: string; title: string } | null;
+  onDismissFocusedLoomProject?: () => void;
+  focusedCanvasCards?: readonly FocusedCanvasCard[] | undefined;
+  onDismissFocusedCanvasCard?: ((id: string) => void) | undefined;
+  activeCanvasProject?: { id: string; title: string } | null | undefined;
+  onImportFigma?: () => void;
+  onTeachTask?: () => void;
+  onStopTeaching?: () => void;
+  teachBusy?: boolean;
+  loomAgentId?: string | undefined;
+  onOpenLibrary?: (() => void) | undefined;
+  onOpenWorkflows?: (() => void) | undefined;
+  onOpenSchedule?: (() => void) | undefined;
+  onOpenInspiration?: (() => void) | undefined;
+  canvasDetailScope?: CanvasDetailComposerScope | null;
 }) {
   const { t } = useLingui();
-  if (!active && !activeGroup) return null;
+  const [sideQuestionMode, setSideQuestionMode] = useState(false);
+  const [draftText, setDraftText] = useState("");
+  const [stagedContexts, setStagedContexts] = useState<
+    Array<{ id: string; kind: "canvas" | "figma"; label: string; hiddenContext: string }>
+  >([]);
+  const [sendingNow, setSendingNow] = useState(false);
+  const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
+  const { items: queuedMessages, paused: queuePaused } = useComposerQueue(chatKey);
+  const drainingQueueRef = useRef(false);
+  const prevRunningRef = useRef(running);
+  const prevDrainChatKeyRef = useRef(chatKey);
+  useEffect(() => {
+    setSideQuestionMode(false);
+    setDraftText("");
+    setStagedContexts([]);
+  }, [chatKey]);
+
+  useEffect(() => {
+    const onStageContext = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          id?: string;
+          kind?: "canvas" | "figma";
+          label?: string;
+          hiddenContext?: string;
+          suggestedInput?: string;
+        }>
+      ).detail;
+      if (!detail?.id || !detail.label || !detail.hiddenContext) return;
+      const nextItem = {
+        id: detail.id,
+        kind: detail.kind === "figma" ? ("figma" as const) : ("canvas" as const),
+        label: detail.label,
+        hiddenContext: detail.hiddenContext,
+      };
+      setStagedContexts((prev) =>
+        prev.some((item) => item.id === nextItem.id)
+          ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
+          : [...prev, nextItem],
+      );
+      if (detail.suggestedInput) {
+        const textarea = document.querySelector<HTMLTextAreaElement>(
+          '[data-testid="composer-bar"] textarea[name="chat-message"]',
+        );
+        if (textarea && !textarea.value.trim()) {
+          const setter = Object.getOwnPropertyDescriptor(
+            window.HTMLTextAreaElement.prototype,
+            "value",
+          )?.set;
+          if (setter) setter.call(textarea, detail.suggestedInput);
+          else textarea.value = detail.suggestedInput;
+          textarea.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      }
+    };
+    window.addEventListener("loom:stage-composer-context", onStageContext);
+    return () => window.removeEventListener("loom:stage-composer-context", onStageContext);
+  }, []);
+
   const { replyTarget } = composer;
   const replyTargetName = replyTarget
     ? messageAuthorName(replyTarget, meId, (botId) => memberName(botId) ?? active?.name, {
@@ -76,15 +223,450 @@ export function ChatComposerArea({
         bot: t`Bot`,
       })
     : undefined;
-  const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
+  const detailContextChips = useMemo(() => {
+    const chips: NonNullable<ComposerProps["contextChips"]>[number][] = [];
+    if (canvasDetailScope) {
+      chips.push({
+        id: `scope:${canvasDetailScope.filePath}:${canvasDetailScope.slideIndex ?? 0}`,
+        label: canvasDetailScope.scopeLabel,
+      });
+      for (const sel of canvasDetailScope.selections) {
+        chips.push({
+          id: `sel:${sel.path}`,
+          label: sel.chipLabel,
+          icon: <Sparkles size={12} strokeWidth={1.8} className="shrink-0 text-muted-foreground" />,
+          removeLabel: `移除 ${sel.chipLabel}`,
+          onRemove: () => canvasDetailScope.onRemoveSelection(sel.path),
+        });
+      }
+    } else if (focusedCanvasCards && focusedCanvasCards.length > 0) {
+      const visibleCards =
+        focusedCanvasCards.length > 3 ? focusedCanvasCards.slice(0, 2) : focusedCanvasCards;
+      for (const card of visibleCards) {
+        chips.push({
+          id: `focus-card:${card.id}`,
+          label: formatFocusedCardChipLabel(card),
+          variant: "focus",
+          testId: "focused-card-chip",
+          removeLabel: `取消聚焦 ${card.title}`,
+          onRemove: onDismissFocusedCanvasCard
+            ? () => onDismissFocusedCanvasCard(card.id)
+            : undefined,
+        });
+      }
+      if (focusedCanvasCards.length > 3) {
+        const overflowCards = focusedCanvasCards.slice(2);
+        chips.push({
+          id: "focus-card:overflow",
+          label: `另含 ${overflowCards.length} 张卡片`,
+          variant: "focus",
+          testId: "focused-card-chip-overflow",
+          removeLabel: "取消其余卡片聚焦",
+          onRemove: onDismissFocusedCanvasCard
+            ? () => {
+                for (const card of overflowCards) {
+                  onDismissFocusedCanvasCard(card.id);
+                }
+              }
+            : undefined,
+        });
+      }
+    }
+    for (const ctx of stagedContexts) {
+      chips.push({
+        id: `staged:${ctx.id}`,
+        label: ctx.label,
+        icon: <Layers size={12} strokeWidth={1.8} className="shrink-0 text-foreground/75" />,
+        removeLabel: `移除引用 ${ctx.label}`,
+        onRemove: () => setStagedContexts((prev) => prev.filter((item) => item.id !== ctx.id)),
+      });
+    }
+    return chips.length > 0 ? chips : undefined;
+  }, [canvasDetailScope, focusedCanvasCards, onDismissFocusedCanvasCard, stagedContexts]);
+  const dispatchQueuedItem = useCallback(
+    async (targetChatKey: string, item: QueuedComposerMessage) => {
+      const accepted = await composer.sendMessage(
+        item.payloadText,
+        item.mentions,
+        item.clientNonce,
+        item.imageHandling,
+        item.files,
+      );
+      if (accepted === false) {
+        restoreComposerQueuedMessageFront(targetChatKey, item);
+        setComposerQueuePaused(targetChatKey, true);
+      }
+    },
+    [composer],
+  );
+
+  useEffect(() => {
+    const wasRunning = prevRunningRef.current;
+    const chatChanged = prevDrainChatKeyRef.current !== chatKey;
+    prevRunningRef.current = running;
+    prevDrainChatKeyRef.current = chatKey;
+    if (
+      !chatChanged &&
+      wasRunning &&
+      !running &&
+      (activeSnapshot?.run?.status === "failed" || Boolean(composer.displayedRunError))
+    ) {
+      if (queuedMessages.length > 0) {
+        setComposerQueuePaused(chatKey, true);
+      }
+      return;
+    }
+    if (
+      running ||
+      composer.sending ||
+      queuePaused ||
+      queuedMessages.length === 0 ||
+      drainingQueueRef.current ||
+      recordingSkill
+    ) {
+      return;
+    }
+    const next = shiftComposerQueuedMessage(chatKey);
+    if (!next) return;
+    drainingQueueRef.current = true;
+    void dispatchQueuedItem(chatKey, next).finally(() => {
+      drainingQueueRef.current = false;
+    });
+  }, [
+    activeSnapshot?.run?.status,
+    chatKey,
+    composer.displayedRunError,
+    composer.sending,
+    dispatchQueuedItem,
+    queuePaused,
+    queuedMessages.length,
+    recordingSkill,
+    running,
+  ]);
+
+  const handleStopWithQueue = useCallback(async () => {
+    if (getComposerQueue(chatKey).length > 0) {
+      setComposerQueuePaused(chatKey, true);
+    }
+    await composer.stopRun();
+  }, [chatKey, composer]);
+
+  const handleSendQueuedNow = useCallback(
+    async (id: string) => {
+      if (drainingQueueRef.current || composer.sending) return;
+      const item = removeComposerQueuedMessage(chatKey, id);
+      if (!item) return;
+      drainingQueueRef.current = true;
+      setSendingNow(true);
+      try {
+        if (running) {
+          await composer.stopRun();
+        }
+        await dispatchQueuedItem(chatKey, item);
+      } finally {
+        drainingQueueRef.current = false;
+        setSendingNow(false);
+      }
+    },
+    [chatKey, composer, dispatchQueuedItem, running],
+  );
+
+  const handleUpdateQueuedText = useCallback(
+    (id: string, nextText: string) => {
+      updateComposerQueuedMessageText(chatKey, id, nextText);
+    },
+    [chatKey],
+  );
+
+  const handleReorderQueued = useCallback(
+    (fromId: string, toId: string) => {
+      reorderComposerQueuedMessages(chatKey, fromId, toId);
+    },
+    [chatKey],
+  );
+
+  const handleRemoveQueued = useCallback(
+    (id: string) => {
+      removeComposerQueuedMessage(chatKey, id);
+    },
+    [chatKey],
+  );
+
+  const handleResumeQueue = useCallback(() => {
+    setComposerQueuePaused(chatKey, false);
+  }, [chatKey]);
+
+  const handleClearQueue = useCallback(() => {
+    clearComposerQueue(chatKey);
+  }, [chatKey]);
+
+  if (!active && !activeGroup) return null;
+
+  const enqueuePreparedMessage = (input: {
+    displayText: string;
+    payloadText: string;
+    mentions: Parameters<ComposerProps["onSend"]>[1];
+    clientNonce: string;
+    imageHandling?: "file";
+    tags: readonly UserMessageContextTag[];
+  }) => {
+    const files = composer.activePendingAttachments.map((attachment) => attachment.file);
+    const contextLabels = Array.from(
+      new Set(input.tags.map((tag) => tag.label).filter(Boolean)),
+    );
+    enqueueComposerMessage(chatKey, {
+      displayText: input.displayText || (files.length > 0 ? `[${files.length} 个附件]` : ""),
+      payloadText: input.payloadText,
+      mentions: input.mentions,
+      clientNonce: input.clientNonce,
+      ...(input.imageHandling ? { imageHandling: input.imageHandling } : {}),
+      contextLabels,
+      files,
+      fileNames: files.map((file) => file.name),
+    });
+    const threadKey = inGroup ? groupId : active?.id;
+    if (files.length > 0 && threadKey) {
+      composer.discardThreadAttachments(threadKey);
+    }
+    if (canvasDetailScope) {
+      canvasDetailScope.onClearSelections();
+    }
+    if (sideQuestionMode) setSideQuestionMode(false);
+    if (stagedContexts.length > 0) setStagedContexts([]);
+    composer.clearReply();
+    if (running && queuePaused) {
+      setComposerQueuePaused(chatKey, false);
+    }
+    return true;
+  };
+
+  const sendWithProjectContext: ComposerProps["onSend"] = async (
+    draft,
+    mentions,
+    clientNonce,
+    imageHandling,
+  ) => {
+    const trimmed = draft.trim();
+    const targetAgent = loomAgentId || active?.id || (groupId ? `group-${groupId}` : "");
+    const stagedLibraryPaths = new Map<string, string>();
+    const libraryMentions = mentions.filter((mention) => mention.kind === "library_asset");
+    const stageAssetInWorkspace = loomPersonalAssetsApi.useInWorkspace;
+    if (libraryMentions.length > 0 && targetAgent) {
+      const settled = await Promise.allSettled(
+        libraryMentions.map((mention) =>
+          stageAssetInWorkspace({ assetId: mention.id, agentId: targetAgent }),
+        ),
+      );
+      settled.forEach((result, index) => {
+        const mention = libraryMentions[index];
+        if (result.status === "fulfilled" && mention && result.value.file?.path) {
+          stagedLibraryPaths.set(mention.id, result.value.file.path);
+        }
+      });
+    }
+    const loomMentionContext = buildLoomMentionContextBlock(mentions, stagedLibraryPaths);
+    const mentionContextTags: UserMessageContextTag[] = [];
+    const seenMentionTags = new Set<string>();
+    for (const mention of mentions) {
+      const tagKind: UserMessageContextTag["kind"] | null =
+        mention.kind === "canvas_card"
+          ? "canvas"
+          : mention.kind === "library_asset"
+            ? "attachment"
+            : mention.kind === "workflow"
+              ? "task"
+              : null;
+      if (!tagKind) continue;
+      const key = `${tagKind}:${mention.id}`;
+      if (seenMentionTags.has(key)) continue;
+      seenMentionTags.add(key);
+      mentionContextTags.push({ kind: tagKind, label: `@${mention.name}` });
+    }
+
+    const extraStagedTags: UserMessageContextTag[] = [
+      ...stagedContexts.map((ctx) => ({ kind: ctx.kind, label: ctx.label })),
+      ...mentionContextTags,
+    ];
+    const extraStagedHidden = [
+      ...stagedContexts.map((ctx) => ctx.hiddenContext),
+      ...(loomMentionContext ? [loomMentionContext] : []),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    if (canvasDetailScope && trimmed) {
+      await canvasDetailScope.onBeforeSend?.();
+      const scopedPrompt =
+        canvasDetailScope.kind === "webpage"
+          ? buildWebPageScopedPrompt({
+              filePath: canvasDetailScope.filePath,
+              fileName: canvasDetailScope.fileName,
+              userPrompt: trimmed,
+              selections: canvasDetailScope.selections,
+            })
+          : buildPresentationScopedPrompt({
+              filePath: canvasDetailScope.filePath,
+              fileName: canvasDetailScope.fileName,
+              slideIndex: canvasDetailScope.slideIndex ?? 0,
+              totalSlides: canvasDetailScope.totalSlides ?? 1,
+              ...(canvasDetailScope.slideTitle ? { slideTitle: canvasDetailScope.slideTitle } : {}),
+              ...(canvasDetailScope.outline ? { outline: canvasDetailScope.outline } : {}),
+              userPrompt: trimmed,
+              selections: canvasDetailScope.selections,
+            });
+      const detailTags: UserMessageContextTag[] = [
+        { kind: "scope", label: canvasDetailScope.scopeLabel },
+        ...canvasDetailScope.selections.map((sel) => ({
+          kind: "selection" as const,
+          label: sel.chipLabel,
+        })),
+        ...(sideQuestionMode ? [{ kind: "side" as const, label: "旁问" }] : []),
+        ...extraStagedTags,
+      ];
+      const detailHiddenParts = [
+        ...(sideQuestionMode
+          ? ["[旁问 · 请简短直接回答以下插话问题，不要偏离或重置当前主线任务]"]
+          : []),
+        extraStagedHidden,
+        scopedPrompt,
+      ].filter(Boolean);
+      const encoded = encodeHiddenContextPrompt({
+        visibleText: trimmed,
+        hiddenContext: detailHiddenParts.join("\n\n"),
+        tags: detailTags,
+      });
+      if (running || composer.sending || (!queuePaused && queuedMessages.length > 0)) {
+        return enqueuePreparedMessage({
+          displayText: trimmed,
+          payloadText: encoded,
+          mentions,
+          clientNonce,
+          imageHandling,
+          tags: detailTags,
+        });
+      }
+      const accepted = await composer.sendMessage(encoded, mentions, clientNonce, imageHandling);
+      if (accepted !== false) {
+        canvasDetailScope.onClearSelections();
+        if (sideQuestionMode) setSideQuestionMode(false);
+        if (stagedContexts.length > 0) setStagedContexts([]);
+      }
+      return accepted;
+    }
+
+    const alreadyWrapped = trimmed.includes(LOOM_HIDDEN_CONTEXT_START);
+    const hasSidePrefix = trimmed.startsWith("[旁问");
+    const hasFocusPrefix = trimmed.startsWith("[当前聚焦项目：");
+    const focusedCardsCtx =
+      !canvasDetailScope && focusedCanvasCards && focusedCanvasCards.length > 0
+        ? buildFocusedCanvasCardsContext(focusedCanvasCards)
+        : { tags: [], hiddenContext: "" };
+    const silentProjectHidden =
+      !focusedLoomProject && activeCanvasProject && trimmed && !hasFocusPrefix
+        ? buildSilentCanvasProjectContext(activeCanvasProject)
+        : "";
+    const tags: UserMessageContextTag[] = [
+      ...(focusedLoomProject && trimmed && !hasFocusPrefix
+        ? [{ kind: "focus" as const, label: focusedLoomProject.title }]
+        : []),
+      ...(trimmed ? focusedCardsCtx.tags : []),
+      ...(sideQuestionMode && trimmed && !hasSidePrefix
+        ? [{ kind: "side" as const, label: "旁问" }]
+        : []),
+      ...extraStagedTags,
+    ];
+    const hiddenParts = [
+      ...(focusedLoomProject && trimmed && !hasFocusPrefix
+        ? [`[当前聚焦项目：${focusedLoomProject.title} (project_id: ${focusedLoomProject.id})]`]
+        : []),
+      ...(silentProjectHidden ? [silentProjectHidden] : []),
+      ...(trimmed && focusedCardsCtx.hiddenContext ? [focusedCardsCtx.hiddenContext] : []),
+      ...(sideQuestionMode && trimmed && !hasSidePrefix
+        ? ["[旁问 · 请简短直接回答以下插话问题，不要偏离或重置当前主线任务]"]
+        : []),
+      ...(extraStagedHidden ? [extraStagedHidden] : []),
+    ];
+
+    const nextDraft =
+      !alreadyWrapped && hiddenParts.length > 0 && trimmed
+        ? encodeHiddenContextPrompt({
+            visibleText: draft,
+            hiddenContext: hiddenParts.join("\n\n"),
+            tags,
+          })
+        : draft;
+
+    if (running || composer.sending || (!queuePaused && queuedMessages.length > 0)) {
+      return enqueuePreparedMessage({
+        displayText: trimmed,
+        payloadText: nextDraft,
+        mentions,
+        clientNonce,
+        imageHandling,
+        tags,
+      });
+    }
+
+    const accepted = await composer.sendMessage(nextDraft, mentions, clientNonce, imageHandling);
+    if (accepted !== false) {
+      if (sideQuestionMode) setSideQuestionMode(false);
+      if (stagedContexts.length > 0) setStagedContexts([]);
+    }
+    return accepted;
+  };
   return (
     // Let messages continue behind the composer's rounded top corners.
     <div className="pointer-events-none relative z-30 -mt-7">
-      {recordingSkill ? (
-        <div className="pointer-events-auto bg-background px-6 pb-2 text-center text-body-sm text-destructive">
-          <Trans>Teaching in progress. Stop teaching before sending a new message.</Trans>
-        </div>
-      ) : null}
+      <div className="pointer-events-none absolute inset-x-0 bottom-full mb-1.5 flex flex-col gap-1.5">
+        {recordingSkill ? (
+          <div className={`pointer-events-none flex justify-start ${TRANSCRIPT_CONTENT_PADDING}`}>
+            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-white/80 bg-card/95 px-3 py-1.5 text-label font-medium text-foreground shadow-[0_2px_10px_rgba(20,21,24,0.06)] backdrop-blur-md dark:border-border">
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 animate-pulse rounded-full bg-destructive"
+              />
+              <span>正在录制教学任务（停止后即可继续对话）</span>
+              {onStopTeaching ? (
+                <button
+                  type="button"
+                  disabled={teachBusy}
+                  onClick={onStopTeaching}
+                  className="rounded-full bg-primary px-3 py-0.5 text-caption font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
+                >
+                  停止教学
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+        <LoomChatRecalledAssetsStrip
+          draftText={draftText}
+          agentId={loomAgentId}
+          onOpenLibrary={onOpenLibrary}
+          onAttachAsset={async (asset) => {
+            const targetAgent = loomAgentId || active?.id || (groupId ? `group-${groupId}` : "");
+            if (targetAgent) {
+              const stageAssetInWorkspace = loomPersonalAssetsApi.useInWorkspace;
+              void stageAssetInWorkspace({ assetId: asset.id, agentId: targetAgent }).catch(
+                () => undefined,
+              );
+            }
+            const latest = asset.versions.at(-1);
+            const url = loomPersonalAssetsApi.fileUrl(asset.id, latest?.id);
+            const resp = await fetch(url, { credentials: "include" });
+            if (resp.ok) {
+              const blob = await resp.blob();
+              const file = new File([blob], asset.name, {
+                type: latest?.mime || blob.type || "application/octet-stream",
+              });
+              composer.onAttachmentPick([file]);
+              toast.success(`已将「${asset.name}」附加到当前对话`);
+            } else {
+              toast.error(`读取「${asset.name}」内容失败`);
+            }
+          }}
+        />
+      </div>
       <Composer
         key={chatKey}
         draftKey={chatKey}
@@ -109,6 +691,7 @@ export function ChatComposerArea({
         sendError={composer.sendError}
         imageConfirmation={composer.imageConfirmation}
         onDraftEdited={composer.clearImageConfirmation}
+        onDraftTextChange={setDraftText}
         onOpenModels={() => {
           // A group's failed run belongs to one member; change that bot's model.
           const failedBotId =
@@ -132,8 +715,32 @@ export function ChatComposerArea({
         fileInputRef={composer.fileInputRef}
         onAttachmentPick={composer.onAttachmentPick}
         onRemoveAttachment={composer.removeAttachment}
-        onSend={composer.sendMessage}
-        onStop={composer.stopRun}
+        onSend={sendWithProjectContext}
+        onStop={handleStopWithQueue}
+        queueOnRunning={true}
+        queueSlot={
+          <ComposerQueueTray
+            items={queuedMessages}
+            paused={queuePaused}
+            running={running}
+            busy={sendingNow || composer.sending}
+            onSendNow={(id) => void handleSendQueuedNow(id)}
+            onUpdateText={handleUpdateQueuedText}
+            onReorder={handleReorderQueued}
+            onRemove={handleRemoveQueued}
+            onResume={handleResumeQueue}
+            onClear={handleClearQueue}
+          />
+        }
+        onImportFigma={onImportFigma}
+        onTeachTask={onTeachTask}
+        sideQuestionMode={sideQuestionMode}
+        onToggleSideQuestion={() => setSideQuestionMode((prev) => !prev)}
+        onClearSideQuestion={() => setSideQuestionMode(false)}
+        placeholderOverride={canvasDetailScope?.placeholder}
+        contextChips={detailContextChips}
+        focusedProject={focusedLoomProject}
+        onDismissFocusedProject={onDismissFocusedLoomProject}
         phoneCallsEnabled={phoneCallsEnabled}
         dictationTranscribe={dictationTranscribe}
         artifactTarget={artifactTarget}
@@ -143,18 +750,23 @@ export function ChatComposerArea({
         onClearReply={composer.clearReply}
         mentionTargets={mentionTargets}
         agentSkills={agentSkills}
+        loomCommands={LOOM_SLASH_COMMANDS}
         onSlashOpen={onSlashOpen}
-        onSlashAction={(action) => {
-          if (action === "chat-settings") {
-            setPanel(inGroup ? "group-settings" : "settings");
+        onLoomCommandAction={(command) => {
+          if (command.id === "open-workflows") {
+            onOpenWorkflows?.();
             return;
           }
-          if (action === "settings-general") {
-            openSettings("general");
+          if (command.id === "open-schedule") {
+            onOpenSchedule?.();
             return;
           }
-          if (action === "settings-usage") {
-            openSettings("usage");
+          if (command.id === "open-inspiration") {
+            onOpenInspiration?.();
+            return;
+          }
+          if (command.id === "open-library") {
+            onOpenLibrary?.();
           }
         }}
       />

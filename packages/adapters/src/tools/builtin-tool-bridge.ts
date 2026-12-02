@@ -67,6 +67,16 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "read_email",
   "send_email",
   "end_call",
+  "loom_list_projects",
+  "loom_read_canvas",
+  "loom_read_file",
+  "loom_write_file",
+  "loom_upsert_canvas_card",
+  "loom_generate_media",
+  "loom_browser_open",
+  "loom_browser_snapshot",
+  "loom_browser_act",
+  "loom_browser_collect",
 ]);
 
 const FLEET_NAMES: ReadonlySet<string> = new Set(FLEET_TOOL_NAMES);
@@ -90,6 +100,7 @@ const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   ["cloud agents", (name) => name.startsWith("cloud_agent_")],
   ["purchases", (name) => name.includes("purchase") || name === "paid_request"],
   ["email", (name) => name.includes("email")],
+  ["loom", (name) => name.startsWith("loom_")],
 ];
 
 export function isDeferredTool(name: string): boolean {

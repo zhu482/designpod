@@ -19,9 +19,15 @@ import type { createSpaceRpc, RpcClient } from "../../lib/query/rpc";
 import { FALLBACK_BOT_COLOR } from "./chat/chat-shared";
 import type { ShellOverlay } from "./shell-overlay-url";
 
-const SettingsOverlay = lazyOverlay(() =>
-  import("../settings/SettingsOverlay").then((module) => module.SettingsOverlay),
-);
+const loadSettingsOverlay = () =>
+  import("../settings/SettingsOverlay").then((module) => module.SettingsOverlay);
+
+const SettingsOverlay = lazyOverlay(loadSettingsOverlay);
+
+/** Warm the Settings chunk in the background or on hover so clicking Settings opens instantly. */
+export function preloadSettingsOverlay(): void {
+  void loadSettingsOverlay().catch(() => undefined);
+}
 const PeerMessagesOverlay = lazyOverlay(() =>
   import("../settings/PeerMessagesOverlay").then((module) => module.PeerMessagesOverlay),
 );
@@ -111,7 +117,7 @@ export function AppOverlays({
   );
 }
 
-/** Settings, opened from the URL, and a bot's conversation with another bot. */
+/** Settings page, opened from the URL or rail, mounted as a full workspace view. */
 export function SettingsOverlays({
   rpc,
   queries,
@@ -131,10 +137,6 @@ export function SettingsOverlays({
   setBootstrapMe,
   messagingEnabled,
   memoryConfig,
-  peerConversation,
-  setPeerConversation,
-  active,
-  peerBot,
   openNewSpace,
 }: {
   rpc: ReturnType<typeof createSpaceRpc>;
@@ -155,112 +157,120 @@ export function SettingsOverlays({
   setBootstrapMe: (update: (prev: Me | null | undefined) => Me | null | undefined) => void;
   messagingEnabled: boolean;
   memoryConfig: SpaceMemoryConfig | null | undefined;
+  openNewSpace: () => void;
+}) {
+  const voiceStatusKey = queries.voice.status.queryKey();
+  if (!(overlay?.kind === "settings" && showSettings)) return null;
+  return (
+    <SettingsOverlay
+      shellRpc={rpc}
+      space={settingsSpace}
+      spaces={spaces}
+      onRenameSpace={renameSpace}
+      onDeleteSpace={async (spaceId) => {
+        await removeSpace(spaceId);
+        if (alive.current) setOverlay(null);
+      }}
+      onLeftSpace={(spaceId, activeSpaceId) => {
+        setOverlay(null);
+        void leftSpace(spaceId, activeSpaceId);
+      }}
+      onOpenSpace={(spaceId) => setOverlay({ ...overlay, section: "space", spaceId })}
+      onNewSpace={() => {
+        setOverlay(null);
+        openNewSpace();
+      }}
+      name={user?.name ?? ""}
+      onNameSaved={async () => {
+        await refetchSession();
+      }}
+      email={user?.email}
+      section={overlay.section}
+      onSectionChange={(section) => setOverlay({ ...overlay, section })}
+      billingEnabled={bootstrapMe?.billingEnabled === true}
+      sandboxProvider={bootstrapMe?.sandboxProvider}
+      computerSettingsEnabled={bootstrapMe?.computerSettingsEnabled === true}
+      canConfigureComputers={bootstrapMe?.isAdmin === true}
+      onSandboxProviderChange={(sandboxProvider) =>
+        setBootstrapMe((prev) => (prev ? { ...prev, sandboxProvider } : prev))
+      }
+      messagingEnabled={messagingEnabled}
+      paymentWalletProvider={bootstrapMe?.paymentWalletProvider ?? null}
+      timezone={bootstrapMe?.timezone ?? null}
+      onTimezoneChange={async (timezone, client) => {
+        const nextMe = await client.preferences.update({ timezone });
+        setBootstrapMe((prev) => (prev ? { ...prev, timezone: nextMe.timezone } : nextMe));
+      }}
+      botAvatarSet={bootstrapMe?.botAvatarSet}
+      onBotAvatarSetChange={async (botAvatarSet) => {
+        const nextMe = await rpc.preferences.update({ botAvatarSet });
+        setBootstrapMe((prev) =>
+          prev ? { ...prev, botAvatarSet: nextMe.botAvatarSet } : nextMe,
+        );
+        // Unpinned bots were restyled with it. The save already succeeded, so a failed
+        // refresh only waits for the roster's next re-read.
+        void refreshSpaces().catch(() => undefined);
+      }}
+      labs={parseLabs(bootstrapMe?.labs)}
+      labsAvailable={parseLabs(bootstrapMe?.labsAvailable)}
+      onLabsChange={async (labs, client) => {
+        const previous = parseLabs(bootstrapMe?.labs);
+        const apply = (next: LabFeature[]) => {
+          setLabs(next);
+          setBootstrapMe((prev) => (prev ? { ...prev, labs: next } : prev));
+        };
+        apply(labs);
+        try {
+          apply((await client.preferences.update({ labs })).labs);
+        } catch (error) {
+          apply(previous);
+          throw error;
+        }
+      }}
+      onAccountImported={refreshSpaces}
+      onImportAgent={() => setOverlay({ kind: "import" })}
+      memoryConfig={memoryConfig}
+      onMemoryConfigChange={(config) => {
+        void writeSaved(queryClient, queries.memory.providerConfig.queryKey(), () => config);
+      }}
+      onVoiceStatusMaybeChanged={async () => {
+        invalidateVoiceConsent();
+        try {
+          queryClient.setQueryData(voiceStatusKey, await rpc.voice.status());
+        } catch {
+          // Prefer reopening Voice settings over starting a call with stale readiness.
+          void queryClient.resetQueries({ queryKey: voiceStatusKey });
+        }
+      }}
+      onClose={() => setOverlay(null)}
+    />
+  );
+}
+
+/** A bot's conversation with another bot, shown over the chat shell. */
+export function PeerMessagesOverlayHost({
+  peerConversation,
+  setPeerConversation,
+  active,
+  peerBot,
+}: {
   peerConversation: { peerBotId: string; peerBotName: string } | null;
   setPeerConversation: (peer: null) => void;
   active: Bot | undefined;
   peerBot: (botId: string) => { color: string; avatarSet?: BotAvatarSet } | undefined;
-  openNewSpace: () => void;
 }) {
-  const voiceStatusKey = queries.voice.status.queryKey();
+  if (!peerConversation || !active) return null;
   return (
-    <>
-      {overlay?.kind === "settings" && showSettings ? (
-        <SettingsOverlay
-          shellRpc={rpc}
-          space={settingsSpace}
-          spaces={spaces}
-          onRenameSpace={renameSpace}
-          onDeleteSpace={async (spaceId) => {
-            await removeSpace(spaceId);
-            if (alive.current) setOverlay(null);
-          }}
-          onLeftSpace={(spaceId, activeSpaceId) => {
-            setOverlay(null);
-            void leftSpace(spaceId, activeSpaceId);
-          }}
-          onOpenSpace={(spaceId) => setOverlay({ ...overlay, section: "space", spaceId })}
-          onNewSpace={() => {
-            setOverlay(null);
-            openNewSpace();
-          }}
-          name={user?.name ?? ""}
-          onNameSaved={async () => {
-            await refetchSession();
-          }}
-          email={user?.email}
-          section={overlay.section}
-          onSectionChange={(section) => setOverlay({ ...overlay, section })}
-          billingEnabled={bootstrapMe?.billingEnabled === true}
-          sandboxProvider={bootstrapMe?.sandboxProvider}
-          computerSettingsEnabled={bootstrapMe?.computerSettingsEnabled === true}
-          canConfigureComputers={bootstrapMe?.isAdmin === true}
-          onSandboxProviderChange={(sandboxProvider) =>
-            setBootstrapMe((prev) => (prev ? { ...prev, sandboxProvider } : prev))
-          }
-          messagingEnabled={messagingEnabled}
-          paymentWalletProvider={bootstrapMe?.paymentWalletProvider ?? null}
-          timezone={bootstrapMe?.timezone ?? null}
-          onTimezoneChange={async (timezone, client) => {
-            const nextMe = await client.preferences.update({ timezone });
-            setBootstrapMe((prev) => (prev ? { ...prev, timezone: nextMe.timezone } : nextMe));
-          }}
-          botAvatarSet={bootstrapMe?.botAvatarSet}
-          onBotAvatarSetChange={async (botAvatarSet) => {
-            const nextMe = await rpc.preferences.update({ botAvatarSet });
-            setBootstrapMe((prev) =>
-              prev ? { ...prev, botAvatarSet: nextMe.botAvatarSet } : nextMe,
-            );
-            // Unpinned bots were restyled with it. The save already succeeded, so a failed
-            // refresh only waits for the roster's next re-read.
-            void refreshSpaces().catch(() => undefined);
-          }}
-          labs={parseLabs(bootstrapMe?.labs)}
-          labsAvailable={parseLabs(bootstrapMe?.labsAvailable)}
-          onLabsChange={async (labs, client) => {
-            const previous = parseLabs(bootstrapMe?.labs);
-            const apply = (next: LabFeature[]) => {
-              setLabs(next);
-              setBootstrapMe((prev) => (prev ? { ...prev, labs: next } : prev));
-            };
-            apply(labs);
-            try {
-              apply((await client.preferences.update({ labs })).labs);
-            } catch (error) {
-              apply(previous);
-              throw error;
-            }
-          }}
-          onAccountImported={refreshSpaces}
-          onImportAgent={() => setOverlay({ kind: "import" })}
-          memoryConfig={memoryConfig}
-          onMemoryConfigChange={(config) => {
-            void writeSaved(queryClient, queries.memory.providerConfig.queryKey(), () => config);
-          }}
-          onVoiceStatusMaybeChanged={async () => {
-            invalidateVoiceConsent();
-            try {
-              queryClient.setQueryData(voiceStatusKey, await rpc.voice.status());
-            } catch {
-              // Prefer reopening Voice settings over starting a call with stale readiness.
-              void queryClient.resetQueries({ queryKey: voiceStatusKey });
-            }
-          }}
-          onClose={() => setOverlay(null)}
-        />
-      ) : null}
-      {peerConversation && active ? (
-        <PeerMessagesOverlay
-          botId={active.id}
-          botName={active.name}
-          botColor={active.color}
-          botAvatarSet={active.avatarSet}
-          peerBotId={peerConversation.peerBotId}
-          peerBotName={peerConversation.peerBotName}
-          peerBotColor={peerBot(peerConversation.peerBotId)?.color ?? FALLBACK_BOT_COLOR}
-          peerBotAvatarSet={peerBot(peerConversation.peerBotId)?.avatarSet}
-          onClose={() => setPeerConversation(null)}
-        />
-      ) : null}
-    </>
+    <PeerMessagesOverlay
+      botId={active.id}
+      botName={active.name}
+      botColor={active.color}
+      botAvatarSet={active.avatarSet}
+      peerBotId={peerConversation.peerBotId}
+      peerBotName={peerConversation.peerBotName}
+      peerBotColor={peerBot(peerConversation.peerBotId)?.color ?? FALLBACK_BOT_COLOR}
+      peerBotAvatarSet={peerBot(peerConversation.peerBotId)?.avatarSet}
+      onClose={() => setPeerConversation(null)}
+    />
   );
 }

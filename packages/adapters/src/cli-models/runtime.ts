@@ -2,18 +2,18 @@ import type { AgentRuntime } from "@rakazo/adapter-kit";
 import type { PrismaClient } from "@rakazo/db";
 import type { RunRuntimeEnv } from "../runs/assembly/run-runtime.js";
 import { personalCliAccessCheck } from "./personal-access.js";
-import { personalCliRuntime } from "./personal-cli-runtime.js";
+import { localCliChatRuntime, personalCliRuntime } from "./personal-cli-runtime.js";
 
 export function cliModelRuntime(
   env: Pick<RunRuntimeEnv, "defaultProvider" | "defaultModel" | "deploymentModelConfigured">,
   runtime: AgentRuntime,
-  deps: { prisma: PrismaClient; billingEnabled?: boolean },
+  deps: { prisma: PrismaClient; billingEnabled?: boolean; enableLocalCliModels?: boolean },
 ): AgentRuntime {
-  if (!env.deploymentModelConfigured) return runtime;
-  const throughCli = personalCliRuntime(
-    env.defaultProvider,
-    env.defaultModel,
-    personalCliAccessCheck(deps),
-  );
-  return throughCli ? throughCli(runtime) : runtime;
+  const accessCheck = personalCliAccessCheck(deps);
+  let resolved = runtime;
+  if (env.deploymentModelConfigured) {
+    const throughCli = personalCliRuntime(env.defaultProvider, env.defaultModel, accessCheck);
+    if (throughCli) resolved = throughCli(resolved);
+  }
+  return deps.enableLocalCliModels ? localCliChatRuntime(resolved, accessCheck) : resolved;
 }

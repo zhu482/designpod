@@ -16,8 +16,9 @@ import {
 } from "@rakazo/ui-web";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rakazo/ui-web/components/ui/tooltip";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Plus } from "lucide-react";
+import { Download, FileText, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { SettingsEmptyState } from "../../components/settings/SettingsRows";
 import {
   AvailabilityControl,
   AvailabilityLabel,
@@ -57,8 +58,7 @@ export function KnowledgeSection({ botId }: { botId: string }) {
 export function SpaceMemorySection() {
   return (
     <section className="space-y-3" data-testid="space-memory-documents">
-      {/* Inset like the card's rows, so the heading starts where their text does. */}
-      <div className="px-4">
+      <div className="px-0.5">
         <SectionHeading variant="heading">
           <Trans>Shared memory</Trans>
         </SectionHeading>
@@ -197,6 +197,13 @@ function MemoryDocumentList({
   }
 
   if (compact && !memoryVisible && !error) return null;
+  if (!compact && !loading && docs.length === 0 && !error) {
+    return (
+      <div data-testid={testId}>
+        <SettingsEmptyState title={<Trans>Nothing remembered yet</Trans>} />
+      </div>
+    );
+  }
   return (
     <section className={compact ? "mt-6" : undefined}>
       {compact ? (
@@ -206,7 +213,11 @@ function MemoryDocumentList({
       ) : null}
       <div
         data-testid={testId}
-        className={compact ? "rounded-xl bg-muted/50 p-4" : "rounded-xl bg-muted/50 px-4 py-1.5"}
+        className={
+          compact
+            ? "rounded-xl bg-muted/50 p-4"
+            : "rounded-2xl border border-border/60 bg-card/95 px-4 py-1.5 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none"
+        }
       >
         {error ? <div className="pb-2 text-body-sm text-destructive">{error}</div> : null}
         {kb > 0 ? (
@@ -220,24 +231,28 @@ function MemoryDocumentList({
           </div>
         ) : null}
         {loading ? <Skeleton className="h-10 w-full" /> : null}
-        {!compact && !loading && docs.length === 0 && !error ? (
-          <div className="py-1 text-body-sm text-muted-foreground">
-            <Trans>Nothing remembered yet</Trans>
-          </div>
-        ) : null}
         <div>
           {(compact && !showAll ? docs.slice(0, 5) : docs).map((doc) => (
-            <div key={doc.id} className="border-b border-border last:border-0">
+            <div key={doc.id} className="border-b border-border/50 last:border-0">
               <div className="flex items-center gap-2">
                 <Button
                   variant="ghost"
                   type="button"
                   disabled={busy}
                   onClick={() => (openId === doc.id ? closeDoc() : openDoc(doc))}
-                  className="-ms-2 h-auto min-w-0 flex-1 justify-start whitespace-normal px-2 py-2.5 text-start"
+                  className="-ms-2 h-auto min-w-0 flex-1 justify-start gap-2.5 whitespace-normal px-2 py-2.5 text-start hover:bg-card/60"
                 >
+                  {!compact ? (
+                    <FileText
+                      className="size-4 shrink-0 text-muted-foreground"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  ) : null}
                   <span
-                    className="min-w-0 truncate text-body font-normal text-foreground"
+                    className={`min-w-0 truncate text-foreground ${
+                      compact ? "text-body font-normal" : "font-mono text-body-sm"
+                    }`}
                     dir="auto"
                   >
                     {doc.path}
@@ -245,7 +260,7 @@ function MemoryDocumentList({
                 </Button>
                 <Tooltip>
                   <TooltipTrigger
-                    render={<Button variant="ghost" size="icon" />}
+                    render={<Button variant="ghost" size="icon" className="rounded-full hover:bg-card" />}
                     aria-label={t`Download`}
                     disabled={busy}
                     onClick={() => change.run({ kind: "download", doc })}

@@ -966,6 +966,12 @@ export type AgentRuntimeEvent =
       response?: number;
     }
   | {
+      type: "tool_preview";
+      name: string;
+      args: Record<string, unknown>;
+      executionId: string;
+    }
+  | {
       type: "ask";
       executionId?: string;
       text: string;

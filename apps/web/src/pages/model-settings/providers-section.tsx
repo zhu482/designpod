@@ -1,6 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import type { LoomCliProviderId, LoomCliProviderStatus } from "@loom/contracts/ipc";
 import { useListSearch } from "@rakazo/chat-ui/hooks";
-import { MAX_MODEL_CONNECTION_LABEL } from "@rakazo/contracts";
+import { MAX_MODEL_CONNECTION_LABEL, OPENAI_COMPATIBLE_PROVIDER_ID } from "@rakazo/contracts";
 import {
   Button,
   Command,
@@ -15,66 +16,321 @@ import {
   PopoverContent,
   PopoverTrigger,
   SectionHeading,
+  Switch,
 } from "@rakazo/ui-web";
 import { ChevronRight, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
+import { ProviderBrandIcon } from "../../components/models/ProviderBrandIcon";
 import type { ModelCredential } from "../../lib/models/model-auth";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
 import type { ConnectableProvider } from "./role-model-picker";
 
+function isLocalBaseUrl(baseUrl?: string): boolean {
+  if (!baseUrl) return false;
+  return /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?(?:\/|$)/i.test(
+    baseUrl.trim(),
+  );
+}
+
+function credentialSourceBadge(credential: ModelCredential): string | null {
+  if (credential.authKind === "oauth") return "订阅";
+  if (credential.baseUrl) {
+    return isLocalBaseUrl(credential.baseUrl) ? "本地" : "兼容接口";
+  }
+  if (credential.authKind === "openai_compatible") return "兼容接口";
+  if (credential.authKind === "api_key") return "API";
+  return null;
+}
+
+function normalizeUrl(url?: string): string {
+  return (url ?? "").trim().replace(/\/+$/, "").toLowerCase();
+}
+
+function isCustomApiProvider(provider: ConnectableProvider): boolean {
+  return provider.id === OPENAI_COMPATIBLE_PROVIDER_ID && !provider.baseUrl;
+}
+
+function providerDisplayName(provider: ConnectableProvider): string {
+  return isCustomApiProvider(provider) ? "自定义 API（OpenAI / Anthropic 兼容）" : provider.name;
+}
+
 /** Every connection the member has, with the way to add another, even for a connected provider. */
 export function ProvidersSection({
+  heading,
   credentials,
+  readyCliProviders = [],
+  togglingCliId,
+  togglingCredentialId,
   providers,
   name: nameOf,
   disabled,
+  externalQuery,
   onAdd,
   onOpen,
+  onOpenCliProvider,
+  onToggleCliEnabled,
+  onToggleCredentialEnabled,
   panel,
 }: {
+  heading?: ReactNode;
   credentials: ModelCredential[];
+  readyCliProviders?: readonly LoomCliProviderStatus[];
+  togglingCliId?: LoomCliProviderId | null;
+  togglingCredentialId?: string | null;
   /** Every provider that can be connected, connected ones included. */
   providers: ConnectableProvider[];
   /** A connection's name, such as "OpenAI" or "OpenAI (Work)". */
   name: (credential: ModelCredential) => string;
   disabled?: boolean;
+  externalQuery?: string;
   onAdd: (provider: ConnectableProvider) => void;
   /** Opens a connection's page. */
   onOpen: (credential: ModelCredential) => void;
+  /** Opens a ready CLI provider's detail page. */
+  onOpenCliProvider?: (providerId: LoomCliProviderId) => void;
+  /** Toggles whether an installed+signed-in CLI is enabled. */
+  onToggleCliEnabled?: (providerId: LoomCliProviderId, enabled: boolean) => void;
+  /** Toggles whether a connected account credential is enabled. */
+  onToggleCredentialEnabled?: (credentialId: string, enabled: boolean) => void;
   /** The form for a new connection, shown after the list. */
   panel?: ReactNode;
 }) {
+  const { t } = useLingui();
+  const [search, setSearch] = useState("");
+  const unifiedSwitchColumn = Boolean(onToggleCredentialEnabled || onToggleCliEnabled);
+  const sortedCredentials = [...credentials].sort((left, right) =>
+    nameOf(left).localeCompare(nameOf(right)),
+  );
+  const needle = (externalQuery !== undefined ? externalQuery : search).trim().toLowerCase();
+  const visibleCredentials = needle
+    ? sortedCredentials.filter(
+        (credential) =>
+          nameOf(credential).toLowerCase().includes(needle) ||
+          credential.provider.toLowerCase().includes(needle),
+      )
+    : sortedCredentials;
+  const visibleReadyClis = needle
+    ? readyCliProviders.filter((item) =>
+        `${item.name} ${item.id} ${item.description} ${item.authSummary}`
+          .toLowerCase()
+          .includes(needle),
+      )
+    : readyCliProviders;
+  const matchingAvailable =
+    externalQuery !== undefined && needle
+      ? providers.filter((item) => {
+          const alreadyConnected = item.baseUrl
+            ? credentials.some(
+                (credential) => normalizeUrl(credential.baseUrl) === normalizeUrl(item.baseUrl),
+              )
+            : credentials.some((credential) => credential.provider === item.id);
+          if (alreadyConnected) return false;
+          const text = [
+            providerDisplayName(item),
+            item.name,
+            item.id,
+            item.badge,
+            ...(item.keywords ?? []),
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          return text.includes(needle);
+        })
+      : [];
+
   return (
     <section className="mb-8" data-testid="model-providers">
-      <SectionHeading className="mb-2.5">
-        <Trans>Providers</Trans>
-      </SectionHeading>
-      <ul className="divide-y divide-border rounded-xl border border-border">
-        {[...credentials]
-          // Saving a key reorders the account's connections; this list stays put.
-          .sort((left, right) => nameOf(left).localeCompare(nameOf(right)))
-          .map((credential) => (
-            <li key={credential.id} data-testid={`model-provider-${credential.id}`}>
+      <div className="mb-2 flex items-center justify-between gap-3 px-0.5">
+        <SectionHeading className="mb-0">{heading ?? <Trans>Providers</Trans>}</SectionHeading>
+        {externalQuery === undefined && credentials.length >= 4 ? (
+          <div className="w-44">
+            <ListSearchInput
+              query={search}
+              setQuery={setSearch}
+              label={t`Search providers`}
+              placeholder={t`Search`}
+            />
+          </div>
+        ) : null}
+      </div>
+      <ul className="overflow-hidden divide-y divide-border/45 rounded-3xl border border-border/60 bg-card shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
+        {visibleCredentials.map((credential) => {
+          const sourceBadge = credentialSourceBadge(credential);
+          const displayName = nameOf(credential);
+          const credentialEnabled = !credential.disabled;
+          return (
+            <li
+              key={credential.id}
+              data-testid={`model-provider-${credential.id}`}
+              className="flex items-center"
+            >
+              <div className="min-w-0 flex-1">
+                <SettingsListRow
+                  disabled={disabled}
+                  showChevron={!unifiedSwitchColumn}
+                  onClick={() => onOpen(credential)}
+                  leading={
+                    <ProviderBrandIcon
+                      providerId={credential.provider}
+                      name={displayName}
+                      baseUrl={credential.baseUrl}
+                      kind="provider"
+                    />
+                  }
+                  label={displayName}
+                  labelTestId="provider-row-name"
+                >
+                  {sourceBadge ? (
+                    <span className="shrink-0 rounded-full bg-secondary/85 px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
+                      {sourceBadge}
+                    </span>
+                  ) : null}
+                  {credential.reconnectRequired ? (
+                    <span className="shrink-0 text-body-sm text-warning">
+                      <Trans>Sign in again</Trans>
+                    </span>
+                  ) : (
+                    <span
+                      className={`size-2 shrink-0 rounded-full ${
+                        credentialEnabled ? "bg-success" : "bg-muted-foreground/40"
+                      }`}
+                      aria-hidden
+                    />
+                  )}
+                </SettingsListRow>
+              </div>
+              {unifiedSwitchColumn ? (
+                <div className="shrink-0 pe-6">
+                  <Switch
+                    size="sm"
+                    checked={credentialEnabled}
+                    disabled={
+                      disabled ||
+                      togglingCredentialId === credential.id ||
+                      !onToggleCredentialEnabled
+                    }
+                    aria-label={`启用 ${displayName}`}
+                    data-testid={`credential-toggle-${credential.id}`}
+                    onCheckedChange={(checked) =>
+                      onToggleCredentialEnabled?.(credential.id, checked)
+                    }
+                  />
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+        {visibleReadyClis.map((item) => (
+          <li
+            key={`cli-${item.id}`}
+            data-testid={`mixed-cli-provider-${item.id}`}
+            className="flex items-center"
+          >
+            <div className="min-w-0 flex-1">
               <SettingsListRow
-                disabled={disabled}
-                onClick={() => onOpen(credential)}
-                label={nameOf(credential)}
-                labelTestId="provider-row-name"
+                disabled={disabled || !onOpenCliProvider}
+                showChevron={!unifiedSwitchColumn}
+                onClick={() => onOpenCliProvider?.(item.id)}
+                leading={<ProviderBrandIcon providerId={item.id} name={item.name} kind="cli" />}
+                label={item.name}
+                labelTestId="cli-provider-row-name"
               >
-                {credential.reconnectRequired ? (
-                  <span className="shrink-0 text-body-sm text-warning">
-                    <Trans>Sign in again</Trans>
+                <span className="shrink-0 rounded-full bg-secondary/85 px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
+                  本机 CLI
+                </span>
+                {item.runtimeSupported && item.category === "both" ? (
+                  <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-[12px] font-medium text-foreground">
+                    对话 & 生图
+                  </span>
+                ) : !item.runtimeSupported && item.category === "both" ? (
+                  <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-[12px] font-medium text-foreground">
+                    生图就绪
+                  </span>
+                ) : !item.runtimeSupported ? (
+                  <span className="shrink-0 rounded-full bg-secondary/85 px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
+                    仅管理
                   </span>
                 ) : null}
+                {item.updateAvailable && item.latestVersion ? (
+                  <span className="shrink-0 rounded-full bg-primary px-2.5 py-0.5 text-[12px] font-medium text-primary-foreground">
+                    可更新 v{item.latestVersion}
+                  </span>
+                ) : null}
+                <span
+                  className={`size-2 shrink-0 rounded-full ${
+                    item.enabled ? "bg-success" : "bg-muted-foreground/40"
+                  }`}
+                  aria-hidden
+                />
               </SettingsListRow>
-            </li>
-          ))}
+            </div>
+            {onToggleCliEnabled ? (
+              <div className="shrink-0 pe-6">
+                <Switch
+                  size="sm"
+                  checked={item.enabled}
+                  disabled={disabled || togglingCliId === item.id}
+                  aria-label={`启用 ${item.name}`}
+                  data-testid={`cli-toggle-${item.id}`}
+                  onCheckedChange={(checked) => onToggleCliEnabled(item.id, checked)}
+                />
+              </div>
+            ) : null}
+          </li>
+        ))}
+        {needle && visibleCredentials.length === 0 && visibleReadyClis.length === 0 ? (
+          <li className="px-4 py-3 text-body-sm text-muted-foreground">
+            <Trans>No matching providers</Trans>
+          </li>
+        ) : null}
         <li>
           <AddProvider providers={providers} disabled={disabled} onPick={onAdd} />
         </li>
       </ul>
+      {matchingAvailable.length > 0 ? (
+        <div className="mt-3" data-testid="provider-search-quick-add">
+          <div className="mb-1.5 px-0.5 text-label font-medium text-muted-foreground">
+            未连接服务商快速接入
+          </div>
+          <ul className="overflow-hidden divide-y divide-border/50 rounded-2xl border border-border/60 bg-card/95 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none">
+            {matchingAvailable.slice(0, 8).map((item) => (
+              <li key={`${item.id}:${item.baseUrl ?? ""}`}>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onAdd(item)}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start text-body-sm transition-colors hover:bg-muted/40 disabled:opacity-50"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <ProviderBrandIcon
+                      providerId={item.id}
+                      name={item.name}
+                      baseUrl={item.baseUrl}
+                      kind="provider"
+                      size="sm"
+                    />
+                    <span className="truncate font-medium text-foreground">
+                      {providerDisplayName(item)}
+                    </span>
+                    {item.badge ? (
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted/70 px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+                    <Plus className="size-3" />
+                    <span>接入</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {panel}
     </section>
   );
@@ -153,6 +409,41 @@ export function ConnectionNameField({
   );
 }
 
+function renderProviderCommandItem(
+  provider: ConnectableProvider,
+  onPick: (provider: ConnectableProvider) => void,
+  close: () => void,
+) {
+  const customApi = isCustomApiProvider(provider);
+  const label = providerDisplayName(provider);
+  const badge = provider.badge ?? (customApi ? "自定义地址" : undefined);
+  return (
+    <CommandItem
+      key={`${provider.id}:${provider.baseUrl ?? ""}`}
+      value={`${provider.id}:${provider.baseUrl ?? ""}`}
+      onSelect={() => {
+        close();
+        onPick(provider);
+      }}
+    >
+      <ProviderBrandIcon
+        providerId={provider.id}
+        name={provider.name}
+        baseUrl={provider.baseUrl}
+        kind="provider"
+        size="sm"
+        className="me-2"
+      />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {badge ? (
+        <span className="ms-2 shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+          {badge}
+        </span>
+      ) : null}
+    </CommandItem>
+  );
+}
+
 function AddProvider({
   providers,
   disabled,
@@ -170,7 +461,47 @@ function AddProvider({
     setQuery,
     showSearch,
     visible: matching,
-  } = useListSearch(providers, { text: (provider) => provider.name });
+  } = useListSearch(providers, {
+    text: (provider) =>
+      [providerDisplayName(provider), provider.name, provider.badge, ...(provider.keywords ?? [])]
+        .filter(Boolean)
+        .join(" "),
+  });
+  const hasCategories =
+    matching.some((provider) => provider.category !== undefined) ||
+    matching.some(isCustomApiProvider);
+  const groupedSections = hasCategories
+    ? [
+        {
+          key: "custom-api",
+          heading: "自定义 API",
+          items: matching.filter(isCustomApiProvider),
+        },
+        {
+          key: "official",
+          heading: t`Official providers`,
+          items: matching.filter((p) => !isCustomApiProvider(p) && !p.category && !p.baseUrl),
+        },
+        {
+          key: "coding-plan",
+          heading: "Coding / Token 套餐",
+          items: matching.filter((p) => p.category === "coding-plan"),
+        },
+        {
+          key: "cloud",
+          heading: "云端 API 预设",
+          items: matching.filter(
+            (p) => p.category === "cloud" || (!p.category && Boolean(p.baseUrl)),
+          ),
+        },
+        {
+          key: "local",
+          heading: "本地模型服务",
+          items: matching.filter((p) => p.category === "local"),
+        },
+      ].filter((section) => section.items.length > 0)
+    : [];
+
   return (
     <Popover
       open={open}
@@ -184,7 +515,7 @@ function AddProvider({
         render={
           <button
             type="button"
-            className="flex w-full items-center gap-2 rounded-b-xl px-3 py-3 text-start text-body text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex w-full items-center gap-1.5 rounded-b-3xl px-6 py-3 text-start text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <Plus className="size-4" aria-hidden />
             <Trans>Add provider</Trans>
@@ -195,7 +526,7 @@ function AddProvider({
         align="start"
         sideOffset={6}
         initialFocus={showSearch ? searchRef : undefined}
-        className="w-[min(360px,var(--available-width))] gap-0 overflow-hidden p-0 motion-reduce:animate-none"
+        className="w-[min(380px,var(--available-width))] gap-0 overflow-hidden p-0 motion-reduce:animate-none"
       >
         <Command
           tabIndex={showSearch ? undefined : 0}
@@ -217,20 +548,21 @@ function AddProvider({
             <CommandEmpty>
               <Trans>No results</Trans>
             </CommandEmpty>
-            <CommandGroup>
-              {matching.map((provider) => (
-                <CommandItem
-                  key={`${provider.id}:${provider.baseUrl ?? ""}`}
-                  value={`${provider.id}:${provider.baseUrl ?? ""}`}
-                  onSelect={() => {
-                    setOpen(false);
-                    onPick(provider);
-                  }}
-                >
-                  <span className="min-w-0 truncate">{provider.name}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
+            {hasCategories ? (
+              groupedSections.map((section) => (
+                <CommandGroup key={section.key} heading={section.heading}>
+                  {section.items.map((provider) =>
+                    renderProviderCommandItem(provider, onPick, () => setOpen(false)),
+                  )}
+                </CommandGroup>
+              ))
+            ) : (
+              <CommandGroup>
+                {matching.map((provider) =>
+                  renderProviderCommandItem(provider, onPick, () => setOpen(false)),
+                )}
+              </CommandGroup>
+            )}
           </CommandList>
         </Command>
       </PopoverContent>
@@ -240,16 +572,20 @@ function AddProvider({
 
 /** One row of a settings list that opens its own page. */
 export function SettingsListRow({
+  leading,
   label,
   labelTestId,
   disabled,
+  showChevron = true,
   onClick,
   className,
   children,
 }: {
+  leading?: ReactNode;
   label: ReactNode;
   labelTestId?: string;
   disabled?: boolean;
+  showChevron?: boolean;
   onClick: () => void;
   className?: string;
   children?: ReactNode;
@@ -260,18 +596,24 @@ export function SettingsListRow({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex min-h-[52px] w-full items-center gap-2.5 py-2 ps-3 pe-3 text-start outline-none first:rounded-t-xl hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50",
+        "flex min-h-[56px] w-full items-center gap-3 py-3 ps-6 pe-3 text-start outline-none first:rounded-t-2xl hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50",
         className,
       )}
     >
+      {leading}
       <span
         data-testid={labelTestId}
-        className="min-w-0 flex-1 truncate text-body-lg text-foreground"
+        className="min-w-0 flex-1 truncate text-[14px] font-semibold tracking-[-0.01em] text-foreground"
       >
         {label}
       </span>
       {children}
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
+      {showChevron ? (
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground rtl:rotate-180"
+          aria-hidden
+        />
+      ) : null}
     </button>
   );
 }

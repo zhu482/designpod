@@ -12,7 +12,7 @@ import { SpaceRpcProvider } from "../../lib/query/space-rpc";
 import { errorText } from "../../lib/query/user-error";
 import { useIdentityConfirmation } from "../account/ConfirmIdentityDialog";
 import { ConfirmDialog } from "../ConfirmDialog";
-import { SettingsGroup, SettingsRow } from "./SettingsRows";
+import { SETTINGS_PILL_BUTTON, SettingsGroup, SettingsRow } from "./SettingsRows";
 
 /** Keys that let scripts and other agents use this account's bots. They belong to the person. */
 export function ApiKeysSettings() {
@@ -61,6 +61,7 @@ function ApiKeysList() {
             <Button
               variant="secondary"
               size="sm"
+              className={SETTINGS_PILL_BUTTON}
               onClick={() => {
                 setCreated(null);
                 setNaming("");
@@ -93,10 +94,21 @@ function ApiKeysList() {
                 />
               </Field>
               <Field orientation="horizontal">
-                <Button type="submit" size="sm" disabled={create.pending || !naming.trim()}>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="rounded-full px-4"
+                  disabled={create.pending || !naming.trim()}
+                >
                   <Trans>Create</Trans>
                 </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setNaming(null)}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-full"
+                  onClick={() => setNaming(null)}
+                >
                   <Trans>Cancel</Trans>
                 </Button>
               </Field>

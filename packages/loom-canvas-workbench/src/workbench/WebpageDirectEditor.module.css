@@ -1,0 +1,570 @@
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  z-index: 6;
+  overflow: visible;
+  cursor: default;
+}
+
+.overlayPassthrough {
+  pointer-events: none;
+}
+
+.hoverBox {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  border: 1px dashed rgba(99, 102, 241, 0.65);
+  border-radius: 4px;
+  background: rgba(99, 102, 241, 0.025);
+  box-sizing: border-box;
+}
+
+.selectedBox {
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+  border: 1.5px solid #5b5fef;
+  border-radius: 4px;
+  background: rgba(91, 95, 239, 0.035);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
+  box-sizing: border-box;
+}
+
+.hoverBadge {
+  position: absolute;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: rgba(91, 95, 239, 0.88);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 19px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(91, 95, 239, 0.22);
+}
+
+.selectedBadge {
+  background: #5b5fef;
+  box-shadow: 0 2px 8px rgba(91, 95, 239, 0.26);
+}
+
+.urlInput {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #e6e7eb;
+  border-radius: 10px;
+  background: #f5f5f7;
+  color: #141518;
+  font-size: 12px;
+  outline: none;
+}
+
+.urlInput:focus {
+  border-color: #141518;
+  background: #ffffff;
+}
+
+.bubbleHost {
+  position: absolute;
+  z-index: 12;
+  pointer-events: auto;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 浮层二：紧凑元素悬浮操作条（对齐 html (17).html） */
+.bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid rgba(230, 231, 235, 0.8);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 10px 28px rgba(20, 21, 24, 0.12), 0 2px 6px rgba(20, 21, 24, 0.05);
+  backdrop-filter: blur(12px);
+  white-space: nowrap;
+}
+
+.bubbleButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: #5b5e66;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+.bubbleButtonIcon {
+  width: 28px;
+  padding: 0;
+}
+
+.bubbleButton:hover:not(:disabled) {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+.bubbleButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.bubbleButtonActive {
+  background: #efeff2;
+  color: #141518;
+}
+
+.bubbleButtonActive:hover:not(:disabled) {
+  background: #e6e7eb;
+  color: #141518;
+}
+
+.bubbleButtonPrimary {
+  background: #141518;
+  color: #ffffff;
+  padding: 0 12px;
+}
+
+.bubbleButtonPrimary:hover:not(:disabled) {
+  background: #26282e;
+  color: #ffffff;
+}
+
+.bubbleButtonDanger {
+  width: 28px;
+  padding: 0;
+  color: #5b5e66;
+}
+
+.bubbleButtonDanger:hover:not(:disabled) {
+  background: #ffdad6;
+  color: #ba1a1a;
+}
+
+.bubbleDivider {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: rgba(230, 231, 235, 0.8);
+}
+
+/* 2A / 2B 展开微浮层：24px 圆角 + 纯白毛玻璃 + 细描边 */
+.popover {
+  width: 304px;
+  padding: 12px;
+  border: 1px solid rgba(230, 231, 235, 0.85);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 18px 42px rgba(20, 21, 24, 0.14), 0 2px 8px rgba(20, 21, 24, 0.06);
+  backdrop-filter: blur(14px);
+  color: #141518;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.panelHeaderBordered {
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(230, 231, 235, 0.65);
+}
+
+.panelHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.panelTagPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #141518;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.panelTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: #141518;
+  line-height: 20px;
+}
+
+.panelMono {
+  font-family: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: #5b5e66;
+  font-variant-numeric: tabular-nums;
+}
+
+.resetButton {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #5b5e66;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.resetButton:hover {
+  color: #141518;
+  background: #f5f5f7;
+}
+
+/* 样式面板：3 列排版卡 + 2 列间距/圆角卡 */
+.metricGrid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.metricGrid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.metricTile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #f5f5f7;
+}
+
+.metricTileRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #f5f5f7;
+}
+
+.metricLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: #5b5e66;
+  line-height: 16px;
+}
+
+.metricInput {
+  width: 100%;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #141518;
+  font-family: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.metricInputRight {
+  width: 56px;
+  text-align: right;
+}
+
+.metricSelect {
+  width: 100%;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #141518;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+
+.swatchFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(230, 231, 235, 0.65);
+}
+
+.swatchGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatchDot {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 9999px;
+  border: 1px solid #e6e7eb;
+  cursor: pointer;
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.swatchDot:hover {
+  transform: scale(1.08);
+}
+
+.swatchDotActive {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #141518;
+}
+
+.swatchLavender {
+  background: #f4f2f7;
+  border-color: #c7bedb;
+}
+
+.swatchWhite {
+  background: #ffffff;
+  border-color: #8e929b;
+}
+
+.colorInput {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid #e6e7eb;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+/* 2B. 元素层级树 */
+.layerList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 224px;
+  overflow-y: auto;
+}
+
+.layerRow {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: #5b5e66;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+.layerRow:hover {
+  background: #f5f5f7;
+  color: #141518;
+}
+
+.layerRowSelected {
+  background: #f4f2f7;
+  border-color: rgba(199, 190, 219, 0.75);
+  color: #141518;
+  font-weight: 500;
+}
+
+.layerRowLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.layerRowLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layerSelectedTag {
+  flex-shrink: 0;
+  font-family: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #5b5e66;
+}
+
+/* 图片重生 / 画布选图浮层 */
+.promptForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.promptInput {
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 10px;
+  border: 1px solid #e6e7eb;
+  border-radius: 12px;
+  background: #f5f5f7;
+  color: #141518;
+  font-size: 12px;
+  line-height: 1.45;
+  resize: none;
+  outline: none;
+}
+
+.promptInput:focus {
+  border-color: #141518;
+  background: #ffffff;
+}
+
+.promptFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.selectorHint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #8e929b;
+  font-family: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.promptActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.primaryAction {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9999px;
+  background: #141518;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.primaryAction:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ghostAction {
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: #5b5e66;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ghostAction:hover {
+  background: #f5f5f7;
+}
+
+.canvasImageGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 196px;
+  overflow-y: auto;
+}
+
+.canvasImageTile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 1px solid #e6e7eb;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f5f5f7;
+  cursor: pointer;
+  transition: transform 120ms ease-out, border-color 120ms ease-out;
+}
+
+.canvasImageTile:hover {
+  border-color: #141518;
+  transform: translateY(-1px);
+}
+
+.canvasImageTile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.emptyHint {
+  padding: 16px 8px;
+  text-align: center;
+  font-size: 12px;
+  color: #8e929b;
+}
+
+.saveStatus {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 8;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: rgba(20, 21, 24, 0.86);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.hiddenInput {
+  display: none;
+}

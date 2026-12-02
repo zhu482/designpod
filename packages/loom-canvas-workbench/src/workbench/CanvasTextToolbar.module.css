@@ -1,0 +1,10 @@
+/* The host owns formatting controls; the canvas owns their edge-safe layout. */
+.toolbar :global(.markdown-word-floating-toolbar) {
+  flex-wrap: nowrap;
+  overflow: visible;}
+.toolbar :global(.markdown-word-tool) {
+  flex: 0 0 auto;}
+
+.body {
+  box-sizing: border-box;
+  padding-top: var(--text-toolbar-inset, 0px);}

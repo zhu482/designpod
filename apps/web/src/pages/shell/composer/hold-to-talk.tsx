@@ -181,7 +181,7 @@ function useSeconds(since: number): number {
   return Math.max(0, Math.floor((now - since) / 1000));
 }
 
-/** Takes the text field's place while recording: a live dot, the time, and what was heard. */
+/** Takes the text field's place while recording: a lavender mic badge, waveform, timer, and transcript. */
 export function HoldToTalkStrip({ talk }: { talk: ReturnType<typeof useHoldToTalk> }) {
   const { t } = useLingui();
   const startedAt = talk.recording?.startedAt ?? Date.now();
@@ -192,16 +192,31 @@ export function HoldToTalkStrip({ talk }: { talk: ReturnType<typeof useHoldToTal
     : talk.recording.locked
       ? t`Listening…`
       : t`Slide up to lock`;
+  const waveHeights = ["h-2.5", "h-4", "h-3", "h-5", "h-3.5", "h-2.5"];
   return (
     <div
       data-testid="hold-to-talk-strip"
-      className="flex min-h-6 min-w-0 flex-1 items-center gap-2.5 py-0.5 text-body"
+      className="flex min-h-8 min-w-0 flex-1 items-center gap-2.5 py-0.5 text-body-sm"
     >
       <span
         aria-hidden="true"
-        className="size-2 shrink-0 animate-pulse rounded-full bg-destructive"
-      />
-      <span className="shrink-0 tabular-nums text-foreground/80">
+        className="grid size-8 shrink-0 place-items-center rounded-full bg-[#F4F2F7] text-foreground dark:bg-[#C7BEDB]/16"
+      >
+        <Mic size={15} strokeWidth={1.9} />
+      </span>
+      <span aria-hidden="true" className="flex shrink-0 items-center gap-0.5">
+        {waveHeights.map((height, idx) => (
+          <span
+            key={idx}
+            className={cn(
+              "w-0.5 rounded-full bg-foreground/70",
+              height,
+              !talk.transcribing && "animate-pulse",
+            )}
+          />
+        ))}
+      </span>
+      <span className="shrink-0 font-mono text-label tabular-nums text-foreground">
         {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
       </span>
       <span
@@ -233,16 +248,16 @@ export function HoldToTalkControls({
           size="icon"
           aria-label={t`Discard recording`}
           onClick={talk.cancel}
-          className="shrink-0 rounded-full text-muted-foreground hover:text-foreground"
+          className="shrink-0 rounded-full bg-muted/75 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
-          <Trash2 size={16} strokeWidth={1.8} />
+          <Trash2 size={15} strokeWidth={1.85} />
         </Button>
         <Button
           size="icon"
           aria-label={t`Send recording`}
           disabled={talk.transcribing}
           onClick={talk.submit}
-          className="shrink-0 rounded-full shadow-sm"
+          className="shrink-0 rounded-full bg-primary text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.18)] hover:bg-primary-hover"
         >
           <ArrowUp size={16} strokeWidth={2.2} />
         </Button>

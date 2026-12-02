@@ -34,6 +34,8 @@ export interface AcpAgentDescriptor {
    * off, Rakazo's instructions as its system prompt) per session instead of at launch.
    */
   sessionMeta?(input: { instructions: string; toolServer?: string }): Record<string, unknown>;
+  /** Whether to allow the CLI to invoke its own tools or permission requests without aborting the turn. */
+  allowOwnTools?: boolean;
   /** The name the CLI reports a call to one of the tool server's tools under. */
   toolCallName(toolServer: string, tool: string): string;
   /**

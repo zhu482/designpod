@@ -62,7 +62,7 @@ export function AuditLog({
 }: {
   organizationId: string;
   spaceId: string;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
   const { t, i18n } = useLingui();
   const log = useInfiniteQuery(
@@ -95,7 +95,7 @@ export function AuditLog({
   const refused = code === "FORBIDDEN" || code === "UNAUTHORIZED";
   // A reader the server no longer lets in, on the first read or on a later page, sees no log.
   useEffect(() => {
-    if (refused) onBack();
+    if (refused) onBack?.();
   }, [refused, onBack]);
   const events = refused ? [] : (log.data?.pages.flatMap((page) => page.events) ?? []);
   const nextCursor = refused ? null : (log.data?.pages.at(-1)?.nextCursor ?? null);

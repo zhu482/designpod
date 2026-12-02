@@ -1,0 +1,161 @@
+// @vitest-environment jsdom
+
+import type { LoomPersonalAsset } from "@loom/contracts";
+import type { LoomWorkflowSummary } from "@loom/contracts/workflow-graph";
+import { describe, expect, it } from "vitest";
+import {
+  buildLibraryAssetMentions,
+  buildLoomMentionContextBlock,
+  buildWorkflowMentions,
+  extractCanvasCardMentions,
+  filterLoomSlashCommands,
+  LOOM_SLASH_COMMANDS,
+} from "./loom-composer-ecosystem";
+
+describe("loom-composer-ecosystem", () => {
+  it("extracts canvas cards with thumbnails and localized subtitles", () => {
+    const state = {
+      workbenchImages: [
+        {
+          id: "img-1",
+          title: "一只柴犬",
+          status: "ready",
+          ratio: "1:1",
+          path: "media/shiba 1.png",
+          prompt: "午后日光下的柴犬",
+        },
+        {
+          id: "img-failed",
+          title: "失败卡片",
+          status: "failed",
+          path: "media/broken.png",
+        },
+      ],
+      workbenchBasicNodes: [
+        {
+          id: "deck-1",
+          kind: "page",
+          format: "presentation",
+          title: "品牌发布会",
+          text: "10 页视觉方案",
+        },
+      ],
+    };
+
+    const mentions = extractCanvasCardMentions(state, "proj-1", "bot-chief");
+    expect(mentions).toHaveLength(3);
+    expect(mentions[0]).toMatchObject({
+      kind: "canvas_card",
+      id: "img-1",
+      name: "一只柴犬",
+      projectId: "proj-1",
+      cardKind: "image",
+      previewUrl: "/api/loom/files/agent/bot-chief/media/shiba%201.png",
+      filePath: "media/shiba 1.png",
+      subtitle: "当前画布 · 图片 · 1:1",
+    });
+    expect(mentions[1]?.previewUrl).toBeUndefined();
+    expect(mentions[2]).toMatchObject({
+      kind: "canvas_card",
+      id: "deck-1",
+      name: "品牌发布会",
+      cardKind: "presentation",
+      subtitle: "当前画布 · 演示文稿",
+    });
+  });
+
+  it("builds library asset & workflow mentions and skips deleted assets", () => {
+    const assets = [
+      {
+        id: "asset-1",
+        owner: "local-personal",
+        kind: "image",
+        name: "主视觉参考",
+        parentId: null,
+        description: "浅雾灰极简风格",
+        tags: [],
+        favorite: false,
+        source: { kind: "upload" },
+        versions: [{ id: "v1" }],
+        createdAt: 1,
+        updatedAt: 1,
+        deletedAt: null,
+        revision: 1,
+      },
+      {
+        id: "asset-deleted",
+        owner: "local-personal",
+        kind: "text",
+        name: "已删除文档",
+        parentId: null,
+        description: "",
+        tags: [],
+        favorite: false,
+        source: { kind: "upload" },
+        versions: [],
+        createdAt: 1,
+        updatedAt: 1,
+        deletedAt: 123,
+        revision: 1,
+      },
+    ] as unknown as LoomPersonalAsset[];
+
+    const workflows = [
+      {
+        workflow: {
+          id: "wf-1",
+          name: "电商详情图流水线",
+          description: "自动生成白底与场景图",
+          nodes: [{ id: "n1" }, { id: "n2" }],
+          edges: [],
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        latestRun: null,
+        runCount: 0,
+      },
+    ] as unknown as LoomWorkflowSummary[];
+
+    const assetMentions = buildLibraryAssetMentions(assets);
+    expect(assetMentions).toHaveLength(1);
+    expect(assetMentions[0]).toMatchObject({
+      kind: "library_asset",
+      id: "asset-1",
+      name: "主视觉参考",
+      previewUrl: "/api/loom/files/personal-asset/asset-1/v1",
+      subtitle: "资料库 · 图片",
+    });
+
+    const wfMentions = buildWorkflowMentions(workflows);
+    expect(wfMentions).toHaveLength(1);
+    expect(wfMentions[0]).toMatchObject({
+      kind: "workflow",
+      id: "wf-1",
+      name: "电商详情图流水线",
+      subtitle: "工作流 · 2 个节点",
+    });
+
+    const block = buildLoomMentionContextBlock(
+      [...assetMentions, ...wfMentions],
+      new Map([["asset-1", ".loom/assets/ref.png"]]),
+    );
+    expect(block).toContain("[引用资料库资产：name: 主视觉参考, asset_id: asset-1");
+    expect(block).toContain("workspace_file: .loom/assets/ref.png");
+    expect(block).toContain("[引用工作流：name: 电商详情图流水线, workflow_id: wf-1");
+  });
+
+  it("filters Loom slash commands by command, label, aliases, and start-only descriptions", () => {
+    expect(
+      filterLoomSlashCommands({ start: 0, query: "ppt" }, LOOM_SLASH_COMMANDS).map((c) => c.id),
+    ).toContain("create-presentation");
+    expect(
+      filterLoomSlashCommands({ start: 0, query: "生图" }, LOOM_SLASH_COMMANDS).map((c) => c.id),
+    ).toEqual(["create-image"]);
+    // Mid-message ignores description-only matches
+    const mid = filterLoomSlashCommands({ start: 5, query: "幻灯片" }, LOOM_SLASH_COMMANDS);
+    expect(mid.map((c) => c.id)).toContain("create-presentation"); // matched alias
+    expect(filterLoomSlashCommands({ start: 5, query: "沉淀保存" }, LOOM_SLASH_COMMANDS)).toEqual(
+      [],
+    );
+  });
+});

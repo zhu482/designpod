@@ -1,5 +1,6 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
+import type { CanvasCardRef } from "@rakazo/chat-ui/web";
 import { ChatMarkdown, LinkifiedText, withBlockMentions } from "@rakazo/chat-ui/web";
 import type {
   BotAvatarSet,
@@ -19,6 +20,7 @@ import {
 } from "@rakazo/core";
 import { BotAvatar, cn, resolvePersonaColorDef } from "@rakazo/ui-web";
 import { UserRound } from "lucide-react";
+import type { ReactNode } from "react";
 import { memo, useCallback, useMemo } from "react";
 import { CollaborationMarker } from "../../../components/ai/CollaborationMarker";
 import { BuiCard } from "../../../components/ai/primitives";
@@ -26,6 +28,7 @@ import { ComputerCard } from "../../../components/computers/ComputerCard";
 import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard";
 import { AskCard } from "../../../components/messages/AskCard";
 import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
+import { LoomCanvasCardInlinePreview } from "../../../components/messages/LoomCanvasCardInlinePreview";
 import { McpAppCard } from "../../../components/messages/McpAppCard";
 import { OutgoingDraftCard } from "../../../components/messages/OutgoingDraftCard";
 import { SubagentCard } from "../../../components/messages/SubagentCard";
@@ -46,6 +49,8 @@ import {
   toolStepCount,
 } from "../../../lib/chat/tool-activity-view";
 import { messageProviderLabel } from "../../../lib/integrations/messaging";
+import { parseUserMessageDisplay } from "../../../lib/loom/chat-message-display";
+import { useLoomCanvasContext } from "../../../lib/loom/loom-canvas-navigation";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { PageBlock } from "../../../lib/pages/page-cards";
 import { useOpenPage } from "../../../lib/pages/pages";
@@ -183,6 +188,16 @@ export const MessageView = memo(function MessageView({
     [message.blocks, mentions],
   );
   const openPage = useOpenPage();
+  const { agentId: loomAgentId, onOpenCanvasCard: openCanvasCard } = useLoomCanvasContext();
+  const renderCanvasCard = useMemo(
+    () =>
+      loomAgentId && openCanvasCard
+        ? (cardRef: CanvasCardRef, label: ReactNode) => (
+            <LoomCanvasCardInlinePreview cardRef={cardRef} label={label} />
+          )
+        : undefined,
+    [loomAgentId, openCanvasCard],
+  );
   const pageCards = pages?.length ? (
     <div className="mt-3 flex flex-col gap-3">
       {pages.map((page) => (
@@ -333,6 +348,8 @@ export const MessageView = memo(function MessageView({
                         streaming={block.kind === "progress"}
                         renderMention={renderMention}
                         onOpenPage={openPage}
+                        onOpenCanvasCard={openCanvasCard}
+                        renderCanvasCard={renderCanvasCard}
                       >
                         {block.text}
                       </ChatMarkdown>
@@ -456,7 +473,13 @@ export const MessageView = memo(function MessageView({
                   className="max-w-full rounded-2xl bg-muted px-4 py-2.5 text-body-lg text-foreground"
                   dir="auto"
                 >
-                  <ChatMarkdown streaming renderMention={renderMention} onOpenPage={openPage}>
+                  <ChatMarkdown
+                    streaming
+                    renderMention={renderMention}
+                    onOpenPage={openPage}
+                    onOpenCanvasCard={openCanvasCard}
+                    renderCanvasCard={renderCanvasCard}
+                  >
                     {block.text}
                   </ChatMarkdown>
                 </div>
@@ -610,9 +633,13 @@ export const MessageView = memo(function MessageView({
                     target={artifactTarget}
                     artifactId={block.artifactId}
                     name={block.name}
+                    role={message.role === "user" ? "user" : "bot"}
                   />
                 ) : (
-                  <MessageImageRow images={pictures} />
+                  <MessageImageRow
+                    images={pictures}
+                    role={message.role === "user" ? "user" : "bot"}
+                  />
                 )}
               </div>
             );
@@ -629,33 +656,71 @@ export const MessageView = memo(function MessageView({
                   name={block.name}
                   mimeType={block.mimeType}
                   size={block.size}
+                  zone={message.role === "user" ? "moodboard" : "creation"}
                 />
               </div>
             );
           }
           if (block.kind === "text" && message.role === "user") {
+            const parsed = parseUserMessageDisplay(block.text);
             // User bubbles stay literal text on web and mobile. Only explicit URLs,
             // email addresses and page links are links, so a sent address is tappable
             // without formatting bold or headings.
             return (
-              <div
-                key={i}
-                className="relative flex w-fit max-w-full justify-end [@media(hover:none)]:w-full [@media(hover:none)]:flex-wrap"
-              >
-                <div
-                  data-testid="message-user-bubble"
-                  data-quote-message-id={quoteMessageId}
-                  className={cn(
-                    "max-w-full whitespace-pre-wrap wrap-anywhere rounded-2xl px-4 py-2.5 text-body-lg",
-                    author
-                      ? "bg-muted text-foreground/90"
-                      : "bg-chat-user text-chat-user-foreground",
-                  )}
-                  dir="auto"
-                >
-                  <LinkifiedText onOpenPage={openPage}>{block.text}</LinkifiedText>
+              <div key={i} className="flex max-w-full flex-col items-end gap-1">
+                {parsed.tags.length > 0 ? (
+                  <div
+                    data-testid="user-message-context-tags"
+                    className="flex max-w-full flex-wrap justify-end gap-1"
+                  >
+                    {parsed.tags.map((tag, tagIdx) => {
+                      const isLavender =
+                        tag.kind === "side" ||
+                        tag.kind === "task" ||
+                        tag.kind === "canvas" ||
+                        tag.kind === "figma";
+                      return (
+                        <span
+                          key={`${tag.kind}:${tag.label}:${tagIdx}`}
+                          className={cn(
+                            "inline-flex max-w-[260px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption font-medium",
+                            isLavender
+                              ? "border-[#C7BEDB]/60 bg-[#F4F2F7] text-foreground/85 dark:border-[#C7BEDB]/30 dark:bg-[#C7BEDB]/16 dark:text-foreground"
+                              : tag.kind === "focus"
+                                ? "border-border/75 bg-white/95 text-foreground/85 shadow-[0_1px_3px_rgba(20,21,24,0.06)] dark:border-border dark:bg-card dark:text-foreground"
+                                : "border-border/65 bg-muted/80 text-muted-foreground",
+                          )}
+                        >
+                          {tag.kind === "focus" ? (
+                            <span
+                              aria-hidden="true"
+                              className="size-1.5 shrink-0 rounded-full bg-[#2E9E5B]"
+                            />
+                          ) : null}
+                          <span dir="auto" className="truncate">
+                            {tag.label}
+                          </span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                ) : null}
+                <div className="relative flex w-fit max-w-full justify-end [@media(hover:none)]:w-full [@media(hover:none)]:flex-wrap">
+                  <div
+                    data-testid="message-user-bubble"
+                    data-quote-message-id={quoteMessageId}
+                    className={cn(
+                      "max-w-full whitespace-pre-wrap wrap-anywhere rounded-2xl px-4 py-2.5 text-body-lg",
+                      author
+                        ? "bg-muted text-foreground/90"
+                        : "bg-chat-user text-chat-user-foreground",
+                    )}
+                    dir="auto"
+                  >
+                    <LinkifiedText onOpenPage={openPage}>{parsed.body}</LinkifiedText>
+                  </div>
+                  {i === hoverAnchorIndex ? hoverActions : null}
                 </div>
-                {i === hoverAnchorIndex ? hoverActions : null}
               </div>
             );
           }
@@ -671,7 +736,12 @@ export const MessageView = memo(function MessageView({
                   dir="auto"
                 >
                   <div data-quote-message-id={quoteMessageId}>
-                    <ChatMarkdown renderMention={renderMention} onOpenPage={openPage}>
+                    <ChatMarkdown
+                      renderMention={renderMention}
+                      onOpenPage={openPage}
+                      onOpenCanvasCard={openCanvasCard}
+                      renderCanvasCard={renderCanvasCard}
+                    >
                       {block.text}
                     </ChatMarkdown>
                   </div>

@@ -1,8 +1,10 @@
 import type { CSSProperties, MouseEvent, ReactElement, ReactNode, RefObject } from "react";
 import {
+  Children,
   Component,
   createContext,
   Fragment,
+  isValidElement,
   memo,
   useCallback,
   useContext,
@@ -18,6 +20,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import type { PluggableList } from "unified";
 import { unified } from "unified";
+import { buildPreviewSrcDoc, isHtmlPreviewFence, isPreviewableHtmlDocument } from "./html-preview";
 import type { HastNode } from "./table-utils";
 import "./markdown.web.css";
 import "./markdown-table.css";
@@ -36,13 +39,14 @@ import {
   useCopyText,
 } from "@rakazo/ui-web";
 import { CheckIcon, CopyIcon, GlobeIcon, ImageIcon } from "./icons";
-import type { ChatMarkdownProps } from "./markdown";
+import type { CanvasCardRef, ChatMarkdownProps } from "./markdown";
 import {
   closeUnterminatedFence,
   inlineMarkdownImageSrc,
   isProseFence,
   LinkFaviconsPausedContext,
   linkFaviconOrigin,
+  markdownCanvasCardRef,
   markdownLinkDisplayParts,
   markdownLinkNeedsPrompt,
   markdownLinkSite,
@@ -50,6 +54,7 @@ import {
   markdownMentionId,
   markdownPageId,
   markRemoteImageLoaded,
+  normalizeCanvasCardSyntax,
   plainTextLinkParts,
   RemoteImagesContext,
   remoteImageRenders,
@@ -157,6 +162,85 @@ function mermaidFenceSource(node: MarkdownHast | undefined): string | undefined 
   return source.trim() ? source.trimEnd() : undefined;
 }
 
+/** The source of a previewable ```html fence, or undefined for tiny/non-HTML blocks. */
+function htmlPreviewFenceSource(node: MarkdownHast | undefined): string | undefined {
+  if (!isHtmlPreviewFence(fenceLanguage(node))) {
+    return undefined;
+  }
+  const source = codeText(codeElement(node)).trimEnd();
+  return isPreviewableHtmlDocument(source) ? source : undefined;
+}
+
+/** True when a fenced block is closed in the original streaming source (never triggered on display-only closing fences). */
+function isCompleteStreamingFence(
+  node: MarkdownHast | undefined,
+  streamingSource: string | undefined,
+): boolean {
+  if (streamingSource === undefined) return true;
+  const start = node?.position?.start?.offset;
+  const end = node?.position?.end?.offset;
+  const fence = start === undefined ? "" : streamingSource.slice(start, end);
+  const opening = fence.match(/^(`{3,}|~{3,})/);
+  const lastLine = fence.slice(fence.lastIndexOf("\n") + 1);
+  const closing = lastLine.match(/^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})[ \t]*$/);
+  return !(
+    !fence.includes("\n") ||
+    !opening?.[1] ||
+    !closing?.[1] ||
+    opening[1][0] !== closing[1][0] ||
+    closing[1].length < opening[1].length
+  );
+}
+
+function HtmlPreviewBlock({ source, fallback }: { source: string; fallback: ReactNode }) {
+  const copy = useMarkdownCopy();
+  const [mode, setMode] = useState<"preview" | "code">("preview");
+  const isZh = /[\u4e00-\u9fff]/.test(copy.copyCode);
+  const readSource = useCallback(() => source, [source]);
+  const srcDoc = useMemo(() => buildPreviewSrcDoc(source), [source]);
+
+  return (
+    <div className="rk-chat-markdown-html-preview">
+      <div className="rk-chat-markdown-html-toolbar">
+        <fieldset
+          className="rk-chat-markdown-html-tabs"
+          aria-label={isZh ? "HTML 视图切换" : "HTML view mode"}
+        >
+          <button
+            type="button"
+            className="rk-chat-markdown-html-tab"
+            aria-pressed={mode === "preview"}
+            onClick={() => setMode("preview")}
+          >
+            {isZh ? "预览" : "Preview"}
+          </button>
+          <button
+            type="button"
+            className="rk-chat-markdown-html-tab"
+            aria-pressed={mode === "code"}
+            onClick={() => setMode("code")}
+          >
+            {isZh ? "代码" : "Code"}
+          </button>
+        </fieldset>
+        <CopyButton read={readSource} label={copy.copyCode} />
+      </div>
+      {mode === "preview" ? (
+        <iframe
+          className="rk-chat-markdown-html-iframe"
+          data-testid="chat-html-preview"
+          title={isZh ? "HTML 实时预览" : "HTML live preview"}
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          srcDoc={srcDoc}
+        />
+      ) : (
+        <div className="rk-chat-markdown-html-code">{fallback}</div>
+      )}
+    </div>
+  );
+}
+
 function MermaidDiagram({ source, fallback }: { source: string; fallback: ReactNode }) {
   const copy = useMarkdownCopy();
   const svg = useMermaidSvg(source);
@@ -187,31 +271,25 @@ function MarkdownPre({
 }: React.ComponentPropsWithoutRef<"pre"> & { node?: MarkdownHast }) {
   const streamingSource = useContext(StreamingSourceContext);
   const diagram = mermaidFenceSource(node);
-  const prose = diagram === undefined && isProseFence(fenceLanguage(node));
+  const htmlPreview = diagram === undefined ? htmlPreviewFenceSource(node) : undefined;
+  const prose =
+    diagram === undefined && htmlPreview === undefined && isProseFence(fenceLanguage(node));
   const codeBlock = (
     <CodeBlock {...props} copyable={/\S/.test(codeText(codeElement(node)))} prose={prose} />
   );
-  if (diagram === undefined) return codeBlock;
+  if (diagram === undefined && htmlPreview === undefined) return codeBlock;
   // Parser offsets identify the fence inside quotes and lists too. Inspect the original source,
-  // since a display-only closing fence must never trigger a diagram render.
-  if (streamingSource !== undefined) {
-    const start = node?.position?.start?.offset;
-    const end = node?.position?.end?.offset;
-    const fence = start === undefined ? "" : streamingSource.slice(start, end);
-    const opening = fence.match(/^(`{3,}|~{3,})/);
-    const lastLine = fence.slice(fence.lastIndexOf("\n") + 1);
-    const closing = lastLine.match(/^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})[ \t]*$/);
-    if (
-      !fence.includes("\n") ||
-      !opening?.[1] ||
-      !closing?.[1] ||
-      opening[1][0] !== closing[1][0] ||
-      closing[1].length < opening[1].length
-    ) {
-      return codeBlock;
-    }
+  // since a display-only closing fence must never trigger a diagram or HTML preview render.
+  if (!isCompleteStreamingFence(node, streamingSource)) {
+    return codeBlock;
   }
-  return <MermaidDiagram source={diagram} fallback={codeBlock} />;
+  if (diagram !== undefined) {
+    return <MermaidDiagram source={diagram} fallback={codeBlock} />;
+  }
+  if (htmlPreview !== undefined) {
+    return <HtmlPreviewBlock source={htmlPreview} fallback={codeBlock} />;
+  }
+  return codeBlock;
 }
 
 type EnclosingLink = false | "open" | "rejected";
@@ -568,7 +646,12 @@ function MarkdownAnchor({
   ...props
 }: React.ComponentPropsWithoutRef<"a"> & { node?: MarkdownHast }) {
   const loadRemote = useContext(RemoteImagesContext);
-  const { renderMention, onOpenPage: openPage } = useContext(InlineChipsContext);
+  const {
+    renderMention,
+    onOpenPage: openPage,
+    onOpenCanvasCard: openCanvasCard,
+    renderCanvasCard,
+  } = useContext(InlineChipsContext);
   const href = typeof props.href === "string" ? props.href : "";
   const pageId = markdownPageId(href);
   if (pageId) {
@@ -576,6 +659,17 @@ function MarkdownAnchor({
       <PageChip pageId={pageId} openPage={openPage}>
         {props.children}
       </PageChip>
+    );
+  }
+  const canvasCard = markdownCanvasCardRef(href);
+  if (canvasCard) {
+    if (renderCanvasCard) {
+      return <>{renderCanvasCard(canvasCard, props.children)}</>;
+    }
+    return (
+      <CanvasCardChip cardRef={canvasCard} openCanvasCard={openCanvasCard}>
+        {props.children}
+      </CanvasCardChip>
     );
   }
   const mentionId = markdownMentionId(href);
@@ -629,10 +723,82 @@ function PageChip({
   );
 }
 
-/** What a chip in the text does: a mention's rendering, and opening a linked page. */
-const InlineChipsContext = createContext<Pick<ChatMarkdownProps, "renderMention" | "onOpenPage">>(
-  {},
-);
+function CanvasGridIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 14 14"
+      fill="none"
+      className={className}
+      style={{ width: "0.95em", height: "0.95em" }}
+    >
+      <rect
+        x="1.5"
+        y="1.5"
+        width="4.5"
+        height="4.5"
+        rx="1.1"
+        stroke="currentColor"
+        strokeWidth="1.25"
+      />
+      <rect
+        x="8"
+        y="1.5"
+        width="4.5"
+        height="4.5"
+        rx="1.1"
+        stroke="currentColor"
+        strokeWidth="1.25"
+      />
+      <rect
+        x="1.5"
+        y="8"
+        width="4.5"
+        height="4.5"
+        rx="1.1"
+        stroke="currentColor"
+        strokeWidth="1.25"
+      />
+      <rect
+        x="8"
+        y="8"
+        width="4.5"
+        height="4.5"
+        rx="1.1"
+        stroke="currentColor"
+        strokeWidth="1.25"
+      />
+    </svg>
+  );
+}
+
+function CanvasCardChip({
+  cardRef,
+  openCanvasCard,
+  children,
+}: {
+  cardRef: CanvasCardRef;
+  openCanvasCard: ((ref: CanvasCardRef) => void) | undefined;
+  children: ReactNode;
+}) {
+  return openCanvasCard ? (
+    <button
+      type="button"
+      className="rk-chat-page-chip rk-chat-canvas-chip"
+      onClick={() => openCanvasCard(cardRef)}
+    >
+      <CanvasGridIcon className="rk-chat-page-chip-icon" />
+      <span className="rk-chat-page-chip-title">{children}</span>
+    </button>
+  ) : (
+    <span>{children}</span>
+  );
+}
+
+/** What a chip in the text does: a mention's rendering, and opening a linked page or canvas card. */
+const InlineChipsContext = createContext<
+  Pick<ChatMarkdownProps, "renderMention" | "onOpenPage" | "onOpenCanvasCard" | "renderCanvasCard">
+>({});
 
 /** The page icon (see `PAGE_ICON`), sized by its container. */
 export function PageIcon({ className }: { className?: string }) {
@@ -675,7 +841,188 @@ export function PageIcon({ className }: { className?: string }) {
   );
 }
 
+function isCanvasCardElement(node: ReactNode): boolean {
+  if (!isValidElement(node) || node.type !== MarkdownAnchor) return false;
+  const href = (node.props as { href?: unknown }).href;
+  return typeof href === "string" && Boolean(markdownCanvasCardRef(href));
+}
+
+function isLineBreakElement(node: ReactNode): boolean {
+  return isValidElement(node) && node.type === "br";
+}
+
+function trimTrailingBreaksAndSpaces(nodes: ReactNode[]): ReactNode[] {
+  const next = [...nodes];
+  while (next.length > 0) {
+    const tail = next[next.length - 1];
+    if (isLineBreakElement(tail) || (typeof tail === "string" && tail.trim() === "")) {
+      next.pop();
+      continue;
+    }
+    if (typeof tail === "string") {
+      const trimmed = tail.replace(/\s+$/, "");
+      if (!trimmed) {
+        next.pop();
+        continue;
+      }
+      next[next.length - 1] = trimmed;
+    }
+    break;
+  }
+  return next;
+}
+
+const TRAILING_CARD_PUNCTUATION_RE = /^[\s。！？.!?,，、;；]+$/;
+const LEADING_CARD_SEPARATOR_RE = /^[\s：:—–\-·|]+/;
+const LIST_BLOCK_CHILD_TAGS = new Set([
+  "ul",
+  "ol",
+  "p",
+  "div",
+  "blockquote",
+  "pre",
+  "table",
+  "hr",
+]);
+
+function isListBlockChild(node: ReactNode): boolean {
+  if (!isValidElement(node)) return false;
+  if (typeof node.type === "string") {
+    return LIST_BLOCK_CHILD_TAGS.has(node.type);
+  }
+  return node.type === MarkdownParagraph || node.type === MarkdownPre;
+}
+
+function splitCanvasCardSegments(
+  childNodes: ReactNode[],
+  options: {
+    paragraphProps?: React.ComponentPropsWithoutRef<"p">;
+    preserveBlockChildren?: boolean;
+    captionAfterCardClass?: string;
+  } = {},
+): ReactNode[] {
+  const { paragraphProps, preserveBlockChildren = false, captionAfterCardClass } = options;
+  const segments: ReactNode[] = [];
+  let inlineBuffer: ReactNode[] = [];
+  let afterCard = false;
+  let sawCard = false;
+
+  const flushBuffer = () => {
+    const cleaned = trimTrailingBreaksAndSpaces(inlineBuffer);
+    inlineBuffer = [];
+    if (cleaned.length > 0) {
+      const pClassName =
+        sawCard && captionAfterCardClass
+          ? [paragraphProps?.className, captionAfterCardClass].filter(Boolean).join(" ")
+          : paragraphProps?.className;
+      segments.push(
+        <p key={`p-${segments.length}`} {...paragraphProps} className={pClassName}>
+          {cleaned}
+        </p>,
+      );
+    }
+  };
+
+  for (const item of childNodes) {
+    if (isCanvasCardElement(item)) {
+      flushBuffer();
+      segments.push(
+        <div key={`card-${segments.length}`} className="rk-chat-canvas-card-block">
+          {item}
+        </div>,
+      );
+      afterCard = true;
+      sawCard = true;
+      continue;
+    }
+
+    if (preserveBlockChildren && isListBlockChild(item)) {
+      flushBuffer();
+      afterCard = false;
+      segments.push(item);
+      continue;
+    }
+
+    if (afterCard) {
+      if (isLineBreakElement(item)) continue;
+      if (typeof item === "string") {
+        if (TRAILING_CARD_PUNCTUATION_RE.test(item)) continue;
+        const stripped = item.replace(LEADING_CARD_SEPARATOR_RE, "");
+        if (!stripped) continue;
+        afterCard = false;
+        inlineBuffer.push(stripped);
+        continue;
+      }
+      afterCard = false;
+    }
+
+    inlineBuffer.push(item);
+  }
+
+  flushBuffer();
+  return segments;
+}
+
+function MarkdownParagraph({
+  node: _node,
+  children,
+  ...props
+}: React.ComponentPropsWithoutRef<"p"> & { node?: MarkdownHast }) {
+  const { renderCanvasCard } = useContext(InlineChipsContext);
+  if (!renderCanvasCard) {
+    return <p {...props}>{children}</p>;
+  }
+
+  const childNodes = Children.toArray(children);
+  if (!childNodes.some(isCanvasCardElement)) {
+    return <p {...props}>{children}</p>;
+  }
+
+  return <>{splitCanvasCardSegments(childNodes, { paragraphProps: props })}</>;
+}
+
+function MarkdownListItem({
+  node: _node,
+  children,
+  className,
+  ...props
+}: React.ComponentPropsWithoutRef<"li"> & { node?: MarkdownHast }) {
+  const { renderCanvasCard } = useContext(InlineChipsContext);
+  if (!renderCanvasCard) {
+    return (
+      <li className={className} {...props}>
+        {children}
+      </li>
+    );
+  }
+
+  const childNodes = Children.toArray(children);
+  if (!childNodes.some(isCanvasCardElement)) {
+    return (
+      <li className={className} {...props}>
+        {children}
+      </li>
+    );
+  }
+
+  const segments = splitCanvasCardSegments(childNodes, {
+    preserveBlockChildren: true,
+    captionAfterCardClass: "rk-chat-canvas-card-caption",
+  });
+  const mergedClassName = className
+    ? `${className} rk-chat-canvas-card-item`
+    : "rk-chat-canvas-card-item";
+
+  return (
+    <li className={mergedClassName} {...props}>
+      {segments}
+    </li>
+  );
+}
+
 const components: Components = {
+  p: MarkdownParagraph,
+  li: MarkdownListItem,
   a: MarkdownAnchor,
   img({ node: _node, src, alt, title }) {
     return (
@@ -769,7 +1116,10 @@ const rehypePlugins = [preserveSkippedTableText, rehypeDisplayMath];
 
 // MarkdownImage decides what an image source may do, so it receives the source as written.
 function urlTransform(url: string, key: string) {
-  return key === "src" || markdownMentionId(url) || markdownPageId(url)
+  return key === "src" ||
+    markdownMentionId(url) ||
+    markdownPageId(url) ||
+    markdownCanvasCardRef(url)
     ? url
     : (sanitizeMarkdownUrl(url, true) ?? "");
 }
@@ -881,19 +1231,25 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   streaming = false,
   renderMention,
   onOpenPage,
+  onOpenCanvasCard,
+  renderCanvasCard,
 }: ChatMarkdownProps) {
   const { request, dialog } = useExternalLinkConfirm();
+  const normalized = useMemo(() => normalizeCanvasCardSyntax(children), [children]);
   // A streamed reply stays split once it finishes, so its blocks are not drawn again.
   const [split, setSplit] = useState(streaming);
   if (streaming && !split) setSplit(true);
   const previousSplit = useRef<SplitSource | undefined>(undefined);
   const blocks = useMemo(() => {
     if (!split) return undefined;
-    previousSplit.current = splitSource(children, previousSplit.current);
+    previousSplit.current = splitSource(normalized, previousSplit.current);
     return previousSplit.current.blocks;
-  }, [children, split]);
+  }, [normalized, split]);
 
-  const inlineChips = useMemo(() => ({ renderMention, onOpenPage }), [renderMention, onOpenPage]);
+  const inlineChips = useMemo(
+    () => ({ renderMention, onOpenPage, onOpenCanvasCard, renderCanvasCard }),
+    [renderMention, onOpenPage, onOpenCanvasCard, renderCanvasCard],
+  );
   return (
     <ConfirmLinkContext.Provider value={request}>
       <InlineChipsContext.Provider value={inlineChips}>
@@ -901,7 +1257,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
           className={streaming ? "rk-chat-markdown rk-chat-markdown-streaming" : "rk-chat-markdown"}
         >
           <LinkFaviconsPausedContext.Provider value={streaming}>
-            <PlainTextOnFailure text={children}>
+            <PlainTextOnFailure text={normalized}>
               {blocks ? (
                 blocks.map((block, index) => (
                   <Fragment key={block.key}>
@@ -914,7 +1270,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
                   </Fragment>
                 ))
               ) : (
-                <MarkdownBlock source={children} streaming={streaming} />
+                <MarkdownBlock source={normalized} streaming={streaming} />
               )}
             </PlainTextOnFailure>
           </LinkFaviconsPausedContext.Provider>
@@ -926,7 +1282,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   );
 });
 
-export type { ChatMarkdownProps, LinkFavicons } from "./markdown";
+export type { CanvasCardRef, ChatMarkdownProps, LinkFavicons } from "./markdown";
 export {
   LinkFaviconsContext,
   RemoteImagesContext,

@@ -1,0 +1,20 @@
+{
+  "name": "@loom/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./canvas-layout": "./src/canvas-layout.ts",
+    "./inspiration": "./src/inspiration.ts",
+    "./ipc": "./src/ipc.ts",
+    "./decoding": "./src/decoding/index.ts",
+    "./chat": "./src/chat/index.ts",
+    "./library": "./src/library/index.ts",
+    "./workflow-graph": "./src/workflow-graph.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --noEmit -p tsconfig.json"
+  }
+}

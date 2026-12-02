@@ -96,7 +96,7 @@ export function OrganizationOptionsMenu({ onActivityLog }: { onActivityLog: () =
 }
 
 const settingsLinkClassName =
-  "flex min-h-15 w-full items-center justify-between gap-4 px-4 py-3 text-start text-body text-foreground last:rounded-b-xl hover:bg-accent focus-visible:bg-accent focus-visible:outline-none";
+  "flex min-h-15 w-full items-center justify-between gap-4 px-4 py-3 text-start text-body text-foreground transition-colors last:rounded-b-2xl hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none";
 
 function OrganizationSettings({
   organization,

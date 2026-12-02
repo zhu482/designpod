@@ -1,0 +1,97 @@
+.strip {
+  position: absolute;
+  top: -30px;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  z-index: 6;
+  pointer-events: auto;
+  font-family: var(--openbot-font-sans);}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--openbot-radius-pill);
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  color: var(--openbot-text-primary);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  white-space: nowrap;}
+
+.pill[data-status="running"] {
+  border-color: rgba(59, 130, 246, 0.45);
+  background: var(--openbot-bg-grouped);
+  color: var(--openbot-accent-text);}
+
+.pill[data-status="done"] {
+  border-color: rgba(16, 185, 129, 0.4);
+  background: var(--openbot-bg-surface);
+  color: var(--openbot-success-text);}
+
+.pill[data-status="failed"] {
+  border-color: rgba(220, 38, 38, 0.45);
+  background: var(--openbot-bg-grouped);
+  color: var(--openbot-danger-text);}
+
+.actionBtn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--openbot-radius-pill);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: var(--openbot-bg-surface);
+  color: var(--openbot-text-primary);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);}
+
+.actionBtn:hover {
+  background: var(--openbot-bg-grouped);}
+
+.errorBar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 8px);
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--openbot-bg-grouped);
+  border: 1px solid rgba(220, 38, 38, 0.32);
+  color: var(--openbot-danger-text);
+  font-size: 11px;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  z-index: 6;
+  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.1);}
+
+.errorText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;}
+
+.retryBtn {
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  background: var(--openbot-bg-surface);
+  color: var(--openbot-danger-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;}
+
+.retryBtn:hover {
+  background: var(--openbot-danger);}

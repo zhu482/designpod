@@ -14,8 +14,17 @@ import {
   serializeComposerPrompt,
   updateComposerMentionBindings,
 } from "@rakazo/core";
-import { Button } from "@rakazo/ui-web";
-import { Box, Plus } from "lucide-react";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@rakazo/ui-web";
+import {
+  Check,
+  CircleDot,
+  FileText,
+  Layers,
+  MessageCircleQuestion,
+  Plus,
+  Puzzle,
+  Sparkles,
+} from "lucide-react";
 import type { ClipboardEvent, ComponentProps, ReactNode, RefObject } from "react";
 import {
   memo,
@@ -28,6 +37,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useCallSession } from "../../../lib/calls/call-session";
+import { TRANSCRIPT_CONTENT_PADDING } from "../../../lib/chat/transcript-layout";
 import { attachmentPickerAccept } from "../../../lib/composer/attachment-picker-accept";
 import {
   appendComposerDraftText,
@@ -63,6 +73,7 @@ import {
 } from "./composer-parts";
 import { recordMessageSent } from "./github-star-prompt";
 import { HoldToTalkStrip, useHoldToTalk } from "./hold-to-talk";
+import type { ComposerLoomCommand } from "./loom-composer-ecosystem";
 import { useComposerFileDrop } from "./use-composer-file-drop";
 import { useComposerLayout } from "./use-composer-layout";
 import { useComposerTriggers } from "./use-composer-triggers";
@@ -81,6 +92,7 @@ const ComposerBody = memo(function Composer({
   sendError,
   imageConfirmation,
   onDraftEdited,
+  onDraftTextChange,
   onOpenModels,
   onOpenConnections,
   onOpenBilling,
@@ -103,13 +115,26 @@ const ComposerBody = memo(function Composer({
   onClearReply,
   mentionTargets,
   agentSkills,
+  loomCommands,
   onSlashOpen,
   onSlashAction,
+  onLoomCommandAction,
   draftKey,
   enterToSend,
   sendColors,
   modelPicker,
   docked = false,
+  onImportFigma,
+  onTeachTask,
+  sideQuestionMode = false,
+  onToggleSideQuestion,
+  onClearSideQuestion,
+  placeholderOverride,
+  contextChips,
+  focusedProject,
+  onDismissFocusedProject,
+  queueSlot,
+  queueOnRunning = false,
 }: {
   activeName?: string;
   running: boolean;
@@ -119,6 +144,7 @@ const ComposerBody = memo(function Composer({
   sendError: string | null;
   imageConfirmation?: boolean;
   onDraftEdited?: () => void;
+  onDraftTextChange?: (text: string) => void;
   onOpenModels: () => void;
   onOpenConnections: () => void;
   onOpenBilling: () => void;
@@ -149,8 +175,10 @@ const ComposerBody = memo(function Composer({
   onClearReply?: () => void;
   mentionTargets?: ComposerMention[];
   agentSkills?: AgentSkillCatalogEntry[];
+  loomCommands?: readonly ComposerLoomCommand[];
   onSlashOpen?: () => void;
   onSlashAction?: (action: SlashActionId) => void;
+  onLoomCommandAction?: (command: ComposerLoomCommand) => void;
   draftKey: string;
   enterToSend: boolean;
   /** The bot's color, as your messages to it wear it; the send button matches them. */
@@ -159,8 +187,28 @@ const ComposerBody = memo(function Composer({
   modelPicker?: ReactNode;
   /** Floating over an open page instead of sitting under the chat. */
   docked?: boolean;
+  onImportFigma?: () => void;
+  onTeachTask?: () => void;
+  sideQuestionMode?: boolean;
+  onToggleSideQuestion?: () => void;
+  onClearSideQuestion?: () => void;
+  placeholderOverride?: string;
+  contextChips?: ReadonlyArray<{
+    id: string;
+    label: string;
+    variant?: "default" | "focus" | "accent";
+    testId?: string;
+    icon?: ReactNode;
+    removeLabel?: string;
+    onRemove?: () => void;
+  }>;
+  focusedProject?: { id: string; title: string } | null;
+  onDismissFocusedProject?: () => void;
+  queueSlot?: ReactNode;
+  queueOnRunning?: boolean;
 }) {
   const { t } = useLingui();
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [composition, setComposition] = useState(() => ({
     text: readComposerDraft(draftKey),
     bindings: readComposerDraftBindings(draftKey),
@@ -173,6 +221,9 @@ const ComposerBody = memo(function Composer({
     end: number;
   } | null>(null);
   const draft = composition.text;
+  useEffect(() => {
+    onDraftTextChange?.(draft);
+  }, [draft, onDraftTextChange]);
   const mentionBindings = composition.bindings;
   const compositionRef = useRef(composition);
   compositionRef.current = composition;
@@ -215,19 +266,32 @@ const ComposerBody = memo(function Composer({
     setSlashQuery,
     selectedSkill,
     setSelectedSkill,
+    selectedLoomCommand,
+    setSelectedLoomCommand,
     updatePickers,
     updateSlashQuery,
     insertMention,
     insertSkill,
+    insertLoomCommand,
     runSlashAction,
     removeSkill,
+    removeLoomCommand,
     mentionListboxId,
     slashListboxId,
     mentionOptions,
+    mentionCategories,
+    mentionCategory,
+    setMentionCategory,
     activeMentionIndex,
     mentionPickerOpen,
+    slashCreateCommands,
+    slashEcosystemCommands,
     slashSkillOptions,
     slashActionOptions,
+    slashHasBothGroups,
+    slashCategories,
+    slashCategory,
+    setSlashCategory,
     showSlashPicker,
     slashOptionKeys,
     setSlashHighlightKey,
@@ -240,12 +304,14 @@ const ComposerBody = memo(function Composer({
     selectedMentions,
     mentionTargets,
     agentSkills,
+    loomCommands,
     getField: () => textareaRef.current,
     pendingCaret,
     markEdited,
     commitComposition,
     onSlashOpen,
     onSlashAction,
+    onLoomCommandAction,
   });
   const onCall = useCallSession() !== null;
   const talk = useHoldToTalk({
@@ -259,6 +325,7 @@ const ComposerBody = memo(function Composer({
       const reviewFirst =
         compositionRef.current.text.trim().length > 0 ||
         selectedSkill !== null ||
+        selectedLoomCommand !== null ||
         pendingAttachments.length > 0;
       if (!appendDictation(text) || reviewFirst) return;
       const clientNonce = newClientId();
@@ -348,7 +415,10 @@ const ComposerBody = memo(function Composer({
     composerBarRef,
     composerFieldRef,
     expanded,
-  } = useComposerLayout(draft, selectedSkill !== null);
+  } = useComposerLayout(
+    draft,
+    selectedSkill !== null || Boolean(sideQuestionMode) || (contextChips?.length ?? 0) > 0,
+  );
   // Cmd/Ctrl+D in the message field dictates hands-free, like a keyboard press on the mic button,
   // and sends once pressed again. The field hides while recording, so the key is heard window-wide.
   const dictateKey = useRef({ talk, available: false });
@@ -414,7 +484,10 @@ const ComposerBody = memo(function Composer({
     onDropFiles: pickAttachments,
   });
   const canSend =
-    draft.trim().length > 0 || selectedSkill !== null || pendingAttachments.length > 0;
+    draft.trim().length > 0 ||
+    selectedSkill !== null ||
+    Boolean(selectedLoomCommand?.allowEmptySubmit) ||
+    pendingAttachments.length > 0;
 
   function markEdited() {
     setLargePaste(null);
@@ -482,6 +555,7 @@ const ComposerBody = memo(function Composer({
       !replyTarget &&
       pendingAttachments.length === 0 &&
       selectedSkill === null &&
+      selectedLoomCommand === null &&
       openPageId === null;
     const clientNonce =
       retryNonce.current ??
@@ -491,7 +565,10 @@ const ComposerBody = memo(function Composer({
       newClientId();
     retryNonce.current = null;
     const submitted = compositionRef.current;
-    const text = serializeComposerPrompt(submitted.text, selectedSkill);
+    const activeLoomCommand = selectedLoomCommand;
+    const text = activeLoomCommand?.buildPrompt
+      ? activeLoomCommand.buildPrompt(submitted.text)
+      : serializeComposerPrompt(submitted.text, selectedSkill);
     const mentions = composerMentionsForPrompt(submitted.text, selectedSkill, submitted.bindings);
     const submission = beginComposerDraftSubmission(draftKey, draft);
     commitComposition({ text: "", bindings: [] }, false);
@@ -499,6 +576,7 @@ const ComposerBody = memo(function Composer({
     setMentionHighlightKey(null);
     setSlashQuery(null);
     setSelectedSkill(null);
+    setSelectedLoomCommand(null);
     try {
       const accepted =
         (await (imageHandling
@@ -530,6 +608,7 @@ const ComposerBody = memo(function Composer({
       if (mountedRef.current && draftKeyRef.current === draftKey) {
         commitComposition(restored);
         setSelectedSkill(selectedSkill);
+        setSelectedLoomCommand(activeLoomCommand);
         return;
       }
       // Once the chat was left, a composer reopened for it owns the saved draft; only a draft
@@ -550,6 +629,7 @@ const ComposerBody = memo(function Composer({
     if (nonceRecoverable) keepComposerRetryNonce(draftKey, submission, clientNonce);
     commitComposition(submitted, false);
     setSelectedSkill(selectedSkill);
+    setSelectedLoomCommand(activeLoomCommand);
   }
 
   function handlePaste(event: ClipboardEvent<HTMLTextAreaElement>) {
@@ -586,6 +666,32 @@ const ComposerBody = memo(function Composer({
       largePaste.before.bindings,
     );
     pendingCaret.current = { start: largePaste.start, end: largePaste.end };
+  }
+
+  function openSkillPicker() {
+    onSlashOpen?.();
+    setSelectedSkill(null);
+    setSelectedLoomCommand(null);
+    const current = compositionRef.current;
+    if (current.text.startsWith("/")) {
+      pendingCaret.current = { start: 1, end: 1 };
+      updatePickers(current.text, 1, 1, current.bindings);
+    } else if (current.text.length === 0) {
+      commitComposition({ text: "/", bindings: [] });
+      pendingCaret.current = { start: 1, end: 1 };
+      updatePickers("/", 1, 1, []);
+    } else {
+      const shiftedBindings = current.bindings.map((binding) => ({
+        ...binding,
+        start: binding.start + 2,
+        end: binding.end + 2,
+      }));
+      const nextText = `/ ${current.text}`;
+      commitComposition({ text: nextText, bindings: shiftedBindings });
+      pendingCaret.current = { start: 1, end: 1 };
+      updatePickers(nextText, 1, 1, shiftedBindings);
+    }
+    requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
   }
 
   const showComposerPlaceholder = draft.length === 0 && selectedSkill === null;
@@ -632,11 +738,19 @@ const ComposerBody = memo(function Composer({
     }
   }, [replyTarget, replyName, t]);
 
+  const hasTargetContext =
+    Boolean(focusedProject) ||
+    (contextChips?.length ?? 0) > 0 ||
+    Boolean(sideQuestionMode) ||
+    selectedSkill !== null ||
+    selectedLoomCommand !== null;
+  const hasTopTray = pendingAttachments.length > 0 || hasTargetContext;
+
   return (
     <fieldset
       ref={setFieldset}
       aria-label={t`Message composer`}
-      className={`relative z-30 m-0 min-w-0 border-0 ${docked ? "p-0" : "px-3 pb-4 pt-0 md:px-[max(1.5rem,calc((100%_-_60rem)/2))] md:pb-6"} [&>*]:pointer-events-auto ${fileDragActive ? "pointer-events-auto" : "pointer-events-none"}`}
+      className={`relative z-30 m-0 min-w-0 border-0 ${docked ? "p-0" : `pb-4 pt-0 md:pb-6 ${TRANSCRIPT_CONTENT_PADDING}`} [&>*]:pointer-events-auto ${fileDragActive ? "pointer-events-auto" : "pointer-events-none"}`}
     >
       {fileDropOverlay}
       <div role="status" data-testid="composer-announcement" className="sr-only">
@@ -697,263 +811,525 @@ const ComposerBody = memo(function Composer({
           </Button>
         </fieldset>
       ) : null}
-      <PendingAttachmentChips
-        attachments={pendingAttachments}
-        onRemove={(attachment) => {
-          markEdited();
-          onRemoveAttachment(attachment);
-        }}
-      />
-      {mentionPickerOpen ? (
-        <MentionPicker
-          listboxId={mentionListboxId}
-          options={mentionOptions}
-          activeIndex={activeMentionIndex}
-          onPick={insertMention}
-          onHighlight={(mention) => setMentionHighlightKey(mentionChipKey(mention))}
-        />
-      ) : null}
-      {showSlashPicker ? (
-        <SlashPicker
-          listboxId={slashListboxId}
-          activeIndex={activeSlashIndex}
-          onHighlight={setSlashHighlightKey}
-          skills={slashSkillOptions}
-          actions={slashActionOptions}
-          onSkill={insertSkill}
-          onAction={runSlashAction}
-        />
-      ) : null}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: Padding redirects to the keyboard-accessible textarea. */}
-      <div
-        ref={composerBarRef}
-        data-testid="composer-bar"
-        data-expanded={expanded}
-        onMouseDown={(event) => {
-          if (event.button !== 0 || disabled || talk.recording) return;
-          // Only the layout surfaces redirect focus. The textarea handles caret placement.
-          const target = event.target;
-          if (
-            target !== event.currentTarget &&
-            target !== composerFieldRef.current &&
-            target !== composerActionsRef.current
-          )
-            return;
-          event.preventDefault();
-          textareaRef.current?.focus({ preventScroll: true });
-        }}
-        className={`grid grid-cols-[auto_minmax(0,1fr)_auto] content-end items-center rounded-[26px] border border-border pe-2.5 ps-3 transition-colors focus-within:border-input [&_button:disabled]:pointer-events-auto ${
-          docked ? "bg-card" : "bg-background dark:bg-card"
-        } ${
-          expanded
-            ? "gap-x-2 gap-y-2 pb-[9px] pt-3"
-            : docked
-              ? "gap-x-3 py-[5px] ps-2 pe-2"
-              : "gap-x-3.5 py-[9px]"
-        }`}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept={ATTACHMENT_ACCEPT}
-          className="hidden"
-          onChange={(event) => pickAttachments(event.target.files)}
-        />
-        <Button
-          ref={attachButtonRef}
-          variant="ghost"
-          size="icon"
-          aria-label={t`Attach file`}
-          disabled={disabled}
-          onClick={() => fileInputRef.current?.click()}
-          className={`col-start-1 shrink-0 rounded-full border border-border bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${
-            expanded ? "row-start-2" : ""
-          }`}
-        >
-          <Plus size={16} strokeWidth={2} />
-        </Button>
+      <div className="relative">
+        {mentionPickerOpen || showSlashPicker ? (
+          <div
+            data-testid="composer-trigger-popover"
+            className={`pointer-events-none absolute inset-x-0 bottom-full z-40 flex flex-col items-start [&>*]:pointer-events-auto ${docked ? "px-3" : ""}`}
+          >
+            {mentionPickerOpen ? (
+              <MentionPicker
+                listboxId={mentionListboxId}
+                options={mentionOptions}
+                categories={mentionCategories}
+                category={mentionCategory}
+                onCategoryChange={setMentionCategory}
+                activeIndex={activeMentionIndex}
+                onPick={insertMention}
+                onHighlight={(mention) => setMentionHighlightKey(mentionChipKey(mention))}
+              />
+            ) : null}
+            {showSlashPicker ? (
+              <SlashPicker
+                listboxId={slashListboxId}
+                activeIndex={activeSlashIndex}
+                onHighlight={setSlashHighlightKey}
+                createCommands={slashCreateCommands}
+                ecosystemCommands={slashEcosystemCommands}
+                skills={slashSkillOptions}
+                actions={slashActionOptions}
+                hasBothGroups={slashHasBothGroups}
+                categories={slashCategories}
+                category={slashCategory}
+                onCategoryChange={setSlashCategory}
+                onLoomCommand={insertLoomCommand}
+                onSkill={insertSkill}
+                onAction={runSlashAction}
+              />
+            ) : null}
+          </div>
+        ) : null}
+        {queueSlot ? (
+          <div
+            data-testid="composer-queue-overlay"
+            className="pointer-events-none absolute inset-x-0 bottom-full z-30 [&>*]:pointer-events-auto"
+          >
+            {queueSlot}
+          </div>
+        ) : null}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: Padding redirects to the keyboard-accessible textarea. */}
         <div
-          ref={composerFieldRef}
-          data-testid="composer-field"
-          className={`flex min-w-0 flex-wrap items-end gap-1.5 ${
-            expanded ? "col-span-3 row-start-1 px-1.5" : "col-start-2"
+          ref={composerBarRef}
+          data-testid="composer-bar"
+          data-expanded={expanded}
+          onMouseDown={(event) => {
+            if (event.button !== 0 || disabled || talk.recording) return;
+            // Only the layout surfaces redirect focus. The textarea handles caret placement.
+            const target = event.target;
+            if (
+              target !== event.currentTarget &&
+              target !== composerFieldRef.current &&
+              target !== composerActionsRef.current
+            )
+              return;
+            event.preventDefault();
+            textareaRef.current?.focus({ preventScroll: true });
+          }}
+          className={`flex flex-col gap-2.5 rounded-[24px] border border-black/[0.08] px-4 pb-3 pt-3.5 transition-all focus-within:border-black/[0.16] [&_button:disabled]:pointer-events-auto dark:border-border dark:focus-within:border-input ${
+            docked
+              ? "bg-card"
+              : "bg-white/95 shadow-[0_14px_36px_rgba(20,21,24,0.08),0_1px_3px_rgba(20,21,24,0.04)] backdrop-blur-md dark:bg-card"
           }`}
         >
-          {selectedSkill ? (
-            <ComposerChip
-              data-testid="skill-chip"
-              icon={
-                <Box size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground/70" />
-              }
-              label={selectedSkill.name}
-              removeLabel={t`Remove skill ${selectedSkill.name}`}
-              onRemove={removeSkill}
-            />
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={ATTACHMENT_ACCEPT}
+            className="hidden"
+            onChange={(event) => pickAttachments(event.target.files)}
+          />
+          {hasTopTray ? (
+            <div
+              data-testid="composer-top-strip"
+              className="flex flex-col gap-2 border-b border-border/55 pb-2.5"
+            >
+              <PendingAttachmentChips
+                embedded
+                attachments={pendingAttachments}
+                onAddMore={disabled ? undefined : () => fileInputRef.current?.click()}
+                onRemove={(attachment) => {
+                  markEdited();
+                  onRemoveAttachment(attachment);
+                }}
+              />
+              {hasTargetContext ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {focusedProject ? (
+                    <ComposerChip
+                      data-testid="focused-project-chip"
+                      variant="focus"
+                      icon={
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 shrink-0 rounded-full bg-[#2E9E5B]"
+                        />
+                      }
+                      label={focusedProject.title}
+                      removeLabel="取消项目聚焦"
+                      onRemove={onDismissFocusedProject}
+                    />
+                  ) : null}
+                  {contextChips?.map((chip) => (
+                    <ComposerChip
+                      key={chip.id}
+                      variant={chip.variant ?? "default"}
+                      data-testid={
+                        chip.testId ??
+                        (chip.onRemove ? "detail-selection-chip" : "detail-scope-chip")
+                      }
+                      icon={
+                        chip.icon ?? (
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 shrink-0 rounded-full bg-[#2E9E5B]"
+                          />
+                        )
+                      }
+                      label={chip.label}
+                      removeLabel={chip.removeLabel}
+                      onRemove={chip.onRemove}
+                    />
+                  ))}
+                  {sideQuestionMode ? (
+                    <ComposerChip
+                      data-testid="side-question-chip"
+                      variant="accent"
+                      icon={
+                        <MessageCircleQuestion
+                          size={12}
+                          strokeWidth={1.85}
+                          className="shrink-0 text-foreground/75"
+                        />
+                      }
+                      label="旁问"
+                      removeLabel="退出旁问"
+                      onRemove={() => onClearSideQuestion?.()}
+                    />
+                  ) : null}
+                  {selectedSkill ? (
+                    <ComposerChip
+                      data-testid="skill-chip"
+                      variant="accent"
+                      icon={
+                        <Sparkles
+                          size={12}
+                          strokeWidth={1.85}
+                          className="shrink-0 text-foreground/75"
+                        />
+                      }
+                      label={selectedSkill.name}
+                      removeLabel={t`Remove skill ${selectedSkill.name}`}
+                      onRemove={removeSkill}
+                    />
+                  ) : null}
+                  {selectedLoomCommand ? (
+                    <ComposerChip
+                      data-testid="loom-command-chip"
+                      variant="accent"
+                      icon={
+                        <Sparkles
+                          size={12}
+                          strokeWidth={1.85}
+                          className="shrink-0 text-foreground/75"
+                        />
+                      }
+                      label={selectedLoomCommand.label}
+                      removeLabel={`移除 ${selectedLoomCommand.label}`}
+                      onRemove={removeLoomCommand}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           ) : null}
-          <HoldToTalkStrip talk={talk} />
-          <div className="relative min-w-[8rem] flex-1" hidden={talk.recording !== null}>
-            <textarea
-              ref={textareaRef}
-              onScroll={onTextareaScroll}
-              value={draft}
-              onCompositionStart={() => setImeComposing(true)}
-              onCompositionEnd={() => setImeComposing(false)}
-              onBlur={() => setImeComposing(false)}
-              onChange={(event) => {
-                completedSelection.current = null;
-                updateDraft(
-                  event.target.value,
-                  event.target.selectionStart,
-                  event.target.selectionEnd,
-                  (event.nativeEvent as InputEvent).isComposing,
-                );
-              }}
-              onBeforeInput={(event) => rememberSelection(event.currentTarget)}
-              onSelect={(event) => {
-                const field = event.currentTarget;
-                if (pendingCaret.current !== null) return;
-                rememberSelection(field);
-                if (
-                  completedSelection.current === field.selectionStart &&
-                  field.selectionStart === field.selectionEnd
-                )
-                  return;
-                completedSelection.current = null;
-                setMentionQuery(
-                  composerMentionQuery(
+          <div
+            ref={composerFieldRef}
+            data-testid="composer-field"
+            className="flex min-w-0 flex-wrap items-end gap-1.5"
+          >
+            <HoldToTalkStrip talk={talk} />
+            <div className="relative min-w-[8rem] flex-1" hidden={talk.recording !== null}>
+              <textarea
+                ref={textareaRef}
+                onScroll={onTextareaScroll}
+                value={draft}
+                onCompositionStart={() => setImeComposing(true)}
+                onCompositionEnd={() => setImeComposing(false)}
+                onBlur={() => setImeComposing(false)}
+                onChange={(event) => {
+                  completedSelection.current = null;
+                  updateDraft(
+                    event.target.value,
+                    event.target.selectionStart,
+                    event.target.selectionEnd,
+                    (event.nativeEvent as InputEvent).isComposing,
+                  );
+                }}
+                onBeforeInput={(event) => rememberSelection(event.currentTarget)}
+                onSelect={(event) => {
+                  const field = event.currentTarget;
+                  if (pendingCaret.current !== null) return;
+                  rememberSelection(field);
+                  if (
+                    completedSelection.current === field.selectionStart &&
+                    field.selectionStart === field.selectionEnd
+                  )
+                    return;
+                  completedSelection.current = null;
+                  setMentionQuery(
+                    composerMentionQuery(
+                      field.value,
+                      field.selectionStart,
+                      field.selectionEnd,
+                      knownMentions,
+                      mentionBindings,
+                    )?.query ?? null,
+                  );
+                  updateSlashQuery(
                     field.value,
                     field.selectionStart,
                     field.selectionEnd,
-                    knownMentions,
                     mentionBindings,
-                  )?.query ?? null,
-                );
-                updateSlashQuery(
-                  field.value,
-                  field.selectionStart,
-                  field.selectionEnd,
-                  mentionBindings,
-                );
-              }}
-              onPaste={handlePaste}
-              onKeyDown={(event) => {
-                rememberSelection(event.currentTarget);
-                if (event.key === "Backspace" && draft.length === 0 && selectedSkill !== null) {
-                  event.preventDefault();
-                  removeSkill();
-                  return;
-                }
-                const action = resolveMentionPickerKey({
-                  key: event.key,
-                  shiftKey: event.shiftKey,
-                  ctrlKey: event.ctrlKey,
-                  metaKey: event.metaKey,
-                  altKey: event.altKey,
-                  enterToSend,
-                  isComposing: event.nativeEvent.isComposing || event.keyCode === 229,
-                  optionCount: mentionPickerOpen ? mentionOptions.length : slashOptionKeys.length,
-                  highlightedIndex: mentionPickerOpen ? activeMentionIndex : activeSlashIndex,
-                });
-                // An open slash menu only sends once closed, so Ctrl/Cmd+Enter picks the row too.
-                if (showSlashPicker && action.type !== "none") {
-                  event.preventDefault();
-                  if (action.type === "complete" || action.type === "send")
-                    pickSlashOption(activeSlashIndex);
-                  else if (action.type === "move")
-                    setSlashHighlightKey(slashOptionKeys[action.index] ?? null);
-                  else {
-                    completedSelection.current = event.currentTarget.selectionStart;
-                    setSlashQuery(null);
+                  );
+                }}
+                onPaste={handlePaste}
+                onKeyDown={(event) => {
+                  rememberSelection(event.currentTarget);
+                  if (event.key === "Backspace" && draft.length === 0 && selectedSkill !== null) {
+                    event.preventDefault();
+                    removeSkill();
+                    return;
                   }
-                  return;
+                  if (
+                    event.key === "Backspace" &&
+                    draft.length === 0 &&
+                    selectedSkill === null &&
+                    selectedLoomCommand !== null
+                  ) {
+                    event.preventDefault();
+                    removeLoomCommand();
+                    return;
+                  }
+                  if (
+                    event.key === "Backspace" &&
+                    draft.length === 0 &&
+                    selectedSkill === null &&
+                    selectedLoomCommand === null &&
+                    sideQuestionMode
+                  ) {
+                    event.preventDefault();
+                    onClearSideQuestion?.();
+                    return;
+                  }
+                  if (
+                    event.key === "Backspace" &&
+                    draft.length === 0 &&
+                    selectedSkill === null &&
+                    selectedLoomCommand === null &&
+                    !sideQuestionMode &&
+                    contextChips &&
+                    contextChips.length > 0
+                  ) {
+                    const lastRemovable = [...contextChips].reverse().find((c) => c.onRemove);
+                    if (lastRemovable?.onRemove) {
+                      event.preventDefault();
+                      lastRemovable.onRemove();
+                      return;
+                    }
+                  }
+                  const action = resolveMentionPickerKey({
+                    key: event.key,
+                    shiftKey: event.shiftKey,
+                    ctrlKey: event.ctrlKey,
+                    metaKey: event.metaKey,
+                    altKey: event.altKey,
+                    enterToSend,
+                    isComposing: event.nativeEvent.isComposing || event.keyCode === 229,
+                    optionCount: mentionPickerOpen ? mentionOptions.length : slashOptionKeys.length,
+                    highlightedIndex: mentionPickerOpen ? activeMentionIndex : activeSlashIndex,
+                  });
+                  // An open slash menu only sends once closed, so Ctrl/Cmd+Enter picks the row too.
+                  if (showSlashPicker && action.type !== "none") {
+                    event.preventDefault();
+                    if (action.type === "complete" || action.type === "send")
+                      pickSlashOption(activeSlashIndex);
+                    else if (action.type === "move")
+                      setSlashHighlightKey(slashOptionKeys[action.index] ?? null);
+                    else {
+                      completedSelection.current = event.currentTarget.selectionStart;
+                      setSlashQuery(null);
+                    }
+                    return;
+                  }
+                  if (action.type === "complete") {
+                    const mention = mentionOptions[action.index];
+                    if (!mention) return;
+                    event.preventDefault();
+                    insertMention(mention);
+                    return;
+                  }
+                  if (action.type === "move") {
+                    event.preventDefault();
+                    setMentionHighlightKey(mentionChipKey(mentionOptions[action.index]!));
+                    return;
+                  }
+                  if (action.type === "dismiss") {
+                    event.preventDefault();
+                    completedSelection.current = event.currentTarget.selectionStart;
+                    setMentionQuery(null);
+                    setMentionHighlightKey(null);
+                    return;
+                  }
+                  if (action.type === "send") {
+                    event.preventDefault();
+                    void send();
+                    return;
+                  }
+                  if (
+                    event.key !== "Escape" ||
+                    event.repeat ||
+                    event.nativeEvent.isComposing ||
+                    event.keyCode === 229 ||
+                    event.shiftKey ||
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.altKey
+                  )
+                    return;
+                  if (running && !sending && !talk.recording?.locked) {
+                    event.preventDefault();
+                    void onStop();
+                  }
+                }}
+                disabled={disabled}
+                placeholder={
+                  showComposerPlaceholder
+                    ? sideQuestionMode
+                      ? "顺便问一句，不打断当前话题…"
+                      : placeholderOverride
+                        ? placeholderOverride
+                        : selectedLoomCommand?.placeholder
+                          ? selectedLoomCommand.placeholder
+                          : queueOnRunning && running
+                            ? "当前任务进行中，输入内容回车加入排队…"
+                            : activeName
+                              ? t`Message ${activeName}`
+                              : t`Message…`
+                    : undefined
                 }
-                if (action.type === "complete") {
-                  const mention = mentionOptions[action.index];
-                  if (!mention) return;
-                  event.preventDefault();
-                  insertMention(mention);
-                  return;
+                aria-label={activeName ? t`Message ${activeName}` : t`Message`}
+                role="combobox"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
+                aria-expanded={mentionPickerOpen || showSlashPicker}
+                aria-controls={
+                  mentionPickerOpen
+                    ? mentionListboxId
+                    : showSlashPicker
+                      ? slashListboxId
+                      : undefined
                 }
-                if (action.type === "move") {
-                  event.preventDefault();
-                  setMentionHighlightKey(mentionChipKey(mentionOptions[action.index]!));
-                  return;
-                }
-                if (action.type === "dismiss") {
-                  event.preventDefault();
-                  completedSelection.current = event.currentTarget.selectionStart;
-                  setMentionQuery(null);
-                  setMentionHighlightKey(null);
-                  return;
-                }
-                if (action.type === "send") {
-                  event.preventDefault();
-                  void send();
-                  return;
-                }
-                if (
-                  event.key !== "Escape" ||
-                  event.repeat ||
-                  event.nativeEvent.isComposing ||
-                  event.keyCode === 229 ||
-                  event.shiftKey ||
-                  event.ctrlKey ||
-                  event.metaKey ||
-                  event.altKey
-                )
-                  return;
-                if (running && !sending && !talk.recording?.locked) {
-                  event.preventDefault();
-                  void onStop();
-                }
-              }}
-              disabled={disabled}
-              placeholder={
-                showComposerPlaceholder
-                  ? activeName
-                    ? t`Message ${activeName}`
-                    : t`Message…`
-                  : undefined
-              }
-              aria-label={activeName ? t`Message ${activeName}` : t`Message`}
-              role="combobox"
-              aria-autocomplete="list"
-              aria-haspopup="listbox"
-              aria-expanded={mentionPickerOpen || showSlashPicker}
-              aria-controls={
-                mentionPickerOpen ? mentionListboxId : showSlashPicker ? slashListboxId : undefined
-              }
-              aria-activedescendant={activeOptionId}
-              name="chat-message"
-              autoComplete="off"
-              dir="auto"
-              rows={1}
-              className={`${COMPOSER_TEXT} block max-h-25 min-h-[24px] w-full resize-none overflow-y-auto bg-transparent caret-foreground outline-none placeholder:text-muted-foreground selection:bg-ring/30 disabled:opacity-40 forced-colors:text-[CanvasText] ${imeComposing ? "text-foreground" : "text-transparent selection:text-transparent"}`}
-            />
-            <ComposerMentionHighlights
-              ref={mirrorRef}
-              text={draft}
-              bindings={mentionBindings}
-              targets={mentionTargets ?? []}
-              className={`${COMPOSER_TEXT} pointer-events-none absolute inset-0 overflow-y-hidden text-foreground [unicode-bidi:plaintext] forced-colors:hidden ${disabled ? "opacity-40" : ""} ${imeComposing ? "invisible" : ""}`}
+                aria-activedescendant={activeOptionId}
+                name="chat-message"
+                autoComplete="off"
+                dir="auto"
+                rows={1}
+                className={`${COMPOSER_TEXT} block max-h-25 min-h-[24px] w-full resize-none overflow-y-auto bg-transparent caret-foreground outline-none placeholder:text-muted-foreground selection:bg-ring/30 disabled:opacity-40 forced-colors:text-[CanvasText] ${imeComposing ? "text-foreground" : "text-transparent selection:text-transparent"}`}
+              />
+              <ComposerMentionHighlights
+                ref={mirrorRef}
+                text={draft}
+                bindings={mentionBindings}
+                targets={mentionTargets ?? []}
+                className={`${COMPOSER_TEXT} pointer-events-none absolute inset-0 overflow-y-hidden text-foreground [unicode-bidi:plaintext] forced-colors:hidden ${disabled ? "opacity-40" : ""} ${imeComposing ? "invisible" : ""}`}
+              />
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <Popover open={plusMenuOpen} onOpenChange={setPlusMenuOpen}>
+                <PopoverTrigger
+                  render={
+                    <Button
+                      ref={attachButtonRef}
+                      variant="ghost"
+                      size="icon"
+                      aria-label="更多输入能力"
+                      data-testid="composer-plus-trigger"
+                      disabled={disabled}
+                      className="size-8 shrink-0 rounded-full border-0 bg-[#F5F5F7] text-[#141518] transition-colors hover:bg-[#EFEFF2] dark:bg-muted dark:text-foreground dark:hover:bg-accent"
+                    />
+                  }
+                >
+                  <Plus
+                    size={16}
+                    strokeWidth={2}
+                    className={`transition-transform duration-150 ${plusMenuOpen ? "rotate-45" : ""}`}
+                  />
+                </PopoverTrigger>
+                {plusMenuOpen ? (
+                  <PopoverContent
+                    side="top"
+                    align="start"
+                    sideOffset={10}
+                    className="w-52 gap-0 rounded-2xl border border-white/80 bg-popover/95 p-1.5 shadow-[0_14px_36px_rgba(20,21,24,0.10)] backdrop-blur-md data-closed:animate-none dark:border-border"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlusMenuOpen(false);
+                        fileInputRef.current?.click();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
+                    >
+                      <FileText
+                        className="size-4 shrink-0 text-muted-foreground"
+                        strokeWidth={1.8}
+                      />
+                      <span>附加文件</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlusMenuOpen(false);
+                        openSkillPicker();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
+                    >
+                      <Puzzle className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.8} />
+                      <span>使用技能</span>
+                    </button>
+                    {onImportFigma ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlusMenuOpen(false);
+                          onImportFigma();
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
+                      >
+                        <Layers
+                          className="size-4 shrink-0 text-muted-foreground"
+                          strokeWidth={1.8}
+                        />
+                        <span>导入 Figma</span>
+                      </button>
+                    ) : null}
+                    {onTeachTask ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlusMenuOpen(false);
+                          onTeachTask();
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
+                      >
+                        <CircleDot className="size-4 shrink-0 text-destructive" strokeWidth={1.9} />
+                        <span>教一项任务</span>
+                      </button>
+                    ) : null}
+                    {onToggleSideQuestion ? (
+                      <>
+                        <div className="my-1 border-t border-border/70" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPlusMenuOpen(false);
+                            onToggleSideQuestion();
+                            requestAnimationFrame(() =>
+                              textareaRef.current?.focus({ preventScroll: true }),
+                            );
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
+                        >
+                          <MessageCircleQuestion
+                            className="size-4 shrink-0 text-muted-foreground"
+                            strokeWidth={1.8}
+                          />
+                          <span className="flex-1">旁问</span>
+                          {sideQuestionMode ? (
+                            <Check className="size-3.5 shrink-0 text-foreground" strokeWidth={2} />
+                          ) : null}
+                        </button>
+                      </>
+                    ) : null}
+                  </PopoverContent>
+                ) : null}
+              </Popover>
+              {!docked && !talk.recording && !running && draft.length === 0 ? (
+                <span className="hidden truncate text-label text-muted-foreground/80 md:inline">
+                  键入 @ 提及或 / 指令
+                </span>
+              ) : null}
+            </div>
+            <ComposerActions
+              actionsRef={composerActionsRef}
+              expanded={true}
+              talk={talk}
+              running={running}
+              canQueueSend={Boolean(queueOnRunning && running && canSend && !sending && !disabled)}
+              showTalk={Boolean(phoneCallsEnabled) && draft.trim().length === 0}
+              talkDisabled={disabled || onCall}
+              sendDisabled={sending || !canSend || disabled}
+              stopDisabled={sending}
+              sendColors={sendColors}
+              modelPicker={modelPicker}
+              onSend={() => void send()}
+              onStop={() => void onStop()}
             />
           </div>
         </div>
-        <ComposerActions
-          actionsRef={composerActionsRef}
-          expanded={expanded}
-          talk={talk}
-          running={running}
-          showTalk={Boolean(phoneCallsEnabled) && draft.trim().length === 0}
-          talkDisabled={disabled || onCall}
-          sendDisabled={sending || !canSend || disabled}
-          stopDisabled={sending}
-          sendColors={sendColors}
-          modelPicker={modelPicker}
-          onSend={() => void send()}
-          onStop={() => void onStop()}
-        />
       </div>
     </fieldset>
   );

@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import {
   DEFAULT_CONTEXT_STRATEGY,
   historyCompactJob,
@@ -11,6 +12,12 @@ import {
   redactSecrets,
   withoutLastToolStepNotes,
 } from "@rakazo/core";
+import type { Prisma } from "@rakazo/db";
+import {
+  appendEventInTransaction,
+  createThreadMessageInTransaction,
+  THREAD_LOCK_TRANSACTION_OPTIONS,
+} from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { resolveBotWorkspacePath } from "../../computers/screens/computer-support.js";
 import {
@@ -20,6 +27,12 @@ import {
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
 import { clearRoutineBackoff } from "../../routines/routine-backoff.js";
 import { deleteSpentRoutine } from "../../routines/routine-end.js";
+import {
+  appendRoutineActivity,
+  deliverRoutineResultWebhook,
+  readRoutineExtras,
+  recordRoutineDelivery,
+} from "../../routines/routine-extras-store.js";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import {
   COMPACTION_BATCH_SIZE,
@@ -42,7 +55,9 @@ import {
   stripNoResponseReply,
   stripStrayNoResponse,
 } from "../assembly/silent-reply.js";
+import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { keptTurnTranscript, saveLatestStepScreenshot } from "../turn/tool-step-calls.js";
+import { wakeRun } from "../wakeups/wake-run.js";
 import { enqueueSteeringContinuation, renewRunLease } from "./run-lifecycle.js";
 import {
   completionMarksUnread,
@@ -165,6 +180,17 @@ export async function completeRun(ctx: RunContext) {
       routineId: run.routineId,
       userId: run.userId,
     });
+    if (text.trim().length > 0 && blocks.length > 0) {
+      await runRoutineDeliveryAndHandoff(deps, {
+        routineId: run.routineId,
+        runId: run.id,
+        spaceId: run.spaceId,
+        botId: bot.id,
+        botName: displayName(bot.name, "Bot"),
+        userId: run.userId,
+        text: text.trim(),
+      }).catch((error) => getLogger().error("routine delivery/handoff failed", error));
+    }
   }
   const { screenRelease } = ctx.state.computerUse;
   if (screenRelease) screenRelease.keepWarm = true;
@@ -375,5 +401,169 @@ async function enqueueHistoryCompaction(ctx: RunContext) {
     }
   } catch (error) {
     getLogger().error("history.compact enqueue failed", error);
+  }
+}
+
+async function runRoutineDeliveryAndHandoff(
+  deps: ExecutorDeps,
+  input: {
+    routineId: string;
+    runId: string;
+    spaceId: string;
+    botId: string;
+    botName: string;
+    userId: string;
+    text: string;
+  },
+): Promise<void> {
+  const extras = readRoutineExtras(input.routineId);
+  const { deliveryTarget, handoff } = extras.config;
+  if (!deliveryTarget && !handoff) return;
+
+  const routine = await deps.prisma.routine.findUnique({
+    where: { id: input.routineId },
+    select: { name: true },
+  });
+  const routineName = routine?.name || "定时任务";
+  const nowIso = new Date().toISOString();
+
+  if (deliveryTarget?.kind === "webhook") {
+    const res = await deliverRoutineResultWebhook(deliveryTarget.url, {
+      routineId: input.routineId,
+      routineName,
+      runId: input.runId,
+      botId: input.botId,
+      botName: input.botName,
+      text: input.text,
+      completedAt: nowIso,
+    });
+    recordRoutineDelivery(input.routineId, {
+      runId: input.runId,
+      status: res.ok ? "sent" : "failed",
+      error: res.ok ? null : res.error,
+      targetLabel: deliveryTarget.label?.trim() || deliveryTarget.url,
+      attempts: 1,
+      updatedAt: nowIso,
+      sentAt: res.ok ? nowIso : null,
+      textPreview: input.text.slice(0, 2000),
+    });
+  } else if (deliveryTarget?.kind === "group") {
+    const group = await deps.prisma.chatGroup.findFirst({
+      where: { id: deliveryTarget.groupId, spaceId: input.spaceId, archivedAt: null },
+      include: { thread: { select: { id: true } } },
+    });
+    if (group?.thread) {
+      const formatted = `[${routineName} · ${input.botName}]\n${input.text}`;
+      const blocks = [{ kind: "text" as const, text: formatted }];
+      const seq = await deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        const message = await createThreadMessageInTransaction(tx, {
+          threadId: group.thread!.id,
+          botId: input.botId,
+          role: "bot",
+          blocks,
+        });
+        const event = await appendEventInTransaction(tx, {
+          spaceId: input.spaceId,
+          threadId: group.thread!.id,
+          botId: input.botId,
+          type: "thread.message.created",
+          payload: { messageId: message.id, role: "bot", blocks },
+        });
+        return event.seq;
+      }, THREAD_LOCK_TRANSACTION_OPTIONS);
+      await deps.events.notify(group.thread.id, seq);
+      recordRoutineDelivery(input.routineId, {
+        runId: input.runId,
+        status: "sent",
+        error: null,
+        targetLabel: deliveryTarget.label?.trim() || group.name,
+        attempts: 1,
+        updatedAt: nowIso,
+        sentAt: nowIso,
+        textPreview: input.text.slice(0, 2000),
+      });
+    } else {
+      recordRoutineDelivery(input.routineId, {
+        runId: input.runId,
+        status: "failed",
+        error: "目标群组不存在或已归档",
+        targetLabel: deliveryTarget.label?.trim() || deliveryTarget.groupId,
+        attempts: 1,
+        updatedAt: nowIso,
+        sentAt: null,
+        textPreview: input.text.slice(0, 2000),
+      });
+    }
+  }
+
+  if (handoff?.kind === "bot" && handoff.toBotId && handoff.toBotId !== input.botId) {
+    const targetBot = await deps.prisma.bot.findFirst({
+      where: { id: handoff.toBotId, spaceId: input.spaceId, archivedAt: null },
+      include: { thread: { select: { id: true } } },
+    });
+    if (targetBot?.thread) {
+      const instruction =
+        handoff.instruction.trim() || "请基于上一个任务的输出继续处理并给出结论：";
+      const prompt = `[来自定时任务「${routineName}」的接力（执行助手：${input.botName}）]\n${instruction}\n\n---\n${input.text}`;
+      const sent = await deps.events.sendUserMessage({
+        spaceId: input.spaceId,
+        threadId: targetBot.thread.id,
+        botId: targetBot.id,
+        userId: input.userId,
+        blocks: [{ kind: "text", text: prompt }],
+        prompt,
+        trigger: "user",
+        allowParallelRun: true,
+      });
+      if (sent.runId) {
+        await wakeRun(deps.jobs, sent.runId);
+      }
+      appendRoutineActivity(input.routineId, {
+        kind: "handoff",
+        at: nowIso,
+        reason: `已接力给「${displayName(targetBot.name, "Bot")}」`,
+        detail: instruction.slice(0, 120),
+      });
+    }
+  } else if (handoff?.kind === "workflow" && handoff.workflowId) {
+    const apiBase = (process.env.API_URL || `http://127.0.0.1:${process.env.PORT || 3130}`).replace(
+      /\/+$/,
+      "",
+    );
+    const body = JSON.stringify({
+      spaceId: input.spaceId,
+      userId: input.userId,
+      workflowId: handoff.workflowId,
+      routineId: input.routineId,
+      runId: input.runId,
+      text: input.text,
+      instruction: handoff.instruction,
+    });
+    const secret = process.env.ENCRYPTION_KEY || process.env.AUTH_SECRET || "loom-internal-secret";
+    const sig = createHmac("sha256", secret).update(body).digest("hex");
+    try {
+      const res = await fetch(`${apiBase}/api/internal/loom/routines/handoff-workflow`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-loom-handoff-signature": sig,
+        },
+        body,
+        signal: AbortSignal.timeout(8_000),
+      });
+      appendRoutineActivity(input.routineId, {
+        kind: "handoff",
+        at: nowIso,
+        reason: res.ok ? "已触发工作流接力" : `工作流接力失败 (${res.status})`,
+        detail: handoff.workflowId,
+      });
+    } catch (error) {
+      appendRoutineActivity(input.routineId, {
+        kind: "handoff",
+        at: nowIso,
+        reason: "工作流接力请求失败",
+        detail: error instanceof Error ? error.message : "network error",
+      });
+    }
   }
 }

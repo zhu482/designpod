@@ -1,0 +1,2178 @@
+import type {
+  FlowConnection,
+  FlowEdge,
+  FlowEdgeChange,
+  FlowEdgeProps,
+  FlowNode,
+  FlowNodeChange,
+  LoomFlowCanvasApi,
+} from "@loom/canvas-workbench";
+import {
+  BaseEdge,
+  EdgeLabelRenderer,
+  getBezierPath,
+  LoomFlowCanvasShell,
+} from "@loom/canvas-workbench";
+import type { LoomMediaModelsResult, LoomPersonalAsset } from "@loom/contracts/ipc";
+import type {
+  LoomNotificationChannel,
+  LoomWorkflowApprovalSubmitInput,
+  LoomWorkflowDefinition,
+  LoomWorkflowEdge,
+  LoomWorkflowNode,
+  LoomWorkflowNodeKind,
+  LoomWorkflowRun,
+  LoomWorkflowSummary,
+} from "@loom/contracts/workflow-graph";
+import type { ConnectedModelChoice } from "@rakazo/core";
+import { toast } from "@rakazo/ui-web";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Bot,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock3,
+  FileText,
+  GitBranch,
+  Hand,
+  History,
+  Image as ImageIcon,
+  Map as MapIcon,
+  Maximize2,
+  Minus,
+  MousePointer2,
+  Play,
+  Plus,
+  Search,
+  Send,
+  SlidersHorizontal,
+  Sparkles,
+  Square,
+  Trash2,
+  Waypoints,
+  X,
+  Zap,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  LOOM_NOTIFICATION_CHANNELS_QUERY_KEY,
+  loomMediaApi,
+  loomNotificationChannelsApi,
+  loomPersonalAssetsApi,
+  loomWorkflowsApi,
+} from "../../../lib/loom/loom-api-client";
+import { connectedModelOptions } from "../../../lib/models/model-catalog";
+import { useSpaceQueries } from "../../../lib/query/query";
+import { useSpaceRpc } from "../../../lib/query/space-rpc";
+import { ShellTopBarSlot } from "../shell-topbar-context";
+import { normalizeConditionRoutes } from "./LoomWorkflowConditionCard";
+import type { LoomWorkflowBotOption, LoomWorkflowFlowNodeData } from "./LoomWorkflowNodeCard";
+import { getWorkflowNodeWidth, LoomWorkflowFlowNode } from "./LoomWorkflowNodeCard";
+import "./loom-host.css";
+
+interface LoomWorkflowsViewProps {
+  agentId?: string;
+  projectId?: string | null;
+  bots?: readonly LoomWorkflowBotOption[];
+  onOpenLibrary?: () => void;
+  onOpenMessagingSettings?: () => void;
+}
+
+type SidebarFilter = "all" | "running" | "waiting";
+
+interface NodePaletteEntry {
+  kind: LoomWorkflowNodeKind;
+  category: "输入" | "AI" | "条件" | "输出";
+  label: string;
+  subtitle: string;
+  icon: typeof Zap;
+  iconColor: string;
+  defaultConfig: Record<string, unknown>;
+}
+
+const NODE_PALETTE: readonly NodePaletteEntry[] = [
+  {
+    kind: "trigger",
+    category: "输入",
+    label: "触发器",
+    subtitle: "表单入口",
+    icon: Zap,
+    iconColor: "text-[#9A5B00]",
+    defaultConfig: { triggerType: "manual", defaultInput: "" },
+  },
+  {
+    kind: "asset",
+    category: "输入",
+    label: "素材",
+    subtitle: "资料库引用",
+    icon: FileText,
+    iconColor: "text-[#6B707B]",
+    defaultConfig: { assetIds: [], text: "" },
+  },
+  {
+    kind: "llm",
+    category: "AI",
+    label: "AI 执行",
+    subtitle: "深度推理",
+    icon: Bot,
+    iconColor: "text-[#2E9E5B]",
+    defaultConfig: { executionMode: "model", prompt: "请基于上游内容执行下一步创作：\n{{input}}" },
+  },
+  {
+    kind: "condition",
+    category: "条件",
+    label: "条件分流",
+    subtitle: "分支路由",
+    icon: GitBranch,
+    iconColor: "text-[#9A5B00]",
+    defaultConfig: { rule: "判断上游输出是否满足条件；满足走 yes，否则走 no。" },
+  },
+  {
+    kind: "approval",
+    category: "条件",
+    label: "用户确认",
+    subtitle: "人工拍板节点",
+    icon: ClipboardCheck,
+    iconColor: "text-[#9A5B00]",
+    defaultConfig: {
+      mode: "ai",
+      questionPrompt: "请提炼 2 个关键选择题，方便用户快速拍板。",
+    },
+  },
+  {
+    kind: "artifact",
+    category: "输出",
+    label: "画布产物",
+    subtitle: "图/视频/文档/白板/网页/PPT",
+    icon: ImageIcon,
+    iconColor: "text-[#6E56CF]",
+    defaultConfig: {
+      kind: "image",
+      aspect: "1:1",
+      resolution: "1K",
+      deliverToCanvas: true,
+      prompt: "{{input}}",
+    },
+  },
+  {
+    kind: "notify",
+    category: "输出",
+    label: "通知与同步",
+    subtitle: "完成提醒",
+    icon: Send,
+    iconColor: "text-[#6B707B]",
+    defaultConfig: { channel: "workspace", message: "工作流节点已执行完成。" },
+  },
+];
+
+function computeRunProgress(
+  workflow: LoomWorkflowDefinition | null | undefined,
+  run: LoomWorkflowRun | null | undefined,
+): { completed: number; total: number } {
+  if (!workflow) return { completed: 0, total: 0 };
+  const execNodes = workflow.nodes.filter((n) => n.kind !== "note");
+  const total = execNodes.length;
+  if (!run) return { completed: 0, total };
+  let completed = 0;
+  for (const node of execNodes) {
+    const st = run.stepRuns[node.id]?.status;
+    if (st === "succeeded" || st === "skipped") completed += 1;
+  }
+  return { completed, total };
+}
+
+function formatRelativeTime(ts?: number): string {
+  if (!ts) return "未运行";
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return "刚刚";
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`;
+  return `${Math.floor(diffSec / 86400)} 天前`;
+}
+
+function estimateWorkflowNodeHeight(kind: LoomWorkflowNodeKind): number {
+  if (kind === "approval") return 460;
+  if (kind === "llm" || kind === "artifact" || kind === "media") return 390;
+  if (kind === "trigger" || kind === "asset") return 340;
+  return 310;
+}
+
+function hasCrampedNodeOverlap(nodes: readonly LoomWorkflowNode[]): boolean {
+  const padX = 28;
+  const padY = 24;
+  for (let i = 0; i < nodes.length; i += 1) {
+    const a = nodes[i]!;
+    const aw = getWorkflowNodeWidth(a.kind);
+    const ah = estimateWorkflowNodeHeight(a.kind) * 0.72;
+    for (let j = i + 1; j < nodes.length; j += 1) {
+      const b = nodes[j]!;
+      const bw = getWorkflowNodeWidth(b.kind);
+      const bh = estimateWorkflowNodeHeight(b.kind) * 0.72;
+      const overlapX =
+        a.position.x < b.position.x + bw + padX && b.position.x < a.position.x + aw + padX;
+      const overlapY =
+        a.position.y < b.position.y + bh + padY && b.position.y < a.position.y + ah + padY;
+      if (overlapX && overlapY) return true;
+    }
+  }
+  return false;
+}
+
+function buildAutoLayoutPositions(
+  nodes: readonly LoomWorkflowNode[],
+  edges: readonly LoomWorkflowEdge[],
+): Record<string, { x: number; y: number }> {
+  const depthMap = new Map<string, number>();
+  for (const n of nodes) depthMap.set(n.id, 0);
+  // Longest-path layering bounded by node count to handle arbitrary DAGs safely.
+  for (let pass = 0; pass < nodes.length; pass++) {
+    let changed = false;
+    for (const edge of edges) {
+      const sd = depthMap.get(edge.source) ?? 0;
+      const td = depthMap.get(edge.target) ?? 0;
+      if (sd + 1 > td) {
+        depthMap.set(edge.target, sd + 1);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  const columns = new Map<number, LoomWorkflowNode[]>();
+  for (const node of nodes) {
+    const col = depthMap.get(node.id) ?? 0;
+    const list = columns.get(col) ?? [];
+    list.push(node);
+    columns.set(col, list);
+  }
+
+  const sortedColKeys = Array.from(columns.keys()).sort((a, b) => a - b);
+  const nextPositions: Record<string, { x: number; y: number }> = {};
+  let cursorX = 80;
+  const colGap = 112;
+  const rowGap = 56;
+
+  for (const colIdx of sortedColKeys) {
+    const colNodes = columns.get(colIdx) ?? [];
+    colNodes.sort((a, b) => a.position.y - b.position.y);
+    const colWidth = colNodes.reduce((max, n) => Math.max(max, getWorkflowNodeWidth(n.kind)), 320);
+    const heights = colNodes.map((n) => estimateWorkflowNodeHeight(n.kind));
+    const totalHeight =
+      heights.reduce((sum, h) => sum + h, 0) + Math.max(0, colNodes.length - 1) * rowGap;
+    let cursorY = Math.max(64, Math.round(320 - totalHeight / 2));
+
+    colNodes.forEach((node, rowIdx) => {
+      nextPositions[node.id] = {
+        x: cursorX,
+        y: cursorY,
+      };
+      cursorY += (heights[rowIdx] ?? 320) + rowGap;
+    });
+    cursorX += colWidth + colGap;
+  }
+  return nextPositions;
+}
+
+interface LoomWorkflowEdgeData extends Record<string, unknown> {
+  label?: string;
+  stroke: string;
+  strokeWidth: number;
+  strokeOpacity: number;
+  strokeDasharray?: string;
+  onDeleteEdge?: (edgeId: string) => void;
+}
+
+function LoomWorkflowBezierEdge({
+  id,
+  sourceX,
+  sourceY,
+  sourcePosition,
+  targetX,
+  targetY,
+  targetPosition,
+  selected,
+  data,
+}: FlowEdgeProps) {
+  const edgeData = (data ?? {}) as Partial<LoomWorkflowEdgeData>;
+  const [edgePath, labelX, labelY] = getBezierPath({
+    sourceX,
+    sourceY,
+    sourcePosition,
+    targetX,
+    targetY,
+    targetPosition,
+    curvature: 0.42,
+  });
+
+  const stroke = selected ? "#141518" : (edgeData.stroke ?? "#8E929B");
+  const strokeWidth = selected ? 2 : (edgeData.strokeWidth ?? 1.5);
+  const strokeOpacity = selected ? 1 : (edgeData.strokeOpacity ?? 0.5);
+  const label =
+    typeof edgeData.label === "string" && edgeData.label.trim().length > 0
+      ? edgeData.label
+      : undefined;
+
+  return (
+    <>
+      <BaseEdge
+        id={id}
+        path={edgePath}
+        interactionWidth={18}
+        style={{
+          stroke,
+          strokeWidth,
+          strokeOpacity,
+          strokeDasharray: !selected ? edgeData.strokeDasharray : undefined,
+        }}
+      />
+      {(label || selected) && (
+        <EdgeLabelRenderer>
+          <div
+            style={{
+              position: "absolute",
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              pointerEvents: "all",
+            }}
+            className="nodrag nopan flex flex-col items-center gap-1"
+          >
+            {selected && (
+              <button
+                type="button"
+                title="删除连线"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  edgeData.onDeleteEdge?.(id);
+                }}
+                className="flex size-5 items-center justify-center rounded-full bg-[#141518] text-[11px] font-semibold text-white shadow-sm transition-transform hover:scale-110"
+              >
+                ×
+              </button>
+            )}
+            {label && (
+              <span className="rounded-full border border-black/[0.12] bg-white px-2 py-0.5 text-[10px] font-medium text-[#6B707B] shadow-xs">
+                {label}
+              </span>
+            )}
+          </div>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
+}
+
+const WORKFLOW_NODE_TYPES = {
+  workflowNode: LoomWorkflowFlowNode,
+};
+
+const WORKFLOW_EDGE_TYPES = {
+  workflow: LoomWorkflowBezierEdge,
+};
+
+export function LoomWorkflowsView({
+  agentId = "default",
+  projectId,
+  bots = [],
+  onOpenLibrary,
+  onOpenMessagingSettings,
+}: LoomWorkflowsViewProps) {
+  const [summaries, setSummaries] = useState<LoomWorkflowSummary[]>([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [workflow, setWorkflow] = useState<LoomWorkflowDefinition | null>(null);
+  const [runs, setRuns] = useState<LoomWorkflowRun[]>([]);
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filter, setFilter] = useState<SidebarFilter>("all");
+
+  const [titleDraft, setTitleDraft] = useState("");
+  const [savingStatus, setSavingStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  // Canvas interaction state (shared ReactFlow workbench shell)
+  const canvasApiRef = useRef<LoomFlowCanvasApi | null>(null);
+  const workflowRef = useRef<LoomWorkflowDefinition | null>(null);
+  workflowRef.current = workflow;
+  const [zoom, setZoom] = useState(1);
+  const [toolMode, setToolMode] = useState<"select" | "hand">("select");
+  const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const [selectedEdgeIds, setSelectedEdgeIds] = useState<string[]>([]);
+
+  // HUD popovers & canvas appearance (aligned with Main Canvas LoomCanvasStage)
+  const [openHudMenu, setOpenHudMenu] = useState<
+    "none" | "add-node" | "node-search" | "canvas-settings"
+  >("none");
+  const [pickerSearch, setPickerSearch] = useState("");
+  const [nodeSearchQuery, setNodeSearchQuery] = useState("");
+  const [minimapOpen, setMinimapOpen] = useState(false);
+  const [canvasBackground, setCanvasBackground] = useState<"dots" | "grid" | "none">("dots");
+  const [canvasTone, setCanvasTone] = useState<"default" | "warm-gray" | "cool-gray">("default");
+
+  useEffect(() => {
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest("[data-loom-hud-popover]")) return;
+      setOpenHudMenu("none");
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "v") {
+        setToolMode("select");
+      } else if (key === "h") {
+        setToolMode("hand");
+      } else if (event.key === "Escape") {
+        setOpenHudMenu("none");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Asset picker modal & image lightbox preview
+  const [personalAssets, setPersonalAssets] = useState<readonly LoomPersonalAsset[]>([]);
+  const [mediaModels, setMediaModels] = useState<LoomMediaModelsResult | null>(null);
+  const [connectedModels, setConnectedModels] = useState<readonly ConnectedModelChoice[]>([]);
+  const queries = useSpaceQueries();
+  const rpc = useSpaceRpc();
+  const agentSkillsQuery = useQuery(queries.agentSkills.list.queryOptions());
+  const notificationChannelsQuery = useQuery({
+    queryKey: LOOM_NOTIFICATION_CHANNELS_QUERY_KEY,
+    queryFn: () => loomNotificationChannelsApi.list(),
+    refetchOnWindowFocus: true,
+  });
+  const notificationChannels: readonly LoomNotificationChannel[] =
+    notificationChannelsQuery.data ?? [];
+  const installedSkills = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ name: string; description?: string | null; source?: string | null }> = [];
+    for (const s of agentSkillsQuery.data ?? []) {
+      const name = s.name?.trim();
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      list.push({
+        name,
+        description: s.description ?? null,
+        source: s.source ?? null,
+      });
+    }
+    return list;
+  }, [agentSkillsQuery.data]);
+  const [assetPickerNodeId, setAssetPickerNodeId] = useState<string | null>(null);
+  const [assetPickerFilter, setAssetPickerFilter] = useState<"all" | "images" | "files">("all");
+  const [assetPickerSearch, setAssetPickerSearch] = useState("");
+  const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
+
+  const saveTimerRef = useRef<number | null>(null);
+  const pendingWorkflowRef = useRef<LoomWorkflowDefinition | null>(null);
+
+  const activeRun = useMemo(() => {
+    if (activeRunId) {
+      return runs.find((r) => r.id === activeRunId) ?? runs[0] ?? null;
+    }
+    return runs[0] ?? null;
+  }, [runs, activeRunId]);
+
+  const refreshSummaries = useCallback(async (selectFallbackId?: string) => {
+    try {
+      const res = await loomWorkflowsApi.list();
+      setSummaries(res.workflows);
+      setSelectedId((prev) => {
+        if (selectFallbackId) return selectFallbackId;
+        if (prev && res.workflows.some((s) => s.workflow.id === prev)) return prev;
+        return res.workflows[0]?.workflow.id ?? null;
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "加载工作流列表失败");
+    } finally {
+      setLoadingList(false);
+    }
+  }, []);
+
+  const loadWorkflowDetail = useCallback(async (wfId: string) => {
+    try {
+      const res = await loomWorkflowsApi.get(wfId);
+      let loadedWorkflow = res.workflow;
+      if (loadedWorkflow.nodes.length >= 2 && hasCrampedNodeOverlap(loadedWorkflow.nodes)) {
+        const posMap = buildAutoLayoutPositions(loadedWorkflow.nodes, loadedWorkflow.edges);
+        loadedWorkflow = {
+          ...loadedWorkflow,
+          nodes: loadedWorkflow.nodes.map((n) => ({
+            ...n,
+            position: posMap[n.id] ?? n.position,
+          })),
+        };
+        void loomWorkflowsApi
+          .update(loadedWorkflow.id, {
+            name: loadedWorkflow.name,
+            description: loadedWorkflow.description,
+            nodes: loadedWorkflow.nodes,
+            edges: loadedWorkflow.edges,
+          })
+          .catch(() => {});
+      }
+      setWorkflow(loadedWorkflow);
+      setTitleDraft(loadedWorkflow.name);
+      setRuns(res.runs);
+      setActiveRunId(res.runs[0]?.id ?? null);
+      setSelectedNodeIds([]);
+      setSelectedEdgeIds([]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "加载工作流详情失败");
+    }
+  }, []);
+
+  const refreshAssets = useCallback(async () => {
+    try {
+      const res = await loomPersonalAssetsApi.list();
+      setPersonalAssets(res.assets);
+    } catch {
+      // Non-fatal if library hasn't been initialized yet.
+    }
+  }, []);
+
+  const handleUploadNodeAssets = async (nodeId: string, files: File[]) => {
+    if (!workflow || files.length === 0) return;
+    try {
+      const uploadedIds: string[] = [];
+      for (const file of files) {
+        const buf = await file.arrayBuffer();
+        const created = await loomPersonalAssetsApi.createFromBytes({
+          name: file.name,
+          mime: file.type || "application/octet-stream",
+          bytes: new Uint8Array(buf),
+        });
+        uploadedIds.push(created.id);
+      }
+      await refreshAssets();
+      const targetNode = workflow.nodes.find((n) => n.id === nodeId);
+      if (!targetNode) return;
+      const existingIds = Array.isArray(targetNode.config.assetIds)
+        ? (targetNode.config.assetIds as unknown[]).filter(
+            (x): x is string => typeof x === "string",
+          )
+        : [];
+      const mergedIds = Array.from(new Set([...existingIds, ...uploadedIds]));
+      const nextWf: LoomWorkflowDefinition = {
+        ...workflow,
+        nodes: workflow.nodes.map((n) =>
+          n.id === nodeId ? { ...n, config: { ...n.config, assetIds: mergedIds } } : n,
+        ),
+      };
+      scheduleSave(nextWf, true);
+      toast.success(`已上传并绑定 ${uploadedIds.length} 份素材`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "上传素材失败");
+    }
+  };
+
+  useEffect(() => {
+    void refreshSummaries();
+    void refreshAssets();
+    void loomMediaApi
+      .getModels()
+      .then((res) => setMediaModels(res))
+      .catch(() => {});
+  }, [refreshSummaries, refreshAssets]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all([rpc.models.credentials(), rpc.models.list()])
+      .then(([creds, catalog]) => {
+        if (cancelled) return;
+        setConnectedModels(connectedModelOptions(creds, catalog));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [rpc]);
+
+  useEffect(() => {
+    if (selectedId) {
+      void loadWorkflowDetail(selectedId);
+    } else {
+      setWorkflow(null);
+      setRuns([]);
+      setActiveRunId(null);
+    }
+  }, [selectedId, loadWorkflowDetail]);
+
+  const fittedWorkflowIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!workflow || fittedWorkflowIdRef.current === workflow.id) return;
+    fittedWorkflowIdRef.current = workflow.id;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        canvasApiRef.current?.fitView({
+          padding: 0.12,
+          minZoom: 0.72,
+          maxZoom: 0.96,
+          duration: 180,
+        });
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [workflow?.id]);
+
+  // Poll live running status while activeRun is running
+  useEffect(() => {
+    if (!activeRun || activeRun.status !== "running") return;
+    const runId = activeRun.id;
+    const wfId = activeRun.workflowId;
+    const timer = window.setInterval(() => {
+      void loomWorkflowsApi
+        .getRun(runId)
+        .then(({ run }) => {
+          setRuns((prev) => {
+            const exists = prev.some((r) => r.id === run.id);
+            return exists ? prev.map((r) => (r.id === run.id ? run : r)) : [run, ...prev];
+          });
+          if (run.status !== "running") {
+            void refreshSummaries();
+            void loomWorkflowsApi.listRuns(wfId).then((r) => setRuns(r.runs));
+          }
+        })
+        .catch(() => {});
+    }, 1400);
+    return () => window.clearInterval(timer);
+  }, [activeRun?.id, activeRun?.status, activeRun?.workflowId, refreshSummaries]);
+
+  const flushSaveWorkflow = useCallback(async (nextWf: LoomWorkflowDefinition) => {
+    setSavingStatus("saving");
+    try {
+      const res = await loomWorkflowsApi.update(nextWf.id, {
+        name: nextWf.name,
+        description: nextWf.description,
+        nodes: nextWf.nodes,
+        edges: nextWf.edges,
+      });
+      setSavingStatus("saved");
+      setSummaries((prev) =>
+        prev.map((s) => (s.workflow.id === res.workflow.id ? { ...s, workflow: res.workflow } : s)),
+      );
+    } catch (err) {
+      setSavingStatus("idle");
+      toast.error(err instanceof Error ? err.message : "保存工作流失败");
+    }
+  }, []);
+
+  const scheduleSave = useCallback(
+    (nextWf: LoomWorkflowDefinition, immediate = false) => {
+      workflowRef.current = nextWf;
+      setWorkflow(nextWf);
+      pendingWorkflowRef.current = nextWf;
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      if (immediate) {
+        void flushSaveWorkflow(nextWf);
+      } else {
+        saveTimerRef.current = window.setTimeout(() => {
+          if (pendingWorkflowRef.current) {
+            void flushSaveWorkflow(pendingWorkflowRef.current);
+          }
+        }, 550);
+      }
+    },
+    [flushSaveWorkflow],
+  );
+
+  const handleCreateWorkflow = async () => {
+    try {
+      const idSuffix = Date.now().toString(36);
+      const tId = `n-trig-${idSuffix}`;
+      const lId = `n-llm-${idSuffix}`;
+      const aId = `n-art-${idSuffix}`;
+      const res = await loomWorkflowsApi.create({
+        name: `新工作流 ${summaries.length + 1}`,
+        description: "自定义多步骤自动化创作流程",
+        nodes: [
+          {
+            id: tId,
+            kind: "trigger",
+            title: "触发器",
+            subtitle: "表单入口",
+            position: { x: 80, y: 200 },
+            config: { triggerType: "manual", defaultInput: "" },
+          },
+          {
+            id: lId,
+            kind: "llm",
+            title: "AI 执行",
+            subtitle: "方案生成",
+            position: { x: 520, y: 200 },
+            config: { prompt: "围绕以下输入生成完整执行方案：\n{{input}}" },
+          },
+          {
+            id: aId,
+            kind: "artifact",
+            title: "画布产物",
+            subtitle: "写入画布",
+            position: { x: 990, y: 200 },
+            config: { kind: "document", title: "工作流方案" },
+          },
+        ],
+        edges: [
+          { id: `e-${tId}-${lId}`, source: tId, target: lId },
+          { id: `e-${lId}-${aId}`, source: lId, target: aId },
+        ],
+      });
+      await refreshSummaries(res.workflow.id);
+      toast.success("已新建工作流");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "新建工作流失败");
+    }
+  };
+
+  const handleDeleteWorkflow = async (id: string, name: string) => {
+    if (!window.confirm(`确定删除工作流「${name}」吗？相关运行记录也会一起清除。`)) return;
+    try {
+      await loomWorkflowsApi.remove(id);
+      toast.success("已删除工作流");
+      await refreshSummaries();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "删除工作流失败");
+    }
+  };
+
+  const handleRunWorkflow = async (overrideTriggerInput?: string) => {
+    if (!workflow) return;
+    try {
+      if (pendingWorkflowRef.current && saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+        await flushSaveWorkflow(pendingWorkflowRef.current);
+      }
+      const triggerNode = workflow.nodes.find((n) => n.kind === "trigger");
+      const defaultInput =
+        typeof triggerNode?.config.defaultInput === "string"
+          ? triggerNode.config.defaultInput
+          : undefined;
+      const { run } = await loomWorkflowsApi.startRun(workflow.id, {
+        triggerInput: overrideTriggerInput ?? defaultInput,
+        agentId,
+        ...(projectId ? { projectId } : {}),
+      });
+      setRuns((prev) => [run, ...prev]);
+      setActiveRunId(run.id);
+      void refreshSummaries();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "启动工作流失败");
+    }
+  };
+
+  const handleStopRun = async () => {
+    if (!activeRun) return;
+    try {
+      const { run } = await loomWorkflowsApi.cancelRun(activeRun.id);
+      setRuns((prev) => prev.map((r) => (r.id === run.id ? run : r)));
+      toast.success("已停止当前运行");
+      void refreshSummaries();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "停止运行失败");
+    }
+  };
+
+  const handleRerunStep = async (nodeId: string) => {
+    if (!activeRun) return;
+    try {
+      const { run } = await loomWorkflowsApi.rerunStep(activeRun.id, nodeId, true);
+      setRuns((prev) => prev.map((r) => (r.id === run.id ? run : r)));
+      toast.success("已从该节点重新运行");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "重跑节点失败");
+    }
+  };
+
+  const handleSubmitApproval = async (nodeId: string, input: LoomWorkflowApprovalSubmitInput) => {
+    if (!activeRun) return;
+    try {
+      const { run } = await loomWorkflowsApi.submitApproval(activeRun.id, nodeId, input);
+      setRuns((prev) => prev.map((r) => (r.id === run.id ? run : r)));
+      void refreshSummaries();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "提交确认失败");
+    }
+  };
+
+  const handleAddNode = (entry: NodePaletteEntry) => {
+    const current = workflowRef.current;
+    if (!current) return;
+    const center = canvasApiRef.current?.getViewportCenterFlowPosition() ?? { x: 440, y: 280 };
+    const offset = (current.nodes.length % 5) * 26;
+    const newNode: LoomWorkflowNode = {
+      id: `n-${entry.kind}-${Date.now().toString(36)}`,
+      kind: entry.kind,
+      title: entry.label,
+      subtitle: entry.subtitle,
+      position: { x: Math.round(center.x - 130 + offset), y: Math.round(center.y - 80 + offset) },
+      config: structuredClone(entry.defaultConfig),
+    };
+    const nextWf: LoomWorkflowDefinition = {
+      ...current,
+      nodes: [...current.nodes, newNode],
+    };
+    scheduleSave(nextWf, true);
+    setSelectedNodeIds([newNode.id]);
+    setSelectedEdgeIds([]);
+    setOpenHudMenu("none");
+    setPickerSearch("");
+  };
+
+  const handleAutoLayout = () => {
+    const current = workflowRef.current;
+    if (!current) return;
+    const posMap = buildAutoLayoutPositions(current.nodes, current.edges);
+    const nextWf: LoomWorkflowDefinition = {
+      ...current,
+      nodes: current.nodes.map((n) => ({
+        ...n,
+        position: posMap[n.id] ?? n.position,
+      })),
+    };
+    scheduleSave(nextWf, true);
+    window.requestAnimationFrame(() => {
+      canvasApiRef.current?.fitView({ padding: 0.14, maxZoom: 1, duration: 220 });
+    });
+    toast.success("已自动整理节点布局");
+  };
+
+  const handleFitView = () => {
+    canvasApiRef.current?.fitView({ padding: 0.14, maxZoom: 1, duration: 220 });
+  };
+
+  const handleDeleteEdge = useCallback(
+    (edgeId: string) => {
+      const current = workflowRef.current;
+      if (!current) return;
+      scheduleSave(
+        {
+          ...current,
+          edges: current.edges.filter((e) => e.id !== edgeId),
+        },
+        true,
+      );
+      setSelectedEdgeIds((prev) => prev.filter((id) => id !== edgeId));
+    },
+    [scheduleSave],
+  );
+
+  const handleNodesChange = useCallback((changes: FlowNodeChange[]) => {
+    let hasSelectChange = false;
+    const selectMap = new Map<string, boolean>();
+
+    for (const ch of changes) {
+      if (ch.type === "select") {
+        hasSelectChange = true;
+        selectMap.set(ch.id, ch.selected);
+      }
+    }
+
+    if (hasSelectChange) {
+      setSelectedNodeIds((prev) => {
+        const next = new Set(prev);
+        for (const [id, selected] of selectMap.entries()) {
+          if (selected) next.add(id);
+          else next.delete(id);
+        }
+        return Array.from(next);
+      });
+    }
+  }, []);
+
+  const handleEdgesChange = useCallback((changes: FlowEdgeChange[]) => {
+    let hasSelectChange = false;
+    const selectMap = new Map<string, boolean>();
+    for (const ch of changes) {
+      if (ch.type === "select") {
+        hasSelectChange = true;
+        selectMap.set(ch.id, ch.selected);
+      }
+    }
+    if (hasSelectChange) {
+      setSelectedEdgeIds((prev) => {
+        const next = new Set(prev);
+        for (const [id, selected] of selectMap.entries()) {
+          if (selected) next.add(id);
+          else next.delete(id);
+        }
+        return Array.from(next);
+      });
+    }
+  }, []);
+
+  const handleNodeDragStop = useCallback(
+    (_event: React.MouseEvent, draggedNode: FlowNode, draggedNodes: FlowNode[]) => {
+      const current = workflowRef.current;
+      if (!current) return;
+      const updates = new Map<string, { x: number; y: number }>();
+      const movedList = draggedNodes.length > 0 ? draggedNodes : [draggedNode];
+      for (const moved of movedList) {
+        updates.set(moved.id, {
+          x: Math.round(moved.position.x),
+          y: Math.round(moved.position.y),
+        });
+      }
+      const nextWf: LoomWorkflowDefinition = {
+        ...current,
+        nodes: current.nodes.map((n) => {
+          const nextPos = updates.get(n.id);
+          return nextPos ? { ...n, position: nextPos } : n;
+        }),
+      };
+      scheduleSave(nextWf, false);
+    },
+    [scheduleSave],
+  );
+
+  const handleDeleteSelected = useCallback(
+    ({ nodeIds, edgeIds }: { nodeIds: string[]; edgeIds: string[] }) => {
+      const current = workflowRef.current;
+      if (!current) return;
+      if (nodeIds.length === 0 && edgeIds.length === 0) return;
+      const removeNodes = new Set(nodeIds);
+      const removeEdges = new Set(edgeIds);
+      scheduleSave(
+        {
+          ...current,
+          nodes: current.nodes.filter((n) => !removeNodes.has(n.id)),
+          edges: current.edges.filter(
+            (e) =>
+              !removeEdges.has(e.id) && !removeNodes.has(e.source) && !removeNodes.has(e.target),
+          ),
+        },
+        true,
+      );
+      setSelectedNodeIds([]);
+      setSelectedEdgeIds([]);
+    },
+    [scheduleSave],
+  );
+
+  const handleConnect = useCallback(
+    (connection: FlowConnection) => {
+      const current = workflowRef.current;
+      const sourceId = connection.source;
+      const targetId = connection.target;
+      if (!current || !sourceId || !targetId || sourceId === targetId) return;
+      const dstNode = current.nodes.find((n) => n.id === targetId);
+      if (!dstNode || dstNode.kind === "trigger" || dstNode.kind === "note") return;
+      const exists = current.edges.some((e) => e.source === sourceId && e.target === targetId);
+      if (exists) return;
+
+      const srcNode = current.nodes.find((n) => n.id === sourceId);
+      const isCondition = srcNode?.kind === "condition";
+      const existingBranches = current.edges.filter((e) => e.source === sourceId);
+      let branch: string | undefined;
+      let label: string | undefined;
+      if (isCondition && srcNode) {
+        const routes = normalizeConditionRoutes(srcNode.config.routes);
+        const handleId =
+          typeof connection.sourceHandle === "string" && connection.sourceHandle.trim().length > 0
+            ? connection.sourceHandle.trim()
+            : undefined;
+        const matchedByHandle = handleId ? routes.find((r) => r.id === handleId) : undefined;
+        const chosen =
+          matchedByHandle ??
+          routes.find((r) => !existingBranches.some((e) => e.branch === r.id)) ??
+          routes[0]!;
+        branch = chosen.id;
+        label = chosen.label || chosen.id;
+      }
+
+      const newEdge: LoomWorkflowEdge = {
+        id: `e-${sourceId}-${targetId}-${Date.now().toString(36)}`,
+        source: sourceId,
+        target: targetId,
+        ...(branch ? { branch, ...(label ? { label } : {}) } : {}),
+      };
+      scheduleSave({ ...current, edges: [...current.edges, newEdge] }, true);
+    },
+    [scheduleSave],
+  );
+
+  const filteredSummaries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return summaries.filter((item) => {
+      const st = item.latestRun?.status;
+      if (filter === "running" && st !== "running") return false;
+      if (filter === "waiting" && st !== "waiting") return false;
+      if (q) {
+        const hit =
+          item.workflow.name.toLowerCase().includes(q) ||
+          item.workflow.description.toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [summaries, filter, searchQuery]);
+
+  const waitingCount = useMemo(
+    () => summaries.filter((s) => s.latestRun?.status === "waiting").length,
+    [summaries],
+  );
+
+  const progress = computeRunProgress(workflow, activeRun);
+  const filteredPalette = useMemo(() => {
+    const q = pickerSearch.trim().toLowerCase();
+    if (!q) return NODE_PALETTE;
+    return NODE_PALETTE.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        item.subtitle.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q),
+    );
+  }, [pickerSearch]);
+
+  const matchedSearchNodes = useMemo(() => {
+    if (!workflow) return [];
+    const q = nodeSearchQuery.trim().toLowerCase();
+    if (!q) return workflow.nodes;
+    return workflow.nodes.filter(
+      (n) => n.title.toLowerCase().includes(q) || (n.subtitle || "").toLowerCase().includes(q),
+    );
+  }, [workflow, nodeSearchQuery]);
+
+  const assetPickerNode = workflow?.nodes.find((n) => n.id === assetPickerNodeId) ?? null;
+  const assetPickerSelectedIds = new Set(
+    Array.isArray(assetPickerNode?.config.assetIds)
+      ? (assetPickerNode!.config.assetIds as unknown[]).filter(
+          (x): x is string => typeof x === "string",
+        )
+      : [],
+  );
+
+  const selectedNodeSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
+  const selectedEdgeSet = useMemo(() => new Set(selectedEdgeIds), [selectedEdgeIds]);
+
+  const nodeActionsRef = useRef({
+    handleRunWorkflow,
+    handleRerunStep,
+    handleSubmitApproval,
+    refreshAssets,
+    handleUploadNodeAssets,
+  });
+  nodeActionsRef.current = {
+    handleRunWorkflow,
+    handleRerunStep,
+    handleSubmitApproval,
+    refreshAssets,
+    handleUploadNodeAssets,
+  };
+
+  const flowNodes = useMemo<FlowNode<LoomWorkflowFlowNodeData>[]>(() => {
+    if (!workflow) return [];
+    const upstreamTargets = new Set(workflow.edges.map((e) => e.target));
+    return workflow.nodes.map((node) => ({
+      id: node.id,
+      type: "workflowNode",
+      position: node.position,
+      selected: selectedNodeSet.has(node.id),
+      data: {
+        nodeProps: {
+          workflowId: workflow.id,
+          node,
+          allNodes: workflow.nodes,
+          bots,
+          mediaModels,
+          connectedModels,
+          installedSkills,
+          notificationChannels,
+          stepRun: activeRun?.stepRuns[node.id],
+          selected: selectedNodeSet.has(node.id),
+          hasUpstreamInput: upstreamTargets.has(node.id),
+          personalAssets,
+          isRunningWorkflow: activeRun?.status === "running",
+          onUpdateNode: (patch) => {
+            const current = workflowRef.current;
+            if (!current) return;
+            scheduleSave(
+              {
+                ...current,
+                nodes: current.nodes.map((n) => (n.id === node.id ? { ...n, ...patch } : n)),
+              },
+              false,
+            );
+          },
+          onDeleteNode: () => {
+            const current = workflowRef.current;
+            if (!current) return;
+            scheduleSave(
+              {
+                ...current,
+                nodes: current.nodes.filter((n) => n.id !== node.id),
+                edges: current.edges.filter((e) => e.source !== node.id && e.target !== node.id),
+              },
+              true,
+            );
+            setSelectedNodeIds((prev) => prev.filter((id) => id !== node.id));
+          },
+          onRunWorkflow: (input) => void nodeActionsRef.current.handleRunWorkflow(input),
+          onRerunStep: () => void nodeActionsRef.current.handleRerunStep(node.id),
+          onSubmitApproval: (input) => nodeActionsRef.current.handleSubmitApproval(node.id, input),
+          onOpenAssetPicker: () => {
+            void nodeActionsRef.current.refreshAssets();
+            setAssetPickerFilter("all");
+            setAssetPickerSearch("");
+            setAssetPickerNodeId(node.id);
+          },
+          onUploadAssets: (files) => nodeActionsRef.current.handleUploadNodeAssets(node.id, files),
+          onPreviewImage: (url, title) => setPreviewImage({ url, title }),
+          onOpenMessagingSettings,
+        },
+      },
+    }));
+  }, [
+    workflow,
+    selectedNodeSet,
+    bots,
+    mediaModels,
+    connectedModels,
+    installedSkills,
+    notificationChannels,
+    onOpenMessagingSettings,
+    activeRun,
+    personalAssets,
+    scheduleSave,
+  ]);
+
+  const flowEdges = useMemo<FlowEdge<LoomWorkflowEdgeData>[]>(() => {
+    if (!workflow) return [];
+    const nodeMap = new Map(workflow.nodes.map((n) => [n.id, n]));
+    return workflow.edges
+      .filter((edge) => nodeMap.has(edge.source) && nodeMap.has(edge.target))
+      .map((edge) => {
+        const src = nodeMap.get(edge.source)!;
+        const dst = nodeMap.get(edge.target)!;
+        const srcStatus = activeRun?.stepRuns[src.id]?.status;
+        const dstStatus = activeRun?.stepRuns[dst.id]?.status;
+        const isApprovalTargetWire =
+          dst.kind === "approval" && (dstStatus === "waiting" || !activeRun);
+        const isPendingDownstreamWire =
+          (src.kind === "approval" && dstStatus !== "succeeded") ||
+          (Boolean(activeRun) && srcStatus === "succeeded" && dstStatus !== "succeeded");
+        let sourceHandle: string | undefined;
+        if (src.kind === "condition") {
+          const routes = normalizeConditionRoutes(src.config.routes);
+          if (edge.branch && routes.some((r) => r.id === edge.branch)) {
+            sourceHandle = edge.branch;
+          } else if (edge.branch === "yes" || edge.branch === "no") {
+            sourceHandle = edge.branch;
+          } else {
+            sourceHandle = routes[0]?.id;
+          }
+        }
+        return {
+          id: edge.id,
+          source: edge.source,
+          target: edge.target,
+          ...(sourceHandle ? { sourceHandle } : {}),
+          type: "workflow",
+          selected: selectedEdgeSet.has(edge.id),
+          data: {
+            label: edge.label,
+            stroke: isApprovalTargetWire ? "#C7BEDB" : "#8E929B",
+            strokeWidth: isApprovalTargetWire ? 2 : 1.5,
+            strokeOpacity: isApprovalTargetWire ? 1 : isPendingDownstreamWire ? 0.45 : 0.5,
+            strokeDasharray: isPendingDownstreamWire ? "4 4" : undefined,
+            onDeleteEdge: handleDeleteEdge,
+          },
+        };
+      });
+  }, [workflow, activeRun, selectedEdgeSet, handleDeleteEdge]);
+
+  return (
+    <div className="relative z-10 flex h-full w-full min-w-0 overflow-hidden bg-background text-foreground">
+      {/* Unified 48px Titlebar Slot for Workflows */}
+      <ShellTopBarSlot owner="workflows">
+        <div className="app-no-drag flex min-w-0 items-center gap-2.5">
+          <span className="shrink-0 text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap">
+            工作流
+          </span>
+          {workflow ? (
+            <div className="flex min-w-0 items-center gap-2">
+              <span aria-hidden="true" className="text-border">
+                /
+              </span>
+              <input
+                type="text"
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={() => {
+                  const trimmed = titleDraft.trim();
+                  if (trimmed && trimmed !== workflow.name) {
+                    scheduleSave({ ...workflow, name: trimmed }, true);
+                  } else {
+                    setTitleDraft(workflow.name);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur();
+                }}
+                className="h-8 min-w-[120px] max-w-[280px] truncate rounded-full border border-transparent bg-transparent px-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-secondary/90 focus:border-border focus:bg-card focus:outline-none"
+              />
+              {savingStatus === "saving" && (
+                <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                  保存中...
+                </span>
+              )}
+              {savingStatus === "saved" && (
+                <span className="text-[11px] text-muted-foreground whitespace-nowrap">已保存</span>
+              )}
+            </div>
+          ) : (
+            <span className="text-[12px] text-muted-foreground whitespace-nowrap">
+              请选择或新建工作流
+            </span>
+          )}
+        </div>
+
+        {workflow ? (
+          <div className="app-no-drag flex shrink-0 items-center gap-2">
+            {/* Frosted Status Pill */}
+            <div className="inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary/80 px-3 text-[12px]">
+              <span
+                className={`size-1.5 rounded-full ${
+                  activeRun?.status === "waiting"
+                    ? "bg-warning"
+                    : activeRun?.status === "running"
+                      ? "bg-success animate-pulse"
+                      : activeRun?.status === "succeeded"
+                        ? "bg-success"
+                        : activeRun?.status === "failed"
+                          ? "bg-destructive"
+                          : "bg-muted-foreground/50"
+                }`}
+              />
+              <span
+                className={`font-medium whitespace-nowrap ${
+                  activeRun?.status === "succeeded" || activeRun?.status === "running"
+                    ? "text-success"
+                    : activeRun?.status === "failed"
+                      ? "text-destructive"
+                      : "text-foreground"
+                }`}
+              >
+                {activeRun
+                  ? activeRun.status === "waiting"
+                    ? "等待确认"
+                    : activeRun.status === "running"
+                      ? "运行中"
+                      : activeRun.status === "succeeded"
+                        ? "已完成"
+                        : activeRun.status === "failed"
+                          ? "运行失败"
+                          : "已停止"
+                  : "就绪"}
+              </span>
+              <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+                {activeRun
+                  ? `第 ${progress.completed}/${progress.total} 步`
+                  : `共 ${progress.total} 步`}
+              </span>
+            </div>
+
+            {/* Run History Button */}
+            <button
+              type="button"
+              onClick={() => setHistoryOpen((v) => !v)}
+              className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors duration-120 ${
+                historyOpen
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+              }`}
+            >
+              <History className="size-3.5" />
+              <span>历史 {runs.length}</span>
+            </button>
+
+            {/* Primary Obsidian Run / Stop CTA */}
+            {activeRun?.status === "running" ? (
+              <button
+                type="button"
+                onClick={handleStopRun}
+                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-[12px] font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+              >
+                <Square className="size-3 fill-current" />
+                <span>停止运行</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleRunWorkflow()}
+                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-[12px] font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+              >
+                <Play className="size-3 fill-current" />
+                <span>运行工作流</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div />
+        )}
+      </ShellTopBarSlot>
+
+      {/* 1. Left Workflow List Sidebar (5.html: w-56 bg-card/65 backdrop-blur-md border-e border-border/50 p-3) */}
+      <aside className="relative z-20 flex h-full w-56 shrink-0 flex-col border-e border-border/50 bg-card/65 p-3 backdrop-blur-md">
+        <div className="flex min-h-0 flex-1 flex-col">
+          {/* Frosted Search Pill + Create Button */}
+          <div className="mb-3 flex items-center gap-1.5">
+            <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-full border border-black/[0.06] bg-white/95 px-2.5 shadow-[0_1px_3px_rgba(20,21,24,0.03)] transition-colors focus-within:border-black/[0.16]">
+              <Search className="size-3.5 shrink-0 text-[#8E929B]" strokeWidth={1.8} />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="搜索..."
+                className="w-full min-w-0 border-0 bg-transparent p-0 text-[12px] leading-[18px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              title="新建工作流"
+              aria-label="新建工作流"
+              onClick={handleCreateWorkflow}
+              className="flex size-8 shrink-0 items-center justify-center rounded-full border border-black/[0.06] bg-white/95 text-[#5B5E66] shadow-[0_1px_3px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-[#F5F5F7] hover:text-[#141518]"
+            >
+              <Plus className="size-3.5" strokeWidth={1.9} />
+            </button>
+          </div>
+
+          {/* Filter Pills */}
+          <div className="mb-3 flex items-center gap-1">
+            {(
+              [
+                { id: "all", label: "全部" },
+                { id: "running", label: "运行中" },
+                { id: "waiting", label: "待确认" },
+              ] as const
+            ).map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full py-1 text-[12px] font-medium transition-all ${
+                    tab.id === "all" ? "px-3" : "px-2.5"
+                  } ${
+                    active
+                      ? "bg-[#141518] text-white shadow-[0_2px_8px_rgba(20,21,24,0.12)]"
+                      : "bg-white/75 text-[#5B5E66] hover:bg-white hover:text-[#141518]"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.id === "waiting" && waitingCount > 0 && (
+                    <span
+                      className={`inline-flex size-4 items-center justify-center rounded-full font-mono text-[11px] ${
+                        active ? "bg-white/20 text-white" : "bg-[#C47000]/25 text-[#1D1D1D]"
+                      }`}
+                    >
+                      {waitingCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Workflow Cards */}
+          <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5">
+            {loadingList ? (
+              <div className="py-8 text-center text-xs text-[#8E929B]">加载中...</div>
+            ) : filteredSummaries.length === 0 ? (
+              <div className="py-8 text-center text-xs text-[#8E929B]">没有匹配的工作流</div>
+            ) : (
+              filteredSummaries.map((item) => {
+                const isActive = item.workflow.id === selectedId;
+                const st = item.latestRun?.status;
+                const prog = computeRunProgress(item.workflow, item.latestRun);
+                const statusDotClass =
+                  st === "waiting"
+                    ? "bg-[#C47000]"
+                    : st === "running"
+                      ? "bg-[#2E9E5B] animate-pulse"
+                      : st === "succeeded"
+                        ? "bg-[#2E9E5B]"
+                        : st === "failed"
+                          ? "bg-[#BA1A1A]"
+                          : null;
+                const rightBadge =
+                  st === "waiting"
+                    ? "待确认"
+                    : st === "running"
+                      ? "运行中"
+                      : item.latestRun?.finishedAt
+                        ? formatRelativeTime(item.latestRun.finishedAt)
+                        : "";
+                const subText = item.latestRun
+                  ? st === "waiting"
+                    ? `第 ${prog.completed}/${prog.total} 步 · 人工拍板`
+                    : st === "succeeded"
+                      ? `${prog.total} 步 · 已完成`
+                      : st === "failed"
+                        ? `第 ${prog.completed}/${prog.total} 步 · 失败`
+                        : `第 ${prog.completed}/${prog.total} 步`
+                  : `${item.workflow.nodes.filter((n) => n.kind !== "note").length} 步 · 就绪`;
+
+                return (
+                  <div
+                    key={item.workflow.id}
+                    onClick={() => setSelectedId(item.workflow.id)}
+                    className={`group relative flex cursor-pointer items-center gap-2.5 rounded-[20px] p-3 transition-all duration-150 ${
+                      isActive
+                        ? "bg-white shadow-[0_4px_16px_rgba(20,21,24,0.06)]"
+                        : "hover:bg-white/60"
+                    }`}
+                  >
+                    <div className="relative shrink-0">
+                      <span
+                        className={`flex size-9 items-center justify-center rounded-[12px] ${
+                          isActive
+                            ? "bg-[#C7BEDB]/35 text-[#141518]"
+                            : "bg-[#EFEFF2] text-[#5B5E66]"
+                        }`}
+                      >
+                        <Waypoints className="size-4" />
+                      </span>
+                      {statusDotClass && (
+                        <span
+                          className={`absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-white ${statusDotClass}`}
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate text-[14px] font-semibold tracking-[-0.14px] text-[#141518]">
+                          {item.workflow.name}
+                        </span>
+                        {rightBadge && (
+                          <span
+                            className={`shrink-0 text-[11px] font-medium ${
+                              st === "waiting" ? "text-[#1D1D1D]" : "text-[#5B5E66]"
+                            }`}
+                          >
+                            {rightBadge}
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-[12px] text-[#5B5E66] tabular-nums">{subText}</p>
+                    </div>
+                    <button
+                      type="button"
+                      title="删除工作流"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleDeleteWorkflow(item.workflow.id, item.workflow.name);
+                      }}
+                      className="hidden size-6 shrink-0 items-center justify-center rounded-full text-[#8E929B] hover:bg-[#FFDAD6] hover:text-[#93000A] group-hover:flex"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </aside>
+
+      {/* 2. Main Workflow Studio Stage */}
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Shared ReactFlow Workbench Canvas (Unified with Main Canvas HUD & Controls) */}
+        <main
+          className={`rk-loom-root rk-loom-stage relative !h-auto flex-1 overflow-hidden transition-colors duration-200 ${
+            canvasTone === "warm-gray"
+              ? "bg-[#F5F3EF]"
+              : canvasTone === "cool-gray"
+                ? "bg-[#F2F4F8]"
+                : "bg-[#F5F5F7]"
+          }`}
+        >
+          {/* Ambient Mist Accents */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          >
+            <div className="absolute -top-24 left-1/3 size-96 rounded-full bg-[#C7BEDB]/25 blur-3xl" />
+            <div className="absolute bottom-0 right-1/4 size-96 rounded-full bg-[#F0B699]/25 blur-3xl" />
+          </div>
+
+          {workflow && (
+            <div className="relative z-10 h-full w-full">
+              <LoomFlowCanvasShell
+                nodes={flowNodes}
+                edges={flowEdges}
+                nodeTypes={WORKFLOW_NODE_TYPES}
+                edgeTypes={WORKFLOW_EDGE_TYPES}
+                interactionMode={toolMode === "hand" ? "hand" : "pointer"}
+                background={canvasBackground}
+                showMiniMap={minimapOpen}
+                onMiniMapOpenChange={setMinimapOpen}
+                className="loom-wf-canvas !bg-transparent"
+                apiRef={canvasApiRef}
+                onNodesChange={handleNodesChange}
+                onEdgesChange={handleEdgesChange}
+                onNodeDragStop={handleNodeDragStop}
+                onConnect={handleConnect}
+                onPaneClick={() => {
+                  setSelectedNodeIds([]);
+                  setSelectedEdgeIds([]);
+                  setOpenHudMenu("none");
+                }}
+                onNodeClick={(_, n) => {
+                  setSelectedNodeIds([n.id]);
+                  setSelectedEdgeIds([]);
+                }}
+                onEdgeClick={(_, e) => {
+                  setSelectedEdgeIds([e.id]);
+                  setSelectedNodeIds([]);
+                }}
+                onZoomChange={setZoom}
+                onDeleteSelected={handleDeleteSelected}
+              />
+            </div>
+          )}
+
+          {/* ================= BOTTOM-LEFT QUIET UTILITY PILL (Aligned with Main Canvas) ================= */}
+          {workflow && (
+            <div
+              data-loom-hud-popover
+              className={`pointer-events-auto absolute bottom-4 start-4 inline-flex h-8 items-center gap-0.5 rounded-full border border-black/[0.06] bg-card/75 px-1.5 text-muted-foreground shadow-[0_2px_10px_rgba(20,21,24,0.04)] backdrop-blur-md transition-all duration-150 hover:bg-card hover:text-foreground hover:shadow-[0_4px_16px_rgba(20,21,24,0.07)] dark:border-border ${
+                openHudMenu === "canvas-settings" ? "z-50 bg-card text-foreground" : "z-30"
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setMinimapOpen((v) => !v)}
+                aria-label="小地图"
+                title={minimapOpen ? "隐藏小地图" : "显示小地图"}
+                className={`flex size-6 items-center justify-center rounded-full transition-colors ${
+                  minimapOpen
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                }`}
+              >
+                <MapIcon className="size-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => canvasApiRef.current?.setZoom(1)}
+                title="点击重置为 100%"
+                className="min-w-[38px] rounded-full px-1.5 py-0.5 text-center font-mono text-[11px] tabular-nums text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+
+              <button
+                type="button"
+                onClick={handleFitView}
+                aria-label="适应视图"
+                title="适应视图"
+                className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+              >
+                <Maximize2 className="size-3" />
+              </button>
+
+              <span className="mx-0.5 h-3.5 w-px bg-border/70" aria-hidden="true" />
+
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenHudMenu((prev) =>
+                    prev === "canvas-settings" ? "none" : "canvas-settings",
+                  )
+                }
+                aria-label="画布整理与外观"
+                title="画布整理与外观"
+                className={`flex size-6 items-center justify-center rounded-full transition-colors ${
+                  openHudMenu === "canvas-settings"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                }`}
+              >
+                <SlidersHorizontal className="size-3" />
+              </button>
+
+              {openHudMenu === "canvas-settings" && (
+                <div className="absolute bottom-10 start-0 z-50 flex w-[216px] flex-col gap-2 rounded-2xl border border-black/[0.08] bg-white p-2.5 shadow-[0_14px_36px_rgba(20,21,24,0.14),0_2px_6px_rgba(20,21,24,0.05)] dark:border-border dark:bg-card">
+                  <div className="flex flex-col gap-1">
+                    <span className="px-2 pb-0.5 text-[11px] font-medium tracking-wide text-muted-foreground/80">
+                      画布整理
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleAutoLayout();
+                        setOpenHudMenu("none");
+                      }}
+                      className="flex h-8 items-center gap-2 rounded-lg px-2 text-left text-[12.5px] font-normal text-foreground transition-colors hover:bg-muted/70"
+                    >
+                      <Sparkles className="size-3.5 text-muted-foreground" />
+                      <span>按连线流向整理</span>
+                    </button>
+                    <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-muted/70 p-0.5">
+                      <button
+                        type="button"
+                        title="缩小"
+                        onClick={() => canvasApiRef.current?.zoomOut()}
+                        className="flex h-7 items-center justify-center rounded-[8px] text-[12px] font-medium text-muted-foreground transition-colors hover:bg-white hover:text-foreground"
+                      >
+                        <Minus className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="重置为 100%"
+                        onClick={() => canvasApiRef.current?.setZoom(1)}
+                        className="flex h-7 items-center justify-center rounded-[8px] font-mono text-[11px] font-medium text-foreground tabular-nums transition-colors hover:bg-white"
+                      >
+                        100%
+                      </button>
+                      <button
+                        type="button"
+                        title="放大"
+                        onClick={() => canvasApiRef.current?.zoomIn()}
+                        className="flex h-7 items-center justify-center rounded-[8px] text-[12px] font-medium text-muted-foreground transition-colors hover:bg-white hover:text-foreground"
+                      >
+                        <Plus className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <span className="h-px w-full bg-border/60" aria-hidden="true" />
+
+                  <div className="flex flex-col gap-1.5 px-1">
+                    <span className="text-[11px] font-medium tracking-wide text-muted-foreground/80">
+                      背景样式
+                    </span>
+                    <div className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-muted/70 p-0.5">
+                      {(
+                        [
+                          { id: "dots", label: "点阵" },
+                          { id: "grid", label: "网格" },
+                          { id: "none", label: "纯净" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setCanvasBackground(opt.id)}
+                          className={`h-7 rounded-[8px] text-[12px] font-medium transition-all ${
+                            canvasBackground === opt.id
+                              ? "bg-white text-foreground shadow-[0_1px_3px_rgba(20,21,24,0.08)] dark:bg-background"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 px-1">
+                    <span className="text-[11px] font-medium tracking-wide text-muted-foreground/80">
+                      画布底色
+                    </span>
+                    <div className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-muted/70 p-0.5">
+                      {(
+                        [
+                          { id: "default", label: "雾灰" },
+                          { id: "warm-gray", label: "暖灰" },
+                          { id: "cool-gray", label: "冷灰" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setCanvasTone(opt.id)}
+                          className={`h-7 rounded-[8px] text-[12px] font-medium transition-all ${
+                            canvasTone === opt.id
+                              ? "bg-white text-foreground shadow-[0_1px_3px_rgba(20,21,24,0.08)] dark:bg-background"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================= LEFT VERTICAL FLOATING TOOL DOCK (Aligned with Main Canvas) ================= */}
+          {workflow && (
+            <div
+              data-loom-hud-popover
+              className={`pointer-events-none absolute start-4 top-1/2 flex -translate-y-1/2 items-center gap-2 ${
+                openHudMenu === "add-node" || openHudMenu === "node-search" ? "z-50" : "z-30"
+              }`}
+            >
+              <div className="pointer-events-auto flex flex-col items-center gap-1 rounded-full border border-white/80 bg-card/88 p-1 shadow-[0_4px_14px_rgba(20,21,24,0.06)] backdrop-blur-md dark:border-border">
+                <button
+                  type="button"
+                  title="添加节点"
+                  aria-label="添加节点"
+                  onClick={() =>
+                    setOpenHudMenu((prev) => (prev === "add-node" ? "none" : "add-node"))
+                  }
+                  className={`flex size-7 items-center justify-center rounded-full transition-colors duration-120 ${
+                    openHudMenu === "add-node"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted/80 text-foreground hover:bg-primary hover:text-primary-foreground"
+                  }`}
+                >
+                  <Plus className="size-4" />
+                </button>
+
+                <span className="my-0.5 h-px w-3.5 bg-border/70" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  onClick={() => setToolMode("select")}
+                  aria-label="选择指针"
+                  title="选择指针 (V)"
+                  className={`flex size-7 items-center justify-center rounded-full transition-colors ${
+                    toolMode === "select"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                  }`}
+                >
+                  <MousePointer2 className="size-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setToolMode("hand")}
+                  aria-label="抓手平移"
+                  title="抓手平移 (H)"
+                  className={`flex size-7 items-center justify-center rounded-full transition-colors ${
+                    toolMode === "hand"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                  }`}
+                >
+                  <Hand className="size-3.5" />
+                </button>
+
+                <span className="my-0.5 h-px w-3.5 bg-border/70" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenHudMenu((prev) => (prev === "node-search" ? "none" : "node-search"))
+                  }
+                  aria-label="定位画布节点"
+                  title="定位画布节点"
+                  className={`flex size-7 items-center justify-center rounded-full transition-colors ${
+                    openHudMenu === "node-search"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                  }`}
+                >
+                  <Search className="size-3.5" />
+                </button>
+              </div>
+
+              {openHudMenu === "add-node" && (
+                <div className="pointer-events-auto z-50 flex w-[240px] flex-col gap-2.5 rounded-[24px] border border-black/[0.08] bg-white p-3.5 shadow-[0_16px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card">
+                  <div className="flex items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3 py-1.5 dark:bg-muted/70">
+                    <Search className="size-3.5 text-[#5B5E66] dark:text-muted-foreground" />
+                    <input
+                      type="search"
+                      autoFocus
+                      value={pickerSearch}
+                      onChange={(e) => setPickerSearch(e.target.value)}
+                      placeholder="搜索节点"
+                      className="w-full border-0 bg-transparent p-0 text-[12px] text-[#141518] placeholder:text-[#5B5E66] focus:outline-none dark:text-foreground"
+                    />
+                  </div>
+                  <div className="flex max-h-72 flex-col gap-2.5 overflow-y-auto">
+                    {(["输入", "AI", "条件", "输出"] as const).map((cat) => {
+                      const items = filteredPalette.filter((i) => i.category === cat);
+                      if (items.length === 0) return null;
+                      return (
+                        <div key={cat} className="flex flex-col gap-1">
+                          <span className="px-1.5 text-[11px] font-medium text-[#5B5E66] dark:text-muted-foreground">
+                            {cat}
+                          </span>
+                          <div className="grid grid-cols-2 gap-1">
+                            {items.map((item) => {
+                              const ItemIcon = item.icon;
+                              return (
+                                <button
+                                  key={item.kind}
+                                  type="button"
+                                  onClick={() => handleAddNode(item)}
+                                  className="group flex h-8 items-center gap-2 rounded-xl px-2 text-left text-[12.5px] font-medium text-[#141518] transition-colors hover:bg-[#F5F5F7] dark:text-foreground dark:hover:bg-muted/75"
+                                >
+                                  <ItemIcon className={`size-4 shrink-0 ${item.iconColor}`} />
+                                  <span className="truncate">{item.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {openHudMenu === "node-search" && (
+                <div className="pointer-events-auto z-50 flex w-[240px] flex-col gap-2 rounded-[24px] border border-black/[0.08] bg-white p-3.5 shadow-[0_16px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card">
+                  <div className="flex items-center gap-2 rounded-full bg-[#F5F5F7] px-3 py-1.5 dark:bg-muted/70">
+                    <Search className="size-3.5 text-[#5B5E66] dark:text-muted-foreground" />
+                    <input
+                      type="search"
+                      autoFocus
+                      value={nodeSearchQuery}
+                      onChange={(e) => setNodeSearchQuery(e.target.value)}
+                      placeholder="定位画布中的节点..."
+                      className="w-full border-0 bg-transparent p-0 text-[12px] text-[#141518] placeholder:text-[#9EA3AE] focus:outline-none dark:text-foreground"
+                    />
+                  </div>
+                  <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
+                    {matchedSearchNodes.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => {
+                          canvasApiRef.current?.focusNode(n.id);
+                          setSelectedNodeIds([n.id]);
+                          setSelectedEdgeIds([]);
+                          setOpenHudMenu("none");
+                        }}
+                        className="flex h-8 w-full items-center justify-between rounded-xl px-2 text-left text-[12.5px] transition-colors hover:bg-[#F5F5F7] dark:hover:bg-muted/75"
+                      >
+                        <span className="truncate font-medium text-[#141518] dark:text-foreground">
+                          {n.title}
+                        </span>
+                        <span className="shrink-0 pl-2 text-[10px] text-[#9EA3AE]">
+                          {n.subtitle || n.kind}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Slide-Over Run History Drawer */}
+          {historyOpen && workflow && (
+            <aside
+              onMouseDown={(e) => e.stopPropagation()}
+              className="absolute right-0 top-0 z-40 flex h-full w-80 flex-col border-l border-black/[0.07] bg-white/95 p-4 shadow-[-12px_0_32px_rgba(20,21,24,0.08)] backdrop-blur-xl"
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <History className="size-4 text-[#141518]" />
+                  <h2 className="text-sm font-semibold text-[#141518]">运行历史记录</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen(false)}
+                  className="flex size-7 items-center justify-center rounded-full text-[#6B707B] hover:bg-[#F4F5F7] hover:text-[#141518]"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+
+              <div className="flex flex-1 flex-col gap-2 overflow-y-auto">
+                {runs.length === 0 ? (
+                  <div className="py-12 text-center text-xs text-[#9EA3AE]">
+                    还没有运行记录，点击右上角「运行工作流」开始执行。
+                  </div>
+                ) : (
+                  runs.map((run) => {
+                    const isViewing = run.id === activeRun?.id;
+                    const prog = computeRunProgress(workflow, run);
+                    return (
+                      <button
+                        key={run.id}
+                        type="button"
+                        onClick={() => setActiveRunId(run.id)}
+                        className={`flex flex-col gap-1.5 rounded-xl border p-3 text-left transition-all ${
+                          isViewing
+                            ? "border-[#141518] bg-[#F4F5F7]/70"
+                            : "border-black/[0.06] bg-white hover:bg-[#F4F5F7]/40"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#141518]">
+                            {run.status === "succeeded" ? (
+                              <CheckCircle2 className="size-3.5 text-[#2E9E5B]" />
+                            ) : (
+                              <Clock3 className="size-3.5 text-[#9A5B00]" />
+                            )}
+                            <span>
+                              {run.status === "succeeded"
+                                ? "执行完成"
+                                : run.status === "waiting"
+                                  ? "等待人工拍板"
+                                  : run.status === "running"
+                                    ? "正在执行"
+                                    : run.status === "cancelled"
+                                      ? "已手动停止"
+                                      : "执行失败"}
+                            </span>
+                          </span>
+                          <span className="text-[11px] text-[#9EA3AE] tabular-nums">
+                            {formatRelativeTime(run.startedAt)}
+                          </span>
+                        </div>
+                        {run.triggerInput && (
+                          <p className="line-clamp-2 text-[11px] text-[#6B707B]">
+                            {run.triggerInput}
+                          </p>
+                        )}
+                        <div className="flex items-center justify-between text-[11px] text-[#9EA3AE] tabular-nums">
+                          <span>
+                            进度 {prog.completed}/{prog.total} 步
+                          </span>
+                          <span className="font-mono">{run.id}</span>
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
+          )}
+        </main>
+      </div>
+
+      {/* Personal Library Asset Picker Modal */}
+      {assetPickerNode && workflow && (
+        <div
+          onClick={() => setAssetPickerNodeId(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[78vh] w-full max-w-lg flex-col rounded-2xl border border-white bg-white p-4 shadow-[0_24px_60px_rgba(20,21,24,0.18)]"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold text-[#141518]">从资料库选择参考素材</h3>
+                <p className="text-[11px] text-[#5B5E66]">
+                  选中的图片和文档内容将真实注入工作流上下文，并在知识图谱生成血缘连线。
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssetPickerNodeId(null)}
+                className="flex size-7 items-center justify-center rounded-full text-[#5B5E66] hover:bg-[#F5F5F7]"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {/* Filter & Search Row */}
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1 rounded-full bg-[#F5F5F7] p-0.5">
+                {(
+                  [
+                    { id: "all", label: "全部" },
+                    { id: "images", label: "图片" },
+                    { id: "files", label: "文档与文件" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setAssetPickerFilter(tab.id)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-all ${
+                      assetPickerFilter === tab.id
+                        ? "bg-white text-[#141518] shadow-xs"
+                        : "text-[#5B5E66] hover:text-[#141518]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-1 items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3 py-1">
+                <Search className="size-3.5 text-[#5B5E66]" />
+                <input
+                  type="search"
+                  value={assetPickerSearch}
+                  onChange={(e) => setAssetPickerSearch(e.target.value)}
+                  placeholder="搜索素材名称..."
+                  className="w-full border-0 bg-transparent p-0 text-xs text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+              {(() => {
+                const q = assetPickerSearch.trim().toLowerCase();
+                const candidates = personalAssets.filter((a) => {
+                  if (a.deletedAt || a.kind === "folder") return false;
+                  if (assetPickerFilter === "images" && a.kind !== "image") return false;
+                  if (assetPickerFilter === "files" && a.kind === "image") return false;
+                  if (
+                    q &&
+                    !a.name.toLowerCase().includes(q) &&
+                    !a.description.toLowerCase().includes(q)
+                  ) {
+                    return false;
+                  }
+                  return true;
+                });
+
+                if (candidates.length === 0) {
+                  return (
+                    <div className="flex flex-col items-center gap-2 py-10 text-center text-xs text-[#5B5E66]">
+                      <p>当前筛选下没有可用素材。</p>
+                      {onOpenLibrary && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAssetPickerNodeId(null);
+                            onOpenLibrary();
+                          }}
+                          className="rounded-full bg-[#141518] px-3.5 py-1.5 text-xs font-medium text-white"
+                        >
+                          前往资料库上传
+                        </button>
+                      )}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {candidates.map((asset) => {
+                      const picked = assetPickerSelectedIds.has(asset.id);
+                      const isImg = asset.kind === "image";
+                      return (
+                        <button
+                          key={asset.id}
+                          type="button"
+                          onClick={() => {
+                            const nextSet = new Set(assetPickerSelectedIds);
+                            if (picked) nextSet.delete(asset.id);
+                            else nextSet.add(asset.id);
+                            const nextWf: LoomWorkflowDefinition = {
+                              ...workflow,
+                              nodes: workflow.nodes.map((n) =>
+                                n.id === assetPickerNode.id
+                                  ? {
+                                      ...n,
+                                      config: { ...n.config, assetIds: [...nextSet] },
+                                    }
+                                  : n,
+                              ),
+                            };
+                            scheduleSave(nextWf, true);
+                          }}
+                          className={`flex items-center justify-between gap-3 rounded-xl border p-2 text-left transition-colors ${
+                            picked
+                              ? "border-[#141518] bg-[#F5F5F7]"
+                              : "border-[#E6E7EB] hover:bg-[#F5F5F7]/60"
+                          }`}
+                        >
+                          <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#EFEFF2]">
+                            {isImg ? (
+                              <img
+                                src={loomPersonalAssetsApi.fileUrl(asset.id)}
+                                alt={asset.name}
+                                className="size-full object-cover"
+                              />
+                            ) : (
+                              <FileText className="size-4 text-[#5B5E66]" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-xs font-medium text-[#141518]">
+                              {asset.name}
+                            </div>
+                            <div className="truncate text-[11px] text-[#5B5E66]">
+                              {asset.description || asset.style || asset.kind}
+                            </div>
+                          </div>
+                          <span
+                            className={`flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] ${
+                              picked
+                                ? "border-[#141518] bg-[#141518] text-white"
+                                : "border-black/15 text-transparent"
+                            }`}
+                          >
+                            ✓
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="mt-3 flex justify-end border-t border-black/[0.06] pt-3">
+              <button
+                type="button"
+                onClick={() => setAssetPickerNodeId(null)}
+                className="rounded-full bg-[#141518] px-4 py-1.5 text-xs font-medium text-white"
+              >
+                完成
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Image Lightbox Modal */}
+      {previewImage && (
+        <div
+          onClick={() => setPreviewImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-6 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex max-h-[88vh] max-w-4xl flex-col items-center gap-3"
+          >
+            <button
+              type="button"
+              title="关闭大图"
+              onClick={() => setPreviewImage(null)}
+              className="absolute -right-3 -top-3 flex size-8 items-center justify-center rounded-full bg-white text-[#141518] shadow-lg hover:bg-[#F5F5F7]"
+            >
+              <X className="size-4" />
+            </button>
+            <img
+              src={previewImage.url}
+              alt={previewImage.title}
+              className="max-h-[80vh] max-w-full rounded-2xl object-contain shadow-2xl"
+            />
+            <span className="rounded-full bg-black/60 px-3 py-1 text-xs font-medium text-white">
+              {previewImage.title}
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,44 @@
+/* A zero-size screen anchor outside the zoomed canvas; never intercepts input. */
+.pointerAnchor {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;}
+
+/* The host owns theme, elevation, focus and the shared moving highlight. */
+.menu.menu {
+  width: max-content;
+  min-width: 152px;
+  max-width: min(220px, calc(100vw - 24px));
+  padding: 6px;
+  border-radius: var(--r-md, 14px);}
+
+.item.item {
+  height: 34px;
+  min-height: 34px;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: var(--r-sm, 8px);
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 18px;}
+
+.item.item .icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;}
+
+.item.item .icon svg {
+  width: 15px;
+  height: 15px;
+  color: inherit;}
+
+.item.item .label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;}

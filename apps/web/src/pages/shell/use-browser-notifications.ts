@@ -11,6 +11,11 @@ import {
 } from "../../lib/platform/browser-notifications";
 import { desktopBridge } from "../../lib/platform/desktop";
 import { notificationIcon, prepareNotificationIcons } from "../../lib/platform/notification-icon";
+import {
+  notificationModePreference,
+  notificationSoundPreference,
+  playNotificationChime,
+} from "../../lib/preferences/loom-personal-preferences";
 import { followStream } from "../../lib/query/follow-stream";
 import type { RpcClient } from "../../lib/query/rpc";
 import { isReadChangeKind, spaceChanged } from "../../lib/query/space-changes";
@@ -110,12 +115,16 @@ export function useBrowserNotifications(
   const shown = useRef(new Set<Notification>());
   useEffect(() => {
     const show = (alert: ChatAlert) => {
+      const mode = notificationModePreference.get();
+      if (mode === "dnd") return;
+      if (mode === "mentions" && !chatAlertNeedsAttention(alert.kind)) return;
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       const isOpen = alert.groupId
         ? alert.groupId === activeGroupId.current
         : !activeGroupId.current && alert.botId === activeBotId.current;
       const desktop = Boolean(desktopBridge());
-      const playSound = desktop && soundEnabled.current && chatAlertNeedsAttention(alert.kind);
+      const playSound =
+        desktop && soundEnabled.current && notificationSoundPreference.get() && chatAlertNeedsAttention(alert.kind);
       // Leave the open chat to its thread stream, except for takeovers and opted-in sounds
       // while the window is in the background. Only the server alert can request a sound.
       if (
@@ -139,6 +148,9 @@ export function useBrowserNotifications(
           tag,
           ...(desktop ? { silent: !playSound } : {}),
         });
+        if (!desktop && notificationSoundPreference.get()) {
+          playNotificationChime();
+        }
         openChatOnClick(notification, shown.current, () => openChatRef.current(alert));
       } catch {
         // Some browsers only allow notifications from a service worker.
@@ -177,6 +189,9 @@ export function useBrowserNotifications(
       ? groupsRef?.current.find((group) => group.id === pending.groupId)
       : botsRef.current.find((bot) => bot.id === pending.botId);
   const deliverBrowserNotification = useCallback((pending: PendingBrowserNotification): boolean => {
+    const mode = notificationModePreference.get();
+    if (mode === "dnd") return true;
+    if (mode === "mentions" && !messageAsks(pending.event)) return true;
     const currentBot = botsRef.current.find((bot) => bot.id === pending.botId);
     if (!currentBot || typeof Notification === "undefined") return true;
     // A reply queued while permission was pending can be snoozed before it is shown.
@@ -198,6 +213,9 @@ export function useBrowserNotifications(
             ...(icon ? { icon } : {}),
             ...(desktopBridge() ? { silent: true } : {}),
           });
+          if (!desktopBridge() && notificationSoundPreference.get()) {
+            playNotificationChime();
+          }
           openChatOnClick(notification, shown.current, () =>
             openChatRef.current({ botId: pending.botId, groupId: pending.groupId }),
           );

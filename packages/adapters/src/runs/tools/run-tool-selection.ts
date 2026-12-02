@@ -60,6 +60,12 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "list_secrets",
   "cloud_agent_status",
   "purchase_status",
+  "loom_list_projects",
+  "loom_read_canvas",
+  "loom_read_file",
+  "loom_list_media_models",
+  "loom_list_workflows",
+  "loom_search_library_assets",
 ]);
 
 /**

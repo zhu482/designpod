@@ -9,6 +9,7 @@ import { backupChoiceKey, modelRoleConnectionId, usableModelId } from "@rakazo/c
 import type { PrismaClient } from "@rakazo/db";
 import { appliedModelRole, organizationModelConnectionIn, runAsSystem } from "@rakazo/db";
 import { resolveAutoReviewChecker } from "../approvals/auto-review.js";
+import { isLocalCliProvider } from "../cli-models/agent-clis.js";
 import { approvedModelCreditOffering, modelCreditOfferings } from "../model-credits/offerings.js";
 import type { SavedDeploymentModel } from "./deployment-model.js";
 import { adminDeploymentModel } from "./deployment-model.js";
@@ -180,6 +181,7 @@ export function selectConfiguredModel(input: {
   ) =>
     Boolean(
       credential ||
+        (provider && isLocalCliProvider(provider)) ||
         (provider &&
           input.hostedProvider &&
           (modelCreditOfferings()
