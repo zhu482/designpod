@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Button } from '@loom/components';
 import type { StoryboardGallery } from './storyboard-gallery';
@@ -9,7 +10,7 @@ type StoryboardGalleryNodeData = StoryboardGallery & {
   onSendToTimeline?: () => void;
 };
 
-export function StoryboardGalleryNode({ data, selected }: NodeProps<Node<StoryboardGalleryNodeData>>) {
+export const StoryboardGalleryNode = memo(function StoryboardGalleryNode({ data, selected }: NodeProps<Node<StoryboardGalleryNodeData>>) {
   const count = data.members.filter(m => !m.id.startsWith('storyboard-assets:')).length;
   return <CanvasGroupFrame selected={selected} className="storyboard-gallery-frame" data-storyboard-scope={data.storyboardId} data-storyboard-gallery-kind={data.kind}>
     {(data.kind === 'character' || data.kind === 'scene') && <>
@@ -43,4 +44,4 @@ export function StoryboardGalleryNode({ data, selected }: NodeProps<Node<Storybo
       )}
     </div>
   </CanvasGroupFrame>;
-}
+});

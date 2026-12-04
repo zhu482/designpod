@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@loom/components';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
 import { CanvasNodeActions } from './CanvasNodeActions';
@@ -21,7 +21,7 @@ export type OrganizationGroupData = {
   referenceReady: boolean;
 };
 
-export function OrganizationGroupNode({ data, selected }: NodeProps<Node<OrganizationGroupData>>) {
+export const OrganizationGroupNode = memo(function OrganizationGroupNode({ data, selected }: NodeProps<Node<OrganizationGroupData>>) {
   const [error, setError] = useState('');
   return <CanvasGroupFrame selected={selected}>
     <CanvasNodeSourceHandle level="group" onAddNode={kind => setError(data.onAddNode(kind) || '')} excludedKinds={['clip', 'video', 'storyboard', 'text']} />
@@ -39,4 +39,4 @@ export function OrganizationGroupNode({ data, selected }: NodeProps<Node<Organiz
       </div>
     </div>
   </CanvasGroupFrame>;
-}
+});

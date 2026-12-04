@@ -132,7 +132,7 @@ function readMediaDuration(url: string, kind: CanvasClipMediaKind): Promise<numb
   });
 }
 
-export function ClipCanvasNode({
+export const ClipCanvasNode = React.memo(function ClipCanvasNode({
   data,
   selected,
   detailed = false,
@@ -1048,4 +1048,4 @@ export function ClipCanvasNode({
       {!detailed ? <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" /> : null}
     </article>
   );
-}
+});

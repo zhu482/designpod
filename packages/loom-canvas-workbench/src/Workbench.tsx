@@ -5314,12 +5314,14 @@ function FlowHome({
     await generateNativeImageDirectUnlocked(instance, draftOverride || safeTaskDrafts[instance.id] || { text: '', attachments: [] });
   }
 
-  React.useEffect(() => {
+  const pendingImageTasks = React.useMemo(() => {
     const standaloneImageOwners: CanvasInstance[] = imagesRef.current
       .filter(image => safeTaskDrafts[image.id]?.activeImageTasks?.length && !instances.some(instance => instance.id === image.id))
       .map(image => ({ id: image.id, kind: 'visual', x: image.x, y: image.y }));
-    const groupOwners: CanvasInstance[] = imageGroups.filter(group => safeTaskDrafts[group.id]?.activeImageTasks?.length).map(group => ({ id: group.id, kind: 'visual', x: group.x, y: group.y }));
-    const pendingTasks = [...instances, ...standaloneImageOwners, ...groupOwners]
+    const groupOwners: CanvasInstance[] = imageGroups
+      .filter(group => safeTaskDrafts[group.id]?.activeImageTasks?.length)
+      .map(group => ({ id: group.id, kind: 'visual', x: group.x, y: group.y }));
+    return [...instances, ...standaloneImageOwners, ...groupOwners]
       .filter(instance => instance.kind === 'visual')
       .flatMap(instance => {
         const draft = safeTaskDrafts[instance.id];
@@ -5337,15 +5339,32 @@ function FlowHome({
         }
         return active.map(task => ({ instance, task }));
       });
-    if (!pendingTasks.length) return;
+  }, [instances, safeTaskDrafts, imageGroups]);
+
+  const pendingImageTasksRef = React.useRef(pendingImageTasks);
+  pendingImageTasksRef.current = pendingImageTasks;
+
+  const activeImageTasksKey = React.useMemo(
+    () =>
+      pendingImageTasks
+        .map(({ instance, task }) => `${instance.id}:${task.taskId}:${task.nativeMedia ? 1 : 0}:${task.backendOwned ? 1 : 0}`)
+        .join('|'),
+    [pendingImageTasks],
+  );
+
+  React.useEffect(() => {
+    if (!activeImageTasksKey) return;
     let disposed = false;
     let polling = false;
     const controller = new AbortController();
     const poll = async () => {
       if (disposed || polling) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const currentPending = pendingImageTasksRef.current;
+      if (!currentPending.length) return;
       polling = true;
       try {
-        await Promise.all(pendingTasks.map(async ({ instance, task: tracked }) => {
+        await Promise.all(currentPending.map(async ({ instance, task: tracked }) => {
           if (
             finalizingImageTasksRef.current.has(tracked.taskId)
             || finalizedImageTasksRef.current.has(tracked.taskId)
@@ -5460,20 +5479,38 @@ function FlowHome({
       window.clearInterval(timer);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [instances, taskDrafts, imageGroups]);
+  }, [activeImageTasksKey]);
 
-  const cardCallbacks = React.useMemo(() => ({
+  const cardCallbacksHandlersRef = React.useRef({
     onRemove: onNodeRemove,
     onDuplicate: duplicateInstance,
-    onDraftChange: (instanceId: string, text: string) => updateDraft(instanceId, { text }),
-    onDraftPatch: (instanceId: string, patch: Partial<TaskDraft>) => updateDraft(instanceId, patch),
-    onAddAttachments: (instanceId: string, files: ReferenceUploadFiles) => addAttachments(instanceId, files),
-    onRemoveAttachment: removeAttachment,
-    onSend: (instance: CanvasInstance, draftOverride?: TaskDraft) => { void sendTask(instance, draftOverride); },
-    onAnalyze: (instance: CanvasInstance) => { void sendTask(instance); },
-    onAddConnectedNode: addConnectedNode,
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [safeTaskDrafts, sendingId, edges, projectPath]);
+    updateDraft,
+    addAttachments,
+    removeAttachment,
+    sendTask,
+    addConnectedNode,
+  });
+  cardCallbacksHandlersRef.current = {
+    onRemove: onNodeRemove,
+    onDuplicate: duplicateInstance,
+    updateDraft,
+    addAttachments,
+    removeAttachment,
+    sendTask,
+    addConnectedNode,
+  };
+
+  const cardCallbacks = React.useMemo(() => ({
+    onRemove: (...args: Parameters<typeof onNodeRemove>) => cardCallbacksHandlersRef.current.onRemove(...args),
+    onDuplicate: (...args: Parameters<typeof duplicateInstance>) => cardCallbacksHandlersRef.current.onDuplicate(...args),
+    onDraftChange: (instanceId: string, text: string) => cardCallbacksHandlersRef.current.updateDraft(instanceId, { text }),
+    onDraftPatch: (instanceId: string, patch: Partial<TaskDraft>) => cardCallbacksHandlersRef.current.updateDraft(instanceId, patch),
+    onAddAttachments: (instanceId: string, files: ReferenceUploadFiles) => cardCallbacksHandlersRef.current.addAttachments(instanceId, files),
+    onRemoveAttachment: (...args: Parameters<typeof removeAttachment>) => cardCallbacksHandlersRef.current.removeAttachment(...args),
+    onSend: (instance: CanvasInstance, draftOverride?: TaskDraft) => { void cardCallbacksHandlersRef.current.sendTask(instance, draftOverride); },
+    onAnalyze: (instance: CanvasInstance) => { void cardCallbacksHandlersRef.current.sendTask(instance); },
+    onAddConnectedNode: (...args: Parameters<typeof addConnectedNode>) => cardCallbacksHandlersRef.current.addConnectedNode(...args),
+  }), []);
 
   const pendingReportIds = React.useMemo(() => new Set(basicNodes.filter(isPendingReportStoryboard).map(node => node.id)), [basicNodes]);
   const sharedVisualResources = React.useMemo<CanvasReferenceResource[]>(() => (Array.isArray(images) ? images : [])

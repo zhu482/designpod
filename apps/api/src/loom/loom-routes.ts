@@ -27,6 +27,7 @@ import type {
   LoomWorkflowUpdateInput,
 } from "@loom/contracts/workflow-graph";
 import { getSharedLoomBrowserService } from "@loom/engine/browser/agent-browser-service";
+import { listProjectSummaries } from "@loom/engine/canvas-context";
 import { LoomCanvasStore, LoomPathForbiddenError } from "@loom/engine/canvas-store";
 import { isLoomCliProviderId, LoomCliRuntimeManager } from "@loom/engine/cli-runtime-manager";
 import { importFigmaFromBytes } from "@loom/engine/figma/figma-import";
@@ -1643,74 +1644,90 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const canvases: LibraryGraphCanvasLineage[] = [];
       const spaceDir = join(workspacesRoot, spaceKey);
       const entries = await readdir(spaceDir, { withFileTypes: true }).catch(() => []);
+      const projectJobs: Array<{ agentKey: string; compositeKey: string; projId: string; projTitle: string }> = [];
       for (const entry of entries) {
         if (!entry.isDirectory()) continue;
         const agentKey = sanitizeSegment(entry.name);
         if (!agentKey) continue;
         const compositeKey = `${spaceKey}::${agentKey}`;
-        const listed = await canvasStore.listProjects(compositeKey).catch(() => ({ projects: [] }));
-        for (const proj of listed.projects) {
-          const snap = await canvasStore.getCanvasState(compositeKey, proj.id).catch(() => null);
-          const rawNodes = Array.isArray(snap?.state?.nodes) ? snap.state.nodes : [];
-          const rawEdges = Array.isArray(snap?.state?.edges) ? snap.state.edges : [];
-          const nodeToAssetId = new Map<string, string>();
-          const fileIds = new Set<string>();
+        const summaries = listProjectSummaries(join(spaceDir, agentKey));
+        for (const proj of summaries) {
+          projectJobs.push({
+            agentKey,
+            compositeKey,
+            projId: proj.id,
+            projTitle: proj.title || proj.id,
+          });
+        }
+      }
 
-          for (const rawNode of rawNodes) {
-            if (!isPlainObject(rawNode) || typeof rawNode.id !== "string") continue;
-            const data = isPlainObject(rawNode.data) ? rawNode.data : null;
-            if (!data) continue;
-            let matchedId: string | undefined;
-            if (typeof data.assetId === "string" && assetIdSet.has(data.assetId)) {
-              matchedId = data.assetId;
-            } else {
-              const candidates = [
-                typeof data.path === "string" ? basename(data.path) : "",
-                typeof data.filePath === "string" ? basename(data.filePath) : "",
-                typeof data.title === "string" ? data.title : "",
-                typeof data.label === "string" ? data.label : "",
-              ];
-              for (const rawName of candidates) {
-                const key = rawName.trim().toLowerCase();
-                if (key && assetByFilename.has(key)) {
-                  matchedId = assetByFilename.get(key);
-                  break;
-                }
+      const snapshots = await Promise.all(
+        projectJobs.map(async (job) => ({
+          job,
+          snap: await canvasStore.getCanvasState(job.compositeKey, job.projId).catch(() => null),
+        })),
+      );
+
+      for (const { job, snap } of snapshots) {
+        const rawNodes = Array.isArray(snap?.state?.nodes) ? snap.state.nodes : [];
+        const rawEdges = Array.isArray(snap?.state?.edges) ? snap.state.edges : [];
+        const nodeToAssetId = new Map<string, string>();
+        const fileIds = new Set<string>();
+
+        for (const rawNode of rawNodes) {
+          if (!isPlainObject(rawNode) || typeof rawNode.id !== "string") continue;
+          const data = isPlainObject(rawNode.data) ? rawNode.data : null;
+          if (!data) continue;
+          let matchedId: string | undefined;
+          if (typeof data.assetId === "string" && assetIdSet.has(data.assetId)) {
+            matchedId = data.assetId;
+          } else {
+            const candidates = [
+              typeof data.path === "string" ? basename(data.path) : "",
+              typeof data.filePath === "string" ? basename(data.filePath) : "",
+              typeof data.title === "string" ? data.title : "",
+              typeof data.label === "string" ? data.label : "",
+            ];
+            for (const rawName of candidates) {
+              const key = rawName.trim().toLowerCase();
+              if (key && assetByFilename.has(key)) {
+                matchedId = assetByFilename.get(key);
+                break;
               }
             }
-            if (matchedId) {
-              nodeToAssetId.set(rawNode.id, matchedId);
-              fileIds.add(matchedId);
-            }
           }
+          if (matchedId) {
+            nodeToAssetId.set(rawNode.id, matchedId);
+            fileIds.add(matchedId);
+          }
+        }
 
-          const edges: Array<{ fromFileId: string; toFileId: string; label: string }> = [];
-          for (const rawEdge of rawEdges) {
-            if (!isPlainObject(rawEdge)) continue;
-            const src =
-              typeof rawEdge.source === "string" ? nodeToAssetId.get(rawEdge.source) : undefined;
-            const dst =
-              typeof rawEdge.target === "string" ? nodeToAssetId.get(rawEdge.target) : undefined;
-            if (!src || !dst || src === dst) continue;
-            const label =
-              typeof rawEdge.label === "string" && rawEdge.label.trim()
-                ? rawEdge.label.trim()
-                : isPlainObject(rawEdge.data) &&
-                    typeof rawEdge.data.label === "string" &&
-                    rawEdge.data.label.trim()
-                  ? rawEdge.data.label.trim()
-                  : "画布关联";
-            edges.push({ fromFileId: src, toFileId: dst, label });
-          }
+        const edges: Array<{ fromFileId: string; toFileId: string; label: string }> = [];
+        for (const rawEdge of rawEdges) {
+          if (!isPlainObject(rawEdge)) continue;
+          const src =
+            typeof rawEdge.source === "string" ? nodeToAssetId.get(rawEdge.source) : undefined;
+          const dst =
+            typeof rawEdge.target === "string" ? nodeToAssetId.get(rawEdge.target) : undefined;
+          if (!src || !dst || src === dst) continue;
+          const label =
+            typeof rawEdge.label === "string" && rawEdge.label.trim()
+              ? rawEdge.label.trim()
+              : isPlainObject(rawEdge.data) &&
+                  typeof rawEdge.data.label === "string" &&
+                  rawEdge.data.label.trim()
+                ? rawEdge.data.label.trim()
+                : "画布关联";
+          edges.push({ fromFileId: src, toFileId: dst, label });
+        }
 
-          if (fileIds.size >= 2 || edges.length > 0) {
-            canvases.push({
-              projectId: `${agentKey}:${proj.id}`,
-              projectName: proj.title || proj.id,
-              fileIds: [...fileIds],
-              edges,
-            });
-          }
+        if (fileIds.size >= 2 || edges.length > 0) {
+          canvases.push({
+            projectId: `${job.agentKey}:${job.projId}`,
+            projectName: job.projTitle,
+            fileIds: [...fileIds],
+            edges,
+          });
         }
       }
 

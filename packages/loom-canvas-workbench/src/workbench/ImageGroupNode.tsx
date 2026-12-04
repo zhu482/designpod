@@ -103,7 +103,7 @@ function UngroupIcon() {
   );
 }
 
-export function ImageGroupNode({ data, selected }: NodeProps<Node<ImageGroupData>>) {
+export const ImageGroupNode = React.memo(function ImageGroupNode({ data, selected }: NodeProps<Node<ImageGroupData>>) {
   const { group, members, memberCount, onGenerate, onUngroup, onDuplicate, onRemove } = data;
   const sharedHot = useImageGroupHot(group.id);
   const [genOpen, setGenOpen] = React.useState(false);
@@ -250,7 +250,7 @@ export function ImageGroupNode({ data, selected }: NodeProps<Node<ImageGroupData
       )}
     </CanvasGroupFrame>
   );
-}
+});
 
 export function buildImageGroupNode(args: {
   group: ImageGroup;

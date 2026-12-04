@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import { Button } from '@loom/components';
 import type { NodeProps } from '@xyflow/react';
 import { useCanvasLocale } from '../platform/canvas-locale';
@@ -48,7 +49,7 @@ export type CanvasWorkflowFlowFrameData = {
  * Reuses the exact native Design Canvas group frame (`CanvasGroupFrame` + `.image-group-chrome` + `CanvasNodeActions`)
  * so workflow groups match ordinary canvas groups visually and drag all member cards in lockstep via React Flow `parentId`.
  */
-export function CanvasWorkflowFlowFrame({ data, selected }: NodeProps) {
+export const CanvasWorkflowFlowFrame = memo(function CanvasWorkflowFlowFrame({ data, selected }: NodeProps) {
   const typed = data as CanvasWorkflowFlowFrameData;
   const {
     flow,
@@ -146,4 +147,4 @@ export function CanvasWorkflowFlowFrame({ data, selected }: NodeProps) {
       ) : null}
     </CanvasGroupFrame>
   );
-}
+});

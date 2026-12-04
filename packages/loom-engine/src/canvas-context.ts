@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isDynamicRecord, isPathInside } from "./fs-utils.js";
 import {
@@ -16,6 +16,55 @@ const DEFAULT_PROJECT_ID = "default";
 const MAX_MAP_CARDS = 36;
 const MAX_BRIEF_CHARS = 110;
 const MAX_FILE_READ_BYTES = 256_000;
+const MAX_JSON_CACHE_ENTRIES = 256;
+
+interface CachedJsonEntry {
+  readonly mtimeNs: bigint;
+  readonly ctimeNs: bigint;
+  readonly size: bigint;
+  readonly ino: bigint;
+  readonly value: unknown;
+}
+
+const jsonFileCache = new Map<string, CachedJsonEntry>();
+
+function readJsonCachedSync(filePath: string): unknown | undefined {
+  let st;
+  try {
+    st = statSync(filePath, { bigint: true });
+  } catch {
+    jsonFileCache.delete(filePath);
+    return undefined;
+  }
+  const cached = jsonFileCache.get(filePath);
+  if (
+    cached &&
+    cached.mtimeNs === st.mtimeNs &&
+    cached.ctimeNs === st.ctimeNs &&
+    cached.size === st.size &&
+    cached.ino === st.ino
+  ) {
+    return cached.value;
+  }
+  try {
+    const value: unknown = JSON.parse(readFileSync(filePath, "utf8"));
+    if (jsonFileCache.size >= MAX_JSON_CACHE_ENTRIES) {
+      const oldestKey = jsonFileCache.keys().next().value;
+      if (oldestKey !== undefined) jsonFileCache.delete(oldestKey);
+    }
+    jsonFileCache.set(filePath, {
+      mtimeNs: st.mtimeNs,
+      ctimeNs: st.ctimeNs,
+      size: st.size,
+      ino: st.ino,
+      value,
+    });
+    return value;
+  } catch {
+    jsonFileCache.delete(filePath);
+    return undefined;
+  }
+}
 
 export interface LoomLiveFocusSnapshot {
   projectId?: string;
@@ -358,49 +407,44 @@ function parseFileKind(raw: string): LoomLiveFocusSnapshot["activeFileKind"] {
 export function readLiveFocus(workspacePath: string): LoomLiveFocusSnapshot | null {
   const root = resolve(workspacePath);
   const focusPath = join(root, LOOM_DIR, LIVE_FOCUS_FILE);
-  if (!existsSync(focusPath)) return null;
-  try {
-    const parsed = asRecord(JSON.parse(readFileSync(focusPath, "utf8")));
-    if (!parsed) return null;
-    const updatedAt = typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0;
-    // Ignore stale snapshots older than 2 hours
-    if (updatedAt > 0 && Date.now() - updatedAt > 2 * 60 * 60 * 1000) {
-      return null;
-    }
-    return {
-      ...(str(parsed.projectId) ? { projectId: str(parsed.projectId) } : {}),
-      ...(str(parsed.projectTitle) ? { projectTitle: str(parsed.projectTitle) } : {}),
-      ...(parsed.activeView === "canvas" ||
-      parsed.activeView === "file" ||
-      parsed.activeView === "none"
-        ? { activeView: parsed.activeView }
-        : {}),
-      ...(Array.isArray(parsed.selectedNodeIds)
-        ? {
-            selectedNodeIds: parsed.selectedNodeIds.filter(
-              (item): item is string => typeof item === "string",
-            ),
-          }
-        : {}),
-      ...(str(parsed.activeFilePath) ? { activeFilePath: str(parsed.activeFilePath) } : {}),
-      ...(parseFileKind(str(parsed.activeFileKind))
-        ? { activeFileKind: parseFileKind(str(parsed.activeFileKind)) }
-        : {}),
-      ...(typeof parsed.activeSlideIndex === "number"
-        ? { activeSlideIndex: parsed.activeSlideIndex }
-        : {}),
-      ...(typeof parsed.activeSlideCount === "number"
-        ? { activeSlideCount: parsed.activeSlideCount }
-        : {}),
-      ...(str(parsed.activeSlideTitle) ? { activeSlideTitle: str(parsed.activeSlideTitle) } : {}),
-      ...(str(parsed.activeElementLabel)
-        ? { activeElementLabel: str(parsed.activeElementLabel) }
-        : {}),
-      ...(updatedAt ? { updatedAt } : {}),
-    };
-  } catch {
+  const parsed = asRecord(readJsonCachedSync(focusPath));
+  if (!parsed) return null;
+  const updatedAt = typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0;
+  // Ignore stale snapshots older than 2 hours
+  if (updatedAt > 0 && Date.now() - updatedAt > 2 * 60 * 60 * 1000) {
     return null;
   }
+  return {
+    ...(str(parsed.projectId) ? { projectId: str(parsed.projectId) } : {}),
+    ...(str(parsed.projectTitle) ? { projectTitle: str(parsed.projectTitle) } : {}),
+    ...(parsed.activeView === "canvas" ||
+    parsed.activeView === "file" ||
+    parsed.activeView === "none"
+      ? { activeView: parsed.activeView }
+      : {}),
+    ...(Array.isArray(parsed.selectedNodeIds)
+      ? {
+          selectedNodeIds: parsed.selectedNodeIds.filter(
+            (item): item is string => typeof item === "string",
+          ),
+        }
+      : {}),
+    ...(str(parsed.activeFilePath) ? { activeFilePath: str(parsed.activeFilePath) } : {}),
+    ...(parseFileKind(str(parsed.activeFileKind))
+      ? { activeFileKind: parseFileKind(str(parsed.activeFileKind)) }
+      : {}),
+    ...(typeof parsed.activeSlideIndex === "number"
+      ? { activeSlideIndex: parsed.activeSlideIndex }
+      : {}),
+    ...(typeof parsed.activeSlideCount === "number"
+      ? { activeSlideCount: parsed.activeSlideCount }
+      : {}),
+    ...(str(parsed.activeSlideTitle) ? { activeSlideTitle: str(parsed.activeSlideTitle) } : {}),
+    ...(str(parsed.activeElementLabel)
+      ? { activeElementLabel: str(parsed.activeElementLabel) }
+      : {}),
+    ...(updatedAt ? { updatedAt } : {}),
+  };
 }
 
 function resolveProjectInfo(
@@ -410,19 +454,13 @@ function resolveProjectInfo(
   let activeId = DEFAULT_PROJECT_ID;
   const titles = new Map<string, string>([[DEFAULT_PROJECT_ID, "默认项目"]]);
   const indexPath = join(root, LOOM_DIR, PROJECTS_INDEX_FILE);
-  if (existsSync(indexPath)) {
-    try {
-      const parsed = asRecord(JSON.parse(readFileSync(indexPath, "utf8")));
-      if (parsed) {
-        if (str(parsed.activeProjectId)) activeId = str(parsed.activeProjectId);
-        for (const item of asRecordArray(parsed.projects)) {
-          const id = str(item.id);
-          const title = str(item.title);
-          if (id && title) titles.set(id, title);
-        }
-      }
-    } catch {
-      // Ignore malformed projects index.
+  const parsed = asRecord(readJsonCachedSync(indexPath));
+  if (parsed) {
+    if (str(parsed.activeProjectId)) activeId = str(parsed.activeProjectId);
+    for (const item of asRecordArray(parsed.projects)) {
+      const id = str(item.id);
+      const title = str(item.title);
+      if (id && title) titles.set(id, title);
     }
   }
   const cleanRequested =
@@ -442,18 +480,12 @@ function resolveProjectInfo(
 export function listProjectSummaries(root: string): Array<{ id: string; title: string }> {
   const indexPath = join(root, LOOM_DIR, PROJECTS_INDEX_FILE);
   const out: Array<{ id: string; title: string }> = [];
-  if (existsSync(indexPath)) {
-    try {
-      const parsed = asRecord(JSON.parse(readFileSync(indexPath, "utf8")));
-      if (parsed) {
-        for (const item of asRecordArray(parsed.projects)) {
-          const id = str(item.id);
-          const title = str(item.title) || id;
-          if (id) out.push({ id, title });
-        }
-      }
-    } catch {
-      // Ignore malformed projects index.
+  const parsed = asRecord(readJsonCachedSync(indexPath));
+  if (parsed) {
+    for (const item of asRecordArray(parsed.projects)) {
+      const id = str(item.id);
+      const title = str(item.title) || id;
+      if (id) out.push({ id, title });
     }
   }
   if (out.length === 0 && existsSync(join(root, LOOM_DIR, CANVAS_STATE_FILE))) {
@@ -469,12 +501,9 @@ export function extractProjectIdFromPromptText(text: string): string | undefined
 
 function readProjectMetaSync(root: string, projectId: string, cardCount = 0) {
   const filePath = projectMetaFilePath(root, projectId);
-  if (!existsSync(filePath)) return normalizeProjectMeta(null, projectId, cardCount);
-  try {
-    return normalizeProjectMeta(JSON.parse(readFileSync(filePath, "utf8")), projectId, cardCount);
-  } catch {
-    return normalizeProjectMeta(null, projectId, cardCount);
-  }
+  const raw = readJsonCachedSync(filePath);
+  if (raw === undefined) return normalizeProjectMeta(null, projectId, cardCount);
+  return normalizeProjectMeta(raw, projectId, cardCount);
 }
 
 function readCanvasStateSync(root: string, projectId: string): RawRecord {
@@ -482,13 +511,8 @@ function readCanvasStateSync(root: string, projectId: string): RawRecord {
     projectId === DEFAULT_PROJECT_ID
       ? join(root, LOOM_DIR, CANVAS_STATE_FILE)
       : join(root, LOOM_DIR, PROJECTS_DIR, projectId, CANVAS_STATE_FILE);
-  if (!existsSync(path)) return {};
-  try {
-    const parsed = asRecord(JSON.parse(readFileSync(path, "utf8")));
-    return asRecord(parsed?.state) ?? {};
-  } catch {
-    return {};
-  }
+  const parsed = asRecord(readJsonCachedSync(path));
+  return asRecord(parsed?.state) ?? {};
 }
 
 export function buildLoomCanvasMapForPrompt(
@@ -535,15 +559,12 @@ export function buildLoomCanvasMapForPrompt(
   let state: RawRecord = {};
   let revision = 0;
   if (existsSync(statePath)) {
-    try {
-      const parsed = asRecord(JSON.parse(readFileSync(statePath, "utf8")));
-      if (parsed) {
-        revision = typeof parsed.revision === "number" ? parsed.revision : 0;
-        state = asRecord(parsed.state) ?? {};
-      }
-    } catch {
+    const parsed = asRecord(readJsonCachedSync(statePath));
+    if (!parsed) {
       return null;
     }
+    revision = typeof parsed.revision === "number" ? parsed.revision : 0;
+    state = asRecord(parsed.state) ?? {};
   } else if (!liveFocus) {
     return null;
   }
@@ -1024,11 +1045,10 @@ export function resolveLoomFocusedVisualImages(
     liveFocus && (!liveFocus.projectId || liveFocus.projectId === projectId)
       ? (liveFocus.selectedNodeIds ?? [])
       : [];
-  if (selectedIds.length > 0 && existsSync(statePath)) {
-    try {
-      const parsed = asRecord(JSON.parse(readFileSync(statePath, "utf8")));
-      const state = asRecord(parsed?.state);
-      if (state) {
+  if (selectedIds.length > 0) {
+    const parsed = asRecord(readJsonCachedSync(statePath));
+    const state = asRecord(parsed?.state);
+    if (state) {
         const selectedSet = new Set(selectedIds);
         const images = asRecordArray(state.workbenchImages);
         const taskDrafts = asRecord(state.workbenchTaskDrafts) ?? {};
@@ -1075,9 +1095,6 @@ export function resolveLoomFocusedVisualImages(
           }
         }
       }
-    } catch {
-      // Best-effort visual lookup.
-    }
   }
 
   return result;

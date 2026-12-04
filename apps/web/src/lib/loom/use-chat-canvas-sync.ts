@@ -964,11 +964,45 @@ export function useChatCanvasSync({
   }, [agentId, pendingAttachments, pendingSignature, projectId, syncPayloadsDirect]);
 
   // 2. Sync committed chat message images & files in background.
-  const syncableItems = useMemo(() => collectSyncableChatItems(messages), [messages]);
-  const syncSignature = useMemo(
-    () => syncableItems.map((item) => item.cardId).join("|"),
-    [syncableItems],
-  );
+  // Streaming chunks only mutate ephemeral `progress:*` rows; skip rescanning
+  // historical committed messages while their references remain unchanged.
+  const prevSyncScanRef = useRef<{
+    committed: ThreadMessage[];
+    items: SyncableChatItem[];
+    signature: string;
+  }>({ committed: [], items: [], signature: "" });
+
+  const { syncableItems, syncSignature } = useMemo(() => {
+    const prev = prevSyncScanRef.current;
+    let committedCount = 0;
+    let sameCommitted = true;
+    for (const message of messages) {
+      if (!message.id || message.id.startsWith("progress:")) continue;
+      if (sameCommitted && prev.committed[committedCount] !== message) {
+        sameCommitted = false;
+      }
+      committedCount += 1;
+    }
+    if (sameCommitted && committedCount === prev.committed.length) {
+      return { syncableItems: prev.items, syncSignature: prev.signature };
+    }
+
+    const nextCommitted: ThreadMessage[] = [];
+    for (const message of messages) {
+      if (message.id && !message.id.startsWith("progress:")) {
+        nextCommitted.push(message);
+      }
+    }
+    const nextItems = collectSyncableChatItems(nextCommitted);
+    const nextSignature = nextItems.map((item) => item.cardId).join("|");
+    const stableItems = nextSignature === prev.signature ? prev.items : nextItems;
+    prevSyncScanRef.current = {
+      committed: nextCommitted,
+      items: stableItems,
+      signature: nextSignature,
+    };
+    return { syncableItems: stableItems, syncSignature: nextSignature };
+  }, [messages]);
 
   useEffect(() => {
     if (!agentId || syncableItems.length === 0) return;

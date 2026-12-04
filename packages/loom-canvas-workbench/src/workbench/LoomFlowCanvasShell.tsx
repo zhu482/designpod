@@ -110,6 +110,22 @@ function canInnerScroll(start: Element | null, dx: number, dy: number): boolean 
   return false;
 }
 
+const FlowZoomObserver = React.memo(function FlowZoomObserver({
+  onZoomChange,
+}: {
+  onZoomChange?: (zoom: number) => void;
+}) {
+  const liveZoom = useStore((state) => Number(state.transform[2].toFixed(2)));
+  const onZoomChangeRef = React.useRef(onZoomChange);
+  onZoomChangeRef.current = onZoomChange;
+
+  React.useEffect(() => {
+    onZoomChangeRef.current?.(liveZoom);
+  }, [liveZoom]);
+
+  return null;
+});
+
 function LoomFlowCanvasInner({
   nodes,
   edges,
@@ -144,7 +160,6 @@ function LoomFlowCanvasInner({
     screenToFlowPosition,
     setCenter,
   } = useReactFlow();
-  const liveZoom = useStore((state) => Number(state.transform[2].toFixed(2)));
   const [spacePanning, setSpacePanning] = React.useState(false);
 
   // Preserve ReactFlow v12 internal `measured` dimensions and live `dragging` coordinates
@@ -190,10 +205,6 @@ function LoomFlowCanvasInner({
   );
 
   const isHandMode = interactionMode === 'hand' || spacePanning;
-
-  React.useEffect(() => {
-    onZoomChange?.(liveZoom);
-  }, [liveZoom, onZoomChange]);
 
   React.useImperativeHandle(
     apiRef,
@@ -416,6 +427,7 @@ function LoomFlowCanvasInner({
           proOptions={PRO_OPTIONS}
         >
           {background !== 'none' && <AdaptiveCanvasBackground pattern={background} />}
+          {onZoomChange && <FlowZoomObserver onZoomChange={onZoomChange} />}
           {showMiniMap && (
             <CanvasMiniMap
               nodes={internalNodes}

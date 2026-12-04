@@ -2326,6 +2326,16 @@ function CanvasSurface({
     });
   }, [aiHighlightIds, deliverableNodeIds, nodes]);
 
+  const nodesWithEdges = React.useMemo(() => {
+    const ids = new Set<string>();
+    if (!edgesVisible) return ids;
+    for (const edge of edges) {
+      ids.add(edge.source);
+      ids.add(edge.target);
+    }
+    return ids;
+  }, [edges, edgesVisible]);
+
   const lineageState = React.useMemo(() => {
     if (!edgesVisible)
       return { seeds: new Set<string>(), highlight: computeLineageHighlight(new Set(), []) };
@@ -5093,7 +5103,12 @@ function CanvasSurface({
                       if (!selectingRef.current) setHoveredEdgeId(null);
                     }}
                     onNodeMouseEnter={(_event, node) => {
-                      if (!draggingRef.current && !movingRef.current && !selectingRef.current) {
+                      if (
+                        !draggingRef.current &&
+                        !movingRef.current &&
+                        !selectingRef.current &&
+                        nodesWithEdges.has(node.id)
+                      ) {
                         setHoveredNodeId(node.id);
                       }
                     }}

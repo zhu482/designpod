@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNodes, useReactFlow, ViewportPortal, type Node, type NodeProps } from '@xyflow/react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useReactFlow, useStore, ViewportPortal, type Node, type NodeProps } from '@xyflow/react';
 import { Button } from '@loom/components';
 import { Check, ChevronDown, ChevronUp, Layers, Package, X, AlertCircle } from 'lucide-react';
 import { CanvasNodeActions } from './CanvasNodeActions';
@@ -15,13 +15,12 @@ export type WorkflowRunGroupData = {
   onControl: (action: 'cancel' | 'recover' | 'retry', stepRunId?: string) => Promise<void>;
   stepTargets: Record<string, string[]>;
 };
-export function WorkflowRunGroupNode({ id, data, selected: groupSelected }: NodeProps<Node<WorkflowRunGroupData>>) {
+export const WorkflowRunGroupNode = memo(function WorkflowRunGroupNode({ id, data, selected: groupSelected }: NodeProps<Node<WorkflowRunGroupData>>) {
   const { snapshot, layout } = data;
   const copy = wrg();
   const labels = copy.status;
-  const nodes = useNodes();
   const { fitView } = useReactFlow();
-  const steps = workflowRunSteps(snapshot);
+  const steps = useMemo(() => workflowRunSteps(snapshot), [snapshot]);
   const active = steps.find(s => ['running', 'awaiting-input', 'waiting', 'failed'].includes(s.status));
   const [selected, setSelected] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -44,37 +43,115 @@ export function WorkflowRunGroupNode({ id, data, selected: groupSelected }: Node
     return () => { document.removeEventListener('pointerdown', dismiss, true); document.removeEventListener('keydown', escape, true); };
   }, [detailsOpen]);
   const focusNewRun = useRef(Date.now() - Date.parse(snapshot.run.createdAt) < 15000);
-  const measured = nodes.find(node => node.id === id)?.measured;
+  const chosen = steps.find(s => s.definition.id === selected) ?? active ?? steps.at(-1);
+
+  // Primitive selector so dragging unrelated canvas nodes does not re-render this group.
+  const layoutSummary = useStore((state) => {
+    const selfNode = state.nodeLookup.get(id);
+    const selfW = selfNode?.measured?.width ?? 0;
+    const selfH = selfNode?.measured?.height ?? 0;
+    const selfX = selfNode?.position.x ?? layout.x;
+    const selfY = selfNode?.position.y ?? layout.y;
+    let maxW = 1100;
+    let maxH = 230;
+    let memberCount = 0;
+    for (const node of state.nodes) {
+      if (node.parentId !== id) continue;
+      memberCount += 1;
+      if (!node.hidden) {
+        const right = node.position.x + (node.measured?.width ?? node.width ?? 640) + 24;
+        const bottom = node.position.y + (node.measured?.height ?? node.height ?? 600) + 24;
+        if (right > maxW) maxW = right;
+        if (bottom > maxH) maxH = bottom;
+      }
+    }
+    return `${selfW}|${selfH}|${detailsOpen ? `${selfX}|${selfY}` : ''}|${maxW}|${maxH}|${memberCount}`;
+  });
+  const [measuredWidthStr, measuredHeightStr, selfXStr, selfYStr, widthStr, heightStr, memberCountStr] = layoutSummary.split('|');
+  const measuredWidth = Number(measuredWidthStr) || 0;
+  const measuredHeight = Number(measuredHeightStr) || 0;
+  const selfPosX = selfXStr ? Number(selfXStr) : layout.x;
+  const selfPosY = selfYStr ? Number(selfYStr) : layout.y;
+  const width = Number(widthStr) || 1100;
+  const height = layout.collapsed ? undefined : (Number(heightStr) || 230);
+  const memberCount = Number(memberCountStr) || 0;
+
   useEffect(() => {
-    if (!focusNewRun.current || !measured?.width || !measured.height) return;
+    if (!focusNewRun.current || !measuredWidth || !measuredHeight) return;
     focusNewRun.current = false;
     void fitView({ nodes: [{ id }], padding: .18, maxZoom: 1, duration: 220 });
-  }, [id, measured?.width, measured?.height, fitView]);
-  const chosen = steps.find(s => s.definition.id === selected) ?? active ?? steps.at(-1);
+  }, [id, measuredWidth, measuredHeight, fitView]);
   useEffect(() => {
     rail.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
   }, [active?.definition.id]);
-  const children = nodes.filter(node => node.parentId === id && !node.hidden);
-  const width = Math.max(1100, ...children.map(node => node.position.x + (node.measured?.width ?? node.width ?? 640) + 24));
-  const height = layout.collapsed ? undefined : Math.max(230, ...children.map(node => node.position.y + (node.measured?.height ?? node.height ?? 600) + 24));
+
+  const artifactIdList = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          steps
+            .flatMap(step => step.step?.artifactRefs ?? [])
+            .filter(ref => ref.startsWith('canvas-node:'))
+            .map(ref => ref.slice(12)),
+        ),
+      ),
+    [steps],
+  );
+  const chosenTargetIds = useMemo(
+    () => (chosen ? (data.stepTargets[chosen.definition.id] ?? []) : []),
+    [chosen, data.stepTargets],
+  );
+
+  // O(k) lookup via nodeLookup instead of scanning every node on the canvas.
+  const relatedSnapshot = useStore((state) => {
+    const artifactEntries: string[] = [];
+    if (layout.collapsed) {
+      for (const aid of artifactIdList) {
+        const node = state.nodeLookup.get(aid);
+        if (!node) continue;
+        const value = node.data as { node?: { title?: string }; image?: { name?: string }; title?: string };
+        const title = value?.node?.title || value?.image?.name || value?.title || copy.unnamed;
+        artifactEntries.push(`${aid}\u001f${title}`);
+      }
+    }
+    const targetEntries: string[] = [];
+    if (detailsOpen) {
+      for (const tid of chosenTargetIds) {
+        const node = state.nodeLookup.get(tid);
+        if (!node) continue;
+        const canDetach = node.parentId === id && node.type !== 'workflowQuestion' ? '1' : '0';
+        targetEntries.push(`${tid}\u001f${canDetach}`);
+      }
+    }
+    return `${artifactEntries.join('\u001e')}\u001d${targetEntries.join('\u001e')}`;
+  });
+  const [artifacts, targetDetails] = useMemo(() => {
+    const [rawArtifacts = '', rawTargets = ''] = relatedSnapshot.split('\u001d');
+    const parsedArtifacts = rawArtifacts
+      ? rawArtifacts.split('\u001e').map((entry) => {
+          const sep = entry.indexOf('\u001f');
+          return { id: entry.slice(0, sep), title: entry.slice(sep + 1) };
+        })
+      : [];
+    const parsedTargets = rawTargets
+      ? rawTargets.split('\u001e').map((entry) => {
+          const sep = entry.indexOf('\u001f');
+          return { id: entry.slice(0, sep), canDetach: entry.slice(sep + 1) === '1' };
+        })
+      : [];
+    return [parsedArtifacts, parsedTargets] as const;
+  }, [relatedSnapshot]);
+
   const control = async (action: 'cancel' | 'recover' | 'retry') => {
     setBusy(true); setError('');
     try { await data.onControl(action, chosen?.step?.id); }
     catch (e) { setError(e instanceof Error ? e.message : copy.actionFailed); }
     finally { setBusy(false); }
   };
-  const targets = chosen ? (data.stepTargets[chosen.definition.id] ?? []).filter(id => nodes.some(n => n.id === id)) : [];
   const terminal = ['succeeded', 'failed', 'cancelled', 'terminated'].includes(snapshot.run.status);
   const completed = steps.filter(step => step.status === 'succeeded').length;
   const skipped = steps.filter(step => step.status === 'skipped').length;
   const recent = active ?? [...steps].reverse().find(step => step.status === 'succeeded');
-  const artifactIds = new Set(steps.flatMap(step => step.step?.artifactRefs ?? [])
-    .filter(ref => ref.startsWith('canvas-node:')).map(ref => ref.slice(12)));
-  const artifacts = nodes.filter(node => artifactIds.has(node.id)).map(node => {
-    const value = node.data as { node?: { title?: string }; image?: { name?: string }; title?: string };
-    return { id: node.id, title: value.node?.title || value.image?.name || value.title || copy.unnamed };
-  });
-  const memberCount = nodes.filter(node => node.parentId === id).length;
   const notice = data.syncError || snapshot.execution.error || (active?.status === 'failed' ? active.step?.error?.message || copy.stepFailed
     : snapshot.run.status === 'awaiting-input' ? copy.needInput : undefined);
   return <CanvasGroupFrame selected={groupSelected} className={`${styles.group} ${layout.collapsed ? styles.collapsed : ''}`} style={{ width: layout.collapsed ? 720 : width, height }} data-testid="workflow-run-group" data-run-id={snapshot.run.id}>
@@ -116,7 +193,7 @@ export function WorkflowRunGroupNode({ id, data, selected: groupSelected }: Node
           <span className={styles.stepText}>{item.definition.title}<small>{labels[item.status]}</small></span>
         </button>)}
       </div>
-      {detailsOpen && <ViewportPortal><div ref={detailRef} className={`${styles.detail} nodrag nopan nowheel`} style={{ left: (nodes.find(node => node.id === id)?.position.x ?? layout.x) + 24, top: (nodes.find(node => node.id === id)?.position.y ?? layout.y) + 176 }} role="region" aria-label={copy.stepDetail}>
+      {detailsOpen && <ViewportPortal><div ref={detailRef} className={`${styles.detail} nodrag nopan nowheel`} style={{ left: selfPosX + 24, top: selfPosY + 176 }} role="region" aria-label={copy.stepDetail}>
         <Button variant="ghost" className={styles.close} aria-label={copy.closeDetail} onClick={() => setDetailsOpen(false)}><X size={16} /></Button>
         {chosen && <><strong>{chosen.definition.title} · {labels[chosen.status]}</strong>
           <p>{chosen.step?.error?.message || (chosen.status === 'skipped' ? copy.skippedBranch : chosen.definition.instruction || copy.viewInputs)}</p>
@@ -125,7 +202,7 @@ export function WorkflowRunGroupNode({ id, data, selected: groupSelected }: Node
           {chosen.step?.selectedRoute && <p>{copy.routeTaken}{chosen.step.selectedRoute.routeId}</p>}
         </>}
         <div className={styles.actions}>
-          {targets.map((target, index) => <span key={target}><Button variant="ghost" onClick={() => void fitView({ nodes: [{ id: target }], padding: .3, maxZoom: 1, duration: 200 })}>{copy.locate(index + 1, targets.length > 1)}</Button>{nodes.some(node => node.id === target && node.parentId === id && node.type !== 'workflowQuestion') && <Button variant="ghost" onClick={() => data.onDetach(target)}>{copy.detach}</Button>}{layout.detached?.includes(target) && <Button variant="ghost" onClick={() => data.onAttach(target)}>{copy.attach}</Button>}</span>)}
+          {targetDetails.map((target, index) => <span key={target.id}><Button variant="ghost" onClick={() => void fitView({ nodes: [{ id: target.id }], padding: .3, maxZoom: 1, duration: 200 })}>{copy.locate(index + 1, targetDetails.length > 1)}</Button>{target.canDetach && <Button variant="ghost" onClick={() => data.onDetach(target.id)}>{copy.detach}</Button>}{layout.detached?.includes(target.id) && <Button variant="ghost" onClick={() => data.onAttach(target.id)}>{copy.attach}</Button>}</span>)}
           {!terminal && <Button variant="ghost" disabled={busy} onClick={() => void control('cancel')}>{copy.stop}</Button>}
           {snapshot.execution.error && <Button variant="ghost" disabled={busy} onClick={() => void control('recover')}>{copy.recover}</Button>}
           {chosen?.status === 'failed' && <Button variant="ghost" disabled={busy} onClick={() => void control('retry')}>{chosen.definition.metadata?.nodeKind === 'delivery' ? copy.retrySave : copy.retryStep}</Button>}
@@ -135,7 +212,7 @@ export function WorkflowRunGroupNode({ id, data, selected: groupSelected }: Node
     </>}
     </div>
   </CanvasGroupFrame>;
-}
-export function WorkflowQuestionNode({ data }: NodeProps<Node<{ content: ReactNode }>>) {
+});
+export const WorkflowQuestionNode = memo(function WorkflowQuestionNode({ data }: NodeProps<Node<{ content: ReactNode }>>) {
   return <div className={`${styles.question} nodrag nopan nowheel`}>{data.content}</div>;
-}
+});

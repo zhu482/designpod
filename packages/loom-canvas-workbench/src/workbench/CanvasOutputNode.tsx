@@ -48,7 +48,7 @@ export function CanvasOutputStatus({
   return <CanvasGeneratingWave variant="create" label={detail || cr().generating} />;
 }
 
-export function CanvasOutputNode({
+export const CanvasOutputNode = React.memo(function CanvasOutputNode({
   children,
   className = '',
   excludedNodeKinds,
@@ -172,4 +172,4 @@ export function CanvasOutputNode({
       </article>
     </CanvasNodeOverlayPortalProvider>
   );
-}
+});

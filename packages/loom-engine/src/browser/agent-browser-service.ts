@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -175,7 +175,7 @@ const VIEWPORT_PRESETS: Record<LoomBrowserViewportMode, { width: number; height:
 const DEFAULT_CMD_TIMEOUT_MS = 35_000;
 const WS_IDLE_DISCONNECT_MS = 20_000;
 const AI_IDLE_TIMEOUT_MS = 45_000;
-const CONTROL_POLL_MS = 120;
+const CONTROL_POLL_MS = 250;
 
 function pauseMs(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -303,6 +303,7 @@ interface InternalSession {
   lastRefs: Record<string, { name?: string; role?: string }>;
   cursorSeq: number;
   lastControlSignature: string;
+  lastControlStatKey: string;
   controlPollTimer: ReturnType<typeof setInterval> | null;
   aiIdleTimer: ReturnType<typeof setTimeout> | null;
   readonly listeners: Set<(msg: LoomBrowserStreamMessage) => void>;
@@ -604,6 +605,7 @@ export class LoomAgentBrowserService {
       lastRefs: {},
       cursorSeq: 0,
       lastControlSignature: "",
+      lastControlStatKey: "",
       controlPollTimer: null,
       aiIdleTimer: null,
       listeners: new Set(),
@@ -725,8 +727,15 @@ export class LoomAgentBrowserService {
   }
 
   async #syncFromDiskControl(session: InternalSession, broadcastChanges = true): Promise<void> {
+    const filePath = this.#controlFilePath(session.sessionId);
     try {
-      const raw = await readFile(this.#controlFilePath(session.sessionId), "utf8");
+      const st = await stat(filePath);
+      const statKey = `${st.mtimeMs}:${st.size}`;
+      if (statKey === session.lastControlStatKey && session.state.controlMode !== "ai") {
+        return;
+      }
+      const raw = await readFile(filePath, "utf8");
+      session.lastControlStatKey = statKey;
       this.#applyDiskRecord(session, raw, broadcastChanges);
     } catch {
       // Ignore missing control file

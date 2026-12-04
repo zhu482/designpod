@@ -9,7 +9,7 @@ import { useIsMobile } from "@rakazo/ui-web/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Maximize2, Plus } from "lucide-react";
 import type { Ref, RefObject } from "react";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ActiveBotGlyph } from "../components/ai/CollaborationMarker";
 import { CallCard } from "../components/call/CallCard";
@@ -83,15 +83,8 @@ import { HostComputerPrompt } from "./shell/host-computer-prompt";
 import { KeyboardShortcutsDialog } from "./shell/keyboard-shortcuts-dialog";
 import { LoomAgentDockOverlay } from "./shell/loom/LoomAgentDock";
 import type { InspirationHubTab } from "./shell/loom/LoomInspirationView";
-import { LoomInspirationView } from "./shell/loom/LoomInspirationView";
-import { LoomLibraryView } from "./shell/loom/LoomLibraryView";
-import { LoomMarketplaceView } from "./shell/loom/LoomMarketplaceView";
-import { LoomScheduleView } from "./shell/loom/LoomScheduleView";
 import type { ScreenshotActionKind } from "./shell/loom/LoomScreenshotOverlay";
-import { LoomScreenshotOverlay } from "./shell/loom/LoomScreenshotOverlay";
 import type { ScreenshotLibraryDraft } from "./shell/loom/LoomScreenshotSaveLibraryModal";
-import { LoomScreenshotSaveLibraryModal } from "./shell/loom/LoomScreenshotSaveLibraryModal";
-import { LoomWorkflowsView } from "./shell/loom/LoomWorkflowsView";
 import { useLoomProjects } from "./shell/loom/use-loom-projects";
 import { rightPanelStorageKey } from "./shell/right-panel-state";
 import { ShellDialogs, useShellDialogs } from "./shell/shell-dialogs";
@@ -111,6 +104,29 @@ const loadLoomCanvasStage = () =>
 const LoomCanvasStage = lazy(loadLoomCanvasStage);
 const LoomFigmaImportModalView = lazy(() =>
   import("@loom/canvas-host/canvas").then((m) => ({ default: m.LoomFigmaImportModalView })),
+);
+const LoomInspirationView = lazy(() =>
+  import("./shell/loom/LoomInspirationView").then((m) => ({ default: m.LoomInspirationView })),
+);
+const LoomLibraryView = lazy(() =>
+  import("./shell/loom/LoomLibraryView").then((m) => ({ default: m.LoomLibraryView })),
+);
+const LoomMarketplaceView = lazy(() =>
+  import("./shell/loom/LoomMarketplaceView").then((m) => ({ default: m.LoomMarketplaceView })),
+);
+const LoomScheduleView = lazy(() =>
+  import("./shell/loom/LoomScheduleView").then((m) => ({ default: m.LoomScheduleView })),
+);
+const LoomWorkflowsView = lazy(() =>
+  import("./shell/loom/LoomWorkflowsView").then((m) => ({ default: m.LoomWorkflowsView })),
+);
+const LoomScreenshotOverlay = lazy(() =>
+  import("./shell/loom/LoomScreenshotOverlay").then((m) => ({ default: m.LoomScreenshotOverlay })),
+);
+const LoomScreenshotSaveLibraryModal = lazy(() =>
+  import("./shell/loom/LoomScreenshotSaveLibraryModal").then((m) => ({
+    default: m.LoomScreenshotSaveLibraryModal,
+  })),
 );
 
 import { ArchivedChats } from "./shell/sidebar/archived-chats";
@@ -1081,6 +1097,18 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       </>
     ) : null;
 
+  const workflowBots = useMemo(
+    () =>
+      bots.map((b) => ({
+        id: b.id,
+        name: b.name,
+        model: b.modelId || b.modelProvider || null,
+        color: b.color,
+        avatarSet: b.avatarSet,
+      })),
+    [bots],
+  );
+
   const [screenshotConfig, setScreenshotConfig] = useState<LoomScreenshotConfig>(() =>
     readLocalScreenshotConfig(),
   );
@@ -1464,6 +1492,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             ) : null}
             {inspirationMounted ? (
               <div className={inspirationOpen ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
+                <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
                 <LoomInspirationView
                   active={inspirationOpen}
                   initialTab={inspirationTab}
@@ -1700,10 +1729,12 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   );
                 }}
               />
+                </Suspense>
               </div>
             ) : null}
             {libraryMounted ? (
               <div className={libraryOpen ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
+                <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
                 <LoomLibraryView
                   active={libraryOpen}
                   bots={bots}
@@ -1796,9 +1827,11 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   void loom.refreshProjects();
                 }}
               />
+                </Suspense>
               </div>
             ) : null}
             {scheduleOpen ? (
+              <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
               <LoomScheduleView
                 bots={bots}
                 groups={groups}
@@ -1838,7 +1871,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   }
                 }}
               />
+              </Suspense>
             ) : marketplaceOpen ? (
+              <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
               <LoomMarketplaceView
                 activeBotId={active?.id}
                 bots={bots}
@@ -1851,23 +1886,20 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   openCreatedBot(bot);
                 }}
               />
+              </Suspense>
             ) : workflowsOpen ? (
+              <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
               <LoomWorkflowsView
                 agentId={loomAgentId}
                 projectId={loom.activeProjectId}
-                bots={bots.map((b) => ({
-                  id: b.id,
-                  name: b.name,
-                  model: b.modelId || b.modelProvider || null,
-                  color: b.color,
-                  avatarSet: b.avatarSet,
-                }))}
+                bots={workflowBots}
                 onOpenLibrary={() => {
                   setWorkflowsOpen(false);
                   setLibraryOpen(true);
                 }}
                 onOpenMessagingSettings={() => openSettings("messaging")}
               />
+              </Suspense>
             ) : null}
             <BotsSidebarLayout
               userId={userId}
@@ -2417,18 +2449,24 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
           }}
         />
         {screenshotSession ? (
-          <LoomScreenshotOverlay
-            imageDataUrl={screenshotSession.dataUrl}
-            imageWidth={screenshotSession.width}
-            imageHeight={screenshotSession.height}
-            onClose={() => setScreenshotSession(null)}
-            onAction={handleScreenshotAction}
-          />
+          <Suspense fallback={null}>
+            <LoomScreenshotOverlay
+              imageDataUrl={screenshotSession.dataUrl}
+              imageWidth={screenshotSession.width}
+              imageHeight={screenshotSession.height}
+              onClose={() => setScreenshotSession(null)}
+              onAction={handleScreenshotAction}
+            />
+          </Suspense>
         ) : null}
-        <LoomScreenshotSaveLibraryModal
-          draft={screenshotLibraryDraft}
-          onClose={() => setScreenshotLibraryDraft(null)}
-        />
+        {screenshotLibraryDraft ? (
+          <Suspense fallback={null}>
+            <LoomScreenshotSaveLibraryModal
+              draft={screenshotLibraryDraft}
+              onClose={() => setScreenshotLibraryDraft(null)}
+            />
+          </Suspense>
+        ) : null}
       </div>
     </ShellTopBarProvider>
   );

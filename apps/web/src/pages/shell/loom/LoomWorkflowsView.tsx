@@ -393,7 +393,12 @@ export function LoomWorkflowsView({
   const canvasApiRef = useRef<LoomFlowCanvasApi | null>(null);
   const workflowRef = useRef<LoomWorkflowDefinition | null>(null);
   workflowRef.current = workflow;
-  const [zoom, setZoom] = useState(1);
+  const zoomLabelRef = useRef<HTMLButtonElement | null>(null);
+  const handleZoomChange = useCallback((nextZoom: number) => {
+    if (zoomLabelRef.current) {
+      zoomLabelRef.current.textContent = `${Math.round(nextZoom * 100)}%`;
+    }
+  }, []);
   const [toolMode, setToolMode] = useState<"select" | "hand">("select");
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [selectedEdgeIds, setSelectedEdgeIds] = useState<string[]>([]);
@@ -1547,7 +1552,7 @@ export function LoomWorkflowsView({
                   setSelectedEdgeIds([e.id]);
                   setSelectedNodeIds([]);
                 }}
-                onZoomChange={setZoom}
+                onZoomChange={handleZoomChange}
                 onDeleteSelected={handleDeleteSelected}
               />
             </div>
@@ -1576,12 +1581,13 @@ export function LoomWorkflowsView({
               </button>
 
               <button
+                ref={zoomLabelRef}
                 type="button"
                 onClick={() => canvasApiRef.current?.setZoom(1)}
                 title="点击重置为 100%"
                 className="min-w-[38px] rounded-full px-1.5 py-0.5 text-center font-mono text-[11px] tabular-nums text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
               >
-                {Math.round(zoom * 100)}%
+                100%
               </button>
 
               <button

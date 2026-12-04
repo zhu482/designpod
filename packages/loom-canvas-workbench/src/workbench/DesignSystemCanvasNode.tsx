@@ -11,7 +11,7 @@ import {
   Sparkles,
   Sun,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { BasicCanvasNodeData } from "./BasicCanvasNode";
 import { CanvasSendToChatButton } from "./BasicCanvasNode";
 import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
@@ -84,7 +84,7 @@ function parsePx(raw: string | undefined, fallback = 12): number {
 }
 
 /** Lightweight formatted Markdown + YAML code block renderer for the bottom DESIGN.md viewer. */
-export function DesignSystemCanvasNode({
+export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
   data,
   selected,
 }: {
@@ -1379,4 +1379,4 @@ export function DesignSystemCanvasNode({
       </div>
     </CanvasOutputNode>
   );
-}
+});

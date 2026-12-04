@@ -219,7 +219,7 @@ function statusText(status: CanvasFormLiveState['status'], isZh: boolean): strin
   return isZh ? '等待中' : 'Ready';
 }
 
-export function CanvasFormCard({ data, selected }: NodeProps) {
+export const CanvasFormCard = React.memo(function CanvasFormCard({ data, selected }: NodeProps) {
   const typed = data as CanvasFormCardData;
   const {
     node,
@@ -712,4 +712,4 @@ export function CanvasFormCard({ data, selected }: NodeProps) {
       )}
     </div>
   );
-}
+});

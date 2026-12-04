@@ -28,7 +28,7 @@ export type PromptCardData = {
   onGenerate: (id: string) => void;
 };
 
-export function PromptCardNode({ data }: NodeProps<Node<PromptCardData>>) {
+export const PromptCardNode = React.memo(function PromptCardNode({ data }: NodeProps<Node<PromptCardData>>) {
   const { card, busy, onChange, onClose, onGenerate } = data;
   const [copied, setCopied] = React.useState(false);
 
@@ -66,7 +66,7 @@ export function PromptCardNode({ data }: NodeProps<Node<PromptCardData>>) {
       </footer>
     </article>
   );
-}
+});
 
 export function buildPromptCardNode(args: {
   card: WorkbenchPromptCard;
