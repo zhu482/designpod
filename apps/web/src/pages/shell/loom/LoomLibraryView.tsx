@@ -309,14 +309,10 @@ export function LoomLibraryView({
     async (silent = false) => {
       if (!silent) setLoadingPersonal(true);
       try {
-        const [res, lineageRes] = await Promise.all([
-          loomPersonalAssetsApi.list(),
-          loomPersonalAssetsApi.lineage().catch(() => null),
-        ]);
+        const res = await loomPersonalAssetsApi.list();
         setPersonalAssets(res.assets.filter((a) => !a.deletedAt && a.kind !== "folder"));
         if (res.settings) setAutoAnalyzeOnSave(res.settings.autoAnalyzeOnSave);
         setAnalysisStates(res.analysisByAssetId ?? {});
-        if (lineageRes?.lineage) setGraphLineage(lineageRes.lineage);
       } catch (err) {
         if (!silent) showToast(err instanceof Error ? err.message : "加载个人素材库失败");
       } finally {
@@ -329,6 +325,20 @@ export function LoomLibraryView({
   useEffect(() => {
     void loadPersonalAssets();
   }, [loadPersonalAssets]);
+
+  useEffect(() => {
+    if (!active || viewMode !== "graph") return;
+    let cancelled = false;
+    loomPersonalAssetsApi
+      .lineage()
+      .then((lineageRes) => {
+        if (!cancelled && lineageRes?.lineage) setGraphLineage(lineageRes.lineage);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [active, viewMode, personalAssets.length]);
 
   const wasActiveRef = useRef(active);
   useEffect(() => {
@@ -749,7 +759,7 @@ export function LoomLibraryView({
               <video
                 src={item.previewUrl}
                 muted
-                preload="metadata"
+                preload="none"
                 className="block h-full w-full object-cover"
               />
             ) : (
@@ -1524,6 +1534,8 @@ export function LoomLibraryView({
                                 <img
                                   src={item.previewUrl}
                                   alt={item.name}
+                                  loading="lazy"
+                                  decoding="async"
                                   className="size-10 shrink-0 rounded-[12px] object-cover ring-1 ring-border/40"
                                 />
                               ) : item.modality === "webpage" ? (

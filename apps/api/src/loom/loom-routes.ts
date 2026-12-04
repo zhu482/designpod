@@ -1061,15 +1061,21 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           },
         });
       }
+      const etag = `W/"${info.size}-${Math.trunc(info.mtimeMs)}"`;
       const headers = new Headers({
         "content-type": inferMimeType(absPath),
         "content-length": String(info.size),
         "last-modified": info.mtime.toUTCString(),
-        etag: `W/"${info.size}-${Math.trunc(info.mtimeMs)}"`,
+        etag,
         "cache-control": "no-cache",
       });
       if (headOnly) {
         return new Response(null, { status: 200, headers });
+      }
+      const ifNoneMatch = c.req.header("if-none-match");
+      if (ifNoneMatch && (ifNoneMatch === "*" || ifNoneMatch.split(",").some((t) => t.trim() === etag))) {
+        headers.delete("content-length");
+        return new Response(null, { status: 304, headers });
       }
       const bytes = await readFile(absPath);
       return new Response(bytes, { status: 200, headers });
@@ -1332,9 +1338,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const store = getPersonalAssetStore(actor.spaceId);
       const analysisStates = store.listAnalysisStates();
       const thumbDir = personalAssetThumbDir(actor.spaceId);
-      const existingThumbs = new Set<string>(
-        existsSync(thumbDir) ? readdirSync(thumbDir).filter((n) => n.endsWith(".jpg")) : [],
-      );
+      const thumbNames = await readdir(thumbDir).catch(() => [] as string[]);
+      const existingThumbs = new Set<string>(thumbNames.filter((n) => n.endsWith(".jpg")));
       const rawAssets = store.list();
       const assets =
         existingThumbs.size > 0
@@ -1350,7 +1355,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       return c.json({
         assets,
         spaces: store.listSpaces(),
-        tags: store.listTags(),
+        tags: store.listTags(rawAssets),
         settings: store.getSettings(),
         analysisStates,
         analysisByAssetId: analysisStates,

@@ -345,6 +345,7 @@ async function fetchWithCache(url: string, cacheDir: string, timeoutMs = 15_000)
 export class NativeAiDigestManager {
   private inflight: Promise<void> | null = null;
   private readonly filePath: string;
+  private fileCache: { mtimeMs: number; size: number; data: StoredNativeAiDigestFile } | null = null;
 
   constructor(
     private readonly reportDir: string,
@@ -355,13 +356,24 @@ export class NativeAiDigestManager {
 
   private readFile(): StoredNativeAiDigestFile | null {
     try {
+      const info = fs.statSync(this.filePath);
+      if (
+        this.fileCache &&
+        this.fileCache.mtimeMs === info.mtimeMs &&
+        this.fileCache.size === info.size
+      ) {
+        return this.fileCache.data;
+      }
       const parsed = JSON.parse(fs.readFileSync(this.filePath, "utf8")) as Partial<StoredNativeAiDigestFile>;
       if (!parsed || typeof parsed.byDate !== "object" || !parsed.byDate) return null;
-      return {
+      const data: StoredNativeAiDigestFile = {
         updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
         byDate: parsed.byDate,
       };
+      this.fileCache = { mtimeMs: info.mtimeMs, size: info.size, data };
+      return data;
     } catch {
+      this.fileCache = null;
       return null;
     }
   }
@@ -371,6 +383,12 @@ export class NativeAiDigestManager {
     const tmp = `${this.filePath}.${randomUUID().slice(0, 8)}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(data), "utf8");
     fs.renameSync(tmp, this.filePath);
+    try {
+      const info = fs.statSync(this.filePath);
+      this.fileCache = { mtimeMs: info.mtimeMs, size: info.size, data };
+    } catch {
+      this.fileCache = null;
+    }
   }
 
   private async runRefresh(): Promise<void> {

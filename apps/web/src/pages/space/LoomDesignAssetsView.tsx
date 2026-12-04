@@ -100,6 +100,9 @@ export interface LoomDesignAssetsViewProps {
   readonly onCountChange?: (count: number) => void;
 }
 
+const DESIGN_SYSTEMS_CACHE_TTL_MS = 60_000;
+let cachedDesignSystemsList: { at: number; assets: readonly DesignSystemAssetSummary[] } | null = null;
+
 /**
  * Refero-inspired Editorial Design Assets Gallery & Detail View.
  * Embedded cleanly inside Loom's Library ("设计资产" modality tab).
@@ -108,8 +111,19 @@ export function LoomDesignAssetsView({
   embedded = false,
   onCountChange,
 }: LoomDesignAssetsViewProps = {}) {
-  const [assets, setAssets] = useState<readonly DesignSystemAssetSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const isTestMode =
+    typeof import.meta !== "undefined" &&
+    (import.meta as { env?: { MODE?: string } }).env?.MODE === "test";
+  const initialCached =
+    !isTestMode &&
+    cachedDesignSystemsList &&
+    Date.now() - cachedDesignSystemsList.at < DESIGN_SYSTEMS_CACHE_TTL_MS
+      ? cachedDesignSystemsList.assets
+      : null;
+  const [assets, setAssets] = useState<readonly DesignSystemAssetSummary[]>(
+    () => initialCached ?? [],
+  );
+  const [loading, setLoading] = useState(() => initialCached === null);
   const [error, setError] = useState<string | null>(null);
 
   const [query, setQuery] = useState("");
@@ -135,11 +149,25 @@ export function LoomDesignAssetsView({
   const mdFileInputRef = useRef<HTMLInputElement>(null);
 
   const loadList = useCallback(
-    async (silent = false) => {
+    async (silent = false, force = false) => {
+      if (
+        !force &&
+        !isTestMode &&
+        cachedDesignSystemsList &&
+        Date.now() - cachedDesignSystemsList.at < DESIGN_SYSTEMS_CACHE_TTL_MS
+      ) {
+        setAssets(cachedDesignSystemsList.assets);
+        onCountChange?.(cachedDesignSystemsList.assets.length);
+        setLoading(false);
+        return;
+      }
       if (!silent) setLoading(true);
       setError(null);
       try {
         const res = await loomDesignSystemsApi.list();
+        if (!isTestMode) {
+          cachedDesignSystemsList = { at: Date.now(), assets: res.assets };
+        }
         setAssets(res.assets);
         onCountChange?.(res.assets.length);
       } catch (err) {
@@ -150,19 +178,11 @@ export function LoomDesignAssetsView({
         if (!silent) setLoading(false);
       }
     },
-    [onCountChange],
+    [isTestMode, onCountChange],
   );
 
   useEffect(() => {
     void loadList();
-  }, [loadList]);
-
-  useEffect(() => {
-    const onFocus = () => {
-      void loadList(true);
-    };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
   }, [loadList]);
 
   const openDetail = useCallback(async (id: string) => {
@@ -287,7 +307,7 @@ export function LoomDesignAssetsView({
     try {
       await loomDesignSystemsApi.remove(item.id);
       if (selectedAsset?.id === item.id) setSelectedAsset(null);
-      await loadList();
+      await loadList(false, true);
       toast.success(`已删除设计资产「${item.name}」`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "删除设计资产失败");
@@ -300,7 +320,7 @@ export function LoomDesignAssetsView({
     try {
       const res = await loomDesignSystemsApi.rollback(selectedAsset.id, versionId);
       setSelectedAsset(res.asset);
-      await loadList();
+      await loadList(false, true);
       toast.success(`已回退至版本 ${versionId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "版本回退失败");
@@ -362,7 +382,7 @@ export function LoomDesignAssetsView({
 
       setShowCreateModal(false);
       resetCreateModal();
-      await loadList();
+      await loadList(false, true);
       setSelectedAsset(created);
       toast.success(`设计资产「${created.name}」已生成并通过 ${created.audit.totalScore}/100 体检`);
     } catch (err) {

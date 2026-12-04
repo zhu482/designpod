@@ -456,6 +456,7 @@ async function fetchHtml(url: string): Promise<string> {
 export class WebInspirationService {
   private readonly filePath: string;
   private inflight: Promise<void> | null = null;
+  private fileCache: { mtimeMs: number; size: number; data: StoredWebInspirationFile } | null = null;
 
   constructor(private readonly dataDir: string) {
     this.filePath = path.join(this.dataDir, "web-inspiration.json");
@@ -463,11 +464,20 @@ export class WebInspirationService {
 
   private readFile(): StoredWebInspirationFile | null {
     try {
-      if (!fs.existsSync(this.filePath)) return null;
+      const info = fs.statSync(this.filePath);
+      if (
+        this.fileCache &&
+        this.fileCache.mtimeMs === info.mtimeMs &&
+        this.fileCache.size === info.size
+      ) {
+        return this.fileCache.data;
+      }
       const parsed = JSON.parse(fs.readFileSync(this.filePath, "utf8")) as StoredWebInspirationFile;
       if (!parsed || !Array.isArray(parsed.items)) return null;
+      this.fileCache = { mtimeMs: info.mtimeMs, size: info.size, data: parsed };
       return parsed;
     } catch {
+      this.fileCache = null;
       return null;
     }
   }
@@ -477,6 +487,12 @@ export class WebInspirationService {
     const tmp = `${this.filePath}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
     fs.renameSync(tmp, this.filePath);
+    try {
+      const info = fs.statSync(this.filePath);
+      this.fileCache = { mtimeMs: info.mtimeMs, size: info.size, data };
+    } catch {
+      this.fileCache = null;
+    }
   }
 
   private async runRefresh(): Promise<void> {

@@ -23,6 +23,8 @@ const GALLERY_CHANNEL_OPTIONS: readonly ExploreChannelOption<GalleryChannel>[] =
   { id: "web", label: "网页灵感", icon: Globe, testId: "gallery-channel-web" },
 ];
 
+const webInspirationCache = new Map<string, WebInspirationResponse>();
+
 const SCOPE_OPTIONS: readonly { id: "all" | WebInspirationScope; label: string }[] = [
   { id: "all", label: "全部" },
   { id: "full-site", label: "整站" },
@@ -41,7 +43,6 @@ const WebInspirationCard = memo(function WebInspirationCard({
   onReplicate: (item: WebInspirationItem) => void;
 }) {
   const [broken, setBroken] = useState(false);
-  const [loaded, setLoaded] = useState(false);
 
   const useFixedFrame =
     item.scope === "full-site" ||
@@ -49,6 +50,8 @@ const WebInspirationCard = memo(function WebInspirationCard({
     item.category === "Hero 首屏";
 
   if (broken) return null;
+
+  const eager = index < 12;
 
   return (
     <article
@@ -63,14 +66,13 @@ const WebInspirationCard = memo(function WebInspirationCard({
         <img
           src={item.thumbnailUrl}
           alt={item.title}
-          loading="lazy"
-          decoding="async"
+          loading={eager ? "eager" : "lazy"}
+          decoding={eager ? "sync" : "async"}
           referrerPolicy="no-referrer"
-          onLoad={() => setLoaded(true)}
           onError={() => setBroken(true)}
-          className={`block w-full transition-all duration-300 group-hover:scale-[1.02] ${
+          className={`block w-full transition-transform duration-300 group-hover:scale-[1.02] ${
             useFixedFrame ? "h-full object-cover object-top" : "h-auto max-h-72 object-cover object-top"
-          } ${loaded ? "opacity-100" : "opacity-0"}`}
+          }`}
         />
 
         {/* Centered Hover Action: Only AI 复刻 */}
@@ -142,21 +144,38 @@ export function LoomWebInspirationView({
 
   const loadWebItems = useCallback(
     async (opts?: { silent?: boolean; forceRefresh?: boolean }) => {
+      const query = {
+        scope,
+        category,
+        style,
+        q: searchQuery.trim() || undefined,
+        sort,
+        seed: sort === "random" ? seed : undefined,
+        limit: 180,
+      };
+      const cacheKey = JSON.stringify(query);
+      if (opts?.forceRefresh) {
+        webInspirationCache.clear();
+      } else if (!opts?.silent) {
+        const hit = webInspirationCache.get(cacheKey);
+        if (hit) {
+          setData(hit);
+          setLoading(false);
+          onRefreshingChange?.(hit.refreshing);
+          return;
+        }
+      }
       if (!opts?.silent) setLoading(true);
       if (opts?.forceRefresh) onRefreshingChange?.(true);
       try {
-        const query = {
-          scope,
-          category,
-          style,
-          q: searchQuery.trim() || undefined,
-          sort,
-          seed: sort === "random" ? seed : undefined,
-          limit: 180,
-        };
         const res = opts?.forceRefresh
           ? await loomInspirationApi.refreshWebInspiration(query)
           : await loomInspirationApi.searchWebInspiration(query);
+        webInspirationCache.set(cacheKey, res);
+        if (webInspirationCache.size > 32) {
+          const oldest = webInspirationCache.keys().next().value as string | undefined;
+          if (oldest !== undefined) webInspirationCache.delete(oldest);
+        }
         setData(res);
         onRefreshingChange?.(res.refreshing);
         if (res.refreshing) {
@@ -319,7 +338,11 @@ export function LoomWebInspirationView({
             ) : null}
           </div>
         ) : (
-          <div className="columns-1 gap-4 md:columns-2 xl:columns-3 2xl:columns-4">
+          <div
+            className={`columns-1 gap-4 transition-opacity duration-150 md:columns-2 xl:columns-3 2xl:columns-4 ${
+              loading ? "opacity-75" : "opacity-100"
+            }`}
+          >
             {items.map((item, idx) => (
               <WebInspirationCard
                 key={item.id}

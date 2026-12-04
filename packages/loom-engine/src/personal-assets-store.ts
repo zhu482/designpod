@@ -226,6 +226,8 @@ export class LoomPersonalAssetStore {
         ON personal_asset_analysis_jobs(asset_id, kind, created_at);
       CREATE INDEX IF NOT EXISTS idx_pa_analysis_jobs_status
         ON personal_asset_analysis_jobs(status, created_at);
+      CREATE INDEX IF NOT EXISTS idx_pa_analysis_jobs_created
+        ON personal_asset_analysis_jobs(created_at DESC);
     `);
     this.#ensureDefaultSpace();
   }
@@ -317,9 +319,9 @@ export class LoomPersonalAssetStore {
     return this.listSpaces();
   }
 
-  listTags(): string[] {
+  listTags(preloaded?: readonly LoomPersonalAsset[]): string[] {
     const set = new Set<string>();
-    for (const asset of this.list()) {
+    for (const asset of preloaded ?? this.list()) {
       for (const tag of asset.tags) set.add(tag);
       for (const tag of asset.aiTags ?? []) set.add(tag);
     }
@@ -850,7 +852,11 @@ export class LoomPersonalAssetStore {
   listAnalysisStates(): Record<string, LoomPersonalAssetAnalysisState> {
     const rows = this.#db
       .prepare(
-        "SELECT asset_id, kind, status, error, updated_at FROM personal_asset_analysis_jobs ORDER BY created_at DESC",
+        `SELECT asset_id, kind, status, error, updated_at FROM (
+           SELECT asset_id, kind, status, error, updated_at,
+                  ROW_NUMBER() OVER (PARTITION BY asset_id, kind ORDER BY created_at DESC) AS rn
+           FROM personal_asset_analysis_jobs
+         ) WHERE rn = 1`,
       )
       .all() as Array<{
       asset_id: string;

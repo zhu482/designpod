@@ -116,7 +116,8 @@ export function useLoomSchedule({
   const routinesQuery = useQuery({
     queryKey: routinesQueryKey,
     enabled: botIds.length > 0,
-    refetchOnWindowFocus: "always",
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
     queryFn: async (): Promise<Routine[]> => {
       if (botIds.length === 0) return [];
       const chunks = chunkArray(botIds, ROUTINE_MENTION_BATCH_MAX);
@@ -133,8 +134,8 @@ export function useLoomSchedule({
   const extrasQuery = useQuery({
     queryKey: ["loom-schedule-extras", ...routineIds],
     enabled: routineIds.length > 0,
-    refetchOnWindowFocus: "always",
-    staleTime: 10_000,
+    refetchOnWindowFocus: false,
+    staleTime: 30_000,
     queryFn: () => routineExtrasApi.getBatchExtras(routineIds),
   });
   const extrasByRoutineId: Record<string, RoutineExtrasEntry> = extrasQuery.data ?? {};
@@ -144,8 +145,8 @@ export function useLoomSchedule({
       ...queries.routines.history.queryOptions({
         input: { routineId: routine.id, limit: 20 },
       }),
-      refetchOnWindowFocus: "always" as const,
-      staleTime: 15_000,
+      refetchOnWindowFocus: false as const,
+      staleTime: 30_000,
       refetchInterval: (query: { state: { data?: { runs?: readonly RoutineRun[] } } }) => {
         const runs = query.state.data?.runs ?? [];
         const hasActive = runs.some(

@@ -264,6 +264,11 @@ export class DailyReportService {
   private readonly jobs = new Map<string, Job>();
   private readonly inflight = new Map<string, Promise<DailyReport>>();
   private newsFeedInflight: Promise<void> | null = null;
+  private newsFeedFileCache: { mtimeMs: number; size: number; data: StoredNewsFeedFile } | null = null;
+  private reportOverlayCache: {
+    at: number;
+    value: { byUrl: Map<string, ReportItem>; fallbackItems: NewsFeedItem[] };
+  } | null = null;
   private llmPromptRunner: ((prompt: string) => Promise<string>) | null | undefined;
   private startupTimer: ReturnType<typeof setTimeout> | null = null;
   private scheduleTimer: ReturnType<typeof setInterval> | null = null;
@@ -403,6 +408,7 @@ export class DailyReportService {
 
   private listReportsForScope(limit: number, kind?: DailyReportKind): DailyReportListEntry[] {
     const out: DailyReportListEntry[] = [];
+    const sourceCfg = loadSourceConfig(this.dir);
     for (const date of this.storedDates(kind)) {
       if (out.length >= Math.max(1, limit)) break;
       const versions = this.listVersions(date, kind);
@@ -423,7 +429,7 @@ export class DailyReportService {
           headline: v.report.headline,
           ...(v.report.headlineEn ? { headlineEn: v.report.headlineEn } : {}),
         })),
-        ...(effectiveKind ? { sourcesDisabled: disabledIdsForKind(loadSourceConfig(this.dir), effectiveKind) } : {}),
+        ...(effectiveKind ? { sourcesDisabled: disabledIdsForKind(sourceCfg, effectiveKind) } : {}),
       };
       out.push(entry);
     }
@@ -468,6 +474,7 @@ export class DailyReportService {
       fs.rmSync(t.file, { force: true });
       reports.push(rel(t.file));
     }
+    this.reportOverlayCache = null;
     try {
       const dirPath = this.issueDir(date, kind);
       if (fs.existsSync(dirPath) && fs.readdirSync(dirPath).length === 0) fs.rmdirSync(dirPath);
@@ -877,10 +884,19 @@ export class DailyReportService {
 
   private readNewsFeedFile(): StoredNewsFeedFile | null {
     try {
-      const raw = fs.readFileSync(this.newsFeedPath(), "utf8");
+      const target = this.newsFeedPath();
+      const info = fs.statSync(target);
+      if (
+        this.newsFeedFileCache &&
+        this.newsFeedFileCache.mtimeMs === info.mtimeMs &&
+        this.newsFeedFileCache.size === info.size
+      ) {
+        return this.newsFeedFileCache.data;
+      }
+      const raw = fs.readFileSync(target, "utf8");
       const parsed = JSON.parse(raw) as Partial<StoredNewsFeedFile>;
       if (!parsed || !Array.isArray(parsed.items)) return null;
-      return {
+      const data: StoredNewsFeedFile = {
         updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
         items: parsed.items.filter(
           (item): item is NewsFeedItem =>
@@ -889,7 +905,10 @@ export class DailyReportService {
         sourceStatus:
           parsed.sourceStatus && typeof parsed.sourceStatus === "object" ? parsed.sourceStatus : {},
       };
+      this.newsFeedFileCache = { mtimeMs: info.mtimeMs, size: info.size, data };
+      return data;
     } catch {
+      this.newsFeedFileCache = null;
       return null;
     }
   }
@@ -900,25 +919,34 @@ export class DailyReportService {
     const tmp = `${target}.${randomUUID().slice(0, 8)}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(data), "utf8");
     fs.renameSync(tmp, target);
+    try {
+      const info = fs.statSync(target);
+      this.newsFeedFileCache = { mtimeMs: info.mtimeMs, size: info.size, data };
+    } catch {
+      this.newsFeedFileCache = null;
+    }
   }
 
   private collectReportOverlay(): {
     byUrl: Map<string, ReportItem>;
     fallbackItems: NewsFeedItem[];
   } {
+    const nowMs = this.now();
+    if (this.reportOverlayCache && nowMs - this.reportOverlayCache.at < 30_000) {
+      return this.reportOverlayCache.value;
+    }
     const byUrl = new Map<string, ReportItem>();
     const fallbackItems: NewsFeedItem[] = [];
     const seenFallback = new Set<string>();
-    const allSources = dailyReportSources(process.env, this.now());
+    const allSources = dailyReportSources(process.env, nowMs);
     const sourceByName = new Map(allSources.map((s) => [s.name.toLowerCase(), s]));
 
     for (const kind of DAILY_REPORT_KINDS) {
-      const entries = this.listReports(10, kind);
-      for (const entry of entries) {
-        const report = this.readReport(entry.date, kind);
+      for (const date of this.storedDates(kind).slice(0, 10)) {
+        const report = this.listVersions(date, kind)[0]?.report;
         if (!report) continue;
         const parsedDateMs = Date.parse(report.generatedAt || `${report.date}T08:00:00+08:00`);
-        const baseTs = Number.isFinite(parsedDateMs) ? parsedDateMs : this.now();
+        const baseTs = Number.isFinite(parsedDateMs) ? parsedDateMs : nowMs;
         const items: ReportItem[] = [
           ...(report.highlights ?? []),
           ...(report.sections ?? []).flatMap((sec) => sec.items ?? []),
@@ -959,7 +987,9 @@ export class DailyReportService {
         }
       }
     }
-    return { byUrl, fallbackItems };
+    const value = { byUrl, fallbackItems };
+    this.reportOverlayCache = { at: nowMs, value };
+    return value;
   }
 
   private activeSourcesForFeed(category?: DailyReportKind) {

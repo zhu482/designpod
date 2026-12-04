@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type {
   DesignSystemExtractInput,
@@ -189,14 +190,19 @@ export function mountLoomDesignSystemRoutes(
               : "image/jpeg";
 
     if (filePath) {
-      const bytes = readFileSync(filePath);
-      return new Response(bytes, {
-        status: 200,
-        headers: {
-          "content-type": mime,
-          "cache-control": "public, max-age=3600",
-        },
+      const info = await stat(filePath);
+      const etag = `W/"${info.size}-${Math.trunc(info.mtimeMs)}"`;
+      const headers = new Headers({
+        "content-type": mime,
+        etag,
+        "cache-control": "public, max-age=3600",
       });
+      const ifNoneMatch = c.req.header("if-none-match");
+      if (ifNoneMatch && (ifNoneMatch === "*" || ifNoneMatch.split(",").some((t) => t.trim() === etag))) {
+        return new Response(null, { status: 304, headers });
+      }
+      const bytes = await readFile(filePath);
+      return new Response(bytes, { status: 200, headers });
     }
 
     // Read-through cloud mirror fallback (shared LOOM_GALLERY_MIRROR_URL with Inspiration, or LOOM_DESIGN_SYSTEMS_CDN_BASE)

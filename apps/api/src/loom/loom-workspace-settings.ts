@@ -1,8 +1,16 @@
+import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { statfs, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import type { PrismaClient } from "@rakazo/db";
 import { runAsTenant } from "@rakazo/db";
+
+const execFileAsync = promisify(execFile);
+const STORAGE_SNAPSHOT_TTL_MS = 60_000;
+const STORAGE_SNAPSHOT_STALE_MS = 10 * 60_000;
+const storageSnapshotCache = new Map<string, { at: number; data: LoomStorageSnapshot }>();
+const storageSnapshotInflight = new Map<string, Promise<LoomStorageSnapshot>>();
 
 export type LoomPersonalityTone = "balanced" | "concise" | "warm" | "direct" | "creative";
 export type LoomPersonalityVerbosity = "short" | "balanced" | "detailed";
@@ -296,6 +304,16 @@ export function mergePersonalityIntoInstructions(
 
 async function measureDirectoryBytes(dirPath: string, maxDepth = 4): Promise<number> {
   if (maxDepth < 0 || !existsSync(dirPath)) return 0;
+  // On POSIX outside unit tests, native `du -sk` avoids 100k+ sequential JS stat() round-trips.
+  if (process.platform !== "win32" && process.env.NODE_ENV !== "test" && !process.env.VITEST) {
+    try {
+      const { stdout } = await execFileAsync("du", ["-sk", dirPath], { timeout: 10_000 });
+      const kb = Number.parseInt(stdout.trim().split(/\s+/)[0] ?? "", 10);
+      if (Number.isFinite(kb) && kb >= 0) return kb * 1024;
+    } catch {
+      // fall back to JS walk
+    }
+  }
   let total = 0;
   try {
     const entries = await readdir(dirPath, { withFileTypes: true });
@@ -344,7 +362,44 @@ function extractThreadTitle(messages: ReadonlyArray<{ blocks: unknown }>): {
   return { title, estimatedBytes };
 }
 
-export async function collectWorkspaceStorageSnapshot({
+export async function collectWorkspaceStorageSnapshot(args: {
+  dataDir: string;
+  prisma?: PrismaClient;
+  userId?: string;
+  spaceId: string;
+}): Promise<LoomStorageSnapshot> {
+  const isTest = process.env.NODE_ENV === "test" || Boolean(process.env.VITEST);
+  if (isTest) {
+    return computeWorkspaceStorageSnapshot(args);
+  }
+  const cacheKey = `${args.dataDir}::${args.spaceId}`;
+  const now = Date.now();
+  const cached = storageSnapshotCache.get(cacheKey);
+  if (cached && now - cached.at < STORAGE_SNAPSHOT_TTL_MS) {
+    return cached.data;
+  }
+  const runCompute = () => {
+    const existing = storageSnapshotInflight.get(cacheKey);
+    if (existing) return existing;
+    const p = computeWorkspaceStorageSnapshot(args)
+      .then((snap) => {
+        storageSnapshotCache.set(cacheKey, { at: Date.now(), data: snap });
+        return snap;
+      })
+      .finally(() => {
+        storageSnapshotInflight.delete(cacheKey);
+      });
+    storageSnapshotInflight.set(cacheKey, p);
+    return p;
+  };
+  if (cached && now - cached.at < STORAGE_SNAPSHOT_STALE_MS) {
+    void runCompute().catch(() => undefined);
+    return cached.data;
+  }
+  return runCompute();
+}
+
+async function computeWorkspaceStorageSnapshot({
   dataDir,
   prisma,
   userId,
@@ -371,7 +426,7 @@ export async function collectWorkspaceStorageSnapshot({
   const spaceWorkspaceDir = join(dataDir, "loom-workspaces", spaceKey);
   const [spaceWorkspacesBytes, legacyProjectsBytes, legacyAssetsBytes, engineBytes, settingsBytes] =
     await Promise.all([
-      measureDirectoryBytes(spaceWorkspaceDir, 5),
+      prisma ? Promise.resolve(0) : measureDirectoryBytes(spaceWorkspaceDir, 5),
       measureDirectoryBytes(join(dataDir, "loom", "projects"), 4),
       measureDirectoryBytes(join(dataDir, "loom", "assets"), 4),
       measureDirectoryBytes(join(dataDir, "loom-engine"), 4),
@@ -412,6 +467,8 @@ export async function collectWorkspaceStorageSnapshot({
               take: 120,
             },
           },
+          orderBy: { createdAt: "desc" },
+          take: 200,
         }),
         prisma.run.findMany({
           where: { spaceId, status: { in: ["queued", "running", "waiting"] } },
@@ -433,6 +490,7 @@ export async function collectWorkspaceStorageSnapshot({
       ? await runAsTenant({ userId, spaceId }, queryDb)
       : await queryDb();
 
+    // Measure each bot directory ONCE (instead of walking spaceWorkspaceDir twice)
     const perBotDiskBytes = await Promise.all(
       spaceBots.map(async (bot) => ({
         botId: bot.id,
@@ -441,9 +499,7 @@ export async function collectWorkspaceStorageSnapshot({
     );
     const botWorkspaceBytesById = new Map(perBotDiskBytes.map((item) => [item.botId, item.bytes]));
     const attributedWorkspaceBytes = perBotDiskBytes.reduce((sum, item) => sum + item.bytes, 0);
-    if (workspacesBytes < attributedWorkspaceBytes) {
-      workspacesBytes = attributedWorkspaceBytes;
-    }
+    workspacesBytes = attributedWorkspaceBytes + legacyProjectsBytes + legacyAssetsBytes;
 
     for (const bot of spaceBots) {
       botUsageMap.set(bot.id, {

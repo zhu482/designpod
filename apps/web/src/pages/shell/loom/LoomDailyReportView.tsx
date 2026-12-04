@@ -31,6 +31,7 @@ import {
   ExploreFilterSection,
   LoomExploreFilterSidebar,
 } from "./LoomExploreFilterSidebar";
+import { LoomNewsSourceIcon } from "./LoomNewsSourceIcon";
 
 const NEWS_CHANNEL_OPTIONS: readonly ExploreChannelOption<DailyReportKind>[] = [
   { id: "design", label: "设计资讯", icon: Palette, testId: "news-channel-design" },
@@ -69,6 +70,10 @@ interface TopDigestRow {
   readonly timeLabel?: string | undefined;
   readonly thumbnail?: string | undefined;
 }
+
+const NEWS_WATERFALL_PAGE_SIZE = 48;
+const newsFeedCache = new Map<string, NewsFeedResponse>();
+let cachedNativeAiDigest: NativeAiDailyDigestResponse | null = null;
 
 function openExternalUrl(href?: string | null): void {
   if (!href) return;
@@ -164,6 +169,8 @@ export function LoomDailyReportView({
   const [feedData, setFeedData] = useState<NewsFeedResponse | null>(null);
   const [loadingFeed, setLoadingFeed] = useState(true);
   const [refreshingFeed, setRefreshingFeed] = useState(false);
+  const [visibleFeedCount, setVisibleFeedCount] = useState(NEWS_WATERFALL_PAGE_SIZE);
+  const loadMoreFeedRef = useRef<HTMLDivElement | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [batchBusy, setBatchBusy] = useState<"canvas" | "library" | null>(null);
@@ -176,14 +183,25 @@ export function LoomDailyReportView({
     setSearchInput("");
     setSelectedIds(new Set());
     setDigestExpanded(false);
+    setVisibleFeedCount(NEWS_WATERFALL_PAGE_SIZE);
     mainScrollRef.current?.scrollTo({ top: 0 });
   }, [currentKind]);
 
+  useEffect(() => {
+    setVisibleFeedCount(NEWS_WATERFALL_PAGE_SIZE);
+  }, [searchInput, streamSourceId]);
+
   // Load Native AI Digest when on AI tab
   const loadAiDigest = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent && cachedNativeAiDigest) {
+      setAiDigest(cachedNativeAiDigest);
+      setLoadingAiDigest(false);
+      return;
+    }
     if (!opts?.silent) setLoadingAiDigest(true);
     try {
       const res = await loomInspirationApi.getNativeAiDigest();
+      cachedNativeAiDigest = res;
       setAiDigest(res);
       if (res.refreshing) {
         if (pollAiDigestTimerRef.current) window.clearTimeout(pollAiDigestTimerRef.current);
@@ -209,6 +227,7 @@ export function LoomDailyReportView({
     setRefreshingAiDigest(true);
     try {
       const res = await loomInspirationApi.refreshNativeAiDigest();
+      cachedNativeAiDigest = res;
       setAiDigest(res);
     } finally {
       setRefreshingAiDigest(false);
@@ -218,7 +237,16 @@ export function LoomDailyReportView({
   // Load Live News Feed
   const loadNewsFeed = useCallback(
     async (opts?: { silent?: boolean }) => {
-      if (!opts?.silent) setLoadingFeed(true);
+      const cacheKey = `${currentKind}|${streamSourceId ?? ""}|${searchInput.trim()}`;
+      if (!opts?.silent) {
+        const hit = newsFeedCache.get(cacheKey);
+        if (hit) {
+          setFeedData(hit);
+          setLoadingFeed(false);
+          return;
+        }
+        setLoadingFeed(true);
+      }
       try {
         const res = await loomInspirationApi.getNewsFeed({
           category: currentKind,
@@ -226,6 +254,11 @@ export function LoomDailyReportView({
           q: searchInput.trim() || undefined,
           limit: 240,
         });
+        newsFeedCache.set(cacheKey, res);
+        if (newsFeedCache.size > 24) {
+          const oldest = newsFeedCache.keys().next().value as string | undefined;
+          if (oldest !== undefined) newsFeedCache.delete(oldest);
+        }
         setFeedData(res);
         if (res.refreshing) {
           if (pollFeedTimerRef.current) window.clearTimeout(pollFeedTimerRef.current);
@@ -256,9 +289,26 @@ export function LoomDailyReportView({
     };
   }, []);
 
+  useEffect(() => {
+    const sentinel = loadMoreFeedRef.current;
+    const root = mainScrollRef.current;
+    if (!sentinel || !root || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleFeedCount((prev) => prev + NEWS_WATERFALL_PAGE_SIZE);
+        }
+      },
+      { root, rootMargin: "0px 0px 600px 0px", threshold: 0 },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [currentKind, feedData, visibleFeedCount]);
+
   const handleRefreshNews = useCallback(async () => {
     if (refreshingFeed) return;
     setRefreshingFeed(true);
+    newsFeedCache.clear();
     try {
       const res = await loomInspirationApi.refreshNewsFeed({
         category: currentKind,
@@ -494,13 +544,14 @@ export function LoomDailyReportView({
                     }
                   }}
                 >
-                  <span
-                    className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full text-[8.5px] font-semibold"
-                    style={{ backgroundColor: src.bg, color: src.fg }}
-                    aria-hidden="true"
-                  >
-                    {src.mark}
-                  </span>
+                  <LoomNewsSourceIcon
+                    id={src.id}
+                    name={src.name}
+                    mark={src.mark}
+                    bg={src.bg}
+                    fg={src.fg}
+                    className="size-4 shrink-0"
+                  />
                   <span className="truncate">{src.name}</span>
                   {src.count > 0 ? (
                     <span className="shrink-0 font-mono text-[10.5px] tabular-nums opacity-65">
@@ -797,9 +848,10 @@ export function LoomDailyReportView({
                 暂无更多匹配资讯。
               </div>
             ) : (
-              /* True CSS Multi-Column Masonry Waterfall — Click Directly Opens Original Page */
-              <div className="columns-1 gap-4 md:columns-2 xl:columns-3">
-                {otherFeedItems.map((item) => {
+              /* True CSS Multi-Column Masonry Waterfall — Progressive Render to Keep DOM Light */
+              <>
+                <div className="columns-1 gap-4 md:columns-2 xl:columns-3">
+                  {otherFeedItems.slice(0, visibleFeedCount).map((item) => {
                   const title = item.titleZh || item.title;
                   const summary = item.summaryZh || item.summary || "";
                   const selected = selectedIds.has(item.id);
@@ -896,7 +948,24 @@ export function LoomDailyReportView({
                     </article>
                   );
                 })}
-              </div>
+                </div>
+                {visibleFeedCount < otherFeedItems.length ? (
+                  <div ref={loadMoreFeedRef} className="flex justify-center py-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVisibleFeedCount((prev) =>
+                          Math.min(otherFeedItems.length, prev + NEWS_WATERFALL_PAGE_SIZE),
+                        )
+                      }
+                      className="rounded-full border border-border/70 bg-card/85 px-4 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+                    >
+                      加载更多（已显示 {Math.min(visibleFeedCount, otherFeedItems.length)} /{" "}
+                      {otherFeedItems.length} 条）
+                    </button>
+                  </div>
+                ) : null}
+              </>
             )}
           </section>
         </div>

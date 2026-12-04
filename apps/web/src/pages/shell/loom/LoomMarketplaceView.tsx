@@ -329,22 +329,36 @@ export function LoomMarketplaceView({
     pluginCatalog: state.pluginCatalog,
   });
 
-  const botsQuery = useQuery(queries.bots.list.queryOptions());
+  const hasProvidedBots = Boolean(botsProp && botsProp.length > 0);
+  const botsQuery = useQuery({
+    ...queries.bots.list.queryOptions(),
+    enabled: !hasProvidedBots,
+    staleTime: 60_000,
+  });
   const existingBots = botsQuery.data ?? [];
-  const availableBots = botsProp && botsProp.length > 0 ? botsProp : existingBots;
+  const availableBots = hasProvidedBots ? botsProp! : existingBots;
 
   const botSkillsQuery = useQuery({
     queryKey: ["loom", "bot-skills"],
     queryFn: getLoomBotSkills,
-    staleTime: 15_000,
+    enabled: activeTab === "skills",
+    staleTime: 30_000,
   });
   const disabledByBot = botSkillsQuery.data ?? {};
 
-  const templatesQuery = useQuery({ ...queries.bots.templates.queryOptions(), staleTime: 0 });
+  const templatesQuery = useQuery({
+    ...queries.bots.templates.queryOptions(),
+    enabled: activeTab === "assistants",
+    staleTime: 60_000,
+  });
   const copyTemplate = useBotTemplateCopy();
   const templates = templatesQuery.data ?? [];
 
-  const agentSkillsQuery = useQuery(queries.agentSkills.list.queryOptions());
+  const agentSkillsQuery = useQuery({
+    ...queries.agentSkills.list.queryOptions(),
+    enabled: activeTab === "skills",
+    staleTime: 30_000,
+  });
   const customSkills = (agentSkillsQuery.data ?? []).filter((skill) => skill.source !== "plugin");
 
   const detailItem = useMemo(() => {

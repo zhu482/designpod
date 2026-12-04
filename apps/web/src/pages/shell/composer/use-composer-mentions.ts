@@ -145,21 +145,27 @@ export function useComposerMentions({
     queryKey: ["loom-personal-assets-mentions"],
     queryFn: () => loomPersonalAssetsApi.list().catch(() => null),
     enabled: Boolean(loomAgentId),
-    staleTime: 30_000,
+    staleTime: 2 * 60_000,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
   const loomWorkflowsQuery = useQuery({
     queryKey: ["loom-workflows-mentions"],
     queryFn: () => loomWorkflowsApi.list().catch(() => null),
     enabled: Boolean(loomAgentId),
-    staleTime: 30_000,
+    staleTime: 2 * 60_000,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
   const loomDesignSystemsQuery = useQuery({
     queryKey: ["loom-design-systems-mentions"],
     queryFn: () => loomDesignSystemsApi.list().catch(() => null),
     enabled: Boolean(loomAgentId),
-    staleTime: 30_000,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
   const loomEcosystemMentions = useMemo(() => {
