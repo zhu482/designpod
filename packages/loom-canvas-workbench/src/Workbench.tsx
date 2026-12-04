@@ -2829,10 +2829,19 @@ function FlowHome({
         window.dispatchEvent(new CustomEvent('loom:canvas-text-card-edited', { detail: editedDoc }));
       }
     };
-    // Editor content and generation updates retain their own lifecycle.
+    // Editor content and generation updates retain their own lifecycle, while
+    // resize, card rename, and direct user text edits participate in canvas undo
+    // (with short-window coalescing for typing so each edit block is one step).
     const fields = Object.keys(patch);
-    if (fields.length && fields.every(key => key === 'width' || key === 'height')) history.run(apply);
-    else apply();
+    if (fields.length && fields.every(key => key === 'width' || key === 'height')) {
+      history.run(apply);
+    } else if (fields.length === 1 && fields[0] === 'title') {
+      history.run(apply, { mergeKey: `title:${id}`, mergeWindowMs: 2500 });
+    } else if (fields.length === 1 && fields[0] === 'text') {
+      history.run(apply, { mergeKey: `text:${id}`, mergeWindowMs: 2500 });
+    } else {
+      apply();
+    }
   }
 
   function removeBasicNode(...args: Parameters<typeof removeBasicNodeImpl>): ReturnType<typeof removeBasicNodeImpl> {
@@ -5482,6 +5491,7 @@ function FlowHome({
   }, [activeImageTasksKey]);
 
   const cardCallbacksHandlersRef = React.useRef({
+    history,
     onRemove: onNodeRemove,
     onDuplicate: duplicateInstance,
     updateDraft,
@@ -5491,6 +5501,7 @@ function FlowHome({
     addConnectedNode,
   });
   cardCallbacksHandlersRef.current = {
+    history,
     onRemove: onNodeRemove,
     onDuplicate: duplicateInstance,
     updateDraft,
@@ -5503,7 +5514,11 @@ function FlowHome({
   const cardCallbacks = React.useMemo(() => ({
     onRemove: (...args: Parameters<typeof onNodeRemove>) => cardCallbacksHandlersRef.current.onRemove(...args),
     onDuplicate: (...args: Parameters<typeof duplicateInstance>) => cardCallbacksHandlersRef.current.onDuplicate(...args),
-    onDraftChange: (instanceId: string, text: string) => cardCallbacksHandlersRef.current.updateDraft(instanceId, { text }),
+    onDraftChange: (instanceId: string, text: string) =>
+      cardCallbacksHandlersRef.current.history.run(
+        () => cardCallbacksHandlersRef.current.updateDraft(instanceId, { text }),
+        { mergeKey: `draft:${instanceId}`, mergeWindowMs: 2500 },
+      ),
     onDraftPatch: (instanceId: string, patch: Partial<TaskDraft>) => cardCallbacksHandlersRef.current.updateDraft(instanceId, patch),
     onAddAttachments: (instanceId: string, files: ReferenceUploadFiles) => cardCallbacksHandlersRef.current.addAttachments(instanceId, files),
     onRemoveAttachment: (...args: Parameters<typeof removeAttachment>) => cardCallbacksHandlersRef.current.removeAttachment(...args),

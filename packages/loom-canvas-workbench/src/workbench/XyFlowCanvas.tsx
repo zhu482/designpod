@@ -104,7 +104,7 @@ import type { WorkflowRunGroupData } from "./WorkflowRunGroupNode";
 import { WorkflowQuestionNode, WorkflowRunGroupNode } from "./WorkflowRunGroupNode";
 import "@xyflow/react/dist/style.css";
 import { canvasSelectionChrome } from "../locales/chrome";
-import { useCanvasHistory, useCanvasInteractionActivity } from "../platform/canvas-compat";
+import { useCanvasHistory, useCanvasInteractionActivity, useCanvasState } from "../platform/canvas-compat";
 import { useCanvasIdleWork } from "../platform/canvas-idle-work";
 import { useCanvasLocale } from "../platform/canvas-locale";
 import type { BasicCanvasNodeData } from "./BasicCanvasNode";
@@ -1706,36 +1706,32 @@ function CanvasSurface({
   const lastPointerScreenRef = React.useRef<{ x: number; y: number } | null>(null);
   const copiedNodeIdsRef = React.useRef<string[]>([]);
   const lockedStorageKey = `loom:canvas-locked-nodes:${getCanvasHostContext().projectId || "default"}`;
-  const [lockedNodeIds, setLockedNodeIds] = React.useState<Set<string>>(() => {
-    try {
-      const raw = window.localStorage?.getItem(lockedStorageKey);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return new Set(
-        Array.isArray(parsed)
-          ? parsed.filter((item): item is string => typeof item === "string")
-          : [],
-      );
-    } catch {
-      return new Set();
-    }
-  });
+  const [persistedLockedIds, setPersistedLockedIds] = useCanvasState<string[]>(
+    "workbenchLockedNodeIds",
+    [],
+  );
+  const lockedNodeIds = React.useMemo(
+    () => new Set(Array.isArray(persistedLockedIds) ? persistedLockedIds : []),
+    [persistedLockedIds],
+  );
   const lockedNodeIdsRef = React.useRef(lockedNodeIds);
   lockedNodeIdsRef.current = lockedNodeIds;
+  const migratedLockKeyRef = React.useRef<string>("");
   React.useEffect(() => {
+    if (migratedLockKeyRef.current === lockedStorageKey) return;
+    migratedLockKeyRef.current = lockedStorageKey;
+    if (Array.isArray(persistedLockedIds) && persistedLockedIds.length > 0) return;
     try {
       const raw = window.localStorage?.getItem(lockedStorageKey);
       const parsed = raw ? JSON.parse(raw) : [];
-      setLockedNodeIds(
-        new Set(
-          Array.isArray(parsed)
-            ? parsed.filter((item): item is string => typeof item === "string")
-            : [],
-        ),
-      );
+      const legacy = Array.isArray(parsed)
+        ? parsed.filter((item): item is string => typeof item === "string")
+        : [];
+      if (legacy.length > 0) setPersistedLockedIds(legacy);
     } catch {
-      setLockedNodeIds(new Set());
+      // Ignore storage errors
     }
-  }, [lockedStorageKey]);
+  }, [lockedStorageKey, persistedLockedIds, setPersistedLockedIds]);
   React.useEffect(() => {
     const onAltDown = (event: KeyboardEvent) => {
       if (event.key === "Alt") altKeyDownRef.current = true;
@@ -1766,7 +1762,10 @@ function CanvasSurface({
     flow: { x: 0, y: 0 },
   });
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
-  const [nodeZIndices, setNodeZIndices] = React.useState<Record<string, number>>({});
+  const [nodeZIndices, setNodeZIndices] = useCanvasState<Record<string, number>>(
+    "workbenchNodeZIndices",
+    {},
+  );
   const paneMenuScale = useStore((state) => (paneMenu.open ? state.transform[2] : 1));
   const connectionCancelledRef = React.useRef(false);
   const reconnectingIdRef = React.useRef<string | undefined>(undefined);
@@ -2103,6 +2102,7 @@ function CanvasSurface({
 
   React.useEffect(() => {
     const onGlobalKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey) return;
       if (!(event.metaKey || event.ctrlKey)) return;
       const key = event.key.toLowerCase();
       const isUndo = key === "z" && !event.shiftKey;
@@ -2116,6 +2116,7 @@ function CanvasSurface({
       if (
         checkEl &&
         (checkEl.closest(CANVAS_INPUT_SELECTOR) ||
+          checkEl.closest(CANVAS_OVERLAY_SELECTOR) ||
           checkEl.closest(".clip-canvas-node") ||
           checkEl.closest(".composer-editor-surface") ||
           checkEl.closest('[role="dialog"]'))
@@ -3893,6 +3894,33 @@ function CanvasSurface({
     setConnectionNotice(message);
   }, []);
 
+  React.useEffect(() => {
+    const onHistoryApplied = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          kind?: "undo" | "redo";
+          status?: "applied" | "skipped-conflict";
+        }>
+      ).detail;
+      if (!detail) return;
+      if (detail.status === "skipped-conflict") {
+        showQuickNotice(
+          isChineseLocale
+            ? "该内容已被 AI 或远程更新，已跳过此步撤回"
+            : "Skipped undo — updated remotely",
+        );
+        return;
+      }
+      if (detail.kind === "redo") {
+        showQuickNotice(isChineseLocale ? "已重做" : "Redone");
+      } else if (detail.kind === "undo") {
+        showQuickNotice(isChineseLocale ? "已撤回" : "Undone");
+      }
+    };
+    window.addEventListener("loom:canvas-history-applied", onHistoryApplied);
+    return () => window.removeEventListener("loom:canvas-history-applied", onHistoryApplied);
+  }, [isChineseLocale, showQuickNotice]);
+
   // Topological cascade refresh engine (顺藤摸瓜一键刷新下游)
   const cascadeRunnersRef = React.useRef(new Map<string, CascadeNodeRunner>());
   const [cascadeRunnerTick, setCascadeRunnerTick] = React.useState(0);
@@ -4121,14 +4149,15 @@ function CanvasSurface({
 
   const persistLockedSet = React.useCallback(
     (next: Set<string>) => {
-      setLockedNodeIds(next);
+      const serialized = [...next];
+      history.run(() => setPersistedLockedIds(serialized));
       try {
-        window.localStorage?.setItem(lockedStorageKey, JSON.stringify([...next]));
+        window.localStorage?.setItem(lockedStorageKey, JSON.stringify(serialized));
       } catch {
         // Ignore storage errors
       }
     },
-    [lockedStorageKey],
+    [history, lockedStorageKey, setPersistedLockedIds],
   );
 
   const toggleLockNodes = React.useCallback(
@@ -4158,32 +4187,34 @@ function CanvasSurface({
     (targetNodes: Node[]) => {
       if (targetNodes.length === 0) return;
       let duplicated = 0;
-      for (const node of targetNodes) {
-        if (node.type === "workbenchCard") {
-          const data = node.data as WorkbenchCardData;
-          data.onDuplicate(data.instance);
-          duplicated += 1;
-        } else if (node.type === "basicCanvas") {
-          const data = node.data as BasicCanvasNodeData;
-          void data.onDuplicate(data.node.id);
-          duplicated += 1;
-        } else if (node.type === "imageAsset") {
-          const data = node.data as ImageAssetData;
-          data.onDuplicate(data.image.id);
-          duplicated += 1;
-        } else if (node.type === "imageGroup") {
-          const data = node.data as ImageGroupData;
-          data.onDuplicate?.(data.group.id);
-          duplicated += 1;
+      history.run(() => {
+        for (const node of targetNodes) {
+          if (node.type === "workbenchCard") {
+            const data = node.data as WorkbenchCardData;
+            data.onDuplicate(data.instance);
+            duplicated += 1;
+          } else if (node.type === "basicCanvas") {
+            const data = node.data as BasicCanvasNodeData;
+            void data.onDuplicate(data.node.id);
+            duplicated += 1;
+          } else if (node.type === "imageAsset") {
+            const data = node.data as ImageAssetData;
+            data.onDuplicate(data.image.id);
+            duplicated += 1;
+          } else if (node.type === "imageGroup") {
+            const data = node.data as ImageGroupData;
+            data.onDuplicate?.(data.group.id);
+            duplicated += 1;
+          }
         }
-      }
+      });
       if (duplicated > 0) {
         showQuickNotice(
           isChineseLocale ? `已复制 ${duplicated} 张卡片` : `Duplicated ${duplicated}`,
         );
       }
     },
-    [isChineseLocale, showQuickNotice],
+    [history, isChineseLocale, showQuickNotice],
   );
 
   const copySelectedNodes = React.useCallback(
@@ -4258,7 +4289,11 @@ function CanvasSurface({
           return next ? { ...node, position: { x: next.x, y: next.y } } : node;
         }),
       );
-      history.run(() => onNodePositionsCommit(nextPositions));
+      const nudgeKey = `nudge:${nextPositions.map((pos) => pos.id).sort().join(",")}`;
+      history.run(() => onNodePositionsCommit(nextPositions), {
+        mergeKey: nudgeKey,
+        mergeWindowMs: 800,
+      });
     },
     [history, onNodePositionsCommit, selectedNodes, setNodes],
   );
@@ -4355,7 +4390,7 @@ function CanvasSurface({
           node.type === "workflowRunGroup",
       }));
       const nextMap = computeLayeredZIndices(layerInput, selectedSet, direction);
-      setNodeZIndices(nextMap);
+      history.run(() => setNodeZIndices(nextMap));
       showQuickNotice(
         direction === "front"
           ? isChineseLocale
@@ -4366,7 +4401,7 @@ function CanvasSurface({
             : "Sent to back",
       );
     },
-    [isChineseLocale, nodeZIndices, nodes, selectedNodes, showQuickNotice],
+    [history, isChineseLocale, nodeZIndices, nodes, selectedNodes, setNodeZIndices, showQuickNotice],
   );
 
   const cycleSelection = React.useCallback(
@@ -5050,19 +5085,6 @@ function CanvasSurface({
         (target?.closest<HTMLElement>("[tabindex]") ?? event.currentTarget).focus({
           preventScroll: true,
         });
-      }}
-      onKeyDown={(event) => {
-        if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey) return;
-        const target = event.target instanceof HTMLElement ? event.target : null;
-        if (!target?.closest(".xy-flow-host") || target.closest(CANVAS_OVERLAY_SELECTOR)) return;
-        const mod = event.metaKey || event.ctrlKey;
-        const keyLower = event.key.toLowerCase();
-        if (!mod || keyLower !== "z") return;
-        if (target.closest(CANVAS_INPUT_SELECTOR) || target.closest(".clip-canvas-node")) return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.shiftKey) history.redo();
-        else history.undo();
       }}
       onDragEnter={onDragEnter}
       onDragOver={onDragOver}

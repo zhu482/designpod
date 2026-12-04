@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CanvasHistory } from './canvas-history';
+import { CanvasHistory, type CanvasHistoryRecordOptions } from './canvas-history';
 import { CanvasIdleWorkContext, createCanvasIdleWork } from './canvas-idle-work';
 import { cr } from '../locales/canvas-remainder';
 import {
@@ -14,7 +14,7 @@ type CanvasState = Record<string, unknown>;
 type SetState<T> = React.Dispatch<React.SetStateAction<T>>;
 
 type CanvasHistoryApi = {
-  run: <T>(action: () => T) => T;
+  run: <T>(action: () => T, options?: CanvasHistoryRecordOptions) => T;
   undo: () => boolean;
   redo: () => boolean;
   canUndo: boolean;
@@ -653,33 +653,36 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
     scheduleFlush();
   }, [scheduleFlush]);
 
-  const run = React.useCallback(<T,>(action: () => T): T => {
+  const run = React.useCallback(<T,>(action: () => T, options?: CanvasHistoryRecordOptions): T => {
     const before = stateRef.current;
     const outer = transactionDepthRef.current++ === 0;
     try { return action(); }
     finally {
       transactionDepthRef.current -= 1;
-      if (outer && historyRef.current.record(before, stateRef.current)) {
+      if (outer && historyRef.current.record(before, stateRef.current, options)) {
         syncHistoryMeta();
       }
     }
   }, [syncHistoryMeta]);
   const stepHistory = React.useCallback((redo: boolean): boolean => {
     const current = stateRef.current;
-    const next = historyRef.current.step(current, redo);
+    const { next, status } = historyRef.current.stepWithResult(current, redo);
     let changed = false;
-    for (const key of new Set([...Object.keys(current), ...Object.keys(next)])) {
-      if (!sameValue(current[key], next[key])) {
-        changed = true;
-        setValue(key, next[key], current[key]);
+    if (status === 'applied') {
+      for (const key of new Set([...Object.keys(current), ...Object.keys(next)])) {
+        if (!sameValue(current[key], next[key])) {
+          changed = true;
+          setValue(key, next[key], current[key]);
+        }
       }
     }
     syncHistoryMeta();
-    if (changed) {
+    if (changed || status === 'skipped-conflict') {
       window.dispatchEvent(
         new CustomEvent('loom:canvas-history-applied', {
           detail: {
             kind: redo ? 'redo' : 'undo',
+            status: changed ? 'applied' : 'skipped-conflict',
             undoCount: historyRef.current.undoCount,
             redoCount: historyRef.current.redoCount,
           },

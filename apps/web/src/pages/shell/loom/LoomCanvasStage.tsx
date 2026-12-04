@@ -2109,6 +2109,30 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
 
           <button
             type="button"
+            disabled={!historyState.canUndo}
+            onClick={() => dispatchHistoryAction("undo")}
+            aria-label="撤回"
+            title="撤回 (⌘Z)"
+            className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+          >
+            <Undo2 className="size-3.5" />
+          </button>
+
+          <button
+            type="button"
+            disabled={!historyState.canRedo}
+            onClick={() => dispatchHistoryAction("redo")}
+            aria-label="重做"
+            title="重做 (⇧⌘Z)"
+            className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+          >
+            <Redo2 className="size-3.5" />
+          </button>
+
+          <span className="mx-0.5 h-3.5 w-px bg-border/70" aria-hidden="true" />
+
+          <button
+            type="button"
             onClick={() =>
               setOpenMenu((prev) => (prev === "canvas-settings" ? "none" : "canvas-settings"))
             }

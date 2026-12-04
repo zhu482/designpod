@@ -43,12 +43,14 @@ import {
   MousePointer2,
   Play,
   Plus,
+  Redo2,
   Search,
   Send,
   SlidersHorizontal,
   Sparkles,
   Square,
   Trash2,
+  Undo2,
   Waypoints,
   X,
   Zap,
@@ -679,8 +681,93 @@ export function LoomWorkflowsView({
     }
   }, []);
 
+  const [wfHistoryState, setWfHistoryState] = useState<{ canUndo: boolean; canRedo: boolean }>({
+    canUndo: false,
+    canRedo: false,
+  });
+  const wfHistoryRef = useRef<{
+    workflowId: string | null;
+    past: Array<{
+      snapshot: {
+        name: string;
+        description: string;
+        nodes: readonly LoomWorkflowNode[];
+        edges: readonly LoomWorkflowEdge[];
+      };
+      mergeKey?: string;
+      timestamp: number;
+    }>;
+    future: Array<{
+      snapshot: {
+        name: string;
+        description: string;
+        nodes: readonly LoomWorkflowNode[];
+        edges: readonly LoomWorkflowEdge[];
+      };
+      timestamp: number;
+    }>;
+  }>({ workflowId: null, past: [], future: [] });
+
+  const syncWfHistoryState = useCallback(() => {
+    const next = {
+      canUndo: wfHistoryRef.current.past.length > 0,
+      canRedo: wfHistoryRef.current.future.length > 0,
+    };
+    setWfHistoryState((prev) =>
+      prev.canUndo === next.canUndo && prev.canRedo === next.canRedo ? prev : next,
+    );
+  }, []);
+
+  useEffect(() => {
+    const id = workflow?.id ?? null;
+    if (wfHistoryRef.current.workflowId !== id) {
+      wfHistoryRef.current = { workflowId: id, past: [], future: [] };
+      syncWfHistoryState();
+    }
+  }, [workflow?.id, syncWfHistoryState]);
+
   const scheduleSave = useCallback(
-    (nextWf: LoomWorkflowDefinition, immediate = false) => {
+    (
+      nextWf: LoomWorkflowDefinition,
+      immediate = false,
+      historyOpts?: { record?: boolean; mergeKey?: string },
+    ) => {
+      const prevWf = workflowRef.current;
+      if (historyOpts?.record !== false && prevWf && prevWf.id === nextWf.id) {
+        const changed =
+          prevWf.name !== nextWf.name ||
+          prevWf.description !== nextWf.description ||
+          JSON.stringify(prevWf.nodes) !== JSON.stringify(nextWf.nodes) ||
+          JSON.stringify(prevWf.edges) !== JSON.stringify(nextWf.edges);
+        if (changed) {
+          const hist = wfHistoryRef.current;
+          if (hist.workflowId !== prevWf.id) {
+            hist.workflowId = prevWf.id;
+            hist.past = [];
+            hist.future = [];
+          }
+          const now = Date.now();
+          const mergeKey = historyOpts?.mergeKey ?? (!immediate ? "debounced-edit" : undefined);
+          const top = hist.past.at(-1);
+          if (mergeKey && top && top.mergeKey === mergeKey && now - top.timestamp <= 2500) {
+            top.timestamp = now;
+          } else {
+            hist.past.push({
+              snapshot: structuredClone({
+                name: prevWf.name,
+                description: prevWf.description,
+                nodes: prevWf.nodes,
+                edges: prevWf.edges,
+              }),
+              ...(mergeKey ? { mergeKey } : {}),
+              timestamp: now,
+            });
+            if (hist.past.length > 50) hist.past.shift();
+          }
+          hist.future = [];
+          syncWfHistoryState();
+        }
+      }
       workflowRef.current = nextWf;
       setWorkflow(nextWf);
       pendingWorkflowRef.current = nextWf;
@@ -698,8 +785,73 @@ export function LoomWorkflowsView({
         }, 550);
       }
     },
-    [flushSaveWorkflow],
+    [flushSaveWorkflow, syncWfHistoryState],
   );
+
+  const stepWorkflowHistory = useCallback(
+    (redo: boolean) => {
+      const current = workflowRef.current;
+      if (!current) return;
+      const hist = wfHistoryRef.current;
+      if (hist.workflowId !== current.id) return;
+      const from = redo ? hist.future : hist.past;
+      const to = redo ? hist.past : hist.future;
+      const target = from.pop();
+      if (!target) return;
+      to.push({
+        snapshot: structuredClone({
+          name: current.name,
+          description: current.description,
+          nodes: current.nodes,
+          edges: current.edges,
+        }),
+        timestamp: Date.now(),
+      });
+      if (to.length > 50) to.shift();
+      const restored: LoomWorkflowDefinition = {
+        ...current,
+        name: target.snapshot.name,
+        description: target.snapshot.description,
+        nodes: structuredClone(target.snapshot.nodes),
+        edges: structuredClone(target.snapshot.edges),
+      };
+      scheduleSave(restored, true, { record: false });
+      syncWfHistoryState();
+      toast.message(redo ? "已重做工作流操作" : "已撤回工作流操作");
+    },
+    [scheduleSave, syncWfHistoryState],
+  );
+
+  useEffect(() => {
+    if (!workflow) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey) return;
+      if (!(event.metaKey || event.ctrlKey)) return;
+      const key = event.key.toLowerCase();
+      const isUndo = key === "z" && !event.shiftKey;
+      const isRedo = (key === "z" && event.shiftKey) || (key === "y" && !event.metaKey);
+      if (!isUndo && !isRedo) return;
+      const target =
+        (event.target instanceof HTMLElement ? event.target : null) ??
+        (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      if (
+        target &&
+        (target.closest(
+          'input, textarea, select, [contenteditable="true"], [role="dialog"]',
+        ) ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (isUndo && wfHistoryRef.current.past.length === 0) return;
+      if (isRedo && wfHistoryRef.current.future.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      stepWorkflowHistory(isRedo);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [workflow?.id, stepWorkflowHistory]);
 
   const handleCreateWorkflow = async () => {
     try {
@@ -944,7 +1096,7 @@ export function LoomWorkflowsView({
           return nextPos ? { ...n, position: nextPos } : n;
         }),
       };
-      scheduleSave(nextWf, false);
+      scheduleSave(nextWf, false, { mergeKey: "" });
     },
     [scheduleSave],
   );
@@ -1598,6 +1750,30 @@ export function LoomWorkflowsView({
                 className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
               >
                 <Maximize2 className="size-3" />
+              </button>
+
+              <span className="mx-0.5 h-3.5 w-px bg-border/70" aria-hidden="true" />
+
+              <button
+                type="button"
+                disabled={!wfHistoryState.canUndo}
+                onClick={() => stepWorkflowHistory(false)}
+                aria-label="撤回"
+                title="撤回 (⌘Z)"
+                className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+              >
+                <Undo2 className="size-3.5" />
+              </button>
+
+              <button
+                type="button"
+                disabled={!wfHistoryState.canRedo}
+                onClick={() => stepWorkflowHistory(true)}
+                aria-label="重做"
+                title="重做 (⇧⌘Z)"
+                className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+              >
+                <Redo2 className="size-3.5" />
               </button>
 
               <span className="mx-0.5 h-3.5 w-px bg-border/70" aria-hidden="true" />
