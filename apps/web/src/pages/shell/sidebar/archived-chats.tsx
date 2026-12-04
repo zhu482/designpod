@@ -10,7 +10,7 @@ import {
   GroupAvatar,
   toast,
 } from "@rakazo/ui-web";
-import { ArchiveRestore, Trash2 } from "lucide-react";
+import { RotateCcw as ArchiveRestore, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { SidebarShelf } from "./sidebar-shelf";

@@ -1,3 +1,4 @@
+export { BRAND, type BrandConfig } from "./brand-config";
 export {
   createLoomLogoSvg,
   createLoomMarkPath,

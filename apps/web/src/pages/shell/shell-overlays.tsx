@@ -10,12 +10,14 @@ import { parseLabs } from "@rakazo/contracts";
 import type { connectedAppMarks } from "@rakazo/core";
 import { writeSaved } from "@rakazo/core/query";
 import type { RefObject } from "react";
+import { useEffect, useState } from "react";
 import { lazyOverlay } from "../../components/ErrorBoundary";
 import { setLabs } from "../../lib/bootstrap";
 import { invalidateVoiceConsent } from "../../lib/calls/voice-consent";
 import type { SpaceQueries } from "../../lib/query/query";
 import { queryClient } from "../../lib/query/query";
 import type { createSpaceRpc, RpcClient } from "../../lib/query/rpc";
+import { AgentImportDialog } from "./bots/agent-import-dialog";
 import { FALLBACK_BOT_COLOR } from "./chat/chat-shared";
 import type { ShellOverlay } from "./shell-overlay-url";
 
@@ -34,16 +36,10 @@ const PeerMessagesOverlay = lazyOverlay(() =>
 const PluginsOverlay = lazyOverlay(() =>
   import("../plugins/PluginsOverlay").then((module) => module.PluginsOverlay),
 );
-const SkillsDialog = lazyOverlay(() =>
-  import("../../components/integrations/skills-dialog").then((module) => module.SkillsDialog),
-);
 const BotTemplatesDialog = lazyOverlay(() =>
   import("../../components/bot-templates/bot-templates-dialog").then(
     (module) => module.BotTemplatesDialog,
   ),
-);
-const AgentImportDialog = lazyOverlay(() =>
-  import("./bots/agent-import-dialog").then((module) => module.AgentImportDialog),
 );
 const McpServersOverlay = lazyOverlay(() =>
   import("../integrations/McpServersOverlay").then((module) => module.McpServersOverlay),
@@ -85,9 +81,6 @@ export function AppOverlays({
           }
         />
       ) : null}
-      {overlay?.kind === "skills" ? (
-        <SkillsDialog onClose={() => setOverlay(null)} onOpenTemplates={openTemplates} />
-      ) : null}
       {overlay?.kind === "templates" ? (
         <BotTemplatesDialog
           onClose={() => setOverlay(null)}
@@ -109,6 +102,7 @@ export function AppOverlays({
       {overlay?.kind === "mcp" ? (
         <McpServersOverlay
           editServerId={overlay.serverId}
+          initialAdd={overlay.add}
           stdioEnabled={stdioEnabled}
           onClose={() => setOverlay(null)}
         />
@@ -138,6 +132,7 @@ export function SettingsOverlays({
   messagingEnabled,
   memoryConfig,
   openNewSpace,
+  onOpenBot,
 }: {
   rpc: ReturnType<typeof createSpaceRpc>;
   queries: SpaceQueries;
@@ -158,11 +153,18 @@ export function SettingsOverlays({
   messagingEnabled: boolean;
   memoryConfig: SpaceMemoryConfig | null | undefined;
   openNewSpace: () => void;
+  onOpenBot: (bot: Bot) => void;
 }) {
   const voiceStatusKey = queries.voice.status.queryKey();
-  if (!(overlay?.kind === "settings" && showSettings)) return null;
+  const [importOpen, setImportOpen] = useState(false);
+  const settingsVisible = overlay?.kind === "settings" && showSettings;
+  useEffect(() => {
+    if (!settingsVisible) setImportOpen(false);
+  }, [settingsVisible]);
+  if (!settingsVisible) return null;
   return (
-    <SettingsOverlay
+    <>
+      <SettingsOverlay
       shellRpc={rpc}
       space={settingsSpace}
       spaces={spaces}
@@ -228,7 +230,7 @@ export function SettingsOverlays({
         }
       }}
       onAccountImported={refreshSpaces}
-      onImportAgent={() => setOverlay({ kind: "import" })}
+      onImportAgent={() => setImportOpen(true)}
       memoryConfig={memoryConfig}
       onMemoryConfigChange={(config) => {
         void writeSaved(queryClient, queries.memory.providerConfig.queryKey(), () => config);
@@ -243,7 +245,18 @@ export function SettingsOverlays({
         }
       }}
       onClose={() => setOverlay(null)}
-    />
+      />
+      {importOpen ? (
+        <AgentImportDialog
+          onClose={() => setImportOpen(false)}
+          onCreated={(bot) => {
+            setImportOpen(false);
+            setOverlay(null);
+            onOpenBot(bot);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 

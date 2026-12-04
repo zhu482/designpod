@@ -944,4 +944,81 @@ describe("acpAgentRuntime", () => {
       delta: "hmm",
     });
   });
+
+  it("injects system instructions and Loom ACP rules into prompt when CLI lacks native system prompt", async () => {
+    const loomWriteTool: ConnectorTool = {
+      name: "loom_write_file",
+      description: "Write a file onto the Loom canvas.",
+      inputSchema: {
+        type: "object",
+        properties: { path: { type: "string" }, text: { type: "string" } },
+        required: ["path", "text"],
+      },
+    };
+    const runtime = acpAgentRuntime(
+      fallback,
+      descriptor({ injectInstructionsInPrompt: true }),
+      { accessCheck: allowed },
+    );
+
+    const { error } = await collect(
+      runtime,
+      request({
+        prompt: "写一个小故事",
+        instructions: "You are Loom Assistant.",
+        tools: [...TOOLS, loomWriteTool],
+      }),
+    );
+
+    expect(error).toBeUndefined();
+    const sent = promptText();
+    expect(sent).toContain("<system_instructions>");
+    expect(sent).toContain("You are Loom Assistant.");
+    expect(sent).toContain("NEVER run built-in local coding/filesystem tools (`grep`");
+    expect(sent).toContain("loom_upsert_canvas_card");
+  });
+
+  it("propagates user-selected thinkingLevel consistently to both runZeroToolOneShot and launch", async () => {
+    const seenOneShotThinking: Array<string | undefined> = [];
+    const seenLaunchThinking: Array<string | undefined> = [];
+    const base = descriptor();
+    const runtime = acpAgentRuntime(
+      fallback,
+      {
+        ...base,
+        async launch(input) {
+          seenLaunchThinking.push(input.thinkingLevel);
+          return base.launch(input);
+        },
+        async runZeroToolOneShot(input) {
+          seenOneShotThinking.push(input.thinkingLevel);
+          input.onDelta?.("<h1>OK</h1>");
+          return "<h1>OK</h1>";
+        },
+      },
+      { accessCheck: allowed },
+    );
+
+    const oneShotRes = await collect(
+      runtime,
+      request({
+        prompt: "生成网页",
+        tools: [],
+        model: { provider: base.id, id: "fake/default", thinkingLevel: "high" },
+      }),
+    );
+    expect(oneShotRes.error).toBeUndefined();
+    expect(oneShotRes.text).toBe("<h1>OK</h1>");
+    expect(seenOneShotThinking).toEqual(["high"]);
+
+    const chatRes = await collect(
+      runtime,
+      request({
+        prompt: "hello",
+        model: { provider: base.id, id: "fake/default", thinkingLevel: "high" },
+      }),
+    );
+    expect(chatRes.error).toBeUndefined();
+    expect(seenLaunchThinking).toEqual(["high"]);
+  });
 });

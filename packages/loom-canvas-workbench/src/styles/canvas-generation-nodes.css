@@ -143,27 +143,7 @@
 .canvas-workbench .minimax-image-add-reference input {
   display: none;
 }
-.canvas-workbench .minimax-image-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  color: var(--openbot-text-muted);
-}
-.canvas-workbench .minimax-image-empty > svg {
-  width: 52px;
-  height: 52px;
-}
-.canvas-workbench .minimax-image-empty > span {
-  max-width: 260px;
-  overflow: hidden;
-  color: var(--mm-canvas-controls-text-muted);
-  font-size: 12px;
-  line-height: 18px;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* Empty image card styles are unified in canvas-card-states.css. */
 .canvas-workbench .minimax-image-frame[data-state='generating'] {
   background: var(--openbot-bg-surface, var(--bg-surface));
   animation: none;

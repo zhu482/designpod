@@ -1,6 +1,7 @@
 import {
   BotAvatar,
   Button,
+  Input,
   OptionSelect,
   Spinner,
   Switch,
@@ -8,9 +9,16 @@ import {
   ToggleGroupItem,
 } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, HardDrive, LayoutGrid, RefreshCw, Square } from "lucide-react";
+import {
+  Check,
+  Copy,
+  HardDrive,
+  LayoutGrid,
+  RefreshCw,
+  Square,
+} from "lucide-react";
 import type { ReactNode } from "react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { AuditLog } from "../../components/audit/AuditLog";
 import { AccountDataSettings } from "../../components/settings/AccountDataSettings";
 import {
@@ -19,7 +27,6 @@ import {
   SettingsGroup,
   SettingsRow,
 } from "../../components/settings/SettingsRows";
-import { TrustedLinkSitesSettings } from "../../components/settings/TrustedLinkSitesSettings";
 import { OrganizationMembersSettings } from "../../components/spaces/OrganizationMembersSettings";
 import type {
   LoomPersonalityLanguage,
@@ -30,11 +37,9 @@ import type {
 } from "../../lib/loom/loom-api-client";
 import { loomWorkspaceSettingsApi } from "../../lib/loom/loom-api-client";
 import { desktopBridge } from "../../lib/platform/desktop";
-import { useSpaceQueries } from "../../lib/query/query";
+import { useQueryUserId, useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
-import { useOrganizations } from "../../lib/spaces/organizations";
-import { OrganizationSettingsPanel } from "./OrganizationSettingsPanel";
-import { SpacesSettingsPanel } from "./SpacesSettingsPanel";
+import { organizationsQuery, useOrganizations } from "../../lib/spaces/organizations";
 
 const WORKSPACE_SETTINGS_QUERY_KEY = ["loom-workspace-settings"] as const;
 const WORKSPACE_STORAGE_QUERY_KEY = ["loom-workspace-storage"] as const;
@@ -158,60 +163,181 @@ function useLoomWorkspaceSettings() {
   };
 }
 
-/** 1. Workspace General: current Organization info + isolated Spaces list. */
+/** 1. Workspace General: clean current workspace/organization name editor (no redundant links or Spaces clutter). */
 export function LoomWorkspaceGeneralPanel({
-  spaces,
-  onOpenSpace,
-  onNewSpace,
   onBusyChange,
 }: {
-  spaces: { id: string; name: string }[];
-  onOpenSpace: (spaceId: string) => void;
+  spaces?: { id: string; name: string }[];
+  onOpenSpace?: (spaceId: string) => void;
   onNewSpace?: () => void;
   onBusyChange?: (busy: boolean) => void;
 }) {
-  const [orgPage, setOrgPage] = useState<"main" | "members" | "log" | "vault" | "models">("main");
+  const { organizations, activeOrganizationId } = useOrganizations();
+  const organization = organizations.find((candidate) => candidate.id === activeOrganizationId);
+  if (!organization) return null;
+  return (
+    <WorkspaceGeneralEditor
+      key={organization.id}
+      organization={organization}
+      onBusyChange={onBusyChange}
+    />
+  );
+}
+
+function WorkspaceGeneralEditor({
+  organization,
+  onBusyChange,
+}: {
+  organization: { id: string; name: string; canManage: boolean };
+  onBusyChange?: (busy: boolean) => void;
+}) {
+  const userId = useQueryUserId();
+  const nameId = useId();
+  const [draft, setDraft] = useState(organization.name);
+
+  useEffect(() => {
+    setDraft(organization.name);
+  }, [organization.name]);
+
+  const rename = useSave({
+    save: (name: string, rpc) =>
+      rpc.organizations.rename({ organizationId: organization.id, name }),
+    stale: [organizationsQuery(userId).queryKey],
+    onSaved: (_renamed, name) => setDraft(name),
+  });
+
+  useEffect(() => {
+    onBusyChange?.(rename.pending);
+  }, [rename.pending, onBusyChange]);
+
+  function saveName() {
+    if (rename.pending) return;
+    const trimmed = draft.trim();
+    if (!trimmed || trimmed === organization.name) {
+      setDraft(organization.name);
+      rename.reset();
+      return;
+    }
+    rename.run(trimmed);
+  }
 
   return (
-    <div className="space-y-8" data-testid="loom-workspace-general-panel">
-      <OrganizationSettingsPanel
-        page={orgPage}
-        onPageChange={setOrgPage}
-        onBusyChange={onBusyChange}
-      />
-
-      <div className="space-y-3">
-        <div className="px-1">
-          <div className="text-[14px] font-semibold text-foreground">隔离空间（Spaces）</div>
-          <p className="text-[12px] text-muted-foreground">
-            每个空间的助手、对话记录、记忆与云端电脑完全隔离，互不串场。
-          </p>
-        </div>
-        <SpacesSettingsPanel spaces={spaces} onOpenSpace={onOpenSpace} onNewSpace={onNewSpace} />
-      </div>
+    <div className="space-y-6" data-testid="loom-workspace-general-panel">
+      <SettingsGroup title="工作区信息">
+        <SettingsRow
+          label={
+            <SettingLabel
+              htmlFor={organization.canManage ? nameId : undefined}
+              title="名称"
+              description="显示在左上角与工作区切换菜单中的名称。"
+            />
+          }
+          control={
+            organization.canManage ? (
+              <Input
+                id={nameId}
+                className="w-56"
+                maxLength={60}
+                value={draft}
+                disabled={rename.pending}
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                  rename.reset();
+                }}
+                onBlur={saveName}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") event.stopPropagation();
+                  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                  if (event.key === "Enter") event.currentTarget.blur();
+                  if (event.key === "Escape") {
+                    setDraft(organization.name);
+                    rename.reset();
+                  }
+                }}
+              />
+            ) : (
+              <p className="break-words text-body text-foreground">{organization.name}</p>
+            )
+          }
+        >
+          {rename.error ? (
+            <p role="alert" className="pt-2 text-body-sm text-destructive">
+              {errorText(rename.error)}
+            </p>
+          ) : null}
+        </SettingsRow>
+      </SettingsGroup>
     </div>
   );
 }
 
-/** 2. Workspace Personality: global tone, verbosity, language, and custom rules. */
-export function LoomPersonalityPanel() {
+const STYLE_PRESETS: ReadonlyArray<{
+  id: "balanced" | "concise" | "direct" | "warm";
+  label: string;
+  tone: LoomPersonalityTone;
+  verbosity: LoomPersonalityVerbosity;
+}> = [
+  { id: "balanced", label: "均衡自然", tone: "balanced", verbosity: "balanced" },
+  { id: "concise", label: "简练直白", tone: "concise", verbosity: "short" },
+  { id: "direct", label: "专业详尽", tone: "direct", verbosity: "detailed" },
+  { id: "warm", label: "温暖协作", tone: "warm", verbosity: "balanced" },
+];
+
+function resolveStylePresetId(
+  tone: LoomPersonalityTone,
+  verbosity: LoomPersonalityVerbosity,
+): "balanced" | "concise" | "direct" | "warm" {
+  if (tone === "concise") return "concise";
+  if (tone === "direct") return "direct";
+  if (tone === "warm") return "warm";
+  if (verbosity === "short") return "concise";
+  if (verbosity === "detailed") return "direct";
+  return "balanced";
+}
+
+/** 2. Unified Bot Defaults (style, language, global instructions, and finish notification). */
+export function LoomBotDefaultsPanel() {
   const { settings, saving, saveError, savePatch } = useLoomWorkspaceSettings();
   const [customDraft, setCustomDraft] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
   const [applyResult, setApplyResult] = useState<string | null>(null);
 
-  const verbosityId = useId();
   const langId = useId();
   const customId = useId();
+  const notifyId = useId();
 
-  const displayedInstructions = customDraft ?? settings.personality.customInstructions;
+  // Merge legacy `botDefaults.defaultInstructions` cleanly so existing user text is never lost.
+  const storedInstructions =
+    settings.personality.customInstructions.trim() !== ""
+      ? settings.personality.customInstructions
+      : settings.botDefaults.defaultInstructions;
+  const displayedInstructions = customDraft ?? storedInstructions;
+  const activeStyleId = resolveStylePresetId(
+    settings.personality.tone,
+    settings.personality.verbosity,
+  );
+
+  async function saveGlobalInstructions(nextText: string) {
+    await savePatch({
+      personality: { customInstructions: nextText },
+      ...(settings.botDefaults.defaultInstructions
+        ? { botDefaults: { defaultInstructions: "" } }
+        : {}),
+    });
+    setCustomDraft(null);
+  }
 
   async function applyToExistingBots() {
     setApplying(true);
     setApplyResult(null);
     try {
-      if (customDraft !== null && customDraft !== settings.personality.customInstructions) {
-        await savePatch({ personality: { customInstructions: customDraft } });
+      if (customDraft !== null && customDraft !== storedInstructions) {
+        await saveGlobalInstructions(customDraft);
+      } else if (
+        settings.personality.customInstructions.trim() === "" &&
+        settings.botDefaults.defaultInstructions.trim() !== ""
+      ) {
+        await saveGlobalInstructions(settings.botDefaults.defaultInstructions);
       }
       const res = await loomWorkspaceSettingsApi.applyPersonality();
       setApplyResult(`已同步到 ${res.updatedCount} 位助手`);
@@ -223,99 +349,60 @@ export function LoomPersonalityPanel() {
   }
 
   return (
-    <div className="space-y-6" data-testid="loom-personality-panel">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border/60 bg-card px-6 py-4 shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex shrink-0 items-center -space-x-2" aria-hidden="true">
-            <span className="flex size-8 items-center justify-center overflow-hidden rounded-full bg-secondary ring-2 ring-card">
-              <BotAvatar avatarSet="organic" color="lavender" identity="loom-chief" size={32} />
-            </span>
-            <span className="flex size-8 items-center justify-center overflow-hidden rounded-full bg-secondary ring-2 ring-card">
-              <BotAvatar avatarSet="organic" color="apricot" identity="loom-research" size={32} />
-            </span>
-            <span className="flex size-8 items-center justify-center overflow-hidden rounded-full bg-secondary ring-2 ring-card">
-              <BotAvatar avatarSet="organic" color="sage" identity="loom-design" size={32} />
-            </span>
+    <div className="space-y-6" data-testid="loom-bot-defaults-panel">
+      <SettingsGroup
+        title={
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>沟通风格与全局指令</span>
+            <Button
+              type="button"
+              size="sm"
+              className="rounded-full bg-primary px-3.5 py-1.5 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
+              disabled={applying || saving}
+              data-testid="personality-apply-all-btn"
+              onClick={() => void applyToExistingBots()}
+            >
+              {applying ? "同步中…" : "同步到现有助手"}
+            </Button>
           </div>
-          <div className="min-w-0">
-            <div className="text-[14px] font-semibold text-foreground">
-              工作区通用人设与沟通风格
-            </div>
-            <p className="text-[12px] leading-[18px] text-muted-foreground">
-              新建助手时会自动继承这里设定的沟通习惯，也可一键同步给当前空间的全部助手。
-            </p>
+        }
+      >
+        {applyResult ? (
+          <div className="border-b border-border/50 bg-emerald-500/8 px-6 py-2.5 text-[12px] text-emerald-700 dark:text-emerald-300">
+            {applyResult}
           </div>
-        </div>
-        <Button
-          type="button"
-          size="sm"
-          className="rounded-full bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
-          disabled={applying || saving}
-          data-testid="personality-apply-all-btn"
-          onClick={() => void applyToExistingBots()}
-        >
-          {applying ? "同步中…" : "同步到现有助手"}
-        </Button>
-      </div>
+        ) : null}
 
-      {applyResult ? (
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-[12px] text-emerald-700 dark:text-emerald-300">
-          {applyResult}
-        </div>
-      ) : null}
-
-      <SettingsGroup title="沟通风格">
         <SettingsRow
           label={
             <SettingLabel
-              title="整体语气"
-              description="设定助手在回答、汇报与讨论时倾向的表达气质。"
+              title="表达风格"
+              description="统一设定助手默认的回复语气与详略程度。"
             />
           }
           control={
             <ToggleGroup
-              aria-label="整体语气"
+              aria-label="表达风格"
               data-testid="personality-tone-group"
-              value={[settings.personality.tone]}
+              value={[activeStyleId]}
               onValueChange={([next]) => {
-                if (next) void savePatch({ personality: { tone: next as LoomPersonalityTone } });
+                const preset = STYLE_PRESETS.find((item) => item.id === next);
+                if (preset) {
+                  void savePatch({
+                    personality: { tone: preset.tone, verbosity: preset.verbosity },
+                  });
+                }
               }}
               spacing={1}
               variant="segmented"
               className="flex flex-wrap rounded-full border border-border/60 bg-secondary/80 p-1"
             >
-              <ToggleGroupItem value="balanced">均衡</ToggleGroupItem>
-              <ToggleGroupItem value="concise">简练直白</ToggleGroupItem>
-              <ToggleGroupItem value="warm">温暖协作</ToggleGroupItem>
-              <ToggleGroupItem value="direct">专业严谨</ToggleGroupItem>
-              <ToggleGroupItem value="creative">创意发散</ToggleGroupItem>
+              {STYLE_PRESETS.map((preset) => (
+                <ToggleGroupItem key={preset.id} value={preset.id}>
+                  {preset.label}
+                </ToggleGroupItem>
+              ))}
             </ToggleGroup>
-          }
-        />
-
-        <SettingsRow
-          label={
-            <SettingLabel
-              htmlFor={verbosityId}
-              title="输出篇幅"
-              description="控制在常规问答里偏好简短结论还是详细拆解。"
-            />
-          }
-          control={
-            <OptionSelect
-              id={verbosityId}
-              data-testid="personality-verbosity-select"
-              className={`w-48 max-w-full ${SETTINGS_SELECT_PILL}`}
-              value={settings.personality.verbosity}
-              onValueChange={(value) =>
-                void savePatch({ personality: { verbosity: value as LoomPersonalityVerbosity } })
-              }
-              options={[
-                { value: "short", label: "紧凑精简" },
-                { value: "balanced", label: "适中均衡" },
-                { value: "detailed", label: "详尽展开" },
-              ]}
-            />
           }
         />
 
@@ -344,14 +431,12 @@ export function LoomPersonalityPanel() {
             />
           }
         />
-      </SettingsGroup>
 
-      <SettingsGroup title="附加全局规范">
         <div className="space-y-3 p-6">
           <SettingLabel
             htmlFor={customId}
-            title="统一补充说明"
-            description="例如称呼方式、团队规范、常见背景信息（会追加到每位助手指令开头）。"
+            title="全局默认指令"
+            description="新建助手时自动带入，点右上角「同步到现有助手」可批量应用（单个助手里仍可随时覆盖）。"
           />
           <textarea
             id={customId}
@@ -361,8 +446,8 @@ export function LoomPersonalityPanel() {
             placeholder="例如：优先给结论再给细节；涉及代码改动前先列出影响面…"
             onChange={(e) => setCustomDraft(e.target.value)}
             onBlur={() => {
-              if (customDraft !== null && customDraft !== settings.personality.customInstructions) {
-                void savePatch({ personality: { customInstructions: customDraft } });
+              if (customDraft !== null && customDraft !== storedInstructions) {
+                void saveGlobalInstructions(customDraft);
               }
             }}
             className="w-full resize-none rounded-2xl border border-border/70 bg-secondary/60 p-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
@@ -374,9 +459,7 @@ export function LoomPersonalityPanel() {
               className="rounded-full bg-primary px-4 py-1.5 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
               disabled={saving}
               data-testid="personality-save-btn"
-              onClick={() =>
-                void savePatch({ personality: { customInstructions: displayedInstructions } })
-              }
+              onClick={() => void saveGlobalInstructions(displayedInstructions)}
             >
               {saving ? "保存中…" : "保存指令"}
             </Button>
@@ -384,90 +467,13 @@ export function LoomPersonalityPanel() {
         </div>
       </SettingsGroup>
 
-      {saveError ? (
-        <p role="alert" className="text-body-sm text-destructive">
-          {saveError}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-/** 3. Bot Defaults: defaults automatically applied when creating new bots. */
-export function LoomBotDefaultsPanel() {
-  const { settings, saving, saveError, savePatch } = useLoomWorkspaceSettings();
-  const [draftInstructions, setDraftInstructions] = useState<string | null>(null);
-  const replyModeId = useId();
-  const computerModeId = useId();
-  const notifyId = useId();
-  const checkInsId = useId();
-  const starterId = useId();
-
-  const displayedStarter = draftInstructions ?? settings.botDefaults.defaultInstructions;
-
-  return (
-    <div className="space-y-6" data-testid="loom-bot-defaults-panel">
-      <SettingsGroup title="默认行为">
-        <SettingsRow
-          label={
-            <SettingLabel
-              htmlFor={replyModeId}
-              title="默认对话呈现方式"
-              description="「聊天模式」保留流畅会话气泡；「消息流」更贴近协作线程风格。"
-            />
-          }
-          control={
-            <OptionSelect
-              id={replyModeId}
-              data-testid="bot-defaults-reply-mode-select"
-              className={`w-48 max-w-full ${SETTINGS_SELECT_PILL}`}
-              value={settings.botDefaults.replyMode}
-              onValueChange={(value) =>
-                void savePatch({
-                  botDefaults: { replyMode: value as "chat" | "messages" },
-                })
-              }
-              options={[
-                { value: "chat", label: "标准对话（推荐）" },
-                { value: "messages", label: "协作消息模式" },
-              ]}
-            />
-          }
-        />
-
-        <SettingsRow
-          label={
-            <SettingLabel
-              htmlFor={computerModeId}
-              title="默认运行环境"
-              description="选择新助手默认共享团队沙盒环境，还是使用独立隔离环境。"
-            />
-          }
-          control={
-            <OptionSelect
-              id={computerModeId}
-              data-testid="bot-defaults-computer-mode-select"
-              className={`w-48 max-w-full ${SETTINGS_SELECT_PILL}`}
-              value={settings.botDefaults.computerMode}
-              onValueChange={(value) =>
-                void savePatch({
-                  botDefaults: { computerMode: value as "team" | "dedicated" },
-                })
-              }
-              options={[
-                { value: "team", label: "团队共享环境" },
-                { value: "dedicated", label: "独立专属环境" },
-              ]}
-            />
-          }
-        />
-
+      <SettingsGroup title="任务提醒">
         <SettingsRow
           label={
             <SettingLabel
               htmlFor={notifyId}
-              title="默认开启完成提醒"
-              description="新助手完成长任务后主动发送通知提醒。"
+              title="长任务完成提醒"
+              description="新助手完成耗时较长的任务后主动发送完成通知。"
             />
           }
           control={
@@ -481,67 +487,6 @@ export function LoomBotDefaultsPanel() {
             />
           }
         />
-
-        <SettingsRow
-          label={
-            <SettingLabel
-              htmlFor={checkInsId}
-              title="默认允许主动回访"
-              description="允许新助手按需跟进未完结任务或发送日常汇总。"
-            />
-          }
-          control={
-            <Switch
-              id={checkInsId}
-              data-testid="bot-defaults-checkins-toggle"
-              checked={settings.botDefaults.dailyCheckIns}
-              onCheckedChange={(checked) =>
-                void savePatch({ botDefaults: { dailyCheckIns: checked } })
-              }
-            />
-          }
-        />
-      </SettingsGroup>
-
-      <SettingsGroup title="新助手默认起始指令">
-        <div className="space-y-3 p-6">
-          <SettingLabel
-            htmlFor={starterId}
-            title="新建助手自带指令模板"
-            description="仅作用于新建未自定义指令的助手；后续仍可在单个助手里随时覆盖。"
-          />
-          <textarea
-            id={starterId}
-            rows={4}
-            data-testid="bot-defaults-instructions"
-            value={displayedStarter}
-            placeholder="例如：你是项目组的专业设计研发搭档，接到需求后先确认目标与约束…"
-            onChange={(e) => setDraftInstructions(e.target.value)}
-            onBlur={() => {
-              if (
-                draftInstructions !== null &&
-                draftInstructions !== settings.botDefaults.defaultInstructions
-              ) {
-                void savePatch({ botDefaults: { defaultInstructions: draftInstructions } });
-              }
-            }}
-            className="w-full resize-none rounded-2xl border border-border/70 bg-secondary/60 p-3 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-          />
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              size="sm"
-              className="rounded-full bg-primary px-4 py-1.5 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
-              disabled={saving}
-              data-testid="bot-defaults-save-btn"
-              onClick={() =>
-                void savePatch({ botDefaults: { defaultInstructions: displayedStarter } })
-              }
-            >
-              {saving ? "保存中…" : "保存默认值"}
-            </Button>
-          </div>
-        </div>
       </SettingsGroup>
 
       {saveError ? (
@@ -551,6 +496,11 @@ export function LoomBotDefaultsPanel() {
       ) : null}
     </div>
   );
+}
+
+/** Kept as an alias so existing imports and tests stay compatible. */
+export function LoomPersonalityPanel() {
+  return <LoomBotDefaultsPanel />;
 }
 
 /** 4. Browser Profiles & Trusted Sites. */
@@ -628,8 +578,6 @@ export function LoomBrowserProfilesPanel() {
           }
         />
       </SettingsGroup>
-
-      <TrustedLinkSitesSettings />
 
       {saveError ? (
         <p role="alert" className="text-body-sm text-destructive">

@@ -4,6 +4,8 @@ import { useCanvasImageModels } from '../platform/media-catalog';
 import { ign } from '../locales/image-group-node';
 
 import React from 'react';
+import { LayoutGrid, Sparkles, Ungroup } from 'lucide-react';
+import { notifyCanvasToast } from '../platform/canvas-toast';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
 import { CanvasGroupName } from './CanvasGroupName';
 import { Button } from '@loom/components';
@@ -76,38 +78,21 @@ export function layoutGroupMembers(members: WorkbenchImage[]) {
 }
 
 function GroupIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <rect x="3" y="3" width="6.5" height="6.5" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <rect x="10.5" y="3" width="6.5" height="6.5" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <rect x="3" y="10.5" width="6.5" height="6.5" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <rect x="10.5" y="10.5" width="6.5" height="6.5" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  );
+  return <LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 function GenIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M11 2.5 12.3 6l3.5 1.3-3.5 1.3L11 12l-1.3-3.4L6.2 7.3 9.7 6 11 2.5Z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-      <path d="M5 12.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-    </svg>
-  );
+  return <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 function UngroupIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M4 7V4.8A1.8 1.8 0 0 1 5.8 3H8M12 3h2.2A1.8 1.8 0 0 1 16 4.8V7M16 13v2.2a1.8 1.8 0 0 1-1.8 1.8H12M8 17H5.8A1.8 1.8 0 0 1 4 15.2V13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
+  return <Ungroup size={16} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export const ImageGroupNode = React.memo(function ImageGroupNode({ data, selected }: NodeProps<Node<ImageGroupData>>) {
   const { group, members, memberCount, onGenerate, onUngroup, onDuplicate, onRemove } = data;
   const sharedHot = useImageGroupHot(group.id);
   const [genOpen, setGenOpen] = React.useState(false);
-  const [operationError, setOperationError] = React.useState('');
   const [genModels, setGenModels] = React.useState<string[]>([defaultVisualModel()]);
   const modelOptions = useCanvasImageModels();
   const [genCount, setGenCount] = React.useState(1);
@@ -139,8 +124,10 @@ export const ImageGroupNode = React.memo(function ImageGroupNode({ data, selecte
       resolution: genResolution,
       prompt: genPrompt.trim(),
     });
-    setOperationError(error || '');
-    if (error) return;
+    if (error) {
+      notifyCanvasToast(error, 'error');
+      return;
+    }
     setGenOpen(false);
     setGenPrompt('');
   }
@@ -177,13 +164,15 @@ export const ImageGroupNode = React.memo(function ImageGroupNode({ data, selecte
               <GenIcon />
             </Button>
             <span className="image-capsule-divider" />
-            <Button variant="ghost" size="icon" data-tip={ign().ungroup} aria-label={ign().ungroup} onClick={() => setOperationError(onUngroup(group.id) || '')}>
+            <Button variant="ghost" size="icon" data-tip={ign().ungroup} aria-label={ign().ungroup} onClick={() => {
+              const error = onUngroup(group.id);
+              if (error) notifyCanvasToast(error, 'error');
+            }}>
               <UngroupIcon />
             </Button>
           </CanvasNodeActions>
         </div>
       </div>
-      {operationError && <div role="alert" className="image-group-operation-error nodrag nopan">{operationError}</div>}
       {genOpen && (
         <div className="image-continue-panel image-group-continue-panel nodrag nopan" onPointerDown={event => event.stopPropagation()}>
           <div className="image-continue-head">

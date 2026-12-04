@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { connectedPluginsInstruction, taughtSkillsInstruction } from "./run-instructions.prompt.js";
+import {
+  connectedPluginsInstruction,
+  LOOM_STUDIO_SYSTEM_PROMPT,
+  RAKAZO_PLATFORM_INSTRUCTION,
+  taughtSkillsInstruction,
+  userTurnInstructions,
+} from "./run-instructions.prompt.js";
 
 describe("connectedPluginsInstruction", () => {
   it("names each connected plugin and points at its own tools", () => {
@@ -32,5 +38,48 @@ describe("taughtSkillsInstruction", () => {
 
   it("adds nothing when no skill was taught", () => {
     expect(taughtSkillsInstruction([])).toBeUndefined();
+  });
+});
+
+describe("LOOM_STUDIO_SYSTEM_PROMPT", () => {
+  it("aliases RAKAZO_PLATFORM_INSTRUCTION to the unified Loom Studio charter", () => {
+    expect(RAKAZO_PLATFORM_INSTRUCTION).toBe(LOOM_STUDIO_SYSTEM_PROMPT);
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("<precedence_and_persona>");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("botInstructions");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Enhance vague briefs before generating");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Vocalize your visual direction");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("DESIGN.md");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_generate_artifact");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_search_library_assets");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("pending: true");
+  });
+
+  it("places LOOM_STUDIO_SYSTEM_PROMPT first in userTurnInstructions without duplicating Loom routing blocks", () => {
+    const blocks = userTurnInstructions({
+      botInstructions: "Custom persona",
+      groupContext: undefined,
+      messagingContext: undefined,
+      redactedMemoryContext: undefined,
+      redactedScratchpadContext: undefined,
+      hasHistoricalContext: false,
+      computerInstruction: "You have a sandbox.",
+      pageBrowserAllowed: false,
+      workspaceInstruction: "Workspace root.",
+      agentEnvironmentInstruction: undefined,
+      botDirectory: undefined,
+      pluginLine: undefined,
+      agentSkillsLine: undefined,
+      taughtSkillsLine: undefined,
+      replyGuidance: "Be concise.",
+    }).filter((entry): entry is string => Boolean(entry));
+
+    expect(blocks[0]).toBe(LOOM_STUDIO_SYSTEM_PROMPT);
+    expect(blocks[1]).toBe("Custom persona");
+    expect(
+      blocks.filter((entry) => entry.includes("<loom-canvas-map>")),
+    ).toHaveLength(1);
+    expect(
+      blocks.filter((entry) => entry.includes("loom_search_library_assets")),
+    ).toHaveLength(1);
   });
 });

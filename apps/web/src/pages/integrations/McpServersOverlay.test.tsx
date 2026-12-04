@@ -75,6 +75,24 @@ vi.mock("@rakazo/ui-web", async () => {
   const container = ({ children }: { children: ReactNode }) => createElement("div", null, children);
   return Object.fromEntries([
     ["BotAvatar", () => null],
+    [
+      "FailureStateCard",
+      ({
+        reason,
+        secondaryAction,
+      }: {
+        reason: ReactNode;
+        secondaryAction?: { label: ReactNode; onClick: () => void };
+      }) =>
+        createElement(
+          "div",
+          { role: "alert" },
+          reason,
+          secondaryAction
+            ? createElement("button", { onClick: secondaryAction.onClick }, secondaryAction.label)
+            : null,
+        ),
+    ],
     ...[
       "AlertDialog",
       "AlertDialogContent",

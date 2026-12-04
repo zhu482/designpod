@@ -1,0 +1,375 @@
+import { Idiomorph } from 'idiomorph';
+import { onLoomCanvasEvent } from '../platform/canvas-event-bus';
+import type { LoomCanvasRefreshEventDetail } from '../platform/canvas-compat';
+
+export interface ProgressiveHtmlStreamEntry {
+  readonly html: string;
+  readonly imageSlots: Readonly<Record<string, string>>;
+  readonly updatedAt: number;
+}
+
+const PROGRESSIVE_STYLE_ID = '__loom_progressive_stream_css';
+const ANIMATED_TAGS = new Set([
+  'HEADER',
+  'SECTION',
+  'ARTICLE',
+  'MAIN',
+  'FOOTER',
+  'ASIDE',
+  'NAV',
+  'FIGURE',
+  'DIV',
+  'H1',
+  'H2',
+  'H3',
+  'UL',
+  'OL',
+  'TABLE',
+]);
+
+export const PROGRESSIVE_IFRAME_SHELL_HTML = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style id="${PROGRESSIVE_STYLE_ID}">
+    :root {
+      --loom-font-display: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      --loom-font-body: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      --loom-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+    }
+    @keyframes __loomGrowIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes __loomSlotShimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    [data-loom-grow="1"] {
+      animation: __loomGrowIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    [data-loom-img-slot]:empty:not([data-loom-img-loaded="true"]) {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(110deg, rgba(148, 163, 184, 0.16) 25%, rgba(148, 163, 184, 0.34) 50%, rgba(148, 163, 184, 0.16) 75%) !important;
+      background-size: 220% 100% !important;
+      animation: __loomSlotShimmer 1.65s ease-in-out infinite !important;
+    }
+    [data-loom-img-loaded="true"] > img[data-loom-slot-img="1"] {
+      animation: __loomGrowIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      [data-loom-grow="1"],
+      [data-loom-img-slot]:not([data-loom-img-loaded="true"]),
+      [data-loom-img-loaded="true"] > img[data-loom-slot-img="1"] {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body></body>
+</html>`;
+
+function ensureProgressiveBaseStyle(doc: Document): void {
+  if (!doc.head) return;
+  if (doc.getElementById(PROGRESSIVE_STYLE_ID)) return;
+  const style = doc.createElement('style');
+  style.id = PROGRESSIVE_STYLE_ID;
+  style.textContent = `
+    @keyframes __loomGrowIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes __loomSlotShimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    [data-loom-grow="1"] { animation: __loomGrowIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    [data-loom-img-slot]:empty:not([data-loom-img-loaded="true"]) {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(110deg, rgba(148, 163, 184, 0.16) 25%, rgba(148, 163, 184, 0.34) 50%, rgba(148, 163, 184, 0.16) 75%) !important;
+      background-size: 220% 100% !important;
+      animation: __loomSlotShimmer 1.65s ease-in-out infinite !important;
+    }
+    [data-loom-img-loaded="true"] > img[data-loom-slot-img="1"] {
+      animation: __loomGrowIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+  `;
+  doc.head.prepend(style);
+}
+
+/**
+ * Applies resolved background image URLs into matching `[data-loom-img-slot="<slot>"]` containers
+ * inside the live progressive iframe without disturbing surrounding DOM nodes.
+ */
+export function applyProgressiveImageSlots(
+  doc: Document,
+  imageSlots: Readonly<Record<string, string>>,
+): number {
+  let applied = 0;
+  for (const [slot, url] of Object.entries(imageSlots)) {
+    if (!slot || !url) continue;
+    const escaped =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(slot)
+        : slot.replace(/["\\]/g, '\\$&');
+    const targets = doc.querySelectorAll(`[data-loom-img-slot="${escaped}"]`);
+    for (const el of targets) {
+      if (el.tagName === 'IMG') {
+        const img = el as HTMLImageElement;
+        if (img.getAttribute('src') !== url) {
+          img.setAttribute('src', url);
+          img.setAttribute('data-loom-img-loaded', 'true');
+          applied += 1;
+        }
+        continue;
+      }
+      const existing = el.querySelector('img[data-loom-slot-img="1"]') as HTMLImageElement | null;
+      if (existing) {
+        if (existing.getAttribute('src') !== url) {
+          existing.setAttribute('src', url);
+          applied += 1;
+        }
+        el.setAttribute('data-loom-img-loaded', 'true');
+        continue;
+      }
+      const img = doc.createElement('img');
+      img.setAttribute('data-loom-slot-img', '1');
+      img.setAttribute('src', url);
+      img.setAttribute('alt', slot);
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.objectFit = 'cover';
+      img.style.display = 'block';
+      img.style.borderRadius = 'inherit';
+      el.replaceChildren(img);
+      el.setAttribute('data-loom-img-loaded', 'true');
+      applied += 1;
+    }
+  }
+  return applied;
+}
+
+export interface ProgressiveMorphResult {
+  readonly addedElements: number;
+  readonly appliedImages: number;
+}
+
+/**
+ * Flicker-free Idiomorph DOM patch of an in-flight HTML stream into a live iframe `Document`.
+ * Preserves existing DOM node identity (zero white flash, zero scroll reset, zero re-animation)
+ * while smoothly revealing newly appended sections and fading in resolved background images.
+ */
+export function morphProgressiveDocument(
+  doc: Document,
+  incomingHtml: string,
+  imageSlots: Readonly<Record<string, string>> = {},
+): ProgressiveMorphResult {
+  if (!doc.head || !doc.body || !incomingHtml.trim()) {
+    return { addedElements: 0, appliedImages: 0 };
+  }
+
+  ensureProgressiveBaseStyle(doc);
+
+  const sanitized = incomingHtml.replace(/<script\b[^>]*>[\s\S]*?(?:<\/script>|$)/gi, '');
+  const parser = new DOMParser();
+  const parsed = parser.parseFromString(sanitized, 'text/html');
+
+  // 1. Sync <head> styles & title without dropping our progressive base stylesheet or re-fetching identical tags.
+  if (parsed.head) {
+    const incomingStyles = Array.from(parsed.head.querySelectorAll('style'));
+    const existingAiStyles = Array.from(
+      doc.head.querySelectorAll('style[data-loom-stream-style="1"]'),
+    );
+    incomingStyles.forEach((styleNode, index) => {
+      const nextCss = styleNode.textContent ?? '';
+      const existing = existingAiStyles[index];
+      if (existing) {
+        if (existing.textContent !== nextCss) {
+          existing.textContent = nextCss;
+        }
+      } else {
+        const clone = doc.createElement('style');
+        clone.setAttribute('data-loom-stream-style', '1');
+        clone.textContent = nextCss;
+        doc.head.appendChild(clone);
+      }
+    });
+    for (let i = incomingStyles.length; i < existingAiStyles.length; i += 1) {
+      existingAiStyles[i]?.remove();
+    }
+
+    // Sync body/html attributes (e.g. class, data-theme, style) cleanly
+    if (parsed.documentElement && doc.documentElement) {
+      for (const attr of Array.from(parsed.documentElement.attributes)) {
+        if (doc.documentElement.getAttribute(attr.name) !== attr.value) {
+          doc.documentElement.setAttribute(attr.name, attr.value);
+        }
+      }
+    }
+    if (parsed.body) {
+      for (const attr of Array.from(parsed.body.attributes)) {
+        if (doc.body.getAttribute(attr.name) !== attr.value) {
+          doc.body.setAttribute(attr.name, attr.value);
+        }
+      }
+    }
+  }
+
+  // 2. Morph <body> via Idiomorph so existing elements stay alive (zero flicker) while new sections grow in.
+  let addedElements = 0;
+  if (parsed.body) {
+    const importedBody = doc.importNode(parsed.body, true);
+    const incomingChildren = Array.from(importedBody.childNodes).filter((node) => {
+      if (node.nodeType === 1 && (node as Element).tagName === 'SCRIPT') return false;
+      return true;
+    });
+    Idiomorph.morph(doc.body, incomingChildren, {
+      morphStyle: 'innerHTML',
+      callbacks: {
+        beforeNodeAdded(node: Node) {
+          if (node.nodeType === 1) {
+            const el = node as Element;
+            if (el.tagName === 'SCRIPT') return false;
+          }
+          return true;
+        },
+        afterNodeAdded(node: Node) {
+          if (node.nodeType === 1) {
+            const el = node as Element;
+            addedElements += 1;
+            if (
+              ANIMATED_TAGS.has(el.tagName) &&
+              !el.parentElement?.closest('[data-loom-grow="1"]')
+            ) {
+              el.setAttribute('data-loom-grow', '1');
+            }
+          }
+        },
+        beforeNodeMorphed(oldNode: Element, newNode: Node) {
+          // Preserve already-hydrated live image slots so subsequent HTML ticks never flash them back to empty!
+          if (
+            oldNode.nodeType === 1 &&
+            oldNode.getAttribute('data-loom-img-loaded') === 'true' &&
+            newNode.nodeType === 1 &&
+            (newNode as Element).hasAttribute('data-loom-img-slot') &&
+            !(newNode as Element).querySelector('img[src]')
+          ) {
+            return false;
+          }
+          return true;
+        },
+      },
+    });
+  }
+
+  const appliedImages = applyProgressiveImageSlots(doc, imageSlots);
+  return { addedElements, appliedImages };
+}
+
+/**
+ * Lightweight per-card external store for ephemeral streaming HTML & background image slots.
+ * Keeps high-frequency streaming frames completely outside React Flow / CanvasState so unrelated
+ * canvas nodes never re-render and undo history stays spotless.
+ */
+class ProgressiveHtmlStreamStore {
+  private entries = new Map<string, ProgressiveHtmlStreamEntry>();
+  private listenersByCard = new Map<string, Set<() => void>>();
+  private busBound = false;
+
+  private ensureBusBound(): void {
+    if (this.busBound || typeof window === 'undefined') return;
+    this.busBound = true;
+    onLoomCanvasEvent('loom:canvas-refresh-now', (raw) => {
+      const detail = raw as LoomCanvasRefreshEventDetail | undefined;
+      if (!detail || typeof detail !== 'object') return;
+      if (detail.phase === 'streaming' && detail.streamPatch) {
+        const patch = detail.streamPatch;
+        if (typeof patch.cardId === 'string' && patch.cardId) {
+          if (typeof patch.html === 'string' && patch.html.trim()) {
+            this.pushHtml(patch.cardId, patch.html);
+          }
+          if (
+            patch.imageSlot &&
+            typeof patch.imageSlot.slot === 'string' &&
+            typeof patch.imageSlot.url === 'string'
+          ) {
+            this.pushImageSlot(patch.cardId, patch.imageSlot.slot, patch.imageSlot.url);
+          }
+        }
+        return;
+      }
+      if (
+        (detail.phase === 'updated' || detail.phase === 'failed') &&
+        Array.isArray(detail.nodeIds)
+      ) {
+        for (const id of detail.nodeIds) {
+          if (typeof id === 'string' && this.entries.has(id)) {
+            this.clear(id);
+          }
+        }
+      }
+    });
+  }
+
+  private notify(cardId: string): void {
+    const subs = this.listenersByCard.get(cardId);
+    if (!subs) return;
+    for (const listener of subs) {
+      listener();
+    }
+  }
+
+  pushHtml(cardId: string, html: string): void {
+    const prev = this.entries.get(cardId);
+    if (prev && prev.html === html) return;
+    this.entries.set(cardId, {
+      html,
+      imageSlots: prev?.imageSlots ?? {},
+      updatedAt: Date.now(),
+    });
+    this.notify(cardId);
+  }
+
+  pushImageSlot(cardId: string, slot: string, url: string): void {
+    const prev = this.entries.get(cardId);
+    if (prev?.imageSlots[slot] === url) return;
+    this.entries.set(cardId, {
+      html: prev?.html ?? '',
+      imageSlots: { ...(prev?.imageSlots ?? {}), [slot]: url },
+      updatedAt: Date.now(),
+    });
+    this.notify(cardId);
+  }
+
+  clear(cardId: string): void {
+    if (!this.entries.has(cardId)) return;
+    this.entries.delete(cardId);
+    this.notify(cardId);
+  }
+
+  get(cardId: string): ProgressiveHtmlStreamEntry | undefined {
+    this.ensureBusBound();
+    return this.entries.get(cardId);
+  }
+
+  subscribe(cardId: string, listener: () => void): () => void {
+    this.ensureBusBound();
+    let set = this.listenersByCard.get(cardId);
+    if (!set) {
+      set = new Set();
+      this.listenersByCard.set(cardId, set);
+    }
+    set.add(listener);
+    return () => {
+      set?.delete(listener);
+      if (set && set.size === 0) {
+        this.listenersByCard.delete(cardId);
+      }
+    };
+  }
+}
+
+export const progressiveHtmlStreamStore = new ProgressiveHtmlStreamStore();

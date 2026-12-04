@@ -28,7 +28,7 @@ const RECENT_PAGES = 5;
 export type CommandPaletteAction = {
   id: string;
   label: string;
-  icon: ComponentType<{ size?: number; strokeWidth?: number; "aria-hidden"?: boolean }>;
+  icon: ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
   checked?: boolean;
   onSelect: () => void;
 };
@@ -225,7 +225,7 @@ export function CommandPalette({
                   className="items-center gap-3 rounded-xl! px-2.5 py-2.5"
                 >
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                    <action.icon size={16} strokeWidth={1.8} aria-hidden />
+                    <action.icon size={16} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1 truncate font-medium text-foreground">
                     {action.label}
@@ -233,7 +233,6 @@ export function CommandPalette({
                   {action.checked ? (
                     <Check
                       size={16}
-                      strokeWidth={1.8}
                       className="text-muted-foreground"
                       aria-hidden
                     />

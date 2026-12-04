@@ -574,6 +574,14 @@ export interface WebInspirationItem {
   readonly title: string;
   readonly description?: string | undefined;
   readonly thumbnailUrl: string;
+  /** Optional lightweight looping video preview (e.g. MP4) for card hover playback. */
+  readonly previewVideoUrl?: string | undefined;
+  /** Optional HD looping video URL for detail modal playback. */
+  readonly videoUrl?: string | undefined;
+  /** Portable relative image path in the cloud mirror (e.g. `images/<hash>.webp`). */
+  readonly imagePath?: string | undefined;
+  readonly imageWidth?: number | undefined;
+  readonly imageHeight?: number | undefined;
   readonly scope: WebInspirationScope;
   readonly carrier: WebInspirationCarrier;
   readonly liveUrl?: string | undefined;
@@ -605,6 +613,7 @@ export interface WebInspirationQueryInput {
   readonly q?: string | undefined;
   readonly sort?: "latest" | "random" | undefined;
   readonly seed?: number | undefined;
+  readonly offset?: number | undefined;
   readonly limit?: number | undefined;
 }
 

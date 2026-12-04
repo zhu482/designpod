@@ -500,6 +500,7 @@ export async function buildTurnPrompt(
       ? undefined
       : `<user_computer>\n${userComputerTurnInstruction(userComputerConnected)}\n</user_computer>`,
     loomTurn.canvasMap,
+    loomTurn.librarySummary,
     lateRoutineNote,
     sharedSpaceNote,
   ]

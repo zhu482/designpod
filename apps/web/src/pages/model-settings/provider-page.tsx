@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useListSearch } from "@rakazo/chat-ui/hooks";
 import type { ConnectionModel } from "@rakazo/core";
 import { Button, cn, ListSearchInput, SectionHeading, Spinner, Switch } from "@rakazo/ui-web";
-import { AlertCircle, Check, Plus, Zap } from "lucide-react";
+import { CircleAlert as AlertCircle, Check, Plus, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { SettingsPageHeader } from "../../components/settings/SettingsPageHeader";
 import { SettingsListRow } from "./providers-section";

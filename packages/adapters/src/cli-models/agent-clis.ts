@@ -1,3 +1,7 @@
+import { spawn } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { antigravityAgent } from "../providers/agent-cli/antigravity/antigravity-agent.js";
 import { openCodeAgent } from "../providers/agent-cli/opencode/opencode-agent.js";
@@ -18,6 +22,7 @@ function acpCliDescriptor(input: {
     command: input.command,
     acceptsImages: input.acceptsImages ?? true,
     allowOwnTools: true,
+    injectInstructionsInPrompt: true,
     notInstalled: `${input.label} (\`${input.command}\`) 未在本机安装或未加入 PATH。`,
     signIn: input.signIn,
     async launch({ env }) {
@@ -41,13 +46,190 @@ const geminiCliAgent = acpCliDescriptor({
   signIn: "请在终端运行 `gemini` 完成 Google 账号登录，或配置 GEMINI_API_KEY。",
 });
 
-const grokCliAgent = acpCliDescriptor({
-  id: "grok-cli",
-  label: "Grok CLI",
-  command: "grok",
-  args: ["agent", "--always-approve", "stdio"],
-  signIn: "请在终端运行 `grok login` 完成订阅登录，或配置 XAI_API_KEY。",
-});
+function mapThinkingLevelToGrokEffort(level?: string): string | undefined {
+  const normalized = level?.trim().toLowerCase();
+  if (!normalized || normalized === "default") return undefined;
+  if (normalized === "off" || normalized === "minimal" || normalized === "low") return "low";
+  if (normalized === "medium") return "medium";
+  if (normalized === "high" || normalized === "xhigh" || normalized === "max") return "high";
+  return undefined;
+}
+
+async function runGrokZeroToolOneShot(input: {
+  prompt: string;
+  instructions: string;
+  modelId: string;
+  thinkingLevel?: string;
+  cwd: string;
+  env: Record<string, string>;
+  signal: AbortSignal;
+  onDelta?: (delta: string) => void;
+}): Promise<string> {
+  input.signal.throwIfAborted();
+  const tempDir = await mkdtemp(join(tmpdir(), "rakazo-grok-oneshot-"));
+  const promptFile = join(tempDir, "prompt.txt");
+  try {
+    await writeFile(promptFile, input.prompt, "utf8");
+    const useStreaming = typeof input.onDelta === "function";
+    const effort = mapThinkingLevelToGrokEffort(input.thinkingLevel);
+    const args = [
+      "--prompt-file",
+      promptFile,
+      "--tools",
+      "",
+      "--deny",
+      "*",
+      "--permission-mode",
+      "dontAsk",
+      "--disable-web-search",
+      "--no-subagents",
+      "--no-plan",
+      "--max-turns",
+      "3",
+      ...(effort ? ["--reasoning-effort", effort] : []),
+      "--output-format",
+      useStreaming ? "streaming-messages-json" : "plain",
+      ...(useStreaming ? ["--include-partial-messages"] : []),
+    ];
+    if (input.modelId.trim()) {
+      args.push("--model", input.modelId.trim());
+    }
+    if (input.instructions.trim()) {
+      args.push("--system-prompt-override", input.instructions.trim());
+    }
+
+    return await new Promise<string>((resolve, reject) => {
+      const child = spawn("grok", args, {
+        cwd: input.cwd,
+        env: input.env,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      const outChunks: Buffer[] = [];
+      const errChunks: Buffer[] = [];
+      let lineBuf = "";
+      let streamedText = "";
+      let fallbackResultText = "";
+      let settled = false;
+
+      const finish = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        input.signal.removeEventListener("abort", onAbort);
+        fn();
+      };
+
+      const onAbort = () => {
+        child.kill("SIGTERM");
+        const killTimer = setTimeout(() => child.kill("SIGKILL"), 3_000);
+        killTimer.unref?.();
+        finish(() => reject(input.signal.reason ?? new Error("Grok one-shot generation aborted.")));
+      };
+
+      if (input.signal.aborted) {
+        onAbort();
+        return;
+      }
+      input.signal.addEventListener("abort", onAbort, { once: true });
+
+      const consumeNdjsonLine = (rawLine: string) => {
+        const line = rawLine.trim();
+        if (!line || !line.startsWith("{")) return;
+        let parsed: Record<string, unknown>;
+        try {
+          parsed = JSON.parse(line) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+        if (parsed.type === "stream_event" && parsed.event && typeof parsed.event === "object") {
+          const ev = parsed.event as {
+            type?: unknown;
+            delta?: { type?: unknown; text?: unknown };
+          };
+          if (
+            ev.type === "content_block_delta" &&
+            ev.delta?.type === "text_delta" &&
+            typeof ev.delta.text === "string" &&
+            ev.delta.text.length > 0
+          ) {
+            streamedText += ev.delta.text;
+            input.onDelta?.(ev.delta.text);
+          }
+          return;
+        }
+        if (parsed.type === "result" && typeof parsed.result === "string" && parsed.result.trim()) {
+          fallbackResultText = parsed.result;
+          return;
+        }
+        if (parsed.type === "assistant" && parsed.message && typeof parsed.message === "object") {
+          const content = (parsed.message as { content?: unknown }).content;
+          if (Array.isArray(content)) {
+            const joined = content
+              .filter(
+                (block): block is { type: "text"; text: string } =>
+                  Boolean(block && typeof block === "object" && (block as { type?: unknown }).type === "text" && typeof (block as { text?: unknown }).text === "string"),
+              )
+              .map((block) => block.text)
+              .join("");
+            if (joined.trim()) {
+              fallbackResultText = joined;
+            }
+          }
+        }
+      };
+
+      child.stdout?.on("data", (chunk: Buffer) => {
+        if (!useStreaming) {
+          outChunks.push(chunk);
+          return;
+        }
+        lineBuf += chunk.toString("utf8");
+        let nl = lineBuf.indexOf("\n");
+        while (nl !== -1) {
+          consumeNdjsonLine(lineBuf.slice(0, nl));
+          lineBuf = lineBuf.slice(nl + 1);
+          nl = lineBuf.indexOf("\n");
+        }
+      });
+      child.stderr?.on("data", (chunk: Buffer) => errChunks.push(chunk));
+      child.once("error", (err) => finish(() => reject(err)));
+      child.once("close", (code) => {
+        if (useStreaming && lineBuf.trim()) {
+          consumeNdjsonLine(lineBuf);
+        }
+        const stdout = useStreaming
+          ? (streamedText.trim() ? streamedText : fallbackResultText).trim()
+          : Buffer.concat(outChunks).toString("utf8").trim();
+        const stderr = Buffer.concat(errChunks).toString("utf8").trim();
+        if (code === 0 && stdout) {
+          finish(() => resolve(stdout));
+          return;
+        }
+        const detail = stderr || stdout || `Grok CLI exited with code ${String(code ?? "null")}.`;
+        finish(() => reject(new Error(detail.slice(0, 600))));
+      });
+    });
+  } finally {
+    await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+const grokCliAgent: AcpAgentDescriptor = {
+  ...acpCliDescriptor({
+    id: "grok-cli",
+    label: "Grok CLI",
+    command: "grok",
+    args: ["agent", "--always-approve", "stdio"],
+    signIn: "请在终端运行 `grok login` 完成订阅登录，或配置 XAI_API_KEY。",
+  }),
+  async launch({ env, thinkingLevel }) {
+    const effort = mapThinkingLevelToGrokEffort(thinkingLevel);
+    return {
+      args: ["agent", "--always-approve", ...(effort ? ["--reasoning-effort", effort] : []), "stdio"],
+      env,
+    };
+  },
+  runZeroToolOneShot: runGrokZeroToolOneShot,
+};
 
 const kimiCliAgent = acpCliDescriptor({
   id: "kimi-cli",

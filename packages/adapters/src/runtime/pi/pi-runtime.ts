@@ -969,7 +969,7 @@ export class PiAgentRuntime implements AgentRuntime {
               typeof block.name === "string" &&
               (block.name.startsWith("loom_") || block.name === "use_tool")
             ) {
-              const bufferKey = block.id || `idx:${msgEvent.contentIndex}`;
+              const bufferKey = `idx:${msgEvent.contentIndex}`;
               const prevRaw = streamingToolRawJson.get(bufferKey) ?? "";
               const nextRaw =
                 msgEvent.type === "toolcall_delta" && typeof msgEvent.delta === "string"

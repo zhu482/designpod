@@ -31,6 +31,18 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Unified Loom icon stroke discipline: crisp 1.75px across every Lucide icon app-wide. */
+svg.lucide {
+  stroke-width: 1.75;
+}
+
+/* Frameless transparent Electron dock window (/app/dock) must never paint an opaque slab behind the pill. */
+html[data-loom-dock="true"],
+html[data-loom-dock="true"] body,
+html[data-loom-dock="true"] #root {
+  background: transparent !important;
+}
+
 /* viewport-fit=cover lets the shell reach the screen edges; keep it clear of notches and the home indicator. */
 #root {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)

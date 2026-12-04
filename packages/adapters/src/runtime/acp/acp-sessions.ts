@@ -16,6 +16,8 @@ export interface AgentSession {
   context: Set<string>;
   /** Hashes of the replies this session wrote, told apart from replies written elsewhere. */
   replies: Set<string>;
+  /** Hash of system instructions last injected into this session prompt (for CLIs without native system prompts). */
+  instructionsHash?: string;
   usedAt: number;
 }
 

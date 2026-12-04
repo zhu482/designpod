@@ -11,7 +11,7 @@ import { botModelState, modelOptionKey } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { Button, Input, Switch, Textarea } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { LucideIcon } from "lucide-react";
+import type { LucideIcon as LucideIcon } from "lucide-react";
 import {
   Bell,
   BookOpen,
@@ -24,11 +24,11 @@ import {
   FolderOpen,
   Gauge,
   MemoryStick,
-  Monitor,
   Plus,
   Puzzle,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -42,6 +42,8 @@ import {
   listLoomAgentFiles,
   saveLoomBotDisabledSkills,
 } from "../../../lib/loom/loom-api-client";
+import { getLoomBotHabits } from "../../../lib/loom/loom-habits-client";
+import { LoomBotHabitsPanel } from "./LoomBotHabitsPanel";
 import { lazyComponent } from "../../../lib/platform/preload-recovery";
 import { useSpaceQueries } from "../../../lib/query/query";
 import { useSpaceRpc } from "../../../lib/query/space-rpc";
@@ -58,6 +60,7 @@ const ScratchpadSection = lazyComponent(() =>
 export type BotSettingsSubView =
   | "main"
   | "instructions"
+  | "habits"
   | "memory"
   | "skills"
   | "files"
@@ -66,6 +69,7 @@ export type BotSettingsSubView =
 
 export const BOT_SETTINGS_SUBVIEW_LABELS: Record<Exclude<BotSettingsSubView, "main">, string> = {
   instructions: "指令",
+  habits: "创作习惯",
   memory: "记忆",
   skills: "技能",
   files: "文件",
@@ -140,7 +144,7 @@ function NavRow({
       className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2.5 text-start transition-colors hover:bg-secondary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex min-w-0 items-center gap-2.5 text-body text-foreground">
-        <Icon className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+        <Icon className="size-4 shrink-0 text-muted-foreground" />
         <span className="truncate">{label}</span>
       </span>
       <span className="flex shrink-0 items-center gap-1.5 text-body-sm text-muted-foreground tabular-nums">
@@ -181,7 +185,6 @@ export function LoomBotSettingsPanel({
   onOpenUsage,
   onOpenMarketplace,
   onOpenLibrary,
-  onOpenSkillsOverlay,
 }: {
   bot: Bot;
   routinesCount?: number;
@@ -195,7 +198,6 @@ export function LoomBotSettingsPanel({
   onOpenUsage?: () => void;
   onOpenMarketplace?: (tab?: "apps" | "assistants" | "skills") => void;
   onOpenLibrary?: () => void;
-  onOpenSkillsOverlay?: () => void;
 }) {
   const { t, i18n } = useLingui();
   const ids = useId();
@@ -212,13 +214,9 @@ export function LoomBotSettingsPanel({
   const [color, setColor] = useState(bot.color);
   const [avatarSet, setAvatarSet] = useState(() => resolveBotAvatarSet(bot.avatarSet));
   const [notifyOnFinish, setNotifyOnFinish] = useState(bot.notifyOnFinish ?? true);
-  const [computerMode, setComputerMode] = useState<ComputerMode>(bot.computerMode);
   const [autoSpeak, setAutoSpeak] = useState(bot.autoSpeak);
   const [voiceId, setVoiceId] = useState(bot.voiceId ?? "");
   const [dailyCheckIns, setDailyCheckIns] = useState(bot.dailyCheckIns ?? true);
-  const [crossSpaceCommunication, setCrossSpaceCommunication] = useState(
-    bot.crossSpaceCommunication ?? true,
-  );
   const [fleetManagement, setFleetManagement] = useState(bot.fleetManagement);
   const [disabledBuiltinTools, setDisabledBuiltinTools] = useState<string[]>(
     bot.disabledBuiltinTools ?? [],
@@ -238,11 +236,9 @@ export function LoomBotSettingsPanel({
     setColor(bot.color);
     setAvatarSet(resolveBotAvatarSet(bot.avatarSet));
     setNotifyOnFinish(bot.notifyOnFinish ?? true);
-    setComputerMode(bot.computerMode);
     setAutoSpeak(bot.autoSpeak);
     setVoiceId(bot.voiceId ?? "");
     setDailyCheckIns(bot.dailyCheckIns ?? true);
-    setCrossSpaceCommunication(bot.crossSpaceCommunication ?? true);
     setFleetManagement(bot.fleetManagement);
     setDisabledBuiltinTools(bot.disabledBuiltinTools ?? []);
     setModelKey(
@@ -276,6 +272,11 @@ export function LoomBotSettingsPanel({
     queryFn: () => listLoomAgentFiles(bot.id),
     staleTime: 30_000,
   });
+  const habitsQuery = useQuery({
+    queryKey: ["loom", "bot-habits", bot.id],
+    queryFn: () => getLoomBotHabits(bot.id),
+    staleTime: 15_000,
+  });
 
   const credentials = credentialsQuery.data ?? NO_CREDENTIALS;
   const catalog = catalogQuery.data ?? NO_CATALOG;
@@ -299,6 +300,25 @@ export function LoomBotSettingsPanel({
   const mcpServers = mcpServersQuery.data ?? [];
   const mcpAssignments = mcpAssignmentsQuery.data ?? [];
   const files = filesQuery.data ?? [];
+  const habitsSummary = habitsQuery.data?.summary;
+  const habitsRowValue = habitsSummary
+    ? habitsSummary.pendingCount > 0
+      ? `${habitsSummary.pendingCount} 条待确认`
+      : habitsSummary.confirmedBoardsCount + habitsSummary.confirmedRulesCount > 0
+        ? [
+            habitsSummary.confirmedBoardsCount > 0
+              ? `${habitsSummary.confirmedBoardsCount} 组画风`
+              : null,
+            habitsSummary.confirmedRulesCount > 0
+              ? `${habitsSummary.confirmedRulesCount} 条规矩`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : habitsSummary.certifiedImageCount > 0
+          ? `${habitsSummary.certifiedImageCount} 张图可总结`
+          : "去设置"
+    : undefined;
   const totalBytes = useMemo(() => files.reduce((sum, f) => sum + (f.size || 0), 0), [files]);
 
   const modelRef = { current: null } as React.RefObject<HTMLDivElement | null>;
@@ -446,6 +466,15 @@ export function LoomBotSettingsPanel({
     );
   }
 
+  if (subView === "habits") {
+    return (
+      <div data-testid="loom-bot-settings-subview" className="space-y-4">
+        {!isControlledSubView ? <SubViewHeader title="创作习惯" onBack={() => setSubView("main")} /> : null}
+        <LoomBotHabitsPanel botId={bot.id} />
+      </div>
+    );
+  }
+
   if (subView === "memory") {
     return (
       <div data-testid="loom-bot-settings-subview" className="space-y-4">
@@ -474,7 +503,7 @@ export function LoomBotSettingsPanel({
               onClick={() => onOpenMarketplace("skills")}
               className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-label font-medium text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)] transition-opacity hover:opacity-90 dark:shadow-none"
             >
-              <Plus className="size-3.5" strokeWidth={2} />
+              <Plus className="size-3.5" />
               <span>添加技能</span>
             </button>
           ) : null}
@@ -503,7 +532,7 @@ export function LoomBotSettingsPanel({
                     onClick={() => void toggleBotSkill(skill.name, false)}
                     className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
                   >
-                    <X className="size-3.5" strokeWidth={1.9} />
+                    <X className="size-3.5" />
                   </button>
                 </div>
               </div>
@@ -538,23 +567,13 @@ export function LoomBotSettingsPanel({
                     onClick={() => void toggleBotSkill(skill.name, true)}
                     className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-[11px] font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
                   >
-                    <Plus className="size-3" strokeWidth={2} />
+                    <Plus className="size-3" />
                     <span>启用</span>
                   </button>
                 </div>
               ))}
             </div>
           </div>
-        ) : null}
-        {onOpenSkillsOverlay ? (
-          <button
-            type="button"
-            onClick={onOpenSkillsOverlay}
-            className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border/70 bg-transparent px-4 py-2.5 text-body-sm font-medium text-muted-foreground transition-colors hover:border-border hover:bg-card/80 hover:text-foreground"
-          >
-            <SlidersHorizontal className="size-3.5" strokeWidth={1.8} />
-            <span>管理与新建自定义技能</span>
-          </button>
         ) : null}
       </div>
     );
@@ -708,16 +727,6 @@ export function LoomBotSettingsPanel({
             onChange={(checked) => {
               setDailyCheckIns(checked);
               void commitPatch({ dailyCheckIns: checked });
-            }}
-          />
-          <SwitchRow
-            id={`${ids}-cross-space`}
-            label="允许跨空间助手协作"
-            checked={crossSpaceCommunication}
-            disabled={saving}
-            onChange={(checked) => {
-              setCrossSpaceCommunication(checked);
-              void commitPatch({ crossSpaceCommunication: checked });
             }}
           />
           <SwitchRow
@@ -877,6 +886,13 @@ export function LoomBotSettingsPanel({
             onClick={() => setSubView("instructions")}
           />
           <NavRow
+            testId="bot-nav-habits"
+            icon={Sparkles}
+            label="创作习惯"
+            value={habitsRowValue}
+            onClick={() => setSubView("habits")}
+          />
+          <NavRow
             testId="bot-nav-memory"
             icon={MemoryStick}
             label="记忆"
@@ -921,7 +937,7 @@ export function LoomBotSettingsPanel({
         </div>
       </section>
 
-      {/* Rules: Permissions, Own computer, Advanced */}
+      {/* Rules: Permissions & Advanced */}
       <section className="space-y-1.5">
         <h3 className="px-1 text-caption font-medium text-muted-foreground">规则</h3>
         <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-[0_4px_16px_rgba(20,21,24,0.03)] dark:shadow-none divide-y divide-border/50">
@@ -932,25 +948,6 @@ export function LoomBotSettingsPanel({
             value={`${mcpAssignments.length} 应用 · ${enabledBuiltinCount} 工具`}
             onClick={() => setSubView("permissions")}
           />
-          <label
-            htmlFor={`${ids}-own-computer`}
-            className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-body text-foreground"
-          >
-            <span className="flex items-center gap-2.5">
-              <Monitor className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-              <span>专属电脑</span>
-            </span>
-            <Switch
-              id={`${ids}-own-computer`}
-              checked={computerMode === "dedicated"}
-              disabled={saving}
-              onCheckedChange={(checked) => {
-                const nextMode: ComputerMode = checked ? "dedicated" : "team";
-                setComputerMode(nextMode);
-                void commitPatch({ computerMode: nextMode });
-              }}
-            />
-          </label>
           <NavRow
             testId="bot-nav-advanced"
             icon={SlidersHorizontal}
@@ -968,7 +965,7 @@ export function LoomBotSettingsPanel({
             className="flex min-h-12 cursor-pointer items-center justify-between gap-3 py-2.5 text-body text-foreground"
           >
             <span className="flex items-center gap-2.5">
-              <Bell className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+              <Bell className="size-4 shrink-0 text-muted-foreground" />
               <span>通知我</span>
             </span>
             <Switch

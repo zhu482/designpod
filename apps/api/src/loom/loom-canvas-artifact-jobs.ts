@@ -1,8 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
+import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
 import { LoomCanvasStore } from "@loom/engine/canvas-store";
 import { LoomDesignSystemStore } from "@loom/engine/design-system";
+import {
+  postProcessGeneratedWebpageHtml,
+  resolveMotionRecipe,
+  type LoomMediaCapabilities,
+} from "@loom/engine/web-design";
 import type { Actor } from "@rakazo/contracts";
 import type { Hono } from "hono";
 
@@ -172,6 +178,8 @@ export function buildBackgroundArtifactPrompt(input: {
   outputPath: string;
   existingHtml?: string;
   designSystem?: { readonly name: string; readonly markdown: string; readonly tokensCss?: string };
+  habitsPrompt?: string;
+  mediaCapabilities?: Partial<LoomMediaCapabilities>;
 }): string {
   const formatGuidance =
     input.format === "presentation"
@@ -179,9 +187,22 @@ export function buildBackgroundArtifactPrompt(input: {
           "输出形态：16:9 交互式 HTML 演示文稿（使用 <section class=\"slide\"> 组织每一页幻灯片，内置上一页/下一页控制并支持 ArrowLeft / ArrowRight 键盘翻页，排版克制、信息层级清晰）。",
         ]
       : [
-          "输出形态：现代、高质感、响应式的单页 HTML 网页。",
-          "如果页面需要配图、插画或封面图且上下文未提供真实图片链接，请直接使用精致的内联 SVG 插画、几何视觉图形或 CSS 渐变质感绘制，严禁虚构不存在的本地文件路径。",
+          "输出形态：灵动、有呼吸感、具 Z 轴空间深度与真实微交互的高级响应式单页 HTML 网页（绝不输出死板工程师排版或 AI 模板页）。",
+          [
+            "v4 灵动呼吸感与反 AI 味精工铁律：",
+            "1. **三层空间叠层与真实产品舞台**：弃用死板矩形细线牢笼，优先构建「底层呼吸感氛围光影场 + 中层超大品牌字标/雕塑标题 + 前景透光毛玻璃或深空顶光活产品交互舞台（真能点击切标签/打字过滤/拖拽）」，用柔和有机弧线或径向暗角过渡；严禁套用「顶部带点小胶囊 + 双按钮 + 3 个 KPI 数字条 + 右侧方卡片」的 AI 僵尸首屏；严禁标题半截染色或每个按钮加 `→`。",
+            "2. **中文轻盈纯色排版与反 AI 味硬地板**：中文主标严禁使用 700/800 粗黑体，也**严禁渐变文字**，统一采用 `400/500` 纯色主文字（短标题/按钮不加句号）；严禁紫蓝/粉紫跨色相渐变、彩色发光光晕、发光雷达图、全大写科幻眉标、中间点假遥测串、装饰脉冲圆点、Emoji 图标及虚构 `99.9% / 10,000+` 指标。若附带 DESIGN.md，严格锁死其色盘与克制度，严禁抄袭原站品牌名或文案。",
+            "3. **双模式图文联动（氛围底图 + 留白主图）**：氛围光影背景请写 `<img data-loom-image-prompt=\"具体光学光斑或体积光束描述\" data-loom-aspect=\"16:9\" data-loom-image-role=\"atmosphere\" />`；实景/产品主图请写 `<img data-loom-image-prompt=\"具体画面描述\" data-loom-aspect=\"16:9\" data-loom-safe-zone=\"left-50\" />`（自动按底色与留白区并行出真图）；精密控制台、拓扑与图标使用精准 SVG。",
+            "4. **字体、单家族图标与真物理动效**：字体使用 `var(--loom-font-display)` / `var(--loom-font-body)` / `var(--loom-font-mono)`；图标锁定 1 套开源家族写 `<i data-loom-icon=\"lucide:cpu\" data-size=\"18\" data-stroke=\"1.5\"></i>`（支持 lucide/phosphor/tabler/remix/heroicons/solar）。可轻量接入 `Lenis` 平滑滚动 + `GSAP 3 / ScrollTrigger` 连续跟手视差（带离线与 `prefers-reduced-motion` 无损降级），面板配 `inset 0 1px 0` 顶边高光与 60fps 鼠标追踪微光描边；首屏元素严禁永久 `opacity: 0` 白坑（延迟 < 0.15s）。",
+          ].join("\n"),
         ];
+
+  const routedMotion = resolveMotionRecipe({
+    format: input.format === "presentation" ? "presentation" : "webpage",
+    prompt: input.prompt,
+    designSystemText: input.designSystem?.markdown,
+    capabilities: input.mediaCapabilities ?? { hasImage: false, hasVideo: false },
+  });
 
   const sections = [
     "[后台静默产物生成指令]",
@@ -189,6 +210,7 @@ export function buildBackgroundArtifactPrompt(input: {
     "执行规范：你正在画布后台直接生成最终页面产物。严禁调用任何工具（例如 loom_write_file）、严禁向用户反问、严禁输出思考过程或解释性文字。",
     "输出格式要求：只返回一份完整、可独立运行的 HTML5 文档（以 <!DOCTYPE html> 开头、以 </html> 结尾），将全部 CSS 写入内联 <style>、全部交互脚本写入内联 <script>，不要输出额外说明。",
     ...formatGuidance,
+    routedMotion.promptBlock,
     `用户创作与修改需求：\n${input.prompt.trim()}`,
   ];
 
@@ -197,6 +219,10 @@ export function buildBackgroundArtifactPrompt(input: {
     sections.push(
       `[必须严格遵循的设计规范：${input.designSystem.name}]\n请严格使用以下 DESIGN.md 中的主色、背景色、表面色、文字色、字体层级、圆角、阴影、材质工艺和组件纪律，不要自行替换成其他配色或风格：\n\`\`\`markdown\n${trimmedMd}\n\`\`\``,
     );
+  }
+
+  if (input.habitsPrompt?.trim()) {
+    sections.push(input.habitsPrompt.trim());
   }
 
   const existing = input.existingHtml?.trim();
@@ -483,7 +509,7 @@ export function mountLoomCanvasArtifactJobRoutes(
         }
 
         let designSystem:
-          | { readonly name: string; readonly markdown: string; readonly tokensCss?: string }
+          | { readonly name: string; readonly markdown: string; readonly tokensCss?: string; readonly hasCoverReference?: boolean }
           | undefined;
         if (designSystemId) {
           try {
@@ -492,10 +518,15 @@ export function mountLoomCanvasArtifactJobRoutes(
             );
             const asset = await dsStore.getWithMirror(designSystemId);
             if (asset?.markdown?.trim()) {
+              const coverFile = dsStore.resolveLocalMediaPath(asset.coverImageUrl);
+              if (coverFile && !imagePaths.includes(coverFile)) {
+                imagePaths.push(coverFile);
+              }
               designSystem = {
                 name: asset.name,
                 markdown: asset.markdown,
                 tokensCss: asset.tokensCss,
+                hasCoverReference: Boolean(coverFile),
               };
             }
           } catch {
@@ -503,12 +534,21 @@ export function mountLoomCanvasArtifactJobRoutes(
           }
         }
 
+        const habitsPrompt = isBotAgent
+          ? readConfirmedLoomBotHabitsPrompt(deps.dataDir, cleanSpace, cleanAgent, {
+              types: format === "presentation" ? ["slides"] : ["webpage", "image"],
+              includeVisualBoards: format === "html",
+              includeToolbox: false,
+            })
+          : "";
+
         const wrappedPrompt = buildBackgroundArtifactPrompt({
           prompt,
           format,
           outputPath,
           existingHtml,
           ...(designSystem ? { designSystem } : {}),
+          ...(habitsPrompt ? { habitsPrompt } : {}),
         });
 
         const rawOutput = await runner(
@@ -523,10 +563,19 @@ export function mountLoomCanvasArtifactJobRoutes(
           },
         );
 
-        const html = extractGeneratedHtml(rawOutput);
-        if (!html) {
+        const rawHtml = extractGeneratedHtml(rawOutput);
+        if (!rawHtml) {
           throw new Error("AI 未返回有效的 HTML 页面内容，请重试");
         }
+
+        const html =
+          format === "html"
+            ? (
+                await postProcessGeneratedWebpageHtml(rawHtml, {
+                  designSystemText: designSystem?.markdown,
+                })
+              ).html
+            : rawHtml;
 
         updateProgress("saving", "正在保存页面并刷新画布预览…");
         await canvasStore.writeFile({

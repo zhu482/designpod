@@ -102,6 +102,10 @@
   --openbot-media-control-text: #ffffff;
 }
 
+svg.lucide {
+  stroke-width: 1.75;
+}
+
 :root[data-theme="dark"],
 :root[data-openbot-color-scheme="dark"],
 :root.dark {

@@ -17,7 +17,7 @@ import {
   Check,
   GitFork,
   Hash,
-  Link2,
+  Link as Link2,
   Loader2,
   Maximize2,
   MessageSquare,
@@ -462,7 +462,7 @@ export function LoomLibraryGraphView({
         {/* Left Stats + Search + Connect Pill */}
         <div className="pointer-events-auto inline-flex flex-wrap items-center gap-1 rounded-full border border-white/90 bg-card/92 p-1 shadow-[0_6px_20px_rgba(20,21,24,0.06)] backdrop-blur-md dark:border-border">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 text-[12px] text-muted-foreground tabular-nums">
-            <GitFork className="size-3.5" strokeWidth={1.8} />
+            <GitFork className="size-3.5" />
             <span>
               {graphModel.stats.assetCount} 项资料 · {graphModel.stats.conceptCount} 个实体 ·{" "}
               {graphModel.stats.edgeCount} 条关联
@@ -503,7 +503,7 @@ export function LoomLibraryGraphView({
                 : "bg-[#F4F2F7] text-foreground hover:bg-[#C7BEDB]/35 dark:bg-muted"
             }`}
           >
-            <Link2 className="size-3.5" strokeWidth={1.8} />
+            <Link2 className="size-3.5" />
             <span>
               {linkingMode ? (linkSourceId ? "点击目标节点…" : "点击起点节点…") : "连接资产"}
             </span>
@@ -519,7 +519,7 @@ export function LoomLibraryGraphView({
               {analyzingCount > 0 ? (
                 <Loader2 className="size-3.5 animate-spin text-primary" />
               ) : (
-                <Sparkles className="size-3.5 text-primary" strokeWidth={1.8} />
+                <Sparkles className="size-3.5 text-primary" />
               )}
               <span>
                 {analyzingCount > 0
@@ -543,7 +543,7 @@ export function LoomLibraryGraphView({
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Workflow className="size-3.5" strokeWidth={1.8} />
+              <Workflow className="size-3.5" />
               <span>血缘</span>
             </button>
             <button
@@ -556,7 +556,7 @@ export function LoomLibraryGraphView({
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Tag className="size-3.5" strokeWidth={1.8} />
+              <Tag className="size-3.5" />
               <span>AI 实体</span>
             </button>
             <button
@@ -569,7 +569,7 @@ export function LoomLibraryGraphView({
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <BotIcon className="size-3.5" strokeWidth={1.8} />
+              <BotIcon className="size-3.5" />
               <span>智能体</span>
             </button>
           </div>
@@ -805,7 +805,7 @@ export function LoomLibraryGraphView({
                   />
                   {isSelected ? (
                     <span className="absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
-                      <Check className="size-3" strokeWidth={2.4} />
+                      <Check className="size-3" />
                     </span>
                   ) : null}
                 </div>
@@ -820,13 +820,13 @@ export function LoomLibraryGraphView({
                   }`}
                 >
                   {isCode ? (
-                    <Terminal className="size-4 text-foreground" strokeWidth={1.8} />
+                    <Terminal className="size-4 text-foreground" />
                   ) : (
                     <span>{node.ext || assetItem?.extLabel || "FILE"}</span>
                   )}
                   {isSelected ? (
                     <span className="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
-                      <Check className="size-2.5" strokeWidth={2.4} />
+                      <Check className="size-2.5" />
                     </span>
                   ) : null}
                 </div>
@@ -995,7 +995,7 @@ export function LoomLibraryGraphView({
                 onClick={() => void onAddToCanvas(selectedAssetItem)}
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-primary py-2 text-[12px] font-medium text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.14)] transition-colors hover:bg-primary/90"
               >
-                <PlusSquare className="size-3.5" strokeWidth={1.8} />
+                <PlusSquare className="size-3.5" />
                 <span>在画布中使用</span>
               </button>
               <button
@@ -1005,7 +1005,7 @@ export function LoomLibraryGraphView({
                 onClick={() => onUseInChat(selectedAssetItem)}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition-colors hover:bg-muted/80"
               >
-                <MessageSquare className="size-4" strokeWidth={1.8} />
+                <MessageSquare className="size-4" />
               </button>
               <button
                 type="button"
@@ -1014,7 +1014,7 @@ export function LoomLibraryGraphView({
                 onClick={() => onSelectItem(selectedAssetItem)}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition-colors hover:bg-muted/80"
               >
-                <Maximize2 className="size-4" strokeWidth={1.8} />
+                <Maximize2 className="size-4" />
               </button>
             </div>
           ) : null}

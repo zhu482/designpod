@@ -2,6 +2,7 @@ import {
   DESIGN_SYSTEM_REQUIRED_THEME_KEYS,
   type DesignSystemAuditGates,
   type DesignSystemAuditReport,
+  type DesignSystemCompositionSpec,
   type DesignSystemContrastAuditSummary,
   type DesignSystemMotionToken,
   type DesignSystemParsedView,
@@ -331,6 +332,23 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
   }
 
   const spacing = asStringMap(yamlBlocks.find((b) => b.spacing)?.spacing);
+  const compRaw = (yamlBlocks.find((b) => b.composition)?.composition as Record<string, unknown>) || null;
+  const composition: DesignSystemCompositionSpec | undefined = compRaw
+    ? {
+        gridSystem: String(compRaw["grid-system"] || compRaw.gridSystem || "12-column") as DesignSystemCompositionSpec["gridSystem"],
+        heroArchetype: String(compRaw["hero-archetype"] || compRaw.heroArchetype || "editorial-left") as DesignSystemCompositionSpec["heroArchetype"],
+        heroAlignment: String(compRaw["hero-alignment"] || compRaw.heroAlignment || "left") === "center" ? "center" : "left",
+        heroRestraint: String(compRaw["hero-restraint"] || compRaw.heroRestraint || "balanced") as DesignSystemCompositionSpec["heroRestraint"],
+        whitespaceRatio: String(compRaw["whitespace-ratio"] || compRaw.whitespaceRatio || "balanced-editorial") as DesignSystemCompositionSpec["whitespaceRatio"],
+        sectionRhythm: String(
+          compRaw["section-rhythm"] ||
+            compRaw.sectionRhythm ||
+            "3x-4x card padding between major bands; alternate focal showcase and asymmetric grids",
+        ),
+        maxContentWidth: String(compRaw["max-content-width"] || compRaw.maxContentWidth || "1200px"),
+        navPattern: String(compRaw["nav-pattern"] || compRaw.navPattern || "minimal-pill-cta") as DesignSystemCompositionSpec["navPattern"],
+      }
+    : undefined;
   const elevation = asStringMap(yamlBlocks.find((b) => b.elevation)?.elevation);
   const materials = (yamlBlocks.find((b) => b.materials)?.materials as Record<string, unknown>) || {};
   const rounded = asStringMap(yamlBlocks.find((b) => b.rounded)?.rounded);
@@ -366,6 +384,7 @@ export function parseDesignSystemMarkdown(markdown: string): DesignSystemParsedV
     },
     typography,
     spacing,
+    ...(composition ? { composition } : {}),
     elevation,
     materials,
     rounded,
@@ -657,6 +676,11 @@ export function compileDesignSystemSpec(ir: DesignSystemSpecIR): CompiledDesignS
     .map(([k, v]) => `  ${k}: ${v}`)
     .join("\n");
 
+  const comp = ir.composition;
+  const compositionBlock = comp
+    ? `\n\n\`\`\`yaml\ncomposition:\n  grid-system: ${quoteYaml(comp.gridSystem)}\n  hero-archetype: ${quoteYaml(comp.heroArchetype)}\n  hero-alignment: ${quoteYaml(comp.heroAlignment)}\n  hero-restraint: ${quoteYaml(comp.heroRestraint)}\n  whitespace-ratio: ${quoteYaml(comp.whitespaceRatio)}\n  section-rhythm: ${quoteYaml(comp.sectionRhythm)}\n  max-content-width: ${quoteYaml(comp.maxContentWidth)}\n  nav-pattern: ${quoteYaml(comp.navPattern)}\n\`\`\``
+    : "";
+
   const surfaceTable = ir.surfaceLevels
     .map((s) => `| ${s.level} | ${s.name} | \`${s.value}\` | ${s.purpose} |`)
     .join("\n");
@@ -747,7 +771,7 @@ ${ir.layoutSummary}
 \`\`\`yaml
 spacing:
 ${spacingYaml}
-\`\`\`
+\`\`\`${compositionBlock}
 
 ## Elevation & Depth
 

@@ -1,26 +1,32 @@
+import { onLoomCanvasEvent } from "@loom/canvas-workbench";
+import {
+  type CanonicalCanvasCardKind,
+  normalizeCanvasCardKind,
+  resolveCanvasCardKindLabel,
+} from "@loom/contracts";
 import type { CanvasCardRef } from "@rakazo/chat-ui/web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowUpRightIcon,
-  BarChart3Icon,
-  ClapperboardIcon,
-  DownloadIcon,
-  FileTextIcon,
-  GlobeIcon,
-  ImageIcon,
-  ImageOffIcon,
-  LayoutGridIcon,
-  Music2Icon,
-  PenToolIcon,
-  PlayIcon,
-  PresentationIcon,
-  RefreshCwIcon,
-  RotateCcwIcon,
-  Table2Icon,
-  VideoIcon,
-  VideoOffIcon,
-  XIcon,
-  ZoomInIcon,
+  ArrowUpRight as ArrowUpRightIcon,
+  BarChart3 as BarChart3Icon,
+  Film as ClapperboardIcon,
+  Download as DownloadIcon,
+  FileText as FileTextIcon,
+  Globe as GlobeIcon,
+  Image as ImageIcon,
+  ImageOff as ImageOffIcon,
+  LayoutGrid as LayoutGridIcon,
+  Music2 as Music2Icon,
+  PenTool as PenToolIcon,
+  Play as PlayIcon,
+  Presentation as PresentationIcon,
+  RefreshCw as RefreshCwIcon,
+  RotateCcw as RotateCcwIcon,
+  Table2 as Table2Icon,
+  Video as VideoIcon,
+  VideoOff as VideoOffIcon,
+  X as XIcon,
+  ZoomIn as ZoomInIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -32,18 +38,7 @@ import {
   useRetryCanvasCard,
 } from "../../lib/loom/loom-canvas-navigation";
 
-export type ResolvedCanvasCardKind =
-  | "image"
-  | "video"
-  | "webpage"
-  | "presentation"
-  | "storyboard"
-  | "sketch"
-  | "text"
-  | "table"
-  | "chart"
-  | "audio"
-  | "other";
+export type ResolvedCanvasCardKind = CanonicalCanvasCardKind;
 
 export type ResolvedCanvasCardStatus = "generating" | "ready" | "failed";
 
@@ -85,23 +80,7 @@ function mapBasicNodeKind(
   rawKind: string | undefined,
   rawFormat: string | undefined,
 ): ResolvedCanvasCardKind {
-  const kind = rawKind?.toLowerCase() ?? "";
-  const format = rawFormat?.toLowerCase() ?? "";
-  if (kind === "video") return "video";
-  if (kind === "image") return "image";
-  if (kind === "presentation" || (kind === "page" && format === "presentation")) {
-    return "presentation";
-  }
-  if (kind === "webpage" || kind === "page") return "webpage";
-  if (kind === "storyboard") return "storyboard";
-  if (kind === "sketch" || kind === "reasoning") return "sketch";
-  if (kind === "table") return "table";
-  if (kind === "chart") return "chart";
-  if (kind === "audio") return "audio";
-  if (kind === "text" || kind === "document" || kind === "note" || kind === "markdown") {
-    return "text";
-  }
-  return "other";
+  return normalizeCanvasCardKind(rawKind, rawFormat);
 }
 
 function resolveMediaUrl(agentId: string, candidate: unknown): string | undefined {
@@ -267,29 +246,32 @@ function kindMeta(kind: ResolvedCanvasCardKind): {
   label: string;
   Icon: typeof LayoutGridIcon;
 } {
+  const label = resolveCanvasCardKindLabel(kind, "zh-CN");
   switch (kind) {
     case "image":
-      return { label: "图片", Icon: ImageIcon };
+      return { label, Icon: ImageIcon };
     case "video":
-      return { label: "视频", Icon: VideoIcon };
+    case "clip":
+      return { label, Icon: VideoIcon };
     case "webpage":
-      return { label: "网页", Icon: GlobeIcon };
+    case "browser":
+      return { label, Icon: GlobeIcon };
     case "presentation":
-      return { label: "演示文稿", Icon: PresentationIcon };
+      return { label, Icon: PresentationIcon };
     case "storyboard":
-      return { label: "分镜脚本", Icon: ClapperboardIcon };
+      return { label, Icon: ClapperboardIcon };
     case "sketch":
-      return { label: "思考白板", Icon: PenToolIcon };
+      return { label, Icon: PenToolIcon };
     case "text":
-      return { label: "文档", Icon: FileTextIcon };
+      return { label, Icon: FileTextIcon };
     case "table":
-      return { label: "表格", Icon: Table2Icon };
+      return { label, Icon: Table2Icon };
     case "chart":
-      return { label: "图表", Icon: BarChart3Icon };
+      return { label, Icon: BarChart3Icon };
     case "audio":
-      return { label: "音频", Icon: Music2Icon };
+      return { label, Icon: Music2Icon };
     default:
-      return { label: "画布卡片", Icon: LayoutGridIcon };
+      return { label, Icon: LayoutGridIcon };
   }
 }
 
@@ -450,8 +432,11 @@ export function LoomCanvasCardInlinePreview({
 
   useEffect(() => {
     if (!effectiveAgentId) return;
-    const handleRefreshNow = (event: Event) => {
-      const detail = (event as CustomEvent<{ projectId?: string; nodeIds?: string[] }>).detail;
+    return onLoomCanvasEvent("loom:canvas-refresh-now", (rawDetail) => {
+      const detail = rawDetail as
+        | { projectId?: string; nodeIds?: string[]; phase?: string }
+        | undefined;
+      if (detail?.phase === "streaming") return;
       const matchesProject =
         !detail?.projectId || !effectiveProjectId || detail.projectId === effectiveProjectId;
       const matchesNode =
@@ -461,9 +446,7 @@ export function LoomCanvasCardInlinePreview({
           queryKey: ["loom-canvas-state", effectiveAgentId],
         });
       }
-    };
-    window.addEventListener("loom:canvas-refresh-now", handleRefreshNow);
-    return () => window.removeEventListener("loom:canvas-refresh-now", handleRefreshNow);
+    });
   }, [cardRef.cardId, effectiveAgentId, effectiveProjectId, queryClient]);
 
   useEffect(() => {

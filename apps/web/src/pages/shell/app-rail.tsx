@@ -46,10 +46,10 @@ function AppRail() {
     >
       {desktopBridge() ? <WindowChrome className="mb-2" /> : null}
       <RailLink to="/app" label={t`Chats`} active={!onBoard}>
-        <MessagesSquare strokeWidth={1.75} />
+        <MessagesSquare />
       </RailLink>
       <RailLink to="/app/board" label={t`Board`} active={onBoard}>
-        <SquareKanban strokeWidth={1.75} />
+        <SquareKanban />
       </RailLink>
     </nav>
   );

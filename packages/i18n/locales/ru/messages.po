@@ -1523,7 +1523,7 @@ msgstr "Разрешить один раз"
 
 #: apps/web/src/lib/calls/dictation.ts
 msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
-msgstr "Разрешите Rakazo использовать распознавание речи и микрофон в Системных настройках."
+msgstr "Разрешите Open DesignBot использовать распознавание речи и микрофон в Системных настройках."
 
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
@@ -2838,7 +2838,7 @@ msgstr "Выбрать папку"
 #: apps/web/src/components/billing/CreditChoice.tsx
 #: apps/web/src/components/billing/SubscriptionGate.tsx
 msgid "Choose how to use Rakazo"
-msgstr "Выберите, как использовать Rakazo"
+msgstr "Выберите, как использовать Open DesignBot"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose your {home} folder, or a backup of it."
@@ -3342,7 +3342,7 @@ msgstr "Подключить ИИ"
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "Connect your own API key in Models or choose Rakazo credits in Billing."
-msgstr "Подключите свой API-ключ в разделе «Модели» или выберите кредиты Rakazo в разделе «Оплата»."
+msgstr "Подключите свой API-ключ в разделе «Модели» или выберите кредиты Open DesignBot в разделе «Оплата»."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -5902,7 +5902,7 @@ msgstr "Закончится {day}"
 
 #: apps/web/src/pages/shell/composer/github-star-prompt.tsx
 msgid "Enjoying Rakazo?"
-msgstr "Нравится Rakazo?"
+msgstr "Нравится Open DesignBot?"
 
 #: packages/i18n/src/user-error.ts
 msgid "Enter a password"
@@ -6712,7 +6712,7 @@ msgstr "Как понять, что получилось"
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "How will you use Rakazo?"
-msgstr "Как вы будете использовать Rakazo?"
+msgstr "Как вы будете использовать Open DesignBot?"
 
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 msgid "http://127.0.0.1:8000/v1"
@@ -6848,7 +6848,7 @@ msgstr "Используется"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
-msgstr "Войдите в браузере и вставьте этот код, когда появится запрос. Затем вернитесь в Rakazo."
+msgstr "Войдите в браузере и вставьте этот код, когда появится запрос. Затем вернитесь в Open DesignBot."
 
 #: apps/web/src/pages/settings/BillingSettingsPanel.tsx
 msgid "Inactive"
@@ -8659,7 +8659,7 @@ msgstr "Не входит в {organizationName}. Будет видеть тол�
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Not in Rakazo's catalog"
-msgstr "Нет в каталоге Rakazo"
+msgstr "Нет в каталоге Open DesignBot"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/web/src/pages/plugins/plugin-browse.tsx
@@ -8688,7 +8688,7 @@ msgstr "Сайт не на HTTPS"
 
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Not reviewed by Rakazo. Only add it if you trust this address."
-msgstr "Не проверено Rakazo. Добавляйте, только если доверяете этому адресу."
+msgstr "Не проверено Open DesignBot. Добавляйте, только если доверяете этому адресу."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
@@ -8714,11 +8714,11 @@ msgstr "Не отправлено. Нажмите, чтобы повторить
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Not supported in Rakazo"
-msgstr "Не поддерживается в Rakazo"
+msgstr "Не поддерживается в Open DesignBot"
 
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Not used by Rakazo"
-msgstr "Не используется в Rakazo"
+msgstr "Не используется в Open DesignBot"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -8982,7 +8982,7 @@ msgstr "Открыть фото {0} из {1}"
 #: apps/web/src/pages/auth/Redeem.tsx
 #: apps/web/src/pages/SharedPage.tsx
 msgid "Open Rakazo"
-msgstr "Открыть Rakazo"
+msgstr "Открыть Open DesignBot"
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Open settings"
@@ -9702,26 +9702,26 @@ msgstr "Цитировать выделенное"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Rakazo"
-msgstr "Rakazo"
+msgstr "Open DesignBot"
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 #: apps/web/src/pages/onboarding/use-onboarding-model.ts
 msgid "Rakazo credits"
-msgstr "Кредиты Rakazo"
+msgstr "Кредиты Open DesignBot"
 
 #: apps/mobile/lib/billing/self-hosted-support.ts
 msgid "Rakazo is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help."
-msgstr "Rakazo можно бесплатно размещать на своём сервере. Если хотите поддержать проект, подписчики могут обращаться за помощью на support@rakazo.com."
+msgstr "Open DesignBot можно бесплатно размещать на своём сервере. Если хотите поддержать проект, подписчики могут обращаться за помощью на Open DesignBot."
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "rakazo-shared and IDs starting with bot- are reserved for Rakazo."
-msgstr "rakazo-shared и ID, начинающиеся с bot-, зарезервированы для Rakazo."
+msgstr "rakazo-shared и ID, начинающиеся с bot-, зарезервированы для Open DesignBot."
 
 #: apps/mobile/app/(settings)/account.tsx
 msgid "Rate Rakazo"
-msgstr "Оценить Rakazo"
+msgstr "Оценить Open DesignBot"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
@@ -9785,7 +9785,7 @@ msgstr "Вспоминать из банков"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Recall from this peer; save to Rakazo’s own peers."
-msgstr "Чтение из этого пира; сохранение в собственные пиры Rakazo."
+msgstr "Чтение из этого пира; сохранение в собственные пиры Open DesignBot."
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Recall only"
@@ -10532,7 +10532,7 @@ msgstr "Вернуться во входящие"
 #: apps/web/src/pages/integrations/ConnectionCallback.tsx
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
 msgid "Return to Rakazo"
-msgstr "Вернуться в Rakazo"
+msgstr "Вернуться в Open DesignBot"
 
 #. placeholder {0}: bot.name
 #: apps/web/src/pages/shell/bots/bot-export-picker.tsx
@@ -11496,7 +11496,7 @@ msgstr "Снова войти в {0}"
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Sign in to Rakazo"
-msgstr "Войти в Rakazo"
+msgstr "Войти в Open DesignBot"
 
 #: packages/i18n/src/user-error.ts
 msgid "Sign in to your account, then link this provider in settings"
@@ -11527,7 +11527,7 @@ msgstr "Зарегистрироваться"
 
 #: apps/mobile/app/sign-in.tsx
 msgid "Sign up for Rakazo"
-msgstr "Зарегистрироваться в Rakazo"
+msgstr "Зарегистрироваться в Open DesignBot"
 
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign-in button label"
@@ -11892,7 +11892,7 @@ msgstr "Начните подключение в своём MCP-клиенте."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Start using Rakazo"
-msgstr "Начать работу с Rakazo"
+msgstr "Начать работу с Open DesignBot"
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -12063,7 +12063,7 @@ msgstr "Поддержка за $25 в месяц"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/lib/billing/self-hosted-support.ts
 msgid "Support Rakazo"
-msgstr "Поддержать Rakazo"
+msgstr "Поддержать Open DesignBot"
 
 #: apps/mobile/app/(settings)/model-settings.tsx
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
@@ -12206,11 +12206,11 @@ msgstr "Тестирование"
 
 #: apps/web/src/components/billing/CreditChoice.tsx
 msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
-msgstr "Спасибо, что были с нами с самого начала. Работа Rakazo в облаке стоит реальных денег, поэтому теперь сервис платный. Он по-прежнему бесплатен, если <0>разместить его на своём сервере</0>."
+msgstr "Спасибо, что были с нами с самого начала. Работа Open DesignBot в облаке стоит реальных денег, поэтому теперь сервис платный. Он по-прежнему бесплатен, если <0>разместить его на своём сервере</0>."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you self-host."
-msgstr "Спасибо, что были с нами с самого начала. Работа Rakazo в облаке стоит реальных денег, поэтому теперь сервис платный. Он по-прежнему бесплатен, если разместить его на своём сервере."
+msgstr "Спасибо, что были с нами с самого начала. Работа Open DesignBot в облаке стоит реальных денег, поэтому теперь сервис платный. Он по-прежнему бесплатен, если разместить его на своём сервере."
 
 #: apps/mobile/components/bots/bot-email.tsx
 #: apps/web/src/components/BotEmailAddressField.tsx
@@ -12223,7 +12223,7 @@ msgstr "Это не похоже на URL"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "That isn't a bot export from Rakazo."
-msgstr "Это не экспорт бота из Rakazo."
+msgstr "Это не экспорт бота из Open DesignBot."
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "That isn't a Grok Bot export. Paste the Bot's whole reply."
@@ -12231,7 +12231,7 @@ msgstr "Это не экспорт бота Grok. Вставьте ответ б
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL did not look like a Rakazo server"
-msgstr "Этот адрес не похож на сервер Rakazo"
+msgstr "Этот адрес не похож на сервер Open DesignBot"
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL is missing a host"
@@ -12386,7 +12386,7 @@ msgstr "Срок действия токена входа истёк или он
 #: apps/mobile/app/meeting-transcript.tsx
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
 msgid "The transcript will be removed from Rakazo."
-msgstr "Транскрипт будет удалён из Rakazo."
+msgstr "Транскрипт будет удалён из Open DesignBot."
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -12559,7 +12559,7 @@ msgstr "Этот черновик недоступен"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
-msgstr "Этот экспорт слишком новый для этой версии Rakazo. Обновите Rakazo и попробуйте ещё раз."
+msgstr "Этот экспорт слишком новый для этой версии Open DesignBot. Обновите Open DesignBot и попробуйте ещё раз."
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is too large to import."
@@ -12720,7 +12720,7 @@ msgstr "Этот сервер не запрашивал авторизацию �
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "This server has no events Rakazo can watch"
-msgstr "У этого сервера нет событий, которые Rakazo может отслеживать"
+msgstr "У этого сервера нет событий, которые Open DesignBot может отслеживать"
 
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "This server is already connected. Disconnect it first to authorize again."
@@ -12748,7 +12748,7 @@ msgstr "У этого пространства своё хранилище. Ег
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
-msgstr "Вход по этой подписке пока недоступен в Rakazo. Используйте учетные данные развертывания или выберите другого поставщика."
+msgstr "Вход по этой подписке пока недоступен в Open DesignBot. Используйте учетные данные развертывания или выберите другого поставщика."
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 msgid "This template is no longer available."
@@ -13234,7 +13234,7 @@ msgstr "Ход обновления"
 
 #: apps/web/src/lib/integrations/meeting-calendar-connect.ts
 msgid "Update Rakazo to connect your calendar from the desktop app."
-msgstr "Обновите Rakazo, чтобы подключить календарь из приложения для компьютера."
+msgstr "Обновите Open DesignBot, чтобы подключить календарь из приложения для компьютера."
 
 #: apps/mobile/lib/api/client-update.ts
 #: apps/web/src/lib/platform/client-update.ts
@@ -13415,7 +13415,7 @@ msgstr "Для паролей используйте «Защищённый вв
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Use Rakazo credits"
-msgstr "Использовать кредиты Rakazo"
+msgstr "Использовать кредиты Open DesignBot"
 
 #: apps/mobile/components/models/organization-model-settings.tsx
 #: apps/web/src/pages/model-settings/organization-model-settings.tsx
@@ -13698,7 +13698,7 @@ msgstr "С возвращением"
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "Welcome to Rakazo"
-msgstr "Добро пожаловать в Rakazo"
+msgstr "Добро пожаловать в Open DesignBot"
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "What about its memories?"
@@ -13711,7 +13711,7 @@ msgstr "Что может использовать это пространств
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "What do you most want Rakazo to help with?"
-msgstr "С чем Rakazo должен помочь вам в первую очередь?"
+msgstr "С чем Open DesignBot должен помочь вам в первую очередь?"
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "What do you want me on first?"

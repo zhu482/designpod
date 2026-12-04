@@ -1,4 +1,5 @@
 import { buildLoomFileUrl, type LoomCanvasJsonValue } from "@loom/canvas-host/canvas";
+import { mutateCanvasStateWithRetry } from "./canvas-state-mutator";
 import {
   extractMarkdownFromBytes,
   isSpreadsheetFile,
@@ -138,112 +139,94 @@ export async function appendImageToCanvas(input: {
     ? `insp-prompt-${crypto.randomUUID().slice(0, 8)}`
     : undefined;
 
-  const patchOnce = async (retryOnConflict: boolean): Promise<void> => {
-    const snap = await backend.getCanvasState(input.agentId, input.projectId ?? undefined);
-    const remoteState = snap.state ?? {};
-    const existingImages = asRecordArray<ExistingCanvasImageLike & Record<string, unknown>>(
-      remoteState.workbenchImages,
-    );
-    const existingBasicNodes = asRecordArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
-      remoteState.workbenchBasicNodes,
-    );
+  await mutateCanvasStateWithRetry({
+    backend,
+    agentId: input.agentId,
+    projectId: input.projectId,
+    plan: (remoteState) => {
+      const existingImages = asRecordArray<ExistingCanvasImageLike & Record<string, unknown>>(
+        remoteState.workbenchImages,
+      );
+      const existingBasicNodes = asRecordArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
+        remoteState.workbenchBasicNodes,
+      );
 
-    const promptCardWidth = 340;
-    const pairGap = 24;
-    const placementSize = shouldCreatePromptCard
-      ? {
-          width: displaySize.width + pairGap + promptCardWidth,
-          height: Math.max(displaySize.height, 260),
-        }
-      : displaySize;
+      const promptCardWidth = 340;
+      const pairGap = 24;
+      const placementSize = shouldCreatePromptCard
+        ? {
+            width: displaySize.width + pairGap + promptCardWidth,
+            height: Math.max(displaySize.height, 260),
+          }
+        : displaySize;
 
-    const targetZone = input.zone ?? "moodboard";
-    const pos =
-      targetZone === "moodboard"
-        ? computeMoodboardPosition(existingImages, existingBasicNodes, placementSize)
-        : computeCreationZonePosition(existingImages, existingBasicNodes, placementSize, {
-            artifactGroup: "image",
-          });
+      const targetZone = input.zone ?? "moodboard";
+      const pos =
+        targetZone === "moodboard"
+          ? computeMoodboardPosition(existingImages, existingBasicNodes, placementSize)
+          : computeCreationZonePosition(existingImages, existingBasicNodes, placementSize, {
+              artifactGroup: "image",
+            });
 
-    const nextImages = [
-      ...existingImages,
-      {
-        id: cardId,
-        name: input.title.slice(0, 64) || "灵感参考图",
-        path: relPath,
-        src: buildLoomFileUrl(input.agentId, relPath),
-        x: pos.x,
-        y: pos.y,
-        naturalWidth: natural.width,
-        naturalHeight: natural.height,
-        ratio,
-        status: "ready",
-        chatSyncZone: targetZone,
-        ...(promptText
-          ? {
-              prompt: promptText,
-              generationDraft: {
+      const nextImages = [
+        ...existingImages,
+        {
+          id: cardId,
+          name: input.title.slice(0, 64) || "灵感参考图",
+          path: relPath,
+          src: buildLoomFileUrl(input.agentId, relPath),
+          x: pos.x,
+          y: pos.y,
+          naturalWidth: natural.width,
+          naturalHeight: natural.height,
+          ratio,
+          status: "ready",
+          chatSyncZone: targetZone,
+          ...(promptText
+            ? {
                 prompt: promptText,
-                models: [],
-                ratios: [ratio],
-                resolution: "2K",
-                count: 1,
-                references: [],
-              },
-            }
-          : {}),
-        ...(input.source ? { source: input.source } : {}),
-      },
-    ];
+                generationDraft: {
+                  prompt: promptText,
+                  models: [],
+                  ratios: [ratio],
+                  resolution: "2K",
+                  count: 1,
+                  references: [],
+                },
+              }
+            : {}),
+          ...(input.source ? { source: input.source } : {}),
+        },
+      ];
 
-    const nextBasicNodes = shouldCreatePromptCard
-      ? [
-          ...existingBasicNodes,
-          {
-            id: promptCardId!,
-            kind: "text",
-            x: pos.x + displaySize.width + pairGap,
-            y: pos.y,
-            width: promptCardWidth,
-            height: Math.max(240, Math.min(360, displaySize.height)),
-            title: `提示词 · ${input.title.slice(0, 24) || "灵感"}`,
-            text: promptText,
-            chatSyncZone: targetZone,
-          },
-        ]
-      : existingBasicNodes;
+      const nextBasicNodes = shouldCreatePromptCard
+        ? [
+            ...existingBasicNodes,
+            {
+              id: promptCardId!,
+              kind: "text",
+              x: pos.x + displaySize.width + pairGap,
+              y: pos.y,
+              width: promptCardWidth,
+              height: Math.max(240, Math.min(360, displaySize.height)),
+              title: `提示词 · ${input.title.slice(0, 24) || "灵感"}`,
+              text: promptText,
+              chatSyncZone: targetZone,
+            },
+          ]
+        : existingBasicNodes;
 
-    try {
-      await backend.patchCanvasState({
-        agentId: input.agentId,
-        ...(input.projectId ? { projectId: input.projectId } : {}),
+      return {
         changes: {
           workbenchImages: nextImages as unknown as LoomCanvasJsonValue,
           ...(shouldCreatePromptCard
             ? { workbenchBasicNodes: nextBasicNodes as unknown as LoomCanvasJsonValue }
             : {}),
         },
-        base: {
-          ...(remoteState.workbenchImages !== undefined
-            ? { workbenchImages: remoteState.workbenchImages }
-            : {}),
-          ...(shouldCreatePromptCard && remoteState.workbenchBasicNodes !== undefined
-            ? { workbenchBasicNodes: remoteState.workbenchBasicNodes }
-            : {}),
-        },
-        expectedRevision: snap.revision,
-      });
-    } catch (err) {
-      if (retryOnConflict) {
-        await patchOnce(false);
-        return;
-      }
-      throw err;
-    }
-  };
-
-  await patchOnce(true);
-  window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
+        result: undefined,
+      };
+    },
+  });
   return { relPath, cardId, promptCardId };
 }
 
@@ -396,15 +379,17 @@ export async function appendLibraryItemsToCanvas(input: {
     staged.push({ item, relPath, natural, textBody, tableData, isTable, isWord });
   }
 
-  const patchOnce = async (retryOnConflict: boolean): Promise<void> => {
-    const snap = await backend.getCanvasState(input.agentId, input.projectId ?? undefined);
-    const remoteState = snap.state ?? {};
-    const nextImages = asRecordArray<ExistingCanvasImageLike & Record<string, unknown>>(
-      remoteState.workbenchImages,
-    );
-    const nextBasicNodes = asRecordArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
-      remoteState.workbenchBasicNodes,
-    );
+  await mutateCanvasStateWithRetry({
+    backend,
+    agentId: input.agentId,
+    projectId: input.projectId,
+    plan: (remoteState) => {
+      const nextImages = asRecordArray<ExistingCanvasImageLike & Record<string, unknown>>(
+        remoteState.workbenchImages,
+      );
+      const nextBasicNodes = asRecordArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
+        remoteState.workbenchBasicNodes,
+      );
 
     for (const entry of staged) {
       const { item, relPath, natural, textBody, tableData, isTable, isWord } = entry;
@@ -553,35 +538,15 @@ export async function appendLibraryItemsToCanvas(input: {
       }
     }
 
-    try {
-      await backend.patchCanvasState({
-        agentId: input.agentId,
-        ...(input.projectId ? { projectId: input.projectId } : {}),
+      return {
         changes: {
           workbenchImages: nextImages as unknown as LoomCanvasJsonValue,
           workbenchBasicNodes: nextBasicNodes as unknown as LoomCanvasJsonValue,
         },
-        base: {
-          ...(remoteState.workbenchImages !== undefined
-            ? { workbenchImages: remoteState.workbenchImages }
-            : {}),
-          ...(remoteState.workbenchBasicNodes !== undefined
-            ? { workbenchBasicNodes: remoteState.workbenchBasicNodes }
-            : {}),
-        },
-        expectedRevision: snap.revision,
-      });
-    } catch (err) {
-      if (retryOnConflict) {
-        await patchOnce(false);
-        return;
-      }
-      throw err;
-    }
-  };
-
-  await patchOnce(true);
-  window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
+        result: undefined,
+      };
+    },
+  });
   return staged.length;
 }
 
@@ -646,63 +611,48 @@ export async function appendNewsNotesToCanvas(input: {
     });
   }
 
-  const patchOnce = async (retryOnConflict: boolean): Promise<void> => {
-    const snap = await backend.getCanvasState(input.agentId, input.projectId ?? undefined);
-    const remoteState = snap.state ?? {};
-    const existingImages = asRecordArray<ExistingCanvasImageLike & Record<string, unknown>>(
-      remoteState.workbenchImages,
-    );
-    const nextBasicNodes = asRecordArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
-      remoteState.workbenchBasicNodes,
-    );
-
-    for (const entry of prepared) {
-      const width = 420;
-      const height = 340;
-      const pos = computeCreationZonePosition(
-        existingImages,
-        nextBasicNodes,
-        { width, height },
-        { artifactGroup: "text" },
+  await mutateCanvasStateWithRetry({
+    backend,
+    agentId: input.agentId,
+    projectId: input.projectId,
+    plan: (remoteState) => {
+      const existingImages = asRecordArray<ExistingCanvasImageLike & Record<string, unknown>>(
+        remoteState.workbenchImages,
       );
-      nextBasicNodes.push({
-        id: entry.cardId,
-        kind: "text",
-        x: pos.x,
-        y: pos.y,
-        width,
-        height,
-        title: entry.title,
-        projectFilePath: entry.relPath,
-        text: entry.markdown,
-        chatSyncZone: "creation",
-      });
-    }
+      const nextBasicNodes = asRecordArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
+        remoteState.workbenchBasicNodes,
+      );
 
-    try {
-      await backend.patchCanvasState({
-        agentId: input.agentId,
-        ...(input.projectId ? { projectId: input.projectId } : {}),
+      for (const entry of prepared) {
+        const width = 420;
+        const height = 340;
+        const pos = computeCreationZonePosition(
+          existingImages,
+          nextBasicNodes,
+          { width, height },
+          { artifactGroup: "text" },
+        );
+        nextBasicNodes.push({
+          id: entry.cardId,
+          kind: "text",
+          x: pos.x,
+          y: pos.y,
+          width,
+          height,
+          title: entry.title,
+          projectFilePath: entry.relPath,
+          text: entry.markdown,
+          chatSyncZone: "creation",
+        });
+      }
+
+      return {
         changes: {
           workbenchBasicNodes: nextBasicNodes as unknown as LoomCanvasJsonValue,
         },
-        base: {
-          ...(remoteState.workbenchBasicNodes !== undefined
-            ? { workbenchBasicNodes: remoteState.workbenchBasicNodes }
-            : {}),
-        },
-        expectedRevision: snap.revision,
-      });
-    } catch (err) {
-      if (retryOnConflict) {
-        await patchOnce(false);
-        return;
-      }
-      throw err;
-    }
-  };
-
-  await patchOnce(true);
-  window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
+        result: undefined,
+      };
+    },
+  });
   return { cardIds: prepared.map((p) => p.cardId) };
 }

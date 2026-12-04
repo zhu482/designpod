@@ -6,8 +6,10 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./canvas-card-meta": "./src/canvas-card-meta.ts",
     "./canvas-layout": "./src/canvas-layout.ts",
     "./design-system": "./src/design-system.ts",
+    "./habits": "./src/habits.ts",
     "./inspiration": "./src/inspiration.ts",
     "./ipc": "./src/ipc.ts",
     "./decoding": "./src/decoding/index.ts",

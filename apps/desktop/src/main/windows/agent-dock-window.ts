@@ -16,9 +16,9 @@ const DEFAULT_DOCK_CONFIG: RakazoDesktopAgentDockConfig = {
   offsetYPercent: 50,
 };
 
-const COLLAPSED_WIDTH = 76;
-const COLLAPSED_HEIGHT = 480;
-const EXPANDED_WIDTH = 480;
+const COLLAPSED_WIDTH = 60;
+const EXPANDED_WIDTH = 472;
+const BLUR_COLLAPSE_GRACE_MS = 220;
 
 function clampOffsetYPercent(raw: unknown, fallback = 50): number {
   if (typeof raw !== "number" || !Number.isFinite(raw)) return fallback;
@@ -27,6 +27,7 @@ function clampOffsetYPercent(raw: unknown, fallback = 50): number {
 
 let config: RakazoDesktopAgentDockConfig = { ...DEFAULT_DOCK_CONFIG };
 let expanded = false;
+let lastExpandedAt = 0;
 let targetBaseUrl: string | null = null;
 let targetPartition: string | null = null;
 let registeredShortcut = "";
@@ -40,32 +41,46 @@ function preloadPath(): string {
 function dockBounds(isExpanded: boolean) {
   const display = screen.getPrimaryDisplay();
   const area = display.workArea;
-  const ratio = Math.min(1, Math.max(0, ((config.offsetYPercent ?? 50) - 14) / 72));
-  if (!isExpanded) {
-    return {
-      width: COLLAPSED_WIDTH,
-      height: COLLAPSED_HEIGHT,
-      x: config.side === "left" ? area.x : area.x + area.width - COLLAPSED_WIDTH,
-      y: Math.round(area.y + (area.height - COLLAPSED_HEIGHT) * ratio),
-    };
-  }
-  const height = Math.min(760, Math.max(500, Math.round(area.height * 0.78)));
+  const pct = clampOffsetYPercent(config.offsetYPercent, 50);
+  // Keep window height and Y identical between collapsed and expanded so clicking the
+  // dock icon NEVER shifts the vertical rail by even 1px.
+  const height = Math.min(700, Math.max(520, Math.round(area.height * 0.76)), area.height - 16);
+  const anchorCenterY = area.y + Math.round((area.height * pct) / 100);
+  const y = Math.round(
+    Math.min(area.y + area.height - height - 8, Math.max(area.y + 8, anchorCenterY - height / 2)),
+  );
+  const width = isExpanded ? EXPANDED_WIDTH : COLLAPSED_WIDTH;
   return {
-    width: EXPANDED_WIDTH,
+    width,
     height,
-    x: config.side === "left" ? area.x + 10 : area.x + area.width - EXPANDED_WIDTH - 10,
-    y: Math.round(area.y + (area.height - height) * ratio),
+    x: config.side === "left" ? area.x : area.x + area.width - width,
+    y,
   };
 }
 
+function applyWindowBounds(win: BrowserWindow, bounds: ReturnType<typeof dockBounds>) {
+  // Single atomic setBounds with animate=false (no double setContentSize) so macOS
+  // transparent window width expands cleanly without flicker or jitter.
+  win.setResizable(true);
+  win.setBounds(bounds, false);
+  win.setResizable(false);
+}
+
 function setDockExpanded(nextExpanded: boolean): boolean {
-  expanded = nextExpanded;
   const win = desktop.dockWindow;
-  if (!win || win.isDestroyed()) return false;
-  win.setBounds(dockBounds(nextExpanded), true);
+  if (!win || win.isDestroyed()) {
+    expanded = false;
+    return false;
+  }
+  const changed = expanded !== nextExpanded;
+  expanded = nextExpanded;
+  if (changed) {
+    applyWindowBounds(win, dockBounds(nextExpanded));
+  }
   if (nextExpanded) {
-    win.show();
-    win.focus();
+    lastExpandedAt = Date.now();
+    if (!win.isVisible()) win.show();
+    if (!win.isFocused()) win.focus();
   }
   return true;
 }
@@ -116,7 +131,7 @@ function ensureDockWindow() {
   if (!url) return;
 
   if (desktop.dockWindow && !desktop.dockWindow.isDestroyed()) {
-    desktop.dockWindow.setBounds(dockBounds(expanded), false);
+    applyWindowBounds(desktop.dockWindow, dockBounds(expanded));
     if (appWindowTargets.get(desktop.dockWindow) !== url) {
       appWindowTargets.set(desktop.dockWindow, url);
       void desktop.dockWindow.loadURL(url);
@@ -129,6 +144,8 @@ function ensureDockWindow() {
     ...bounds,
     frame: false,
     transparent: true,
+    backgroundColor: "#00000000",
+    roundedCorners: false,
     resizable: false,
     movable: false,
     skipTaskbar: true,
@@ -149,7 +166,12 @@ function ensureDockWindow() {
   appWindowTargets.set(win, url);
 
   win.on("blur", () => {
-    if (expanded && config.autoHideOnBlur && !win.isDestroyed()) {
+    if (
+      expanded &&
+      config.autoHideOnBlur &&
+      Date.now() - lastExpandedAt > BLUR_COLLAPSE_GRACE_MS &&
+      !win.isDestroyed()
+    ) {
       setDockExpanded(false);
     }
   });

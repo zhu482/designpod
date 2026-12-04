@@ -1053,4 +1053,34 @@ export class LoomPersonalAssetStore {
       .run(asset.id, input.agentId, saved.path, version.id, Date.now());
     return { asset, file: saved };
   }
+
+  listUseCountsForAgent(agentId?: string): Map<string, { count: number; lastUsedAt: number | null }> {
+    const out = new Map<string, { count: number; lastUsedAt: number | null }>();
+    try {
+      const clean = agentId?.trim();
+      const bareBotId = clean?.includes("::") ? clean.slice(clean.lastIndexOf("::") + 2) : clean;
+      const rows = (
+        clean
+          ? this.#db
+              .prepare(
+                "SELECT asset_id, COUNT(*) AS cnt, MAX(used_at) AS last_used FROM personal_asset_uses WHERE project_id = ? OR project_id = ? OR project_id LIKE ? GROUP BY asset_id",
+              )
+              .all(clean, bareBotId ?? clean, `%::${bareBotId ?? clean}`)
+          : this.#db
+              .prepare(
+                "SELECT asset_id, COUNT(*) AS cnt, MAX(used_at) AS last_used FROM personal_asset_uses GROUP BY asset_id",
+              )
+              .all()
+      ) as Array<{ asset_id: string; cnt: number; last_used: number | null }>;
+      for (const row of rows) {
+        out.set(String(row.asset_id), {
+          count: Number(row.cnt) || 0,
+          lastUsedAt: row.last_used != null ? Number(row.last_used) : null,
+        });
+      }
+    } catch {
+      // Non-fatal if uses table has no rows yet
+    }
+    return out;
+  }
 }

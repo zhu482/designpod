@@ -1,5 +1,5 @@
 import { humanizeUiError, InlineFieldError, toast } from "@rakazo/ui-web";
-import { BookmarkPlus, Loader2, Star } from "lucide-react";
+import { Bookmark as BookmarkPlus, Loader2, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 import {
@@ -260,7 +260,7 @@ export function LoomScreenshotSaveLibraryModal({
             {saving ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
-              <BookmarkPlus className="size-4" strokeWidth={1.8} />
+              <BookmarkPlus className="size-4" />
             )}
             <span>{saving ? "正在保存到资料库…" : "确认保存到资料库"}</span>
           </AssetPrimaryButton>

@@ -1,4 +1,5 @@
 import { Trans } from "@lingui/react/macro";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@loom/canvas-workbench";
 import type { CanvasCardRef } from "@rakazo/chat-ui/web";
 import type { Bot } from "@rakazo/contracts";
 import { DEFAULT_NEW_BOT_AVATAR_SET, hasLab } from "@rakazo/contracts";
@@ -242,7 +243,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const { panel, setPanel, modelFocusRequest, setModelFocusRequest } = rightPanel;
   const workspaceMode = workspaceModePreference.use();
   const [inspirationOpen, setInspirationOpen] = useState(false);
-  const [inspirationTab, setInspirationTab] = useState<InspirationHubTab>("gallery");
+  const [inspirationTab, setInspirationTab] = useState<InspirationHubTab | undefined>(undefined);
   const [figmaImportOpen, setFigmaImportOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [canvasDetailTabOpen, setCanvasDetailTabOpen] = useState(false);
@@ -303,7 +304,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     (nextMode: WorkspaceMode) => {
       if (nextMode === workspaceMode) {
         if (nextMode === "canvas") {
-          window.dispatchEvent(new CustomEvent("loom:canvas-focus-main"));
+          emitLoomCanvasEvent("loom:canvas-focus-main");
         }
         return;
       }
@@ -668,14 +669,11 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   );
 
   useEffect(() => {
-    const handler = (event: Event) => {
-      const detail = (event as CustomEvent<{ routineId?: string }>).detail;
+    return onLoomCanvasEvent("loom:open-routine", (detail) => {
       if (detail?.routineId) {
         openScheduleRoutine(detail.routineId);
       }
-    };
-    window.addEventListener("loom:open-routine", handler);
-    return () => window.removeEventListener("loom:open-routine", handler);
+    });
   }, [openScheduleRoutine]);
 
   const { scrollRequest, clearScrollRequest, jumpToReplyMessage } = useMessageJump({
@@ -857,12 +855,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
 
   const handleRetryCanvasCard = useCallback(
     async (target: CanvasCardRef & { title?: string | undefined; kind?: string | undefined }) => {
-      const retryEvent = new CustomEvent<{ cardId: string; handled: boolean }>(
-        "loom:canvas-retry-card",
-        { detail: { cardId: target.cardId, handled: false } },
-      );
-      window.dispatchEvent(retryEvent);
-      if (retryEvent.detail.handled) {
+      const retryDetail = { cardId: target.cardId, handled: false };
+      emitLoomCanvasEvent("loom:canvas-retry-card", retryDetail);
+      if (retryDetail.handled) {
         toast.success("已提交重新生成");
         return;
       }
@@ -896,8 +891,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   );
 
   useEffect(() => {
-    const onSelectionChanged = (event: Event) => {
-      const detail = (event as CustomEvent<{ selectedNodes?: unknown }>).detail;
+    return onLoomCanvasEvent("loom:canvas-selection-changed", (detail) => {
       const nextCards = parseFocusedCanvasCards(detail?.selectedNodes);
       const idsKey = nextCards.map((c) => c.id).join(",");
       if (idsKey !== prevSelectedCardKeyRef.current) {
@@ -920,27 +914,22 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
         }
         return nextCards;
       });
-    };
-    window.addEventListener("loom:canvas-selection-changed", onSelectionChanged);
-    return () => window.removeEventListener("loom:canvas-selection-changed", onSelectionChanged);
+    });
   }, []);
 
   useEffect(() => {
-    const onSendSelectionToChat = () => {
+    const offSendToChat = onLoomCanvasEvent("loom:canvas-send-selection-to-chat", () => {
       setCanvasChatOpen(true);
       window.setTimeout(() => focusComposer(), 60);
-    };
-    const onStageContextOpenChat = (event: Event) => {
-      const detail = (event as CustomEvent<{ openChat?: boolean }>).detail;
+    });
+    const offStageContext = onLoomCanvasEvent("loom:stage-composer-context", (detail) => {
       if (!detail?.openChat) return;
       handleWorkspaceModeChange("chat");
       window.setTimeout(() => focusComposer(), 60);
-    };
-    window.addEventListener("loom:canvas-send-selection-to-chat", onSendSelectionToChat);
-    window.addEventListener("loom:stage-composer-context", onStageContextOpenChat);
+    });
     return () => {
-      window.removeEventListener("loom:canvas-send-selection-to-chat", onSendSelectionToChat);
-      window.removeEventListener("loom:stage-composer-context", onStageContextOpenChat);
+      offSendToChat();
+      offStageContext();
     };
   }, [focusComposer, handleWorkspaceModeChange]);
 
@@ -1209,10 +1198,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
         void triggerScreenshotCapture();
       }
     };
-    window.addEventListener("loom:trigger-screenshot", onTriggerEvent);
+    const offTrigger = onLoomCanvasEvent("loom:trigger-screenshot", () => onTriggerEvent());
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
-      window.removeEventListener("loom:trigger-screenshot", onTriggerEvent);
+      offTrigger();
       window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [triggerScreenshotCapture]);
@@ -1304,14 +1293,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
           setWorkflowsOpen(false);
           handleWorkspaceModeChange("canvas");
           window.setTimeout(() => {
-            window.dispatchEvent(
-              new CustomEvent("loom:browser-spawn-image", {
-                detail: {
-                  path: relPath,
-                  title: `截图 ${stamp.slice(8, 10)}:${stamp.slice(10, 12)}`,
-                },
-              }),
-            );
+            emitLoomCanvasEvent("loom:browser-spawn-image", {
+              path: relPath,
+              title: `截图 ${stamp.slice(8, 10)}:${stamp.slice(10, 12)}`,
+            });
           }, 120);
           toast.success("截图已添加到当前画布");
         } catch (err) {
@@ -1445,7 +1430,15 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             navigate={navigate}
             openSettings={openSettings}
             openIntegrations={() => setOverlay({ kind: "integrations" })}
-            openSkills={() => setOverlay({ kind: "skills" })}
+            openSkills={() => {
+              setOverlay(null);
+              setLibraryOpen(false);
+              setScheduleOpen(false);
+              setMarketplaceOpen(false);
+              setWorkflowsOpen(false);
+              setInspirationTab("skills");
+              setInspirationOpen(true);
+            }}
             openAgentImport={() => setOverlay({ kind: "import" })}
             openSpaceChat={openSpaceChat}
           />
@@ -1486,6 +1479,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     messagingEnabled={messagingSurfaceEnabled}
                     memoryConfig={memoryProviderConfig}
                     openNewSpace={() => dialogs.setNewSpaceOpen(true)}
+                    onOpenBot={(bot) => {
+                      openCreatedBot(bot);
+                      void bestEffort("refresh bots after opening one", refreshBots());
+                    }}
                   />
                 </Suspense>
               </div>
@@ -1500,11 +1497,84 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   activeBotId: active?.id,
                   bots,
                   onConnectedAppsChange: setFooterLogos,
-                  onOpenCustomMcp: () => setOverlay({ kind: "mcp" }),
-                  onOpenSkillsOverlay: () => setOverlay({ kind: "skills" }),
+                  onOpenCustomMcp: (add?: boolean) =>
+                    setOverlay(add ? { kind: "mcp", add: true } : { kind: "mcp" }),
+                  onCreateSkillWithAi: () => {
+                    setInspirationOpen(false);
+                    handleWorkspaceModeChange("chat");
+                    refreshAgentSkills();
+                    window.setTimeout(() => {
+                      emitLoomCanvasEvent("loom:select-composer-skill", {
+                        skillName: "Open DesignBot Skill Creator",
+                        description:
+                          "Create or refine reusable custom skills and save them to the Open DesignBot skill library",
+                      });
+                      focusComposer();
+                    }, 60);
+                    toast.success("已切到助手对话并选中「Open DesignBot Skill Creator」，输入想创建的技能即可");
+                  },
+                  onEditSkillWithAi: (skill) => {
+                    setInspirationOpen(false);
+                    handleWorkspaceModeChange("chat");
+                    refreshAgentSkills();
+                    window.setTimeout(() => {
+                      emitLoomCanvasEvent("loom:select-composer-skill", {
+                        skillName: "Open DesignBot Skill Creator",
+                        description:
+                          "Create or refine reusable custom skills and save them to the Open DesignBot skill library",
+                      });
+                      emitLoomCanvasEvent("loom:stage-composer-context", {
+                        id: `skill-edit:${skill.name}`,
+                        kind: "canvas",
+                        label: `修改技能 · ${skill.name.slice(0, 20)}`,
+                        hiddenContext: `请先调用 skill_read({ name: "${skill.name}" }) 读取当前技能内容，再按我的要求调用 skill_update 修改并保存。当前描述：${skill.description || "无"}`,
+                      });
+                      focusComposer();
+                    }, 60);
+                    toast.success(`已选中「Open DesignBot Skill Creator」并挂载技能「${skill.name}」，直接说明想改的地方即可`);
+                  },
+                  onCreateBot: () => dialogs.setCreateBotOpen(true),
                   onOpenBot: (bot) => {
                     setInspirationOpen(false);
                     openCreatedBot(bot);
+                  },
+                  onUseSkill: (payload) => {
+                    setInspirationOpen(false);
+                    handleWorkspaceModeChange("chat");
+                    refreshAgentSkills();
+                    window.setTimeout(() => {
+                      if (payload.installed) {
+                        emitLoomCanvasEvent("loom:select-composer-skill", {
+                          skillName: payload.name,
+                          description: payload.description,
+                        });
+                        if (payload.prompt) {
+                          emitLoomCanvasEvent("loom:stage-composer-context", {
+                            id: `skill-prompt:${payload.name}`,
+                            kind: "canvas",
+                            label: `示例参考 · ${payload.title.slice(0, 18)}`,
+                            hiddenContext: `参考示例方向：${payload.prompt}`,
+                            suggestedInput: payload.prompt,
+                          });
+                        }
+                      } else {
+                        emitLoomCanvasEvent("loom:stage-composer-context", {
+                          id: `skill-use:${payload.name}`,
+                          kind: "canvas",
+                          label: `技能 · ${payload.title.slice(0, 20)}`,
+                          hiddenContext: [
+                            `请按技能「${payload.title}」${payload.categoryLabel ? `（${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""}）` : ""}的规范执行本次任务：`,
+                            payload.prompt ? `参考方向：${payload.prompt}` : "",
+                            payload.content ? `\n技能规范参考：\n${payload.content}` : "",
+                          ]
+                            .filter(Boolean)
+                            .join("\n"),
+                          ...(payload.prompt ? { suggestedInput: payload.prompt } : {}),
+                        });
+                      }
+                      focusComposer();
+                    }, 60);
+                    toast.success(`已带入技能「${payload.title}」，输入需求即可直接使用`);
                   },
                 }}
                 onRemix={async (payload) => {
@@ -1522,16 +1592,18 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       prompt: payload.prompt,
                       source: payload.sourceLabel,
                     });
-                    stagedPath = added.relPath;
-                    window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
-                    const ext = extensionFromMime(added.contentType);
-                    const filename = `inspiration-ref-${Date.now()}.${ext}`;
-                    const blobRes = await fetch(added.src, { credentials: "include" });
-                    if (blobRes.ok) {
-                      const blob = await blobRes.blob();
-                      attachedFile = new File([blob], filename, {
-                        type: added.contentType || blob.type || "image/webp",
-                      });
+                    stagedPath = added.relPath ?? null;
+                    emitLoomCanvasEvent("loom:canvas-refresh-now");
+                    if (added.src) {
+                      const ext = extensionFromMime(added.contentType ?? "image/webp");
+                      const filename = `inspiration-ref-${Date.now()}.${ext}`;
+                      const blobRes = await fetch(added.src, { credentials: "include" });
+                      if (blobRes.ok) {
+                        const blob = await blobRes.blob();
+                        attachedFile = new File([blob], filename, {
+                          type: added.contentType || blob.type || "image/webp",
+                        });
+                      }
                     }
                   } catch {
                     // Continue with text-only draft if reference image fetch fails
@@ -1548,16 +1620,12 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   ]
                     .filter(Boolean)
                     .join("\n");
-                  window.dispatchEvent(
-                    new CustomEvent("loom:stage-composer-context", {
-                      detail: {
-                        id: `inspiration:${payload.itemId || payload.title}`,
-                        kind: "canvas",
-                        label: `灵感 · ${payload.title.slice(0, 24)}`,
-                        hiddenContext: hiddenDetails,
-                      },
-                    }),
-                  );
+                  emitLoomCanvasEvent("loom:stage-composer-context", {
+                    id: `inspiration:${payload.itemId || payload.title}`,
+                    kind: "canvas",
+                    label: `灵感 · ${payload.title.slice(0, 24)}`,
+                    hiddenContext: hiddenDetails,
+                  });
                   window.setTimeout(() => focusComposer(), 60);
                   toast.success("已带入画布并附加到对话框，输入指令即可发送");
                 }}
@@ -1602,6 +1670,8 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     projectId: loom.activeProjectId,
                     url: payload.originalUrl,
                     fallbackUrl: payload.thumbnailRawUrl,
+                    cardKind: payload.cardKind,
+                    browserUrl: payload.browserUrl,
                     itemId: payload.itemId,
                     itemType: payload.itemType,
                     title: payload.title,
@@ -1613,8 +1683,14 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     projectId: loom.activeProjectId || "active",
                     cardId: added.cardId,
                   });
-                  window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
-                  toast.success("已加入画布，提示词已预填到图片卡输入框");
+                  emitLoomCanvasEvent("loom:canvas-refresh-now");
+                  if (added.cardKind === "browser") {
+                    toast.success("已作为浏览器网页卡写入画布");
+                  } else if (payload.cardKind === "image") {
+                    toast.success("已作为图片参考卡写入画布");
+                  } else {
+                    toast.success("已加入画布，提示词已预填到图片卡输入框");
+                  }
                 }}
                 onChatAboutReportItem={(payload) => {
                   setInspirationOpen(false);
@@ -1650,16 +1726,12 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     chipLabel = `资讯 · ${(payload.headline || kindLabel).slice(0, 24)}`;
                     hiddenContext = `参考这篇来自「${kindLabel}」的报道：\n\n${metaLines.join("\n")}`;
                   }
-                  window.dispatchEvent(
-                    new CustomEvent("loom:stage-composer-context", {
-                      detail: {
-                        id: `news:${chipLabel}`,
-                        kind: "canvas",
-                        label: chipLabel,
-                        hiddenContext,
-                      },
-                    }),
-                  );
+                  emitLoomCanvasEvent("loom:stage-composer-context", {
+                    id: `news:${chipLabel}`,
+                    kind: "canvas",
+                    label: chipLabel,
+                    hiddenContext,
+                  });
                   window.setTimeout(() => focusComposer(), 60);
                   toast.success("已将资讯作为引用标签加入对话框，输入指令即可发送");
                 }}
@@ -1683,7 +1755,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       cardId: cardIds[0],
                     });
                   }
-                  window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
+                  emitLoomCanvasEvent("loom:canvas-refresh-now");
                   toast.success(
                     items.length > 1
                       ? `已将 ${items.length} 条资讯笔记加入画布`
@@ -1800,16 +1872,12 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       item.description ? `说明：${item.description}` : "",
                       item.stagedPath ? `工作区路径：${item.stagedPath}` : "",
                     ].filter(Boolean);
-                    window.dispatchEvent(
-                      new CustomEvent("loom:stage-composer-context", {
-                        detail: {
-                          id: `library:${item.id}`,
-                          kind: "file",
-                          label: item.name,
-                          hiddenContext: contextLines.join("\n"),
-                        },
-                      }),
-                    );
+                    emitLoomCanvasEvent("loom:stage-composer-context", {
+                      id: `library:${item.id}`,
+                      kind: "file",
+                      label: item.name,
+                      hiddenContext: contextLines.join("\n"),
+                    });
                   }
                   focusComposer();
                   toast.success(
@@ -1879,11 +1947,85 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 bots={bots}
                 initialTab={marketplaceTab}
                 onConnectedAppsChange={setFooterLogos}
-                onOpenCustomMcp={() => setOverlay({ kind: "mcp" })}
-                onOpenSkillsOverlay={() => setOverlay({ kind: "skills" })}
+                onOpenCustomMcp={(add?: boolean) =>
+                  setOverlay(add ? { kind: "mcp", add: true } : { kind: "mcp" })
+                }
+                onCreateSkillWithAi={() => {
+                  setMarketplaceOpen(false);
+                  handleWorkspaceModeChange("chat");
+                  refreshAgentSkills();
+                  window.setTimeout(() => {
+                    emitLoomCanvasEvent("loom:select-composer-skill", {
+                      skillName: "Open DesignBot Skill Creator",
+                      description:
+                        "Create or refine reusable custom skills and save them to the Open DesignBot skill library",
+                    });
+                    focusComposer();
+                  }, 60);
+                  toast.success("已切到助手对话并选中「Open DesignBot Skill Creator」，输入想创建的技能即可");
+                }}
+                onEditSkillWithAi={(skill) => {
+                  setMarketplaceOpen(false);
+                  handleWorkspaceModeChange("chat");
+                  refreshAgentSkills();
+                  window.setTimeout(() => {
+                    emitLoomCanvasEvent("loom:select-composer-skill", {
+                      skillName: "Open DesignBot Skill Creator",
+                      description:
+                        "Create or refine reusable custom skills and save them to the Open DesignBot skill library",
+                    });
+                    emitLoomCanvasEvent("loom:stage-composer-context", {
+                      id: `skill-edit:${skill.name}`,
+                      kind: "canvas",
+                      label: `修改技能 · ${skill.name.slice(0, 20)}`,
+                      hiddenContext: `请先调用 skill_read({ name: "${skill.name}" }) 读取当前技能内容，再按我的要求调用 skill_update 修改并保存。当前描述：${skill.description || "无"}`,
+                    });
+                    focusComposer();
+                  }, 60);
+                  toast.success(`已选中「Open DesignBot Skill Creator」并挂载技能「${skill.name}」，直接说明想改的地方即可`);
+                }}
+                onCreateBot={() => dialogs.setCreateBotOpen(true)}
                 onOpenBot={(bot) => {
                   setMarketplaceOpen(false);
                   openCreatedBot(bot);
+                }}
+                onUseSkill={(payload) => {
+                  setMarketplaceOpen(false);
+                  handleWorkspaceModeChange("chat");
+                  refreshAgentSkills();
+                  window.setTimeout(() => {
+                    if (payload.installed) {
+                      emitLoomCanvasEvent("loom:select-composer-skill", {
+                        skillName: payload.name,
+                        description: payload.description,
+                      });
+                      if (payload.prompt) {
+                        emitLoomCanvasEvent("loom:stage-composer-context", {
+                          id: `skill-prompt:${payload.name}`,
+                          kind: "canvas",
+                          label: `示例参考 · ${payload.title.slice(0, 18)}`,
+                          hiddenContext: `参考示例方向：${payload.prompt}`,
+                          suggestedInput: payload.prompt,
+                        });
+                      }
+                    } else {
+                      emitLoomCanvasEvent("loom:stage-composer-context", {
+                        id: `skill-use:${payload.name}`,
+                        kind: "canvas",
+                        label: `技能 · ${payload.title.slice(0, 20)}`,
+                        hiddenContext: [
+                          `请按技能「${payload.title}」${payload.categoryLabel ? `（${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""}）` : ""}的规范执行本次任务：`,
+                          payload.prompt ? `参考方向：${payload.prompt}` : "",
+                          payload.content ? `\n技能规范参考：\n${payload.content}` : "",
+                        ]
+                          .filter(Boolean)
+                          .join("\n"),
+                        ...(payload.prompt ? { suggestedInput: payload.prompt } : {}),
+                      });
+                    }
+                    focusComposer();
+                  }, 60);
+                  toast.success(`已带入技能「${payload.title}」，输入需求即可直接使用`);
                 }}
               />
               </Suspense>
@@ -2018,7 +2160,15 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 navLinks={desktopBridge() ? [] : (bootstrapMe?.navLinks ?? [])}
                 openSettings={openSettings}
                 openIntegrations={() => setOverlay({ kind: "integrations" })}
-                openSkills={() => setOverlay({ kind: "skills" })}
+                openSkills={() => {
+                  setOverlay(null);
+                  setLibraryOpen(false);
+                  setScheduleOpen(false);
+                  setMarketplaceOpen(false);
+                  setWorkflowsOpen(false);
+                  setInspirationTab("skills");
+                  setInspirationOpen(true);
+                }}
                 openAgentImport={() => setOverlay({ kind: "import" })}
                 openSpaceChat={openSpaceChat}
               />
@@ -2276,7 +2426,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     setInspirationTab(tab ?? "apps");
                     setInspirationOpen(true);
                   }}
-                  onOpenSkillsOverlay={() => setOverlay({ kind: "skills" })}
                   setBots={setBots}
                   setGroups={setGroups}
                   navigate={navigate}
@@ -2396,31 +2545,23 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     }}
                     onStageFileResult={({ promptText, filename }) => {
                       setFigmaImportOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent("loom:stage-composer-context", {
-                          detail: {
-                            id: `figma-file:${filename}`,
-                            kind: "figma",
-                            label: `Figma · ${filename}`,
-                            hiddenContext: promptText,
-                          },
-                        }),
-                      );
+                      emitLoomCanvasEvent("loom:stage-composer-context", {
+                        id: `figma-file:${filename}`,
+                        kind: "figma",
+                        label: `Figma · ${filename}`,
+                        hiddenContext: promptText,
+                      });
                       focusComposer();
                       toast.success(`已将 ${filename} 作为设计稿引用加入输入框`);
                     }}
                     onStageUrlPrompt={(promptText) => {
                       setFigmaImportOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent("loom:stage-composer-context", {
-                          detail: {
-                            id: "figma-url",
-                            kind: "figma",
-                            label: "Figma 链接",
-                            hiddenContext: promptText,
-                          },
-                        }),
-                      );
+                      emitLoomCanvasEvent("loom:stage-composer-context", {
+                        id: "figma-url",
+                        kind: "figma",
+                        label: "Figma 链接",
+                        hiddenContext: promptText,
+                      });
                       focusComposer();
                       toast.success("已将 Figma 设计稿引用加入输入框");
                     }}

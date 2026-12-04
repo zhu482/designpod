@@ -371,30 +371,62 @@ export function extractStreamableLoomCardPreview(
   if (name === "loom_write_file") {
     if (args.add_to_canvas === false) return null;
     const path = trimmedString(args.path);
-    if (!path || !isJsonStringPropClosed(rawJson, "path")) return null;
+    const pathClosed = Boolean(path && isJsonStringPropClosed(rawJson, "path"));
     const titleClosed = isJsonStringPropClosed(rawJson, "card_title");
     const textStarted = hasJsonPropStarted(rawJson, "text");
-    if (!titleClosed && !textStarted) return null;
+    const partialText = typeof args.text === "string" ? args.text : "";
 
-    const kindRaw = inferArtifactKind(path);
-    const kind = VALID_PREVIEW_KINDS.has(kindRaw)
-      ? (kindRaw as StreamableLoomCardPreview["kind"])
+    // Trigger as soon as path + (card_title | text) arrive, OR when the model emits text before path
+    // (skipping JSON-prefixed payloads until path closes so storyboard/sketch/clip keep exact node kinds).
+    const trimmedBody = partialText.trim();
+    const looksLikeJsonPayload = trimmedBody.startsWith("{") || trimmedBody.startsWith("[");
+    const readyByPath = pathClosed && (titleClosed || textStarted);
+    const readyByEarlyBody =
+      !pathClosed && textStarted && !looksLikeJsonPayload && trimmedBody.length >= 16;
+    if (!readyByPath && !readyByEarlyBody) return null;
+
+    const inferredKindRaw = path
+      ? inferArtifactKind(path, partialText)
+      : /data-loom-slide|class=["'][^"']*\bloom-slide\b/i.test(partialText)
+        ? "presentation"
+        : /^\s*(?:<!doctype\s+html|<html\b)/i.test(partialText)
+          ? "webpage"
+          : "document";
+    const kind = VALID_PREVIEW_KINDS.has(inferredKindRaw)
+      ? (inferredKindRaw as StreamableLoomCardPreview["kind"])
       : "document";
-    const rawLeaf = path.split("/").at(-1) ?? path;
-    const cleanedLeaf = rawLeaf
-      .replace(/^\d{10,14}[-_]+/, "")
-      .replace(
-        /\.(?:reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|opencut\.json|deck\.html?|slides\.html?|ppt\.html?|html?|markdown|md|txt|csv|tsv)$/i,
-        "",
-      )
-      .trim();
-    const title = trimmedString(args.card_title) ?? (cleanedLeaf || rawLeaf);
+
+    let title = trimmedString(args.card_title);
+    if (!title && path) {
+      const rawLeaf = path.split("/").at(-1) ?? path;
+      const cleanedLeaf = rawLeaf
+        .replace(/^\d{10,14}[-_]+/, "")
+        .replace(
+          /\.(?:reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|opencut\.json|deck\.html?|slides\.html?|ppt\.html?|html?|markdown|md|txt|csv|tsv)$/i,
+          "",
+        )
+        .trim();
+      title = cleanedLeaf || rawLeaf;
+    }
+    if (!title && partialText) {
+      const heading = partialText.match(/^\s*#{1,3}\s+([^\r\n]{1,48})/)?.[1]?.trim();
+      const htmlTitle = partialText.match(/<title[^>]*>([^<]{1,48})<\/title>/i)?.[1]?.trim();
+      title = heading || htmlTitle || undefined;
+    }
+    if (!title) {
+      title =
+        kind === "webpage"
+          ? "网页成果"
+          : kind === "presentation"
+            ? "演示文稿"
+            : "文档";
+    }
     return {
       kind,
       title,
       ...(cardId ? { cardId } : {}),
       ...(projectId ? { projectId } : {}),
-      filePath: path,
+      ...(pathClosed && path ? { filePath: path } : {}),
       statusText: defaultGeneratingStatusText(kind),
     };
   }
@@ -444,6 +476,40 @@ export function extractStreamableLoomCardPreview(
       ...(cardId ? { cardId } : {}),
       ...(projectId ? { projectId } : {}),
       statusText: defaultGeneratingStatusText("storyboard"),
+    };
+  }
+
+  if (name === "loom_generate_artifact") {
+    const rawFormat = trimmedString(args.format)?.toLowerCase();
+    if (!rawFormat || !isJsonStringPropClosed(rawJson, "format")) return null;
+    const ready =
+      isJsonStringPropClosed(rawJson, "title") ||
+      hasJsonPropStarted(rawJson, "prompt");
+    if (!ready) return null;
+    const kind: StreamableLoomCardPreview["kind"] =
+      rawFormat === "presentation" || rawFormat === "ppt" || rawFormat === "slides"
+        ? "presentation"
+        : rawFormat === "document" || rawFormat === "doc" || rawFormat === "story" || rawFormat === "markdown"
+          ? "document"
+          : "webpage";
+    const prompt = trimmedString(args.prompt);
+    const title =
+      trimmedString(args.title) ??
+      (prompt
+        ? prompt.slice(0, 24)
+        : kind === "presentation"
+          ? "演示文稿"
+          : kind === "document"
+            ? "文档"
+            : "网页成果");
+    const outputPath = trimmedString(args.output_path);
+    return {
+      kind,
+      title,
+      ...(cardId ? { cardId } : {}),
+      ...(projectId ? { projectId } : {}),
+      ...(outputPath ? { filePath: outputPath } : {}),
+      statusText: defaultGeneratingStatusText(kind),
     };
   }
 

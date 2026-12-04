@@ -2,7 +2,7 @@
 import { CanvasFailedState } from './CanvasFailedState';
 import { defaultVisualModel, isVisualModelEnabled } from './visual-model-routing';
 import { useCanvasImageModels } from '../platform/media-catalog';
-import { ArrowUp, Download, MessageSquarePlus, RotateCw, Sparkles } from 'lucide-react';
+import { ArrowUp, Crop, Download, MessageSquarePlus, Pencil, RotateCw, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
 import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
 import { ian } from '../locales/image-asset-node';
@@ -120,7 +120,6 @@ export type ImageAssetData = {
   displaySize?: { width: number; height: number };
   composerOwnerId?: string;
   onNaturalSize?: (width: number, height: number) => void;
-  toast?: string;
   promptOpen?: boolean;
   /** 该图正在提交裁剪结果 */
   cropSaving?: boolean;
@@ -180,47 +179,23 @@ const IMAGE_PROMPT_RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9
 const IMAGE_PROMPT_RESOLUTIONS = ['2K', '4K'] as const;
 
 export function CropIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M5 2v13h13M2 5h13v13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  return <Crop size={18} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export function AnnotateIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M4 14.5 13.2 5.3a1.8 1.8 0 0 1 2.5 2.5L6.5 17H4v-2.5ZM12 6.5l1.5 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  return <Pencil size={18} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export function AdjustIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M4 4v12M10 4v12M16 4v12M2.5 7h3M8.5 13h3M14.5 9h3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="4" cy="7" r="1.6" fill="white" stroke="currentColor" strokeWidth="1.3" />
-      <circle cx="10" cy="13" r="1.6" fill="white" stroke="currentColor" strokeWidth="1.3" />
-      <circle cx="16" cy="9" r="1.6" fill="white" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  );
+  return <SlidersHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export function RotateIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M15.8 7.5A6.2 6.2 0 1 0 16 13M15.8 7.5V3.8m0 3.7h-3.7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  return <RotateCw size={18} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export function CutoutIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M10 3.2c2.4 0 4.3 2 4.3 4.4v1.2c0 1.3.5 2.4 1.5 3.3l.5.5-2 2.1-1.1-1.1a5.4 5.4 0 0 1-6.4 0l-1.1 1.1-2-2.1.5-.5c1-.9 1.5-2 1.5-3.3V7.6c0-2.4 1.9-4.4 4.3-4.4Z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-      <path d="M7.6 8.2h.1m4.5 0h.1M8.1 11.2c1 .7 2.8.7 3.8 0" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
+  return <Wand2 size={18} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export function ChatAddIcon() {
@@ -248,7 +223,6 @@ export function resolveImageSrc(src: string | undefined): string {
 function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetData>>) {
   const {
     image,
-    toast,
     cropSaving,
     onDownload,
     onGenerate,
@@ -265,6 +239,17 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
   } = data;
   const grouped = Boolean(image.groupId);
   const status = image.status === 'generating' || image.status === 'failed' ? image.status : 'ready';
+  const canRetryImageTask = Boolean(
+    (image.assetKind === 'cutout' && image.cutoutSourceImageId) ||
+    (image.taskId && image.slotId),
+  );
+  const workflowRetry =
+    data.workflowStepBadge?.status === 'failed' &&
+    data.workflowStepBadge.stepId &&
+    data.workflowStepBadge.onRetryStep
+      ? () => data.workflowStepBadge?.onRetryStep?.(data.workflowStepBadge.stepId!)
+      : undefined;
+  const retryHandler = canRetryImageTask ? () => onRetry(image.id) : workflowRetry;
   const [cropping, setCropping] = React.useState(false);
   const [adjusting, setAdjusting] = React.useState(false);
   const [annotating, setAnnotating] = React.useState(false);
@@ -429,7 +414,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           <CanvasFailedState
             kind="image"
             error={image.error || ian().generateFailedBody}
-            onRetry={() => onRetry(image.id)}
+            onRetry={retryHandler}
           />
         )}
 
@@ -567,10 +552,9 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
             compact
             kind="image"
             error={promptError || image.error}
-            onRetry={promptError ? undefined : () => onRetry(image.id)}
+            onRetry={promptError ? undefined : retryHandler}
           />
         ) : null}
-        {toast && !cropping && !adjusting && !annotating && !rotating && <span className="image-asset-toast nodrag nopan">{toast}</span>}
       </div>
 
       {selected && status === 'ready' && image.src && !cropping && !adjusting && !annotating && !rotating && (
@@ -661,13 +645,12 @@ export const ImageAssetNode = React.memo(ImageAssetNodeComponent,
 
 export function buildImageNode(args: {
   image: WorkbenchImage;
-  toast?: string;
   promptOpen?: boolean;
   cropSaving?: boolean;
   cutoutBusy?: boolean;
   workflowStepBadge?: CanvasWorkflowStepBadgeInfo;
   linkedAttachments?: CanvasLinkedAttachment[];
-  callbacks: Omit<ImageAssetData, 'image' | 'toast' | 'promptOpen' | 'cropSaving' | 'cutoutBusy' | 'workflowStepBadge' | 'linkedAttachments'>;
+  callbacks: Omit<ImageAssetData, 'image' | 'promptOpen' | 'cropSaving' | 'cutoutBusy' | 'workflowStepBadge' | 'linkedAttachments'>;
 }): Node<ImageAssetData> {
   return {
     id: args.image.id,
@@ -679,7 +662,6 @@ export function buildImageNode(args: {
     dragHandle: '.image-asset-frame',
     data: {
       image: args.image,
-      toast: args.toast,
       promptOpen: args.promptOpen,
       cropSaving: args.cropSaving,
       cutoutBusy: args.cutoutBusy,

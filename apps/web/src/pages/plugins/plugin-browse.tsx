@@ -424,19 +424,6 @@ export function PluginBrowse({
           ) : null}
         </>
       )}
-      {catalogLoaded && !category ? (
-        <div className="mt-10 flex justify-center">
-          <a
-            href={SUBMIT_PLUGIN_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 text-body-sm text-muted-foreground hover:text-foreground"
-          >
-            <Trans>Submit a plugin</Trans>
-            <ArrowUpRight size={14} />
-          </a>
-        </div>
-      ) : null}
     </>
   );
 }

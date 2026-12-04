@@ -103,9 +103,11 @@ export function usePluginConnections({
   const connections = integrations.data?.connections ?? NO_CONNECTIONS;
   const sources = integrations.data?.sources ?? NO_SOURCES;
   const pluginInstalls = integrations.data?.plugins ?? NO_SOURCES;
-  const pluginCatalog = useQuery(
-    queries.marketplace.catalog.queryOptions({ input: { query: "" }, staleTime: 60_000 }),
-  );
+  const pluginCatalog = useQuery({
+    ...queries.marketplace.catalog.queryOptions({ input: { query: "" } }),
+    staleTime: (query) => (query.state.data?.entries.length ? 60_000 : 0),
+    refetchOnMount: "always",
+  });
   const assignmentsQuery = useQuery(
     queries.mcp.assignments.list.queryOptions({
       input: activeBotId ? { botId: activeBotId } : skipToken,

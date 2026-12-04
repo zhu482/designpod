@@ -133,7 +133,6 @@ export function BotExportPicker({
                   <Check
                     aria-label={t`Imported`}
                     size={16}
-                    strokeWidth={1.8}
                     className="shrink-0 text-success"
                   />
                 ) : (
@@ -167,7 +166,7 @@ export function BotExportPicker({
                   disabled={busy || importing}
                   onClick={() => onReview(bot)}
                 >
-                  <ChevronRight size={16} strokeWidth={1.8} className="rtl:rotate-180" />
+                  <ChevronRight size={16} className="rtl:rotate-180" />
                 </Button>
               )}
             </li>

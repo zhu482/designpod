@@ -126,7 +126,7 @@ export function ComposerReplyPreview({
         onClick={onDismiss}
         className="shrink-0 text-muted-foreground hover:text-foreground"
       >
-        <X size={13} strokeWidth={2} />
+        <X size={13} />
       </button>
     </div>
   );

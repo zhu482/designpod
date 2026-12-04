@@ -6,13 +6,13 @@ import type {
 import { Button, Input, Switch, toast } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  CheckCircle2,
+  CircleCheck as CheckCircle2,
   Loader2,
   Pencil,
   Plus,
   Send,
   Trash2,
-  XCircle,
+  CircleX as XCircle,
 } from "lucide-react";
 import { useState } from "react";
 import {

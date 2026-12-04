@@ -7,17 +7,17 @@ import type {
 } from "@loom/contracts/workflow-graph";
 import { toast } from "@rakazo/ui-web";
 import {
-  AlertCircle,
+  CircleAlert as AlertCircle,
   Check,
   ChevronDown,
-  ClipboardCheck,
+  Check as ClipboardCheck,
   Eye,
   Lock,
   MessageSquare,
   Plus,
   Sparkles,
   Trash2,
-  Unlock,
+  LockOpen as Unlock,
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";

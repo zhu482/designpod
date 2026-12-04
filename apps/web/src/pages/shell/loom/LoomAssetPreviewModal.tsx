@@ -358,7 +358,7 @@ export function LoomAssetPreviewModal({
                     onClick={onPrev}
                     className="absolute start-0 z-20 flex size-9 items-center justify-center rounded-full border border-border/50 bg-card/90 text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.08)] backdrop-blur-md transition-colors duration-150 hover:bg-card"
                   >
-                    <ChevronLeft className="size-[18px]" strokeWidth={1.8} />
+                    <ChevronLeft className="size-[18px]" />
                   </button>
                 </IconTooltip>
               ) : null}
@@ -406,7 +406,7 @@ export function LoomAssetPreviewModal({
                     onClick={onNext}
                     className="absolute end-0 z-20 flex size-9 items-center justify-center rounded-full border border-border/50 bg-card/90 text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.08)] backdrop-blur-md transition-colors duration-150 hover:bg-card"
                   >
-                    <ChevronRight className="size-[18px]" strokeWidth={1.8} />
+                    <ChevronRight className="size-[18px]" />
                   </button>
                 </IconTooltip>
               ) : null}
@@ -424,7 +424,7 @@ export function LoomAssetPreviewModal({
                       onClick={handleZoomOut}
                       className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-35"
                     >
-                      <ZoomOut className="size-3.5" strokeWidth={1.8} />
+                      <ZoomOut className="size-3.5" />
                     </button>
                     <button
                       type="button"
@@ -441,7 +441,7 @@ export function LoomAssetPreviewModal({
                       onClick={handleZoomIn}
                       className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-35"
                     >
-                      <ZoomIn className="size-3.5" strokeWidth={1.8} />
+                      <ZoomIn className="size-3.5" />
                     </button>
                   </>
                 ) : null}
@@ -458,7 +458,7 @@ export function LoomAssetPreviewModal({
                     onClick={() => setFullscreen(true)}
                     className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-foreground transition-colors hover:bg-muted"
                   >
-                    <Maximize2 className="size-3.5" strokeWidth={1.8} />
+                    <Maximize2 className="size-3.5" />
                     <span>全屏</span>
                   </button>
                 ) : null}
@@ -484,7 +484,7 @@ export function LoomAssetPreviewModal({
                 <div className="flex shrink-0 items-center gap-1">
                   {topRightActions}
                   <AssetIconButton label="关闭详情 (Esc)" onClick={onClose}>
-                    <X className="size-[18px]" strokeWidth={1.8} />
+                    <X className="size-[18px]" />
                   </AssetIconButton>
                 </div>
               </div>

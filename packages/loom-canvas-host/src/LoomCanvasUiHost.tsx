@@ -825,15 +825,16 @@ function LoomReasoningCardCover({
       {thumbUrl ? (
         <img className="loom-reasoning-card-thumb" src={thumbUrl} alt={displayName} draggable={false} />
       ) : (
-        <div className="loom-reasoning-card-empty">
-          <span className="loom-reasoning-card-empty-badge" aria-hidden="true">
-            <FilePenLine size={20} strokeWidth={1.75} />
-          </span>
-          <div className="loom-reasoning-card-empty-title">{isChinese ? "白板" : "Whiteboard"}</div>
-          <div className="loom-reasoning-card-empty-sub">
-            {isChinese
-              ? "双击进入白板 · 支持导图、便签、流程图与手绘"
-              : "Double-click to open · Mindmaps, sticky notes, flows & sketches"}
+        <div className="loom-empty-card-wrap">
+          <div className="loom-empty-card-frame is-interactive loom-reasoning-card-empty">
+            <div className="loom-card-icon-badge" aria-hidden="true">
+              <FilePenLine size={22} strokeWidth={1.7} />
+            </div>
+            <span className="loom-empty-card-hint">
+              {isChinese
+                ? "双击进入白板 · 支持导图、便签、流程图与手绘"
+                : "Double-click to open · Mindmaps, sticky notes, flows & sketches"}
+            </span>
           </div>
         </div>
       )}

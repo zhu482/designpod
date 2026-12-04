@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import fsPromises from "node:fs/promises";
 import path from "node:path";
+import { resolveLoomGalleryMirrorUrl } from "../cloud-mirror.js";
 
 export const PROMPT_GALLERY_THUMB_HOSTS: ReadonlySet<string> = new Set([
   "pbs.twimg.com",
@@ -150,7 +151,7 @@ export class ThumbProxy {
   }
 
   private async readMirror(url: string): Promise<{ contentType: string; body: Buffer } | null> {
-    const base = process.env.LOOM_GALLERY_MIRROR_URL?.trim().replace(/\/+$/, "");
+    const base = resolveLoomGalleryMirrorUrl();
     if (!base) return null;
     const fetchImpl = this.options.fetchImpl ?? fetch;
     const k = this.diskKey(url);

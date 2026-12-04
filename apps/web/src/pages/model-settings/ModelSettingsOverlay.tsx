@@ -799,7 +799,6 @@ export function ModelSettingsOverlay({
             <div className="relative mb-6" data-testid="provider-hub-search">
               <Search
                 className="pointer-events-none absolute top-1/2 start-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                strokeWidth={1.8}
                 aria-hidden="true"
               />
               <input

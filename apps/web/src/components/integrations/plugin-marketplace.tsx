@@ -18,7 +18,13 @@ import {
   selectPluginInstall,
 } from "@rakazo/core";
 import { Button, Checkbox, Field, FieldLabel, Spinner } from "@rakazo/ui-web";
-import { ArrowUpRight, Check, ChevronLeft, FileText, Plug } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  ChevronLeft,
+  FileText,
+  Plug,
+} from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { connectMcpOauth } from "../../lib/integrations/mcp-connect";
 import { rpc } from "../../lib/query/rpc";

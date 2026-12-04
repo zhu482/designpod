@@ -1,12 +1,14 @@
 import * as z from "zod";
 
 /** Per-bot set. Missing values belong to the original renderer. */
-export const BotAvatarSetSchema = z.enum(["organic", "rakazo"]);
+export const BotAvatarSetSchema = z.enum(["organic", "rakazo", "croodles"]);
 export type BotAvatarSet = z.infer<typeof BotAvatarSetSchema>;
 export const DEFAULT_NEW_BOT_AVATAR_SET: BotAvatarSet = "organic";
 
 export function resolveBotAvatarSet(value?: string | null): BotAvatarSet {
-  return value === "rakazo" ? "rakazo" : "organic";
+  if (value === "rakazo") return "rakazo";
+  if (value === "croodles") return "croodles";
+  return "organic";
 }
 
 export interface BotColorDef {
@@ -96,17 +98,28 @@ export const BOT_AVATAR_VALUE_MAX_LENGTH = 200_000;
 
 const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const SHAPE_SUFFIX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})::shape_\d+$/;
+const CROODLES_SUFFIX =
+  /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})::croodles_f\d{2}_t\d{2}_e\d{2}_m\d{2}_n\d{2}_b\d{2}_u\d{2}$/;
 const DATA_IMAGE = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 export type ParsedBotAvatar =
   | { kind: "image"; imageUrl: string }
   | { kind: "shape"; color: string; shapeIndex: number }
+  | { kind: "croodles"; color: string; specCode: string }
   | { kind: "color"; color: string }
   | { kind: "other"; raw: string };
 
 export function parseBotAvatarValue(raw: string): ParsedBotAvatar {
   if (raw.startsWith("data:image/")) {
     return { kind: "image", imageUrl: raw };
+  }
+  if (CROODLES_SUFFIX.test(raw)) {
+    const [color, specCode] = raw.split("::croodles_");
+    return {
+      kind: "croodles",
+      color: color || "#0FA958",
+      specCode: specCode || "f01_t01_e01_m01_n01_b00_u00",
+    };
   }
   if (raw.includes("::shape_")) {
     const parts = raw.split("::shape_");
@@ -120,10 +133,15 @@ export function parseBotAvatarValue(raw: string): ParsedBotAvatar {
   return { kind: "other", raw };
 }
 
-/** True for values we persist on `bots.color` (hex, encoded shape, or data image). */
+/** True for values we persist on `bots.color` (hex, encoded shape, croodles, or data image). */
 export function isBotAvatarValue(raw: string): boolean {
   if (!raw || raw.length > BOT_AVATAR_VALUE_MAX_LENGTH) return false;
-  return HEX_COLOR.test(raw) || SHAPE_SUFFIX.test(raw) || DATA_IMAGE.test(raw);
+  return (
+    HEX_COLOR.test(raw) ||
+    SHAPE_SUFFIX.test(raw) ||
+    CROODLES_SUFFIX.test(raw) ||
+    DATA_IMAGE.test(raw)
+  );
 }
 
 export const BotAvatarValueSchema = z

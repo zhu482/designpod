@@ -6,6 +6,7 @@ import type { Node, NodeProps } from '@xyflow/react';
 import { Button } from '@loom/components';
 import { projectFileUrl } from '../platform/api-base';
 import { ImageAssetNode, type ImageAssetData } from './ImageAssetNode';
+import { CanvasFailedState } from './CanvasFailedState';
 import { CanvasGeneratingWave } from './CanvasGeneratingWave';
 import { cr } from '../locales/canvas-remainder';
 
@@ -35,7 +36,7 @@ function StoryboardImageStackBody(props: NodeProps<Node<StoryboardImageStackData
   const preview = data.versions.find(v => v.path === hovered) || chosen;
   if (!preview && !data.generating && !data.generationError) return null;
   const hasMultipleVersions = data.versions.length > 1;
-  return <section className={`storyboard-image-stack${data.relationState ? ` is-${data.relationState}` : ''}${hasMultipleVersions ? ' has-multiple-versions' : ' is-single-version'}`} aria-label={cr().imageVersionsOf(data.name)} onPointerLeave={() => setHovered(undefined)}>
+  return <section className={`storyboard-image-stack${selected ? ' is-selected' : ''}${data.relationState ? ` is-${data.relationState}` : ''}${hasMultipleVersions ? ' has-multiple-versions' : ' is-single-version'}`} aria-label={cr().imageVersionsOf(data.name)} onPointerLeave={() => setHovered(undefined)}>
     <header className="node-drag-surface"><strong>{data.name}</strong>{hasMultipleVersions ? <span>{cr().versionCount(data.versions.length)}</span> : null}</header>
     <div className="storyboard-stack-media-wrap">
       {data.editor ? <div className="storyboard-stack-native" onPointerEnter={() => setHovered(undefined)}>
@@ -51,11 +52,15 @@ function StoryboardImageStackBody(props: NodeProps<Node<StoryboardImageStackData
           label={cr().generatingNewVersion}
         />
       ) : data.generationError ? (
-        <div className="storyboard-stack-generation" role="status">{data.generationError}</div>
+        <CanvasFailedState
+          compact={Boolean(preview || data.editor)}
+          kind="image"
+          error={data.generationError}
+        />
       ) : null}
     </div>
     {hasMultipleVersions && (
-      <div className="storyboard-stack-pages nodrag nopan nowheel" role="group" aria-label={cr().historyVersions} onWheel={e => e.stopPropagation()}>
+      <div className={`storyboard-stack-pages nodrag nopan${selected ? ' nowheel' : ''}`} role="group" aria-label={cr().historyVersions}>
         {data.versions.map((version, index) => <button key={version.path} type="button" aria-label={cr().useVersionOf(data.name, index)} aria-pressed={version.path === chosen?.path}
           onPointerEnter={() => setHovered(version.path)} onFocus={() => setHovered(version.path)} onBlur={() => setHovered(undefined)}
           onClick={() => { data.onSelect(version.path); setHovered(undefined); }}>

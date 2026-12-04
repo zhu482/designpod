@@ -26,7 +26,7 @@ import {
   Play,
   Plus,
   RefreshCw,
-  RotateCw,
+  RefreshCw as RotateCw,
   Users,
   X,
 } from "lucide-react";
@@ -72,19 +72,18 @@ type InspectorListTab = "upcoming" | "all";
 function EntryStatusIcon({ status }: { status: CalendarEntry["status"] }) {
   if (status === "completed") {
     return (
-      <Check className="size-3.5 shrink-0 text-success" strokeWidth={2.2} aria-hidden="true" />
+      <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" />
     );
   }
   if (status === "failed") {
     return (
-      <X className="size-3.5 shrink-0 text-destructive" strokeWidth={2.2} aria-hidden="true" />
+      <X className="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
     );
   }
   if (status === "running") {
     return (
       <Loader2
         className="size-3.5 shrink-0 animate-spin text-warning"
-        strokeWidth={2}
         aria-hidden="true"
       />
     );

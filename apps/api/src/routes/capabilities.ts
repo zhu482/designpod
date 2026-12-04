@@ -38,6 +38,7 @@ import {
   rethrowUnlessPluginSourceFailed,
   setPluginParts,
 } from "../integrations/plugin-installs.js";
+import { createPluginMarketplaceMirror } from "../integrations/plugin-marketplace-mirror.js";
 import {
   approvedPluginEntries,
   listPluginSubmissions,
@@ -51,6 +52,8 @@ export function capabilitiesRoutes(ctx: RouterContext) {
   const onOrganizationChange = (id: string) =>
     signalOrganizationCapabilities(deps.prisma, deps.events, id);
   const pluginMarketplace = createPluginMarketplace(deps.pluginMarketplaceRead);
+  const pluginMirror = createPluginMarketplaceMirror({ dataDir: deps.dataDir });
+  const pluginFetcher = deps.pluginRepoFetcher ?? pluginMirror.createRepoFetcher();
   /** Removes an install and, for a plugin, the servers, secrets and skills it added. */
   const removeInstall = async (actor: Actor, id: string) => {
     const notify: Array<{ threadId: string; seq: number }> = [];
@@ -96,8 +99,21 @@ export function capabilitiesRoutes(ctx: RouterContext) {
   return {
     marketplace: {
       catalog: authed.marketplace.catalog.handler(async ({ input }) => {
+        const loadCatalog = async () => {
+          if (!deps.pluginMarketplaceRead) {
+            const mirrored = await pluginMirror.loadCatalog();
+            if (mirrored && mirrored.length > 0) {
+              return {
+                entries: mirrored.filter((entry) => matchesPluginQuery(entry, input.query)),
+                unavailableRegistries: [] as string[],
+                skippedEntries: 0,
+              };
+            }
+          }
+          return pluginMarketplace.catalog(input.query);
+        };
         const [catalog, approved] = await Promise.all([
-          pluginMarketplace.catalog(input.query),
+          loadCatalog(),
           approvedPluginEntries(deps.prisma),
         ]);
         // A plugin also listed by another registry shows once, as the version we reviewed.
@@ -163,7 +179,7 @@ export function capabilitiesRoutes(ctx: RouterContext) {
             {
               prisma: deps.prisma,
               secrets: deps.secrets,
-              fetcher: deps.pluginRepoFetcher,
+              fetcher: pluginFetcher,
               onOrganizationChange,
               assertEndpoint: (endpoint) => assertMcpRemoteEndpoint(endpoint, deps),
             },
@@ -293,7 +309,7 @@ export function capabilitiesRoutes(ctx: RouterContext) {
           const preview = await previewPluginInstall({
             source: input.source,
             signal: context.signal,
-            fetcher: deps.pluginRepoFetcher,
+            fetcher: pluginFetcher,
           });
           for (const server of preview.mcpServers) {
             await assertMcpRemoteEndpoint(server.endpoint, deps);
@@ -329,7 +345,7 @@ export function capabilitiesRoutes(ctx: RouterContext) {
           {
             prisma: deps.prisma,
             secrets: deps.secrets,
-            fetcher: deps.pluginRepoFetcher,
+            fetcher: pluginFetcher,
             onOrganizationChange,
             assertEndpoint: (endpoint) => assertMcpRemoteEndpoint(endpoint, deps),
             removeServer: async (tx, server) =>

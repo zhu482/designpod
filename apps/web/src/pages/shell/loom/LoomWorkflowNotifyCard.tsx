@@ -6,7 +6,7 @@ import type {
 } from "@loom/contracts/workflow-graph";
 import { BotAvatar, toast } from "@rakazo/ui-web";
 import {
-  AlertTriangle,
+  TriangleAlert as AlertTriangle,
   Bell,
   Check,
   ChevronDown,
@@ -19,7 +19,7 @@ import {
   Send,
   Settings,
   Trash2,
-  Unlock,
+  LockOpen as Unlock,
   Webhook,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";

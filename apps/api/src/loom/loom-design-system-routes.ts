@@ -19,6 +19,7 @@ import {
   extractVideoEvidence,
   extractWebViaAgentBrowser,
   LoomDesignSystemStore,
+  resolveDesignSystemsMirrorBase,
   WEB_EXTRACTION_DOM_SCRIPT,
   type WebEvalPayload,
   writeTempMediaFile,
@@ -45,6 +46,40 @@ function scopedBrowserSessionId(spaceId: string, rawSessionId: string): string {
   const cleanSpace = sanitizeBrowserSessionId(spaceId).slice(0, 16);
   const cleanSession = sanitizeBrowserSessionId(rawSessionId);
   return `${cleanSpace}-${cleanSession}`;
+}
+
+function extFromMime(mime: string): string {
+  const lower = mime.toLowerCase();
+  if (lower.includes("png")) return "png";
+  if (lower.includes("webp")) return "webp";
+  if (lower.includes("gif")) return "gif";
+  return "jpg";
+}
+
+async function fetchImageUrlAsData(
+  imageUrl: string,
+): Promise<{ base64: string; mime: string; filename: string } | null> {
+  if (!/^https?:\/\//i.test(imageUrl.trim())) return null;
+  try {
+    const res = await fetch(imageUrl.trim(), {
+      signal: AbortSignal.timeout(12_000),
+      referrerPolicy: "no-referrer",
+      headers: { Accept: "image/webp,image/png,image/jpeg,image/*;q=0.8" },
+    });
+    if (!res.ok) return null;
+    const ct = (res.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+    if (ct && !ct.startsWith("image/")) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength === 0 || buf.byteLength > 8 * 1024 * 1024) return null;
+    const mime = ct.startsWith("image/") ? ct : "image/jpeg";
+    return {
+      base64: buf.toString("base64"),
+      mime,
+      filename: `reference.${extFromMime(mime)}`,
+    };
+  } catch {
+    return null;
+  }
 }
 
 function saveCoverBase64ToSpaceMedia(
@@ -205,15 +240,8 @@ export function mountLoomDesignSystemRoutes(
       return new Response(bytes, { status: 200, headers });
     }
 
-    // Read-through cloud mirror fallback (shared LOOM_GALLERY_MIRROR_URL with Inspiration, or LOOM_DESIGN_SYSTEMS_CDN_BASE)
-    const explicitCdn = process.env.LOOM_DESIGN_SYSTEMS_CDN_BASE?.trim().replace(/\/+$/, "");
-    const galleryMirror = process.env.LOOM_GALLERY_MIRROR_URL?.trim().replace(/\/+$/, "");
-    const cdnBase =
-      explicitCdn && /^https?:\/\//i.test(explicitCdn)
-        ? explicitCdn
-        : galleryMirror && /^https?:\/\//i.test(galleryMirror)
-          ? `${galleryMirror}/design-systems`
-          : null;
+    // Read-through cloud mirror fallback (shared default mirror or explicit env override)
+    const cdnBase = resolveDesignSystemsMirrorBase();
     if (cdnBase) {
       try {
         const remoteRes = await fetch(`${cdnBase}/media/${encodeURIComponent(rawName)}`, {
@@ -395,38 +423,107 @@ export function mountLoomDesignSystemRoutes(
         if (!input.url || !/^https?:\/\//i.test(input.url.trim())) {
           return c.json({ ok: false, error: "Valid http(s) url is required" }, 400);
         }
-        const evidence = await extractWebViaAgentBrowser(input.url.trim(), { captureMode });
-        const ir = buildSpecIrFromEvidence(evidence, { name: input.name });
-        const asset = store.createFromSpecIr(ir, {
-          tags: input.tags ?? ["网页提取"],
-          note: `从网页提取 (${input.url.trim()})`,
-        });
-        return c.json({ ok: true, asset }, 201);
+        const targetUrl = input.url.trim();
+        let resolvedCoverUrl = coverImageUrl;
+        let fetchedCover: { base64: string; mime: string; filename: string } | null = null;
+        if (!resolvedCoverUrl && input.imageUrl && /^https?:\/\//i.test(input.imageUrl.trim())) {
+          fetchedCover = await fetchImageUrlAsData(input.imageUrl);
+          if (fetchedCover) {
+            resolvedCoverUrl = saveCoverBase64ToSpaceMedia(
+              deps.engineDataRoot,
+              actor.spaceId,
+              `data:${fetchedCover.mime};base64,${fetchedCover.base64}`,
+            );
+          }
+        }
+        try {
+          const evidence = await extractWebViaAgentBrowser(targetUrl, { captureMode });
+          const ir = buildSpecIrFromEvidence(evidence, { name: input.name });
+          const asset = store.createFromSpecIr(ir, {
+            tags: input.tags ?? ["网页提取"],
+            note: `从网页提取 (${targetUrl})`,
+            ...(resolvedCoverUrl
+              ? { coverImageUrl: resolvedCoverUrl, previewImages: [resolvedCoverUrl] }
+              : {}),
+          });
+          return c.json({ ok: true, asset }, 201);
+        } catch (webErr) {
+          // Graceful fallback: if live URL extraction fails (anti-bot / timeout), extract from cover screenshot
+          const fallbackImg =
+            fetchedCover ??
+            (input.imageUrl ? await fetchImageUrlAsData(input.imageUrl) : null);
+          if (!fallbackImg) throw webErr;
+          if (!resolvedCoverUrl) {
+            resolvedCoverUrl = saveCoverBase64ToSpaceMedia(
+              deps.engineDataRoot,
+              actor.spaceId,
+              `data:${fallbackImg.mime};base64,${fallbackImg.base64}`,
+            );
+          }
+          const temp = writeTempMediaFile(fallbackImg.base64, fallbackImg.filename);
+          try {
+            const evidence = await extractImageEvidence(temp.filePath, {
+              sourceLabel: targetUrl,
+              captureMode,
+            });
+            const ir = buildSpecIrFromEvidence(evidence, { name: input.name });
+            const asset = store.createFromSpecIr(ir, {
+              tags: input.tags ?? ["网页提取", "视觉降级提取"],
+              note: `从网页封面视觉提取 (${targetUrl})`,
+              ...(resolvedCoverUrl
+                ? { coverImageUrl: resolvedCoverUrl, previewImages: [resolvedCoverUrl] }
+                : {}),
+            });
+            return c.json({ ok: true, asset }, 201);
+          } finally {
+            temp.cleanup();
+          }
+        }
       }
 
       if (input.mode === "image" || input.mode === "video") {
-        if (!input.base64) {
-          return c.json({ ok: false, error: "base64 media payload is required" }, 400);
+        let base64Payload = input.base64;
+        let resolvedFilename = input.filename;
+        let resolvedCoverUrl = coverImageUrl;
+        if (!base64Payload && input.mode === "image" && input.imageUrl) {
+          const fetched = await fetchImageUrlAsData(input.imageUrl);
+          if (fetched) {
+            base64Payload = fetched.base64;
+            resolvedFilename = resolvedFilename || fetched.filename;
+            if (!resolvedCoverUrl) {
+              resolvedCoverUrl = saveCoverBase64ToSpaceMedia(
+                deps.engineDataRoot,
+                actor.spaceId,
+                `data:${fetched.mime};base64,${fetched.base64}`,
+              );
+            }
+          }
+        }
+        if (!base64Payload) {
+          return c.json({ ok: false, error: "base64 media payload or imageUrl is required" }, 400);
         }
         const temp = writeTempMediaFile(
-          input.base64,
-          input.filename || (input.mode === "image" ? "reference.png" : "reference.mp4"),
+          base64Payload,
+          resolvedFilename || (input.mode === "image" ? "reference.png" : "reference.mp4"),
         );
         try {
           const evidence =
             input.mode === "image"
               ? await extractImageEvidence(temp.filePath, {
-                  sourceLabel: input.filename || "uploaded-image",
+                  sourceLabel: resolvedFilename || "uploaded-image",
                   captureMode,
                 })
               : await extractVideoEvidence(temp.filePath, {
-                  sourceLabel: input.filename || "uploaded-video",
+                  sourceLabel: resolvedFilename || "uploaded-video",
                   captureMode,
                 });
           const ir = buildSpecIrFromEvidence(evidence, { name: input.name });
           const asset = store.createFromSpecIr(ir, {
             tags: input.tags ?? [input.mode === "image" ? "图片提取" : "视频提取"],
-            note: `从${input.mode === "image" ? "图片" : "视频"}提取 (${input.filename || "上传素材"})`,
+            note: `从${input.mode === "image" ? "图片" : "视频"}提取 (${resolvedFilename || "上传素材"})`,
+            ...(resolvedCoverUrl
+              ? { coverImageUrl: resolvedCoverUrl, previewImages: [resolvedCoverUrl] }
+              : {}),
           });
           return c.json({ ok: true, asset }, 201);
         } finally {

@@ -8,7 +8,7 @@ import type {
 } from "@loom/contracts/ipc";
 import { Button, FailureStateCard, humanizeUiError, Spinner, Switch, toast } from "@rakazo/ui-web";
 import {
-  AlertCircle,
+  CircleAlert as AlertCircle,
   ArrowUpCircle,
   Check,
   Copy,

@@ -82,7 +82,6 @@ vi.mock("../../lib/query/rpc", () => ({
     memory: { providerConfig: () => providerConfig(spaceId) },
   }),
 }));
-vi.mock("./BillingSettingsPanel", () => ({ BillingSettingsPanel: () => null }));
 vi.mock("./PaymentWalletSettingsPanel", () => ({ PaymentWalletSettingsPanel: () => null }));
 vi.mock("./MemorySettingsOverlay", () => ({
   MemorySettingsOverlay: ({

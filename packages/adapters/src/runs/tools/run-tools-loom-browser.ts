@@ -16,6 +16,7 @@ import {
   resolveTargetProjectId,
   scopedKeyForRun,
   upsertNodeOnCanvas,
+  withCanvasProjectLock,
 } from "./run-tools-loom-shared.js";
 
 function scopedBrowserSessionId(spaceId: string, rawSessionId: string): string {
@@ -65,64 +66,66 @@ async function upsertBrowserNodeMetaOnCanvas(
 ): Promise<{ nodeId: string; projectId: string }> {
   const { canvasStore } = getLoomServices(dataDir);
   const resolvedProjectId = await resolveTargetProjectId(canvasStore, scopedKey, options.projectId);
-  const snapshot = await canvasStore.getCanvasState(scopedKey, resolvedProjectId);
-  const state = (snapshot.state ?? {}) as LoomCanvasRecord;
-  const existingNodes = Array.isArray(state.workbenchBasicNodes)
-    ? (state.workbenchBasicNodes as LoomCanvasRecord[])
-    : [];
+  return withCanvasProjectLock(scopedKey, resolvedProjectId, async () => {
+    const snapshot = await canvasStore.getCanvasState(scopedKey, resolvedProjectId);
+    const state = (snapshot.state ?? {}) as LoomCanvasRecord;
+    const existingNodes = Array.isArray(state.workbenchBasicNodes)
+      ? (state.workbenchBasicNodes as LoomCanvasRecord[])
+      : [];
 
-  let targetId = options.nodeId?.trim() || "";
-  const existingIdx = targetId ? existingNodes.findIndex((n) => n.id === targetId) : -1;
-  let nextNodes: LoomCanvasRecord[];
+    let targetId = options.nodeId?.trim() || "";
+    const existingIdx = targetId ? existingNodes.findIndex((n) => n.id === targetId) : -1;
+    let nextNodes: LoomCanvasRecord[];
 
-  if (existingIdx >= 0) {
-    nextNodes = existingNodes.map((n, idx) =>
-      idx === existingIdx
-        ? {
-            ...n,
-            browserUrl: options.url,
-            browserTitle: options.title,
-            browserMode: options.mode,
-            ...(options.title ? { title: options.title.slice(0, 48) } : {}),
-            ...(options.text !== undefined ? { text: options.text } : {}),
-          }
-        : n,
-    );
-  } else {
-    targetId =
-      targetId ||
-      `basic-browser-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-    let maxRight = 140;
-    for (const n of existingNodes) {
-      const nx = typeof n.x === "number" ? n.x : 0;
-      const nw = typeof n.width === "number" ? n.width : 420;
-      if (nx + nw + 80 > maxRight) maxRight = nx + nw + 80;
+    if (existingIdx >= 0) {
+      nextNodes = existingNodes.map((n, idx) =>
+        idx === existingIdx
+          ? {
+              ...n,
+              browserUrl: options.url,
+              browserTitle: options.title,
+              browserMode: options.mode,
+              ...(options.title ? { title: options.title.slice(0, 48) } : {}),
+              ...(options.text !== undefined ? { text: options.text } : {}),
+            }
+          : n,
+      );
+    } else {
+      targetId =
+        targetId ||
+        `basic-browser-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      let maxRight = 140;
+      for (const n of existingNodes) {
+        const nx = typeof n.x === "number" ? n.x : 0;
+        const nw = typeof n.width === "number" ? n.width : 420;
+        if (nx + nw + 80 > maxRight) maxRight = nx + nw + 80;
+      }
+      const newNode: LoomCanvasRecord = {
+        id: targetId,
+        kind: "browser",
+        x: Math.min(maxRight, 1800),
+        y: 120,
+        width: 640,
+        height: 460,
+        title: (options.title || "浏览器").slice(0, 48),
+        browserUrl: options.url,
+        browserTitle: options.title,
+        browserMode: options.mode,
+        ...(options.text ? { text: options.text } : {}),
+      };
+      nextNodes = [...existingNodes, newNode];
     }
-    const newNode: LoomCanvasRecord = {
-      id: targetId,
-      kind: "browser",
-      x: Math.min(maxRight, 1800),
-      y: 120,
-      width: 640,
-      height: 460,
-      title: (options.title || "浏览器").slice(0, 48),
-      browserUrl: options.url,
-      browserTitle: options.title,
-      browserMode: options.mode,
-      ...(options.text ? { text: options.text } : {}),
-    };
-    nextNodes = [...existingNodes, newNode];
-  }
 
-  await canvasStore.patchCanvasState({
-    agentId: scopedKey,
-    projectId: resolvedProjectId,
-    changes: { workbenchBasicNodes: nextNodes },
-    base: state,
-    expectedRevision: snapshot.revision,
+    await canvasStore.patchCanvasState({
+      agentId: scopedKey,
+      projectId: resolvedProjectId,
+      changes: { workbenchBasicNodes: nextNodes },
+      base: state,
+      expectedRevision: snapshot.revision,
+    });
+
+    return { nodeId: targetId, projectId: resolvedProjectId };
   });
-
-  return { nodeId: targetId, projectId: resolvedProjectId };
 }
 
 async function loomBrowserOpen(ctx: RunContext, call: ToolCall) {
@@ -465,7 +468,30 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
   }
 }
 
+async function loomBrowserUnified(ctx: RunContext, call: ToolCall) {
+  const rawAction = typeof call.args.action === "string" ? call.args.action.trim().toLowerCase() : "";
+  switch (rawAction) {
+    case "open":
+    case "navigate":
+      return loomBrowserOpen(ctx, call);
+    case "snapshot":
+    case "inspect":
+      return loomBrowserSnapshot(ctx, call);
+    case "act":
+    case "interact":
+      return loomBrowserAct(ctx, call);
+    case "collect":
+    case "capture":
+      return loomBrowserCollect(ctx, call);
+    default:
+      return call.finish({
+        error: `Unsupported loom_browser action '${rawAction || "(empty)"}'. Use 'open', 'snapshot', 'act', or 'collect'.`,
+      });
+  }
+}
+
 export const loomBrowserToolHandlers: ToolHandlers = {
+  loom_browser: loomBrowserUnified,
   loom_browser_open: loomBrowserOpen,
   loom_browser_snapshot: loomBrowserSnapshot,
   loom_browser_act: loomBrowserAct,

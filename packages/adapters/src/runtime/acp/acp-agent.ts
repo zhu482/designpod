@@ -28,6 +28,7 @@ export interface AcpAgentDescriptor {
     instructions: string;
     toolServer: string;
     env: Record<string, string>;
+    thinkingLevel?: string;
   }): Promise<{ args: string[]; env: Record<string, string> }>;
   /**
    * The `_meta` every session request carries, for a CLI that takes its settings (its own tools
@@ -36,6 +37,11 @@ export interface AcpAgentDescriptor {
   sessionMeta?(input: { instructions: string; toolServer?: string }): Record<string, unknown>;
   /** Whether to allow the CLI to invoke its own tools or permission requests without aborting the turn. */
   allowOwnTools?: boolean;
+  /**
+   * Whether the runtime must prepend Rakazo's system instructions into the ACP session prompt
+   * because this CLI's `launch()` / `sessionMeta()` cannot pass a system prompt natively.
+   */
+  injectInstructionsInPrompt?: boolean;
   /** The name the CLI reports a call to one of the tool server's tools under. */
   toolCallName(toolServer: string, tool: string): string;
   /**
@@ -43,6 +49,20 @@ export interface AcpAgentDescriptor {
    * other than the protocol's `name` field. Undefined when the update names no tool.
    */
   reportedToolName?(update: Record<string, unknown>): string | undefined;
+  /**
+   * Optional fast single-turn zero-tool execution path for CLIs whose persistent ACP mode still
+   * exposes built-in local tools or heavy MCP servers even when `tools` is empty (e.g. Grok CLI).
+   */
+  runZeroToolOneShot?(input: {
+    prompt: string;
+    instructions: string;
+    modelId: string;
+    thinkingLevel?: string;
+    cwd: string;
+    env: Record<string, string>;
+    signal: AbortSignal;
+    onDelta?: (delta: string) => void;
+  }): Promise<string>;
   /**
    * Whether an error answering a resume means the CLI has no such session, where it says so in a
    * way other than the protocol's invalid-params answer.

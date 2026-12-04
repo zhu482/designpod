@@ -29,9 +29,9 @@ import { toast } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bot,
-  CheckCircle2,
-  ClipboardCheck,
-  Clock3,
+  CircleCheck as CheckCircle2,
+  Check as ClipboardCheck,
+  Clock as Clock3,
   FileText,
   GitBranch,
   Hand,
@@ -1494,7 +1494,7 @@ export function LoomWorkflowsView({
           {/* Frosted Search Pill + Create Button */}
           <div className="mb-3 flex items-center gap-1.5">
             <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-full border border-black/[0.06] bg-white/95 px-2.5 shadow-[0_1px_3px_rgba(20,21,24,0.03)] transition-colors focus-within:border-black/[0.16]">
-              <Search className="size-3.5 shrink-0 text-[#8E929B]" strokeWidth={1.8} />
+              <Search className="size-3.5 shrink-0 text-[#8E929B]" />
               <input
                 type="search"
                 value={searchQuery}
@@ -1510,7 +1510,7 @@ export function LoomWorkflowsView({
               onClick={handleCreateWorkflow}
               className="flex size-8 shrink-0 items-center justify-center rounded-full border border-black/[0.06] bg-white/95 text-[#5B5E66] shadow-[0_1px_3px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-[#F5F5F7] hover:text-[#141518]"
             >
-              <Plus className="size-3.5" strokeWidth={1.9} />
+              <Plus className="size-3.5" />
             </button>
           </div>
 

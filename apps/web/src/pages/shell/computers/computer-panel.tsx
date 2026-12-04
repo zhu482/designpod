@@ -51,7 +51,7 @@ export function ComputerPanel({
           data-testid="computer-disk-warning"
           className="mt-2 flex items-center gap-2 rounded-[14px] border border-warning/40 py-1.5 ps-3 pe-1.5 text-body"
         >
-          <HardDrive aria-hidden size={15} strokeWidth={1.9} className="shrink-0 text-warning" />
+          <HardDrive aria-hidden size={15} className="shrink-0 text-warning" />
           <span className="min-w-0 flex-1">
             <Trans>Computer is {percent}% full</Trans>
           </span>
@@ -195,7 +195,7 @@ function ComputerPreview({
             onClick={onOpen}
           >
             <span className="inline-flex items-center gap-2 rounded-full bg-background px-3.5 py-2 text-body text-foreground shadow-md">
-              <Maximize2 size={15} strokeWidth={1.9} aria-hidden />
+              <Maximize2 size={15} aria-hidden />
               <Trans>Open</Trans>
             </span>
           </button>

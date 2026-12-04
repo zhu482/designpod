@@ -19,7 +19,7 @@ import {
   SectionHeading,
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronLeft, MoreHorizontal, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, Ellipsis as MoreHorizontal, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { BotEmailAddressField } from "../../../components/BotEmailAddressField";
@@ -493,7 +493,7 @@ export function BotSettings({
   const email = useQuery(queries.bots.emailAddress.queryOptions({ input: { botId: bot.id } })).data;
   const headerButtons = (
     <Button variant="floating" size="icon" aria-label={t`Close panel`} onClick={onClose}>
-      <X className="size-4.5" strokeWidth={1.75} />
+      <X className="size-4.5" />
     </Button>
   );
 
@@ -507,7 +507,7 @@ export function BotSettings({
             aria-label={t`Back`}
             onClick={() => onViewChange?.("settings")}
           >
-            <ChevronLeft className="size-4.5 rtl:rotate-180" strokeWidth={1.75} />
+            <ChevronLeft className="size-4.5 rtl:rotate-180" />
           </Button>
           <div className="text-body-lg font-medium text-foreground">
             <Trans>Pages</Trans>
@@ -523,7 +523,7 @@ export function BotSettings({
             <DropdownMenuTrigger
               render={<Button variant="floating" size="icon" aria-label={t`More actions`} />}
             >
-              <MoreHorizontal className="size-4.5" strokeWidth={1.75} />
+              <MoreHorizontal className="size-4.5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               {email && !email.address && !claimingEmail ? (

@@ -298,7 +298,7 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
       return { _id: `${options.filePath}#draft-${versionCounter}`, version: 1 };
     }
     if (method === "createProject") {
-      return { id: options.agentId, name: "Loom" };
+      return { id: options.agentId, name: "Open DesignBot" };
     }
     if (method === "saveLayout" || method === "saveLayoutOnExit" || method === "showDesign") {
       return undefined;
@@ -339,7 +339,7 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
           category: "demo",
           description: "",
           tags: [],
-          project: { id: options.agentId, name: "Loom" },
+          project: { id: options.agentId, name: "Open DesignBot" },
           categories: [{ group: "Pages", items: [{ slug: "demo", name: "网页" }] }],
           plane: (options.siblingPages ?? []).map((item) => ({
             id: item.id,

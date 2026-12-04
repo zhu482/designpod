@@ -3,7 +3,7 @@ import {
   Check,
   Copy,
   FolderPlus,
-  ImagePlus,
+  Image as ImagePlus,
   Sparkles,
   Square,
   Trash2,

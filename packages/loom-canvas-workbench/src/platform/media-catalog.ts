@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { onLoomCanvasEvent } from './canvas-event-bus';
 import { platformFetch } from './api-base';
 import { isCanvasMediaProviderEnabled } from './media-policy';
 import { cr } from '../locales/canvas-remainder';
@@ -78,17 +79,19 @@ export function refreshCanvasMediaCatalog(): Promise<void> {
   });
   return pending;
 }
+let offMediaConfigSaved: (() => void) | null = null;
 const subscribe = (listener: () => void) => {
   if (!listeners.size && typeof window !== 'undefined') {
     window.addEventListener('focus', refreshOnFocus);
-    window.addEventListener('loom:media-config-saved', refreshOnSave);
+    offMediaConfigSaved = onLoomCanvasEvent('loom:media-config-saved', refreshOnSave);
   }
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
     if (!listeners.size && typeof window !== 'undefined') {
       window.removeEventListener('focus', refreshOnFocus);
-      window.removeEventListener('loom:media-config-saved', refreshOnSave);
+      offMediaConfigSaved?.();
+      offMediaConfigSaved = null;
     }
   };
 };

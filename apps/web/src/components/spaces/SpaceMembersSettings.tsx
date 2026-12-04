@@ -17,7 +17,14 @@ import {
   toast,
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Link, LogOut, Mail, MoreHorizontal, UserPlus } from "lucide-react";
+import {
+  Copy,
+  Link,
+  LogOut,
+  Mail,
+  Ellipsis as MoreHorizontal,
+  UserPlus,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { spaceQueries, useQueryUserId, useSave } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";

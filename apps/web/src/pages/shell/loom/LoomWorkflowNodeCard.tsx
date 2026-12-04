@@ -10,12 +10,12 @@ import type {
   LoomWorkflowStepRun,
 } from "@loom/contracts/workflow-graph";
 import {
-  CheckCircle2,
-  Clock3,
+  CircleCheck as CheckCircle2,
+  Clock as Clock3,
   Loader2,
-  StickyNote,
+  FileText as StickyNote,
   Trash2,
-  XCircle,
+  CircleX as XCircle,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LoomWorkflowApprovalCard } from "./LoomWorkflowApprovalCard";

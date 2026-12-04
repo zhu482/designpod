@@ -77,7 +77,6 @@ export function SubagentCard({
             data-testid="subagent-chevron"
             aria-hidden
             size={14}
-            strokeWidth={1.8}
             className={`shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none ${
               open ? "rotate-180" : ""
             }`}

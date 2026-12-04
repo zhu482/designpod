@@ -79,16 +79,26 @@ export function cliEnv(
   const current = (env.PATH ?? "").split(delimiter).filter(Boolean);
   if (current.includes("/usr/bin") || current.includes("/bin")) {
     const home = env.HOME || source.HOME || homedir();
-    const extraPaths = [
+    const userBinPaths = [
       join(home, ".local", "bin"),
       join(home, ".kimi-code", "bin"),
       join(home, ".grok", "bin"),
       join(home, ".hermes", "bin"),
       join(home, ".npm-global", "bin"),
-      "/opt/homebrew/bin",
-      "/usr/local/bin",
     ];
-    env.PATH = [...new Set([...current, ...extraPaths])].join(delimiter);
+    const systemBinPaths = ["/opt/homebrew/bin", "/usr/local/bin"];
+    const systemSet = new Set(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]);
+    const firstSystemIdx = current.findIndex((entry) => systemSet.has(entry));
+    const ordered =
+      firstSystemIdx >= 0
+        ? [
+            ...current.slice(0, firstSystemIdx),
+            ...userBinPaths,
+            ...current.slice(firstSystemIdx),
+            ...systemBinPaths,
+          ]
+        : [...current, ...userBinPaths, ...systemBinPaths];
+    env.PATH = [...new Set(ordered)].join(delimiter);
   }
   return env;
 }

@@ -9,6 +9,7 @@ import {
   canvasFetchForContext,
   type CanvasHostContext,
 } from './api-base';
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from './canvas-event-bus';
 
 type CanvasState = Record<string, unknown>;
 type SetState<T> = React.Dispatch<React.SetStateAction<T>>;
@@ -77,6 +78,11 @@ export interface LoomCanvasRefreshStreamPatch {
   cardId: string;
   statusText?: string;
   text?: string;
+  html?: string;
+  imageSlot?: {
+    slot: string;
+    url: string;
+  };
   tableData?: {
     columns: readonly string[];
     rows: readonly (readonly string[])[];
@@ -240,7 +246,7 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
         ? prev
         : next,
     );
-    window.dispatchEvent(new CustomEvent('loom:canvas-history-state', { detail: next }));
+    emitLoomCanvasEvent('loom:canvas-history-state', next);
   }, []);
   const transactionDepthRef = React.useRef(0);
   const historyScope = stableStringify(requestContext);
@@ -329,7 +335,7 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
               ? aiEdit.phase
               : undefined;
             if (touchedIds.length > 0) {
-              window.dispatchEvent(new CustomEvent('loom:ai-touched-nodes', { detail: { nodeIds: touchedIds, at: aiEdit.at, phase } }));
+              emitLoomCanvasEvent('loom:ai-touched-nodes', { nodeIds: touchedIds, at: aiEdit.at, phase });
             }
           }
           const pendingAiActions: Array<{ id: string; type: 'refresh-downstream' | 'run-node'; nodeId: string; onlyStale?: boolean; at: number }> = [];
@@ -375,7 +381,7 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
             setState(sharedState);
           }
           for (const action of pendingAiActions) {
-            window.dispatchEvent(new CustomEvent('loom:ai-canvas-action', { detail: action }));
+            emitLoomCanvasEvent('loom:ai-canvas-action', action);
           }
         }
       } catch (error) {
@@ -483,11 +489,11 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
                 ? aiEdit.phase
                 : undefined;
             if (touchedIds.length > 0) {
-              window.dispatchEvent(
-                new CustomEvent('loom:ai-touched-nodes', {
-                  detail: { nodeIds: touchedIds, at: aiEdit.at, phase },
-                }),
-              );
+              emitLoomCanvasEvent('loom:ai-touched-nodes', {
+                nodeIds: touchedIds,
+                at: aiEdit.at,
+                phase,
+              });
             }
           }
           return;
@@ -505,18 +511,18 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
     refreshRevisionNowRef.current = () => {
       void pollRevision(true);
     };
-    const onDeliveryChanged = (event: Event) => {
-      const detail = (event as CustomEvent<{ projectId?: string }>).detail;
+    const offDeliveryChanged = onLoomCanvasEvent('loom:canvas-text-delivery-changed', (detail) => {
       if (detail?.projectId === requestContext.projectId) void pollRevision(true);
-    };
-    window.addEventListener('loom:canvas-text-delivery-changed', onDeliveryChanged);
-    window.addEventListener('loom:canvas-refresh-now', refreshRevisionNow);
+    });
+    const offRefreshNow = onLoomCanvasEvent('loom:canvas-refresh-now', (_detail, event) => {
+      refreshRevisionNow(event);
+    });
     void loadState();
     scheduleRevisionPoll(CANVAS_REVISION_POLL_MS);
     return () => {
       alive = false;
-      window.removeEventListener('loom:canvas-text-delivery-changed', onDeliveryChanged);
-      window.removeEventListener('loom:canvas-refresh-now', refreshRevisionNow);
+      offDeliveryChanged();
+      offRefreshNow();
       if (refreshRevisionNowRef.current === refreshRevisionNow) {
         refreshRevisionNowRef.current = null;
       }
@@ -678,27 +684,20 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
     }
     syncHistoryMeta();
     if (changed || status === 'skipped-conflict') {
-      window.dispatchEvent(
-        new CustomEvent('loom:canvas-history-applied', {
-          detail: {
-            kind: redo ? 'redo' : 'undo',
-            status: changed ? 'applied' : 'skipped-conflict',
-            undoCount: historyRef.current.undoCount,
-            redoCount: historyRef.current.redoCount,
-          },
-        }),
-      );
+      emitLoomCanvasEvent('loom:canvas-history-applied', {
+        kind: redo ? 'redo' : 'undo',
+        status: changed ? 'applied' : 'skipped-conflict',
+        undoCount: historyRef.current.undoCount,
+        redoCount: historyRef.current.redoCount,
+      });
     }
     return changed;
   }, [setValue, syncHistoryMeta]);
   React.useEffect(() => {
-    const onHistoryAction = (event: Event) => {
-      const detail = (event as CustomEvent<{ action?: string }>).detail;
+    return onLoomCanvasEvent('loom:canvas-history-action', (detail) => {
       if (detail?.action === 'undo') stepHistory(false);
       else if (detail?.action === 'redo') stepHistory(true);
-    };
-    window.addEventListener('loom:canvas-history-action', onHistoryAction);
-    return () => window.removeEventListener('loom:canvas-history-action', onHistoryAction);
+    });
   }, [stepHistory]);
   const history = React.useMemo<CanvasHistoryApi>(
     () => ({

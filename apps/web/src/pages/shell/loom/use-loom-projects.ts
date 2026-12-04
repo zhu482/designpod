@@ -83,7 +83,7 @@ export function useLoomProjects(agentId: string): UseLoomProjectsResult {
       setProjects(res.projects.map((p) => normalizeProject(p, agentId)));
       setActiveProjectId(res.activeProjectId || res.projects[0]?.id || "default");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载 Loom 项目失败");
+      setError(err instanceof Error ? err.message : "加载画布项目失败");
     } finally {
       setLoading(false);
     }

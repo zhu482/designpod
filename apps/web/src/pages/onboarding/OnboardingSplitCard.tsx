@@ -8,15 +8,15 @@ export type OnboardingArtwork = "studio" | "engine" | "privacy";
 const ARTWORK_META: Record<OnboardingArtwork, { src: string; alt: string }> = {
   studio: {
     src: "/onboarding/art-studio.jpg",
-    alt: "Loom 3D 工作室",
+    alt: "Open DesignBot 3D 工作室",
   },
   engine: {
     src: "/onboarding/art-engine.jpg",
-    alt: "Loom AI 引擎模块",
+    alt: "Open DesignBot AI 引擎模块",
   },
   privacy: {
     src: "/onboarding/art-privacy.jpg",
-    alt: "Loom 本机权限与隐私保护",
+    alt: "Open DesignBot 本机权限与隐私保护",
   },
 };
 
@@ -29,7 +29,7 @@ export function LoomBrandBadge({ size = "md" }: { size?: "sm" | "md" }) {
       className={`inline-flex ${box} items-center justify-center bg-primary text-primary-foreground`}
       aria-hidden="true"
     >
-      <Box className={icon} strokeWidth={1.9} />
+      <Box className={icon} />
     </span>
   );
 }
@@ -64,7 +64,7 @@ export function OnboardingLoadingSplash({
               <div className="flex items-center gap-2">
                 <LoomBrandBadge size="sm" />
                 <span className="text-[18px] leading-[24px] font-semibold tracking-[-0.2px] text-foreground">
-                  Loom
+                  Open DesignBot
                 </span>
               </div>
               <div className="h-1 w-44 overflow-hidden rounded-full bg-accent">

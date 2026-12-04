@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 import type {
   DesignSystemCaptureMode,
+  DesignSystemCompositionSpec,
   DesignSystemDensity,
   DesignSystemModality,
   DesignSystemSpecIR,
@@ -50,6 +51,7 @@ export interface ExtractedDesignEvidence {
   readonly motionMs: number;
   readonly motionCurve: string;
   readonly hasPresentationMockupFrame?: boolean;
+  readonly composition?: DesignSystemCompositionSpec;
   readonly screenshotPath?: string;
   readonly palette: readonly RawColorCluster[];
   readonly provenanceNote: string;
@@ -196,6 +198,84 @@ export const WEB_EXTRACTION_DOM_SCRIPT = `(() => {
   }
 
   const topKeys = (m, n = 8) => Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, w]) => ({ key: k, weight: Math.round(w) }));
+  // Measure real above-the-fold layout composition (hero alignment, restraint, grid, nav, whitespace)
+  const vw = window.innerWidth || 1440;
+  const vh = window.innerHeight || 900;
+  let heroAlignment = "left";
+  let heroArchetype = "editorial-left";
+  let heroRestraint = "balanced";
+  let gridSystem = "12-column";
+  let navPattern = "standard-links";
+  let maxContentWidth = "1200px";
+  let whitespaceRatio = "balanced-editorial";
+  try {
+    const h1 = Array.from(document.querySelectorAll("h1, [role='heading']")).find((n) => {
+      const r = n.getBoundingClientRect();
+      return r.width > 80 && r.height > 20 && r.top >= 0 && r.top < vh * 0.85;
+    });
+    if (h1) {
+      const hr = h1.getBoundingClientRect();
+      const hcs = getComputedStyle(h1);
+      const centerOffset = Math.abs((hr.left + hr.width / 2) - vw / 2);
+      const isCentered = hcs.textAlign === "center" || (centerOffset < vw * 0.08 && hr.left > vw * 0.16);
+      heroAlignment = isCentered ? "center" : "left";
+      const heroCtas = Array.from(document.querySelectorAll("a, button")).filter((n) => {
+        const r = n.getBoundingClientRect();
+        return r.top > hr.bottom - 12 && r.top < Math.min(vh, hr.bottom + 240) && r.height >= 28 && r.height <= 64 && r.width >= 60;
+      });
+      const heroBadges = Array.from(document.querySelectorAll("a, span, div")).filter((n) => {
+        const r = n.getBoundingClientRect();
+        return r.bottom <= hr.top + 8 && r.top > 60 && r.height >= 18 && r.height <= 36 && r.width >= 60 && r.width <= 340;
+      });
+      if (heroCtas.length <= 1 && heroBadges.length === 0) heroRestraint = "minimal-quiet";
+      else if (heroCtas.length >= 2 && heroBadges.length >= 1) heroRestraint = "rich-showcase";
+      else heroRestraint = "balanced";
+
+      const hasRightMedia = Array.from(document.querySelectorAll("img, svg, video, canvas, section, div")).some((n) => {
+        const r = n.getBoundingClientRect();
+        return r.left > vw * 0.48 && r.width > vw * 0.3 && r.height > 200 && r.top < hr.bottom + 80 && r.bottom > hr.top;
+      });
+      const hasBelowShowcase = Array.from(document.querySelectorAll("img, video, section, div")).some((n) => {
+        const r = n.getBoundingClientRect();
+        return r.top >= hr.bottom + 20 && r.top < vh && r.width > vw * 0.62 && r.height > 220;
+      });
+      if (hasRightMedia && heroAlignment === "left") heroArchetype = "split-media";
+      else if (hasBelowShowcase && heroAlignment === "left") heroArchetype = "workbench-preview";
+      else if (heroAlignment === "center") heroArchetype = "centered-focus";
+      else heroArchetype = "editorial-left";
+    }
+    const hasSidebar = Array.from(document.querySelectorAll("aside, nav")).some((n) => {
+      const r = n.getBoundingClientRect();
+      return r.left < 40 && r.width >= 180 && r.width <= 320 && r.height > vh * 0.65;
+    });
+    const gridEls = Array.from(document.querySelectorAll("section, main, div")).filter((n) => {
+      const cs = getComputedStyle(n);
+      return cs.display === "grid" && n.children.length >= 3;
+    });
+    if (hasSidebar) {
+      gridSystem = "sidebar-workbench";
+      navPattern = "sidebar-rail";
+    } else if (gridEls.length >= 2) {
+      gridSystem = "bento-modular";
+    } else {
+      gridSystem = heroAlignment === "left" ? "asymmetric-split" : "12-column";
+    }
+    const header = document.querySelector("header, nav");
+    if (header && navPattern !== "sidebar-rail") {
+      const hBtn = header.querySelector("a[class*='btn'], a[class*='cta'], button");
+      if (hBtn && Number.parseFloat(getComputedStyle(hBtn).borderRadius) >= 20) {
+        navPattern = "minimal-pill-cta";
+      }
+    }
+    const main = document.querySelector("main, section");
+    if (main) {
+      const mw = Number.parseFloat(getComputedStyle(main).maxWidth);
+      if (Number.isFinite(mw) && mw >= 800 && mw <= 1600) maxContentWidth = Math.round(mw) + "px";
+    }
+    const textChars = (document.body.innerText || "").slice(0, 4000).length;
+    if (textChars < 900) whitespaceRatio = "generous-gallery";
+    else if (textChars > 2600) whitespaceRatio = "compact-dense";
+  } catch {}
   return {
     title: document.title || location.hostname || "Web Design System",
     url: location.href,
@@ -217,6 +297,15 @@ export const WEB_EXTRACTION_DOM_SCRIPT = `(() => {
     hasBackdropBlur: blurHits > 0,
     motionMs: topKeys(durations, 1)[0]?.key || 150,
     motionCurve: topKeys(curves, 1)[0]?.key || "ease-out",
+    composition: {
+      gridSystem,
+      heroArchetype,
+      heroAlignment,
+      heroRestraint,
+      whitespaceRatio,
+      maxContentWidth,
+      navPattern,
+    },
   };
 })()`;
 
@@ -523,6 +612,7 @@ export interface WebEvalPayload {
   readonly hasBackdropBlur?: boolean;
   readonly motionMs?: number;
   readonly motionCurve?: string;
+  readonly composition?: Partial<DesignSystemCompositionSpec>;
 }
 
 const UA_DEFAULT_COLORS = new Set(["#0000EE", "#551A8B", "#0000FF"]);
@@ -629,6 +719,24 @@ export function evidenceFromWebPayload(
   const displayFont = pickCleanFont(payload.displayFonts, bodyFont);
   const monoFont = pickCleanFont(payload.monoFonts, "JetBrains Mono");
 
+  const rawComp = payload.composition;
+  const composition: DesignSystemCompositionSpec = {
+    gridSystem: rawComp?.gridSystem ?? "12-column",
+    heroArchetype: rawComp?.heroArchetype ?? "editorial-left",
+    heroAlignment: rawComp?.heroAlignment ?? "left",
+    heroRestraint: rawComp?.heroRestraint ?? "balanced",
+    whitespaceRatio: rawComp?.whitespaceRatio ?? "balanced-editorial",
+    sectionRhythm:
+      rawComp?.sectionRhythm ??
+      (rawComp?.whitespaceRatio === "generous-gallery"
+        ? "4x-5x card padding between major bands; alternate open editorial hero with asymmetric feature showcases"
+        : rawComp?.whitespaceRatio === "compact-dense"
+          ? "2.5x-3x card padding between bands; tight workbench grid with clear hairline dividers"
+          : "3x-4x card padding between major bands; alternate focal showcase and asymmetric 2:1 grids instead of repetitive equal cards"),
+    maxContentWidth: rawComp?.maxContentWidth ?? "1200px",
+    navPattern: rawComp?.navPattern ?? "minimal-pill-cta",
+  };
+
   return {
     modality: "web",
     source: payload.url || "live-webpage",
@@ -638,6 +746,7 @@ export function evidenceFromWebPayload(
     polarity: isDark ? "dark" : "light",
     canvasColor,
     surfaceColor,
+    composition,
     inkColor,
     secondaryInkColor,
     primaryColor,
@@ -843,7 +952,7 @@ export function buildSpecIrFromEvidence(
       "label-lg": { fontFamily: evidence.bodyFont, substitute: "Inter", fontSize: "13px", fontWeight: 500, lineHeight: "18px", letterSpacing: "0px" },
       "mono-sm": { fontFamily: evidence.monoFont, substitute: "JetBrains Mono", fontSize: "12px", fontWeight: 400, lineHeight: "18px", letterSpacing: "0px" },
     },
-    layoutSummary: `4px spatial rhythm tuned for ${density} density with flat core spacing tokens and explicit clustering rules in \`craft\`.`,
+    layoutSummary: `4px spatial rhythm tuned for ${density} density (${evidence.composition?.gridSystem ?? "12-column"} grid, ${evidence.composition?.heroArchetype ?? "editorial-left"} hero, ${evidence.composition?.heroRestraint ?? "balanced"} restraint).`,
     spacing: {
       "gutter-xs": "4px",
       "gutter-sm": "8px",
@@ -852,6 +961,16 @@ export function buildSpecIrFromEvidence(
       "gutter-xl": "24px",
       section: "32px",
       "page-margin": "20px",
+    },
+    composition: evidence.composition ?? {
+      gridSystem: density === "compact" ? "sidebar-workbench" : "bento-modular",
+      heroArchetype: isDark ? "workbench-preview" : "editorial-left",
+      heroAlignment: "left",
+      heroRestraint: isDark ? "minimal-quiet" : "balanced",
+      whitespaceRatio: density === "airy" ? "generous-gallery" : density === "compact" ? "compact-dense" : "balanced-editorial",
+      sectionRhythm: "3x-4x card padding between major bands; alternate focal showcase and asymmetric grids",
+      maxContentWidth: "1200px",
+      navPattern: "minimal-pill-cta",
     },
     elevationSummary: `Multi-plane elevation pairing ${borderHex} structural hairlines with ${evidence.hasBackdropBlur ? "translucent frosted blur and" : ""} layered diffused ambient shadows.`,
     surfaceLevels: [

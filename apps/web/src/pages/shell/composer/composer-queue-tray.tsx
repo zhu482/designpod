@@ -5,7 +5,7 @@ import {
   ChevronUp,
   GripVertical,
   Paperclip,
-  SquarePen,
+  Pencil as SquarePen,
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
@@ -116,9 +116,9 @@ export function ComposerQueueTray({
           >
             <span>{collapsed ? "展开" : "收起"}</span>
             {collapsed ? (
-              <ChevronUp className="size-3.5" strokeWidth={2} />
+              <ChevronUp className="size-3.5" />
             ) : (
-              <ChevronDown className="size-3.5" strokeWidth={2} />
+              <ChevronDown className="size-3.5" />
             )}
           </button>
           <button
@@ -198,7 +198,7 @@ export function ComposerQueueTray({
                       aria-hidden="true"
                       className="shrink-0 select-none text-[#8E929B] opacity-40 transition-opacity duration-150 group-hover/qitem:opacity-85 group-hover/qitem:text-[#5B5E66] dark:text-muted-foreground/60 dark:group-hover/qitem:text-muted-foreground"
                     >
-                      <GripVertical className="size-3.5" strokeWidth={1.8} />
+                      <GripVertical className="size-3.5" />
                     </span>
                     <span
                       className={`flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-[11px] tabular-nums ${
@@ -234,7 +234,7 @@ export function ComposerQueueTray({
                         </span>
                         {item.fileNames.length > 0 ? (
                           <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#F5F5F7] px-1.5 py-0.5 text-[10px] text-muted-foreground dark:bg-muted">
-                            <Paperclip className="size-2.5" strokeWidth={2} />
+                            <Paperclip className="size-2.5" />
                             <span>{item.fileNames.length}</span>
                           </span>
                         ) : null}
@@ -264,7 +264,7 @@ export function ComposerQueueTray({
                         onClick={() => commitEdit(item.id)}
                         className="flex size-6 items-center justify-center rounded-full bg-[#141518] text-white focus:outline-none dark:bg-primary dark:text-primary-foreground"
                       >
-                        <Check className="size-3.5" strokeWidth={2.2} />
+                        <Check className="size-3.5" />
                       </button>
                     ) : (
                       <>
@@ -278,7 +278,7 @@ export function ComposerQueueTray({
                           onClick={() => onSendNow(item.id)}
                           className="flex size-6 items-center justify-center rounded-full bg-transparent text-[#5B5E66] transition-colors duration-150 group-hover/qitem:bg-[#F5F5F7] hover:!bg-[#141518] hover:!text-white focus:outline-none disabled:pointer-events-none disabled:opacity-40 dark:text-muted-foreground dark:group-hover/qitem:bg-muted dark:hover:!bg-primary dark:hover:!text-primary-foreground"
                         >
-                          <ArrowUp className="size-3.5" strokeWidth={1.9} />
+                          <ArrowUp className="size-3.5" />
                         </button>
                         <button
                           type="button"
@@ -292,7 +292,7 @@ export function ComposerQueueTray({
                           }}
                           className="flex size-6 items-center justify-center rounded-full text-[#5B5E66] transition-colors duration-150 hover:bg-[#EFEFF2] hover:text-[#141518] focus:outline-none dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground"
                         >
-                          <SquarePen className="size-3.5" strokeWidth={1.7} />
+                          <SquarePen className="size-3.5" />
                         </button>
                         <button
                           type="button"
@@ -306,7 +306,7 @@ export function ComposerQueueTray({
                           }}
                           className="flex size-6 items-center justify-center rounded-full text-[#5B5E66] transition-colors duration-150 hover:bg-[#FFDAD6]/65 hover:text-[#BA1A1A] focus:outline-none dark:text-muted-foreground dark:hover:bg-destructive/15 dark:hover:text-destructive"
                         >
-                          <Trash2 className="size-3.5" strokeWidth={1.7} />
+                          <Trash2 className="size-3.5" />
                         </button>
                       </>
                     )}

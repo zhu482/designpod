@@ -3,7 +3,7 @@ import type { ComputerUpdate } from "@rakazo/contracts";
 import { COMPUTER_UPDATE_STAGES } from "@rakazo/contracts";
 import { computerUpdateNeedsAttention, computerUpdateStages } from "@rakazo/core";
 import { Button, cn, Dialog, DialogContent, DialogTitle, Spinner } from "@rakazo/ui-web";
-import { CheckCircle2, Circle, CircleAlert } from "lucide-react";
+import { CircleCheck as CheckCircle2, Circle, CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { computerUpdates } from "../../lib/computers/computer-updates";
 import { errorText } from "../../lib/query/user-error";

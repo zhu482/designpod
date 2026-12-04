@@ -21,7 +21,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@rakazo/ui-web";
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, PlusIcon, SearchIcon } from "lucide-react";
+import {
+  Check as CheckIcon,
+  ChevronDown as ChevronDownIcon,
+  ChevronRight as ChevronRightIcon,
+  Plus as PlusIcon,
+  Search as SearchIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useId, useMemo, useRef, useState } from "react";
 import { ModelMarkIcon } from "../../../components/models/ModelMarkIcon";
@@ -488,7 +494,6 @@ export function ChatModelPicker({
                               ) : null}
                               <CheckIcon
                                 aria-hidden="true"
-                                strokeWidth={2.2}
                                 className={`size-4 shrink-0 transition-opacity ${
                                   isChecked ? "text-foreground opacity-100" : "opacity-0"
                                 }`}

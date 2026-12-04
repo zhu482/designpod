@@ -1,0 +1,134 @@
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { LoomMediaGenerateInput } from "@loom/contracts/ipc";
+import { LoomBotHabitsStore } from "@loom/engine/bot-habits";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { RunContext } from "../assembly/run-context.js";
+import type { ToolCall } from "./run-tool-gate.js";
+import { loomToolHandlers } from "./run-tools-loom.js";
+import { getLoomServices } from "./run-tools-loom-shared.js";
+
+const PNG_1X1 = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
+
+const tempDirs: string[] = [];
+afterEach(() => {
+  vi.restoreAllMocks();
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function fakeContext(dataDir: string, spaceId = "space-gen-1", botId = "chief"): RunContext {
+  return {
+    deps: { dataDir },
+    run: { spaceId },
+    runId: "run-gen-1",
+    bot: { id: botId },
+    thread: { id: "thread-gen-1", groupId: null },
+    workerId: "w-1",
+    fence: 1,
+    scripted: false,
+    state: {
+      precreatedCanvasCards: new Map(),
+      pendingPrecreatePromises: new Map(),
+    },
+  } as unknown as RunContext;
+}
+
+async function callGenerateMedia(ctx: RunContext, args: Record<string, unknown>) {
+  let output: unknown;
+  const call: ToolCall = {
+    name: "loom_generate_media",
+    args,
+    executionId: `exec-${Math.random().toString(36).slice(2)}`,
+    finish(result: unknown) {
+      output = result;
+      return result as never;
+    },
+  } as unknown as ToolCall;
+  await loomToolHandlers.loom_generate_media!(ctx, call);
+  return output as Record<string, unknown>;
+}
+
+describe("loom_generate_media + confirmed Creative Habits closure", () => {
+  it("inherits confirmed default imageRatio, materializes personal-asset reference anchors, and respects explicit aspect_ratio override", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "loom-gen-habits-"));
+    tempDirs.push(dataDir);
+
+    const services = getLoomServices(dataDir);
+    const assetStore = services.getPersonalAssetStore("space-gen-1");
+    const anchor = assetStore.create(
+      {
+        name: "东方品牌海报参考",
+        kind: "image",
+        style: "国风·东方",
+        usage: "海报·品牌",
+        tags: ["东方排版", "留白"],
+      },
+      { bytes: PNG_1X1, filename: "poster-ref.png", mime: "image/png" },
+    );
+
+    const habitsStore = new LoomBotHabitsStore(services.engineDataRoot);
+    habitsStore.updateToolbox(
+      "space-gen-1",
+      "chief",
+      { defaults: { imageRatio: "3:4", exportFormat: "PNG" } },
+      { assets: assetStore.list() },
+    );
+
+    const capturedInputs: LoomMediaGenerateInput[] = [];
+    vi.spyOn(services.mediaService, "generate").mockImplementation(async (input) => {
+      capturedInputs.push(input);
+      return {
+        taskId: `task-${capturedInputs.length}`,
+        status: "running",
+        surface: input.surface,
+        provider: "mock",
+        model: "mock-image-v1",
+      } as never;
+    });
+
+    const ctx = fakeContext(dataDir, "space-gen-1", "chief");
+
+    // 1. Omit aspect_ratio & pass personal-asset:<id> -> inherits 3:4 & materializes reference image
+    const res1 = await callGenerateMedia(ctx, {
+      kind: "image",
+      title: "秋季品牌主视觉",
+      prompt: "东方极简品牌海报，留白充足，低饱和暖米白",
+      reference_images: [`personal-asset:${anchor.id}`],
+      place_on_canvas: false,
+      wait: false,
+    });
+    expect(res1.error).toBeUndefined();
+    expect(capturedInputs).toHaveLength(1);
+    expect(capturedInputs[0]?.aspect).toBe("3:4");
+    expect(capturedInputs[0]?.images).toHaveLength(1);
+    const materializedRelPath = capturedInputs[0]!.images![0]!;
+    expect(materializedRelPath).toMatch(/^inputs\/assets\/.*\.png$/);
+    // File actually exists in bot workspace
+    expect(
+      existsSync(join(dataDir, "loom-workspaces", "space-gen-1", "chief", materializedRelPath)),
+    ).toBe(true);
+    // Usage count was recorded in personal_asset_uses and matches bare botId query too
+    expect(assetStore.listUseCountsForAgent("space-gen-1::chief").get(anchor.id)?.count).toBe(1);
+    expect(assetStore.listUseCountsForAgent("chief").get(anchor.id)?.count).toBe(1);
+
+    // 2. Explicit aspect_ratio="16:9" MUST override the habit default ("3:4")
+    const res2 = await callGenerateMedia(ctx, {
+      kind: "image",
+      title: "宽屏活动横幅",
+      prompt: "横版活动主视觉",
+      aspect_ratio: "16:9",
+      place_on_canvas: false,
+      wait: false,
+    });
+    expect(res2.error).toBeUndefined();
+    expect(capturedInputs).toHaveLength(2);
+    expect(capturedInputs[1]?.aspect).toBe("16:9");
+  });
+});

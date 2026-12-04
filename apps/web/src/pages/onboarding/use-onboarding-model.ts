@@ -148,7 +148,7 @@ export function useOnboardingModel({
         value: providerOptionValue(option.provider, option.auth),
         label: optionLabel(option.provider, option.auth),
       })),
-      ...(billingEnabled ? [{ value: CREDITS_OPTION, label: t`Rakazo credits` }] : []),
+      ...(billingEnabled ? [{ value: CREDITS_OPTION, label: t`Open DesignBot credits` }] : []),
     ];
     const rest = popularModelProvidersFirst(
       providers

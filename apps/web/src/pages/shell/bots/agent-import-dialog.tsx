@@ -26,7 +26,7 @@ export function AgentImportDialog({
       <DialogContent
         showCloseButton={false}
         size="md"
-        className="bg-card"
+        className="overflow-hidden rounded-3xl border border-border/60 bg-card shadow-[0_24px_60px_rgba(20,21,24,0.14)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
         data-testid="agent-import-dialog"
       >
         <DialogTitle className="sr-only">

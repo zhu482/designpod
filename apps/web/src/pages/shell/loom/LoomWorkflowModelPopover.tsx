@@ -210,7 +210,7 @@ export function LoomWorkflowModelPopover({
                 value === "" ? "bg-[#141518] text-white" : "text-transparent"
               }`}
             >
-              <Check className="size-2.5" strokeWidth={2.75} />
+              <Check className="size-2.5" />
             </span>
           </button>
         )}
@@ -269,7 +269,7 @@ export function LoomWorkflowModelPopover({
                         isChecked ? "bg-[#141518] text-white" : "text-transparent"
                       }`}
                     >
-                      <Check className="size-2.5" strokeWidth={2.75} />
+                      <Check className="size-2.5" />
                     </span>
                   </button>
                 );

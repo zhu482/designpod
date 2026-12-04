@@ -21,9 +21,16 @@ import {
 } from '@loom/contracts';
 import { projectFileUrl } from '../platform/api-base';
 import { openArtifact } from '../platform/artifact-bridge';
+import { emitLoomCanvasEvent } from '../platform/canvas-event-bus';
 import { CanvasSendToChatButton, type CanvasBasicNode } from './BasicCanvasNode';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
+import { CanvasEditableTitle, handleCanvasCardKeyDown } from './CanvasCardPrimitives';
+import { CanvasFailedState } from './CanvasFailedState';
+import { CanvasGeneratingWave } from './CanvasGeneratingWave';
+import { excludedCanvasDownstreamKinds } from './canvas-node-catalog';
+import { CanvasNodeSourceHandle } from './CanvasNodeSourceHandle';
 import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
+import type { ImageConnectedNodeKind, ImageConnectedNodeOrigin } from './ImageAssetNode';
 
 export type { CanvasTableData, CanvasTableSheet };
 
@@ -85,12 +92,18 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
   onPatch,
   onDuplicate,
   onRemove,
+  onAddConnectedNode,
 }: {
   node: CanvasBasicNode;
   selected: boolean;
   onPatch: (id: string, patch: Partial<CanvasBasicNode>) => void;
   onDuplicate: (id: string) => void;
   onRemove: (id: string) => void;
+  onAddConnectedNode?: (
+    sourceId: string,
+    kind: ImageConnectedNodeKind,
+    origin: ImageConnectedNodeOrigin,
+  ) => void;
 }) {
   const tableData = node.tableData ?? { columns: [], rows: [] };
   const sheets = tableData.sheets && tableData.sheets.length > 0 ? tableData.sheets : undefined;
@@ -203,17 +216,11 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
       });
       return;
     }
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('loom:open-table-detail', {
-          detail: {
-            nodeId: node.id,
-            title: node.title || '数据表',
-            tableData,
-          },
-        }),
-      );
-    }
+    emitLoomCanvasEvent('loom:open-table-detail', {
+      nodeId: node.id,
+      title: node.title || '数据表',
+      tableData,
+    });
   }, [node.id, node.projectFilePath, node.sourceMime, node.title, tableData]);
 
   const displayedTotalCount = activeTotalRows ?? activeRows.length;
@@ -229,12 +236,18 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
       ? `${sheets.length} 表 · ${rowCountLabel}`
       : `${rowCountLabel} · ${activeColumns.length} 列`;
 
+  const running = node.generation?.status === 'running';
+  const failed = !running && node.generation?.status === 'failed';
+  const hasTableContent = activeRows.some((row) => row.some((cell) => cell.trim().length > 0));
+
   return (
     <article
       data-canvas-node-surface
       data-testid="canvas-table-node"
+      data-generating={running ? 'true' : undefined}
       className={`basic-table-artifact-node${selected ? ' is-selected' : ''}`}
       tabIndex={0}
+      onKeyDown={(e) => handleCanvasCardKeyDown(e, { onRemove: () => onRemove(node.id) })}
     >
       <NodeResizer
         isVisible={selected}
@@ -249,7 +262,10 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
         <span className="basic-node-kind-icon" aria-hidden="true">
           <Table2 size={14} strokeWidth={1.85} />
         </span>
-        <span className="basic-node-label-text">{node.title || '数据表'}</span>
+        <CanvasEditableTitle
+          title={node.title || '数据表'}
+          onRename={(title) => onPatch(node.id, { title })}
+        />
         <span className="basic-text-char-count">{metaBadgeLabel}</span>
       </div>
 
@@ -338,7 +354,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
       ) : null}
 
       <div
-        className="basic-table-surface flex h-full w-full flex-col overflow-hidden"
+        className="basic-table-surface relative flex h-full w-full flex-col overflow-hidden"
         onDoubleClick={(e) => {
           const target = e.target as HTMLElement | null;
           if (target?.closest('button, a, input, [data-table-no-detail]')) return;
@@ -378,9 +394,6 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
 
         <div
           className={`canvas-table-scroll min-h-0 flex-1 overflow-auto ${selected ? 'nodrag nowheel' : 'node-drag-surface'}`}
-          onWheel={(e) => {
-            if (selected) e.stopPropagation();
-          }}
           onPointerDown={(e) => {
             if (selected) e.stopPropagation();
           }}
@@ -391,7 +404,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
             </div>
           ) : (
             <table className="w-full border-collapse text-left text-[12px]">
-              <thead className="sticky top-0 z-1 bg-[#f8f9fb] dark:bg-[#202227]">
+              <thead className="sticky top-0 z-1 bg-muted/90 backdrop-blur-xs">
                 <tr>
                   {activeColumns.map((col, idx) => (
                     <th
@@ -438,7 +451,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
         {showBottomBar ? (
           <div
             data-table-no-detail
-            className="nodrag nopan flex items-center justify-between gap-2 border-t border-black/[0.06] bg-[#fafbfc] px-2.5 py-1.5 dark:border-white/[0.08] dark:bg-[#16171b]"
+            className="nodrag nopan flex items-center justify-between gap-2 border-t border-border/60 bg-muted/50 px-2.5 py-1.5"
             onPointerDown={(e) => e.stopPropagation()}
           >
             {sheets && sheets.length > 1 ? (
@@ -455,8 +468,8 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
                       }}
                       className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] transition-colors ${
                         active
-                          ? 'bg-[#141518] font-medium text-white dark:bg-[#f5f5f7] dark:text-[#141518]'
-                          : 'text-muted-foreground hover:bg-black/[0.05] hover:text-foreground dark:hover:bg-white/[0.08]'
+                          ? 'bg-foreground font-medium text-background'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                       }`}
                     >
                       {sheet.name}
@@ -472,10 +485,36 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
             ) : null}
           </div>
         ) : null}
+        {running ? (
+          <CanvasGeneratingWave
+            variant={hasTableContent ? 'revise' : 'create'}
+            label={(node.generation as { detail?: string } | undefined)?.detail || '正在整理数据表格…'}
+          />
+        ) : failed ? (
+          <CanvasFailedState
+            compact={hasTableContent}
+            kind="generic"
+            error={node.generation?.error}
+          />
+        ) : null}
       </div>
 
       <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" />
-      <Handle type="source" position={Position.Right} className="basic-node-handle basic-node-handle-source" />
+      {onAddConnectedNode ? (
+        <CanvasNodeSourceHandle
+          excludedKinds={excludedCanvasDownstreamKinds('text')}
+          onAddNode={(kind) =>
+            onAddConnectedNode(node.id, kind, {
+              x: node.x,
+              y: node.y,
+              width: node.width || 460,
+              height: node.height || 320,
+            })
+          }
+        />
+      ) : (
+        <Handle type="source" position={Position.Right} className="basic-node-handle basic-node-handle-source" />
+      )}
     </article>
   );
 });
@@ -486,17 +525,25 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
   onPatch,
   onDuplicate,
   onRemove,
+  onAddConnectedNode,
 }: {
   node: CanvasBasicNode;
   selected: boolean;
   onPatch: (id: string, patch: Partial<CanvasBasicNode>) => void;
   onDuplicate: (id: string) => void;
   onRemove: (id: string) => void;
+  onAddConnectedNode?: (
+    sourceId: string,
+    kind: ImageConnectedNodeKind,
+    origin: ImageConnectedNodeOrigin,
+  ) => void;
 }) {
   const chartData = node.chartData;
   const rawSvg = chartData?.svgMarkup ?? chartData?.svg;
   const svgUrl = React.useMemo(() => sanitizeSvgToDataUrl(rawSvg), [rawSvg]);
   const [exporting, setExporting] = React.useState(false);
+  const running = node.generation?.status === 'running';
+  const failed = !running && node.generation?.status === 'failed';
 
   const handleExportSvg = () => {
     if (!rawSvg) return;
@@ -537,12 +584,16 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
     }
   };
 
+  const displayTitle = node.title || chartData?.name || '图表';
+
   return (
     <article
       data-canvas-node-surface
       data-testid="canvas-chart-node"
-      className={`basic-canvas-node basic-canvas-node-chart flex h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm${selected ? ' is-selected ring-2 ring-foreground/20' : ''}`}
+      data-generating={running ? 'true' : undefined}
+      className={`basic-chart-artifact-node${selected ? ' is-selected' : ''}`}
       tabIndex={0}
+      onKeyDown={(e) => handleCanvasCardKeyDown(e, { onRemove: () => onRemove(node.id) })}
     >
       <NodeResizer
         isVisible={selected}
@@ -552,50 +603,69 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
         handleClassName="basic-node-resizer-handle"
         onResizeEnd={(_, params) => onPatch(node.id, { width: params.width, height: params.height })}
       />
-      <div className="basic-canvas-label node-drag-surface flex items-center gap-2 border-b border-border/60 bg-muted/40 px-3 py-2">
-        <BarChart3 size={15} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
-          {node.title || chartData?.name || '图表'}
+
+      <div className="basic-canvas-label node-drag-surface">
+        <span className="basic-node-kind-icon" aria-hidden="true">
+          <BarChart3 size={14} strokeWidth={1.85} />
         </span>
-        <div className="nodrag nopan flex shrink-0 items-center gap-1">
+        <CanvasEditableTitle
+          title={displayTitle}
+          onRename={(title) => onPatch(node.id, { title })}
+        />
+      </div>
+
+      {selected ? (
+        <div
+          className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
+          role="group"
+          aria-label="图表操作"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           {rawSvg ? (
             <>
               <button
                 type="button"
+                title="导出 SVG"
                 onClick={(e) => {
                   e.stopPropagation();
                   handleExportSvg();
                 }}
-                className="inline-flex h-6 items-center rounded-md border border-border/70 px-1.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="basic-output-open"
               >
-                SVG
+                <Download size={14} strokeWidth={1.85} aria-hidden="true" />
+                <span>SVG</span>
               </button>
               <button
                 type="button"
+                title="导出 PNG"
                 disabled={exporting}
                 onClick={(e) => {
                   e.stopPropagation();
                   void handleExportPng();
                 }}
-                className="inline-flex h-6 items-center rounded-md border border-border/70 px-1.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="basic-output-open"
               >
-                PNG
+                <Download size={14} strokeWidth={1.85} aria-hidden="true" />
+                <span>PNG</span>
               </button>
+              <span className="basic-output-primary-divider" aria-hidden="true" />
             </>
           ) : null}
+          <CanvasSendToChatButton node={node} />
           <CanvasSaveAssetButton nodeId={node.id} />
+          <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasCardMoreMenu
             onDuplicate={() => onDuplicate(node.id)}
             onRemove={() => onRemove(node.id)}
           />
         </div>
-      </div>
+      ) : null}
 
-      <div className="grid min-h-0 flex-1 place-items-center overflow-hidden bg-white p-3">
+      <div className="basic-chart-surface node-drag-surface relative grid h-full w-full place-items-center overflow-hidden p-3">
         {svgUrl ? (
           <img
             src={svgUrl}
-            alt={node.title || chartData?.name || '图表'}
+            alt={displayTitle}
             className="max-h-full max-w-full object-contain"
             draggable={false}
           />
@@ -604,10 +674,36 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
             {chartData?.data ? `图表数据（${chartData.data.length} 条）` : '暂无图表预览'}
           </div>
         )}
+        {running ? (
+          <CanvasGeneratingWave
+            variant={svgUrl ? 'revise' : 'create'}
+            label={(node.generation as { detail?: string } | undefined)?.detail || '正在生成图表…'}
+          />
+        ) : failed ? (
+          <CanvasFailedState
+            compact={Boolean(svgUrl)}
+            kind="generic"
+            error={node.generation?.error}
+          />
+        ) : null}
       </div>
 
       <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" />
-      <Handle type="source" position={Position.Right} className="basic-node-handle basic-node-handle-source" />
+      {onAddConnectedNode ? (
+        <CanvasNodeSourceHandle
+          excludedKinds={excludedCanvasDownstreamKinds('image')}
+          onAddNode={(kind) =>
+            onAddConnectedNode(node.id, kind, {
+              x: node.x,
+              y: node.y,
+              width: node.width || 420,
+              height: node.height || 300,
+            })
+          }
+        />
+      ) : (
+        <Handle type="source" position={Position.Right} className="basic-node-handle basic-node-handle-source" />
+      )}
     </article>
   );
 });
@@ -615,13 +711,21 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
 export const AudioCanvasNode = React.memo(function AudioCanvasNode({
   node,
   selected,
+  onPatch,
   onDuplicate,
   onRemove,
+  onAddConnectedNode,
 }: {
   node: CanvasBasicNode;
   selected: boolean;
+  onPatch?: (id: string, patch: Partial<CanvasBasicNode>) => void;
   onDuplicate: (id: string) => void;
   onRemove: (id: string) => void;
+  onAddConnectedNode?: (
+    sourceId: string,
+    kind: ImageConnectedNodeKind,
+    origin: ImageConnectedNodeOrigin,
+  ) => void;
 }) {
   const src = React.useMemo(() => {
     if (!node.projectFilePath) return undefined;
@@ -636,58 +740,129 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
     node.sourceMime?.split('/').pop()?.toUpperCase() ||
     'AUDIO';
 
+  const running = node.generation?.status === 'running';
+  const failed = !running && node.generation?.status === 'failed';
+  const displayTitle = node.title || '音频素材';
+
   return (
     <article
       data-canvas-node-surface
       data-testid="canvas-audio-node"
-      className={`basic-canvas-node basic-canvas-node-audio flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border border-border/80 bg-card px-3.5 py-3 shadow-sm${selected ? ' is-selected ring-2 ring-foreground/20' : ''}`}
+      data-generating={running ? 'true' : undefined}
+      className={`basic-audio-artifact-node${selected ? ' is-selected' : ''}`}
       tabIndex={0}
+      onKeyDown={(e) => handleCanvasCardKeyDown(e, { onRemove: () => onRemove(node.id) })}
     >
-      <div className="basic-canvas-label node-drag-surface flex items-center gap-2">
-        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
-          <Music2 size={16} aria-hidden="true" />
+      {onPatch ? (
+        <NodeResizer
+          isVisible={selected}
+          minWidth={280}
+          minHeight={132}
+          lineClassName="basic-node-resizer-line"
+          handleClassName="basic-node-resizer-handle"
+          onResizeEnd={(_, params) => onPatch(node.id, { width: params.width, height: params.height })}
+        />
+      ) : null}
+
+      <div className="basic-canvas-label node-drag-surface">
+        <span className="basic-node-kind-icon" aria-hidden="true">
+          <Music2 size={14} strokeWidth={1.85} />
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-semibold text-foreground">
-            {node.title || '音频素材'}
-          </div>
-          <div className="text-[11px] text-muted-foreground">{extLabel}</div>
-        </div>
-        <div className="nodrag nopan flex shrink-0 items-center gap-1">
+        <CanvasEditableTitle
+          title={displayTitle}
+          onRename={onPatch ? (title) => onPatch(node.id, { title }) : undefined}
+        />
+        <span className="basic-text-char-count">{extLabel}</span>
+      </div>
+
+      {selected ? (
+        <div
+          className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
+          role="group"
+          aria-label="音频操作"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           {src ? (
-            <a
-              href={src}
-              download={node.title || 'audio'}
-              aria-label="下载音频"
-              onClick={(e) => e.stopPropagation()}
-              className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <Download size={14} />
-            </a>
+            <>
+              <a
+                href={src}
+                download={displayTitle}
+                title="下载音频"
+                aria-label="下载音频"
+                onClick={(e) => e.stopPropagation()}
+                className="basic-output-open"
+              >
+                <Download size={14} strokeWidth={1.85} aria-hidden="true" />
+                <span>下载</span>
+              </a>
+              <span className="basic-output-primary-divider" aria-hidden="true" />
+            </>
           ) : null}
+          <CanvasSendToChatButton node={node} />
           <CanvasSaveAssetButton nodeId={node.id} />
+          <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasCardMoreMenu
             onDuplicate={() => onDuplicate(node.id)}
             onRemove={() => onRemove(node.id)}
           />
         </div>
+      ) : null}
+
+      <div className="basic-audio-surface node-drag-surface relative flex h-full w-full flex-col justify-center gap-2.5 px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
+            <Music2 size={16} aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[13px] font-semibold text-foreground">
+              {displayTitle}
+            </div>
+            <div className="text-[11px] text-muted-foreground">{extLabel}</div>
+          </div>
+        </div>
+
+        {src ? (
+          // biome-ignore lint/a11y/useMediaCaption: Canvas audio clip player does not have subtitle tracks.
+          <audio
+            src={src}
+            controls
+            preload="metadata"
+            className="nodrag nopan h-9 w-full"
+            onPointerDown={(e) => e.stopPropagation()}
+          />
+        ) : (
+          <div className="text-[12px] text-muted-foreground">音频文件未就绪</div>
+        )}
+        {running ? (
+          <CanvasGeneratingWave
+            variant={src ? 'revise' : 'create'}
+            label={(node.generation as { detail?: string } | undefined)?.detail || '正在准备音频素材…'}
+          />
+        ) : failed ? (
+          <CanvasFailedState
+            compact={Boolean(src)}
+            kind="generic"
+            error={node.generation?.error}
+          />
+        ) : null}
       </div>
 
-      {src ? (
-        // biome-ignore lint/a11y/useMediaCaption: Canvas audio clip player does not have subtitle tracks.
-        <audio
-          src={src}
-          controls
-          preload="metadata"
-          className="nodrag nopan mt-2 h-9 w-full"
-          onPointerDown={(e) => e.stopPropagation()}
+      <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" />
+      {onAddConnectedNode ? (
+        <CanvasNodeSourceHandle
+          excludedKinds={excludedCanvasDownstreamKinds('video')}
+          onAddNode={(kind) =>
+            onAddConnectedNode(node.id, kind, {
+              x: node.x,
+              y: node.y,
+              width: node.width || 340,
+              height: node.height || 168,
+            })
+          }
         />
       ) : (
-        <div className="mt-2 text-[12px] text-muted-foreground">音频文件未就绪</div>
+        <Handle type="source" position={Position.Right} className="basic-node-handle basic-node-handle-source" />
       )}
-
-      <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" />
-      <Handle type="source" position={Position.Right} className="basic-node-handle basic-node-handle-source" />
     </article>
   );
 });

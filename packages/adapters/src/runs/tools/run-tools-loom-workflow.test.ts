@@ -147,7 +147,6 @@ describe("deferred Step 2 loom tools bridge", () => {
     const deferredNames = new Set(deferred.map((tool) => tool.name));
 
     const expectedDeferred = [
-      "loom_edit_canvas",
       "loom_manage_project",
       "loom_list_media_models",
       "loom_list_workflows",

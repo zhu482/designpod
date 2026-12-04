@@ -21,7 +21,7 @@ import {
   Loader2,
   MessageSquare,
   Monitor,
-  MoreHorizontal,
+  Ellipsis as MoreHorizontal,
   Package,
   Pause,
   Play,
@@ -672,7 +672,7 @@ export function LoomLibraryView({
             : "border-white/80 bg-card/90 text-muted-foreground"
         }`}
       >
-        {isChecked ? <Check className="size-3.5" strokeWidth={2.2} /> : null}
+        {isChecked ? <Check className="size-3.5" /> : null}
       </button>
     ) : null;
 
@@ -766,9 +766,9 @@ export function LoomLibraryView({
               <div className="flex flex-col items-center gap-2 px-4 text-center">
                 <div className="flex size-10 items-center justify-center rounded-2xl bg-card/90 text-foreground shadow-xs ring-1 ring-border/50">
                   {isClip ? (
-                    <Scissors className="size-4" strokeWidth={1.8} />
+                    <Scissors className="size-4" />
                   ) : (
-                    <Film className="size-4" strokeWidth={1.8} />
+                    <Film className="size-4" />
                   )}
                 </div>
                 <span className="line-clamp-2 text-[12px] font-medium text-foreground/85">
@@ -803,9 +803,9 @@ export function LoomLibraryView({
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-card/90 px-2 py-0.5 text-[10.5px] font-medium text-foreground shadow-2xs ring-1 ring-border/50">
               {isPpt ? (
-                <Monitor className="size-3 text-muted-foreground" strokeWidth={1.8} />
+                <Monitor className="size-3 text-muted-foreground" />
               ) : (
-                <Globe className="size-3 text-muted-foreground" strokeWidth={1.8} />
+                <Globe className="size-3 text-muted-foreground" />
               )}
               <span>{isPpt ? "演示文稿" : "网页"}</span>
             </span>
@@ -855,9 +855,9 @@ export function LoomLibraryView({
             />
             <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-card/90 px-2 py-0.5 text-[10.5px] font-medium text-foreground shadow-2xs ring-1 ring-border/50 backdrop-blur-xs">
               {isPpt ? (
-                <Monitor className="size-3 text-muted-foreground" strokeWidth={1.8} />
+                <Monitor className="size-3 text-muted-foreground" />
               ) : (
-                <Globe className="size-3 text-muted-foreground" strokeWidth={1.8} />
+                <Globe className="size-3 text-muted-foreground" />
               )}
               <span>{isPpt ? "演示文稿" : "网页"}</span>
             </span>
@@ -898,7 +898,7 @@ export function LoomLibraryView({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1 rounded-full bg-card/95 px-2 py-0.5 text-[10.5px] font-medium text-foreground shadow-2xs ring-1 ring-border/50">
-                <Workflow className="size-3 text-muted-foreground" strokeWidth={1.8} />
+                <Workflow className="size-3 text-muted-foreground" />
                 <span>思考白板</span>
               </span>
               {item.projectTitle ? (
@@ -1192,7 +1192,7 @@ export function LoomLibraryView({
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <Icon className="size-3.5" strokeWidth={1.8} />
+                  <Icon className="size-3.5" />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -1212,7 +1212,7 @@ export function LoomLibraryView({
             {activeAnalysisCount > 0 ? (
               <Loader2 className="size-3.5 animate-spin text-primary" />
             ) : (
-              <Sparkles className="size-3.5 text-foreground/80" strokeWidth={1.8} />
+              <Sparkles className="size-3.5 text-foreground/80" />
             )}
             <span>
               {activeAnalysisCount > 0 ? `AI 总结中 (${activeAnalysisCount})` : "AI 自动总结"}
@@ -1237,7 +1237,7 @@ export function LoomLibraryView({
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground"
             }`}
           >
-            <CheckSquare className="size-3.5" strokeWidth={1.8} />
+            <CheckSquare className="size-3.5" />
             <span>{batchMode ? "退出多选" : "批量选择"}</span>
           </button>
 
@@ -1260,7 +1260,7 @@ export function LoomLibraryView({
             {uploading ? (
               <Loader2 className="size-3.5 animate-spin" />
             ) : (
-              <Upload className="size-3.5" strokeWidth={1.8} />
+              <Upload className="size-3.5" />
             )}
             <span>{uploading ? "上传中…" : "上传资料"}</span>
           </button>
@@ -1276,7 +1276,7 @@ export function LoomLibraryView({
             onSubmit={(e) => e.preventDefault()}
             className="flex h-8 items-center gap-2 rounded-full border border-border/70 bg-card px-3 transition-colors focus-within:border-foreground/25 focus-within:ring-1 focus-within:ring-border"
           >
-            <Search className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.8} />
+            <Search className="size-3.5 shrink-0 text-muted-foreground" />
             <input
               type="search"
               value={searchQuery}
@@ -1313,7 +1313,7 @@ export function LoomLibraryView({
                   }`}
                 >
                   <span className="inline-flex items-center gap-2 text-[12px]">
-                    <Icon className="size-3.5" strokeWidth={1.75} />
+                    <Icon className="size-3.5" />
                     <span>{entry.label}</span>
                   </span>
                   {entry.count !== undefined ? (
@@ -1470,7 +1470,7 @@ export function LoomLibraryView({
                       onClick={() => uploadInputRef.current?.click()}
                       className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 py-2 text-[13px] font-medium text-primary-foreground shadow-[0_4px_14px_rgba(20,21,24,0.16)] transition-colors hover:bg-primary/90"
                     >
-                      <Upload className="size-4" strokeWidth={1.8} />
+                      <Upload className="size-4" />
                       <span>上传资料</span>
                     </button>
                     {allItems.length > 0 ? (
@@ -1540,22 +1540,22 @@ export function LoomLibraryView({
                                 />
                               ) : item.modality === "webpage" ? (
                                 <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#C7BEDB]/25 text-foreground">
-                                  <Globe className="size-[18px]" strokeWidth={1.8} />
+                                  <Globe className="size-[18px]" />
                                 </div>
                               ) : item.modality === "presentation" ? (
                                 <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#C7BEDB]/25 text-foreground">
-                                  <Monitor className="size-[18px]" strokeWidth={1.8} />
+                                  <Monitor className="size-[18px]" />
                                 </div>
                               ) : item.modality === "whiteboard" ? (
                                 <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#F4F2F7] text-foreground dark:bg-muted">
-                                  <Workflow className="size-[18px]" strokeWidth={1.8} />
+                                  <Workflow className="size-[18px]" />
                                 </div>
                               ) : item.modality === "video" ? (
                                 <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-[#F0B699]/25 text-foreground">
                                   {item.subkind === "clip" ? (
-                                    <Scissors className="size-[18px]" strokeWidth={1.8} />
+                                    <Scissors className="size-[18px]" />
                                   ) : (
-                                    <Film className="size-[18px]" strokeWidth={1.8} />
+                                    <Film className="size-[18px]" />
                                   )}
                                 </div>
                               ) : item.modality === "doc" ? (
@@ -1564,7 +1564,7 @@ export function LoomLibraryView({
                                 </div>
                               ) : item.modality === "audio" ? (
                                 <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-muted text-foreground">
-                                  <AudioLines className="size-[18px]" strokeWidth={1.8} />
+                                  <AudioLines className="size-[18px]" />
                                 </div>
                               ) : (
                                 <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-muted font-mono text-[11px] font-medium text-foreground">
@@ -1638,7 +1638,6 @@ export function LoomLibraryView({
                               >
                                 <Star
                                   className="size-4"
-                                  strokeWidth={1.8}
                                   fill={starred ? "currentColor" : "none"}
                                 />
                               </button>
@@ -1652,7 +1651,7 @@ export function LoomLibraryView({
                                 }}
                                 className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                               >
-                                <MoreHorizontal className="size-4" strokeWidth={1.8} />
+                                <MoreHorizontal className="size-4" />
                               </button>
                             </div>
                           </article>

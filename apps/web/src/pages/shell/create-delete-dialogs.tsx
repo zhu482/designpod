@@ -141,7 +141,6 @@ export function NewSpaceDialog({
           <DialogTitle className="flex items-center gap-2.5">
             <Lock
               size={17}
-              strokeWidth={1.8}
               className="text-muted-foreground"
               aria-hidden="true"
             />

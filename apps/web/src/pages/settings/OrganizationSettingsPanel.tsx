@@ -10,7 +10,7 @@ import {
   FieldLabel,
   Input,
 } from "@rakazo/ui-web";
-import { ChevronRight, MoreHorizontal } from "lucide-react";
+import { ChevronRight, Ellipsis as MoreHorizontal } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { AuditLog } from "../../components/audit/AuditLog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";

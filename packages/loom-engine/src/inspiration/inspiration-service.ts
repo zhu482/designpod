@@ -64,7 +64,8 @@ import {
   type StyleBucket,
 } from "./taxonomy.js";
 import { ThumbProxy } from "./thumb-proxy.js";
-import { WebInspirationService } from "./web-inspiration-service.js";
+import { resolveBrandInspirationMirrorBase } from "../cloud-mirror.js";
+import { BRAND_INSPIRATION_CATEGORIES, WebInspirationService } from "./web-inspiration-service.js";
 
 const ORIGINAL_IMAGE_MIMES = ["image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif", "image/avif"];
 const JIMENG_SCENE_TTL_MS = 5 * 60_000;
@@ -143,6 +144,7 @@ export class LoomInspirationService {
   readonly collector: PromptGalleryCollector;
   readonly dailyReport: DailyReportService;
   readonly webInspiration: WebInspirationService;
+  readonly brandInspiration: WebInspirationService;
   #seedChecked = false;
   readonly #resourcesDir: string | null;
   private jimengSceneRefreshedAt = new Map<string, number>();
@@ -186,6 +188,14 @@ export class LoomInspirationService {
       ...(options.dailyReportThumbnails === false ? { thumbnails: false } : {}),
     });
     this.webInspiration = new WebInspirationService(path.join(this.inspirationDir, "web-inspiration"));
+    this.brandInspiration = new WebInspirationService(path.join(this.inspirationDir, "brand-inspiration"), {
+      fileName: "brand-inspiration.json",
+      imageApiPrefix: "/api/loom/inspiration/brand/image",
+      mirrorBaseResolver: resolveBrandInspirationMirrorBase,
+      canonicalFullSiteCategories: [],
+      canonicalModuleCategories: BRAND_INSPIRATION_CATEGORIES,
+      disableInlineFallback: true,
+    });
   }
 
   ensureSeeded(): void {
@@ -587,5 +597,25 @@ export class LoomInspirationService {
 
   refreshWebInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
     return this.webInspiration.refresh(input);
+  }
+
+  getWebInspirationImage(
+    filename: string,
+  ): Promise<{ contentType: string; body: Buffer } | null> {
+    return this.webInspiration.getImage(filename);
+  }
+
+  searchBrandInspiration(input: WebInspirationQueryInput = {}): WebInspirationResponse {
+    return this.brandInspiration.search(input);
+  }
+
+  refreshBrandInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+    return this.brandInspiration.refresh(input);
+  }
+
+  getBrandInspirationImage(
+    filename: string,
+  ): Promise<{ contentType: string; body: Buffer } | null> {
+    return this.brandInspiration.getImage(filename);
   }
 }

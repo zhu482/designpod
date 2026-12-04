@@ -1,5 +1,5 @@
 import type { BotAvatarSet } from "@rakazo/contracts";
-import { BOT_COLORS, parseBotAvatarValue } from "@rakazo/contracts";
+import { parseBotAvatarValue } from "@rakazo/contracts";
 import {
   ORGANIC_AVATAR_HEART_FAMILY,
   ORGANIC_AVATAR_LOOKS,
@@ -7,6 +7,11 @@ import {
   organicAvatarSampleIdentity,
 } from "../avatars/avatar-shape.js";
 import { DEFAULT_BOT_AVATAR_COLOR, resolvePersonaColorDef } from "../avatars/bot-avatar-colors.js";
+import {
+  encodeCroodlesAvatarValue,
+  parseCroodlesAvatarValue,
+  randomCroodlesAvatarValue,
+} from "../avatars/croodles-avatar.js";
 import { newClientId } from "../primitives/client-id.js";
 
 /** One preview identity per organic look, so a new bot can show a body before it has an id. */
@@ -30,7 +35,11 @@ export function newBotLook(): NewBotLook {
   do {
     id = `c${newClientId().replaceAll("-", "").slice(0, 24)}`;
   } while (organicAvatarFamily(id) === ORGANIC_AVATAR_HEART_FAMILY);
-  return { id, color: pick(BOT_COLORS), identity: pick(ORGANIC_PREVIEW_IDENTITIES) };
+  return {
+    id,
+    color: randomCroodlesAvatarValue(),
+    identity: pick(ORGANIC_PREVIEW_IDENTITIES),
+  };
 }
 
 /** The identity the creation preview draws for the account's avatar set. */
@@ -43,6 +52,10 @@ export function newBotLookInput(
   avatarSet: BotAvatarSet,
   look: NewBotLook,
 ): { color: string; id?: string; avatarFamily?: number } {
+  // Uploaded images and explicit Croodles avatar values are self-contained inside `color`.
+  if (look.color.startsWith("data:image/") || parseCroodlesAvatarValue(look.color)) {
+    return { color: look.color };
+  }
   // The logo has no studio shapes, so a shape picked before the set was known is dropped.
   if (avatarSet === "rakazo") return { color: botLookState(look.color).color, id: look.id };
   // A studio shape replaces the organic body, so the family would mean nothing.
@@ -54,6 +67,7 @@ export function newBotLookInput(
 export interface BotLookState {
   photo: boolean;
   shapeIndex: number | null;
+  croodles: boolean;
   /** The palette color; a bot saved with a color's earlier, deeper value still selects it. */
   color: string;
   /** Neither a photo nor a studio shape: the bot's own body. */
@@ -64,13 +78,17 @@ export function botLookState(value: string): BotLookState {
   const parsed = parseBotAvatarValue(value);
   const photo = parsed.kind === "image";
   const shapeIndex = parsed.kind === "shape" ? parsed.shapeIndex : null;
+  const croodles = parsed.kind === "croodles";
   const stored =
-    parsed.kind === "color" || parsed.kind === "shape" ? parsed.color : DEFAULT_BOT_AVATAR_COLOR;
+    parsed.kind === "color" || parsed.kind === "shape" || parsed.kind === "croodles"
+      ? parsed.color
+      : DEFAULT_BOT_AVATAR_COLOR;
   return {
     photo,
     shapeIndex,
-    color: resolvePersonaColorDef("preview", stored).hex,
-    defaultLook: !photo && shapeIndex === null,
+    croodles,
+    color: croodles ? stored : resolvePersonaColorDef("preview", stored).hex,
+    defaultLook: !photo && shapeIndex === null && !croodles,
   };
 }
 
@@ -78,8 +96,10 @@ export function botLookWithShape(color: string, shapeIndex: number): string {
   return `${color}::shape_${shapeIndex}`;
 }
 
-/** Keeps a chosen shape when the color changes; a photo is replaced by the color. */
+/** Keeps a chosen shape or Croodles traits when the color changes; a photo is replaced by the color. */
 export function botLookWithColor(value: string, color: string): string {
+  const croodles = parseCroodlesAvatarValue(value);
+  if (croodles) return encodeCroodlesAvatarValue(color, croodles.spec);
   const { shapeIndex } = botLookState(value);
   return shapeIndex === null ? color : botLookWithShape(color, shapeIndex);
 }

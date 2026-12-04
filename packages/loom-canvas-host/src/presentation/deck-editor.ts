@@ -176,7 +176,7 @@ export function mountLoomPresentationEditor(
           category: "presentation",
           description: "",
           tags: [],
-          project: { id: options.agentId, name: "Loom" },
+          project: { id: options.agentId, name: "Open DesignBot" },
           categories: [{ group: "Slides", items: [{ slug: "presentation", name: "幻灯片" }] }],
           plane: [],
         },
@@ -245,7 +245,7 @@ export function mountLoomPresentationEditor(
         versionCounter += 1;
         value = { _id: options.filePath, version: versionCounter };
       } else if (method === "createProject") {
-        value = { id: options.agentId, name: "Loom" };
+        value = { id: options.agentId, name: "Open DesignBot" };
       }
       postToEditor({ t: "rpcResult", id: msg.id, ok: true, value });
     }

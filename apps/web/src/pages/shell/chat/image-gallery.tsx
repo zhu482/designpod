@@ -101,7 +101,7 @@ export function MessageImageRow({
                     }}
                     className="pointer-events-auto size-7 rounded-full border border-white/80 bg-background/90 text-foreground shadow-sm backdrop-blur-sm hover:bg-card dark:border-border"
                   >
-                    <LocateFixed className="size-3.5" strokeWidth={1.9} />
+                    <LocateFixed className="size-3.5" />
                   </Button>
                 </IconTooltip>
               </div>
@@ -278,7 +278,7 @@ export function ImageLightbox({
               />
             }
           >
-            <X strokeWidth={1.8} />
+            <X />
           </DialogClose>
           {single ? null : (
             <>
@@ -289,7 +289,7 @@ export function ImageLightbox({
                 onClick={() => step(-1)}
                 className="absolute left-1 top-1/2 -translate-y-1/2 sm:-left-6"
               >
-                <ChevronLeft strokeWidth={1.8} />
+                <ChevronLeft />
               </Button>
               <Button
                 variant="floating"
@@ -298,7 +298,7 @@ export function ImageLightbox({
                 onClick={() => step(1)}
                 className="absolute right-1 top-1/2 -translate-y-1/2 sm:-right-6"
               >
-                <ChevronRight strokeWidth={1.8} />
+                <ChevronRight />
               </Button>
             </>
           )}

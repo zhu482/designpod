@@ -1,11 +1,12 @@
+import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
 import { humanizeUiError, InlineFieldError } from "@rakazo/ui-web";
 import type { DesignSystemAsset } from "@loom/contracts/design-system";
 import {
   ArrowLeft,
   ArrowRight,
-  BookmarkPlus,
+  Bookmark as BookmarkPlus,
   Camera,
-  CheckCircle2,
+  CircleCheck as CheckCircle2,
   ChevronDown,
   Copy,
   ExternalLink,
@@ -14,7 +15,7 @@ import {
   Grid3X3,
   Hand,
   Home,
-  Images,
+  Image as Images,
   Loader2,
   Lock,
   Monitor,
@@ -42,6 +43,7 @@ import {
   AssetSecondaryButton,
   LoomAssetPreviewModal,
 } from "./LoomAssetPreviewModal";
+import { LoomBrowserInspirationShowcase } from "./LoomBrowserInspirationShowcase";
 
 export type BrowserViewportMode = "desktop" | "tablet" | "mobile";
 type InspectorTab = "specs" | "assets";
@@ -71,8 +73,6 @@ const QUICK_LAUNCH_SITES: readonly QuickLaunchSite[] = [
   { id: "pinterest", name: "Pinterest", url: "https://www.pinterest.com" },
   { id: "huaban", name: "花瓣", url: "https://huaban.com" },
 ];
-
-const PLACEHOLDER_SLOT_INDICES = [1, 2, 3, 4, 5, 6] as const;
 
 function SiteBrandIcon({ id }: { readonly id: SiteBrandId }) {
   switch (id) {
@@ -517,7 +517,7 @@ export function LoomBrowserDetailWorkspace({
         updatedAt: Date.now(),
       };
       w.__loomBrowserSyncCache[sessionId] = baseDetail;
-      window.dispatchEvent(new CustomEvent("loom:browser-sync", { detail: baseDetail }));
+      emitLoomCanvasEvent("loom:browser-sync", baseDetail as unknown as Record<string, unknown>);
 
       if (options?.captureFrame && nativeBrowser) {
         const targetUrl = next.url;
@@ -536,7 +536,7 @@ export function LoomBrowserDetailWorkspace({
               updatedAt: Date.now(),
             };
             w.__loomBrowserSyncCache![sessionId] = withFrame;
-            window.dispatchEvent(new CustomEvent("loom:browser-sync", { detail: withFrame }));
+            emitLoomCanvasEvent("loom:browser-sync", withFrame as unknown as Record<string, unknown>);
           })
           .catch(() => undefined);
       }
@@ -905,15 +905,11 @@ export function LoomBrowserDetailWorkspace({
         if (evt.kind === "selection" && evt.text) {
           const cardTitle = evt.title || evt.pageTitle || "网页选区";
           const md = `# ${cardTitle}\n\n来源：${evt.pageUrl}\n\n${evt.text}`;
-          window.dispatchEvent(
-            new CustomEvent("loom:browser-spawn-text", {
-              detail: {
-                ...(nodeId ? { sourceNodeId: nodeId } : {}),
-                title: cardTitle.slice(0, 28),
-                text: md.slice(0, 6000),
-              },
-            }),
-          );
+          emitLoomCanvasEvent("loom:browser-spawn-text", {
+            ...(nodeId ? { sourceNodeId: nodeId } : {}),
+            title: cardTitle.slice(0, 28),
+            text: md.slice(0, 6000),
+          });
           notify("已将选中文字采回画布");
           returnToCanvas();
           return;
@@ -967,15 +963,11 @@ export function LoomBrowserDetailWorkspace({
                 }
                 pathResult = payload.file.path;
               }
-              window.dispatchEvent(
-                new CustomEvent("loom:browser-spawn-image", {
-                  detail: {
-                    ...(nodeId ? { sourceNodeId: nodeId } : {}),
-                    path: pathResult,
-                    title: evt.title || evt.pageTitle || "网页参考图",
-                  },
-                }),
-              );
+              emitLoomCanvasEvent("loom:browser-spawn-image", {
+                ...(nodeId ? { sourceNodeId: nodeId } : {}),
+                path: pathResult,
+                title: evt.title || evt.pageTitle || "网页参考图",
+              });
               notify("已将图片采回画布");
               returnToCanvas();
             } catch (err) {
@@ -1513,40 +1505,36 @@ export function LoomBrowserDetailWorkspace({
         ).slice(0, 5);
 
         // Automatically spawn a brand-new interactive Design System Card on the Canvas
-        window.dispatchEvent(
-          new CustomEvent("loom:browser-spawn-design-system", {
-            detail: {
-              ...(nodeId ? { sourceNodeId: nodeId } : {}),
-              designSystemId: asset.id,
-              title: asset.name,
-              markdown: asset.markdown,
-              snapshot: {
-                id: asset.id,
-                name: asset.name,
-                description: asset.description,
-                source: asset.source,
-                ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
-                ...(asset.brandIconUrl ? { brandIconUrl: asset.brandIconUrl } : {}),
-                displayFont: asset.parsed.typography["display-md"]?.fontFamily || "Inter",
-                bodyFont: asset.parsed.typography["body-md"]?.fontFamily || "Inter",
-                auditScore: asset.audit.totalScore,
-                previewTheme: {
-                  isDark,
-                  background: active.background || (isDark ? "#0C0D10" : "#F5F5F7"),
-                  surface: active.surface || (isDark ? "#17181E" : "#FFFFFF"),
-                  ink: active["on-background"] || (isDark ? "#F5F5F7" : "#141518"),
-                  mutedInk: active["on-surface-variant"] || (isDark ? "#9EA3B0" : "#6C727B"),
-                  primary: active.primary || (isDark ? "#FFFFFF" : "#141518"),
-                  onPrimary: active["on-primary"] || (isDark ? "#0C0D10" : "#FFFFFF"),
-                  border:
-                    active["outline-variant"] ||
-                    (isDark ? "rgba(255,255,255,0.14)" : "rgba(12,18,24,0.10)"),
-                  dots,
-                },
-              },
+        emitLoomCanvasEvent("loom:browser-spawn-design-system", {
+          ...(nodeId ? { sourceNodeId: nodeId } : {}),
+          designSystemId: asset.id,
+          title: asset.name,
+          markdown: asset.markdown,
+          snapshot: {
+            id: asset.id,
+            name: asset.name,
+            description: asset.description,
+            source: asset.source,
+            ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
+            ...(asset.brandIconUrl ? { brandIconUrl: asset.brandIconUrl } : {}),
+            displayFont: asset.parsed.typography["display-md"]?.fontFamily || "Inter",
+            bodyFont: asset.parsed.typography["body-md"]?.fontFamily || "Inter",
+            auditScore: asset.audit.totalScore,
+            previewTheme: {
+              isDark,
+              background: active.background || (isDark ? "#0C0D10" : "#F5F5F7"),
+              surface: active.surface || (isDark ? "#17181E" : "#FFFFFF"),
+              ink: active["on-background"] || (isDark ? "#F5F5F7" : "#141518"),
+              mutedInk: active["on-surface-variant"] || (isDark ? "#9EA3B0" : "#6C727B"),
+              primary: active.primary || (isDark ? "#FFFFFF" : "#141518"),
+              onPrimary: active["on-primary"] || (isDark ? "#0C0D10" : "#FFFFFF"),
+              border:
+                active["outline-variant"] ||
+                (isDark ? "rgba(255,255,255,0.14)" : "rgba(12,18,24,0.10)"),
+              dots,
             },
-          }),
-        );
+          },
+        });
         notify(`已提取「${asset.name}」规范，存入我的规范并在画布生成卡片`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : "提取设计规范失败";
@@ -1657,15 +1645,11 @@ export function LoomBrowserDetailWorkspace({
         }
         filePath = payload.file.path;
       }
-      window.dispatchEvent(
-        new CustomEvent("loom:browser-spawn-image", {
-          detail: {
-            ...(nodeId ? { sourceNodeId: nodeId } : {}),
-            path: filePath,
-            title: state.title || "网页截屏",
-          },
-        }),
-      );
+      emitLoomCanvasEvent("loom:browser-spawn-image", {
+        ...(nodeId ? { sourceNodeId: nodeId } : {}),
+        path: filePath,
+        title: state.title || "网页截屏",
+      });
       notify(fullPage ? "已整页截屏并采回画布" : "已截屏并生成画布图片卡");
       returnToCanvas();
     } catch (err) {
@@ -1712,30 +1696,22 @@ export function LoomBrowserDetailWorkspace({
     const md = `# ${state.title || formatCompactUrl(state.url)} · 配色板\n\n来源：${state.url}\n\n${designSpecs.colors
       .map((c) => `- \`${c.hex}\`（${c.role}）`)
       .join("\n")}`;
-    window.dispatchEvent(
-      new CustomEvent("loom:browser-spawn-text", {
-        detail: {
-          ...(nodeId ? { sourceNodeId: nodeId } : {}),
-          title: `${(state.title || "网页").slice(0, 18)} · 色板`,
-          text: md,
-        },
-      }),
-    );
+    emitLoomCanvasEvent("loom:browser-spawn-text", {
+      ...(nodeId ? { sourceNodeId: nodeId } : {}),
+      title: `${(state.title || "网页").slice(0, 18)} · 色板`,
+      text: md,
+    });
     notify(`已将 ${designSpecs.colors.length} 个色值存为画布色板卡`);
     returnToCanvas();
   };
 
   const handleSpawnSpecsToCanvas = () => {
     if (!state.url) return;
-    window.dispatchEvent(
-      new CustomEvent("loom:browser-spawn-text", {
-        detail: {
-          ...(nodeId ? { sourceNodeId: nodeId } : {}),
-          title: `${(state.title || "网页").slice(0, 18)} · 设计规范`,
-          text: formatDesignSpecsMarkdown(),
-        },
-      }),
-    );
+    emitLoomCanvasEvent("loom:browser-spawn-text", {
+      ...(nodeId ? { sourceNodeId: nodeId } : {}),
+      title: `${(state.title || "网页").slice(0, 18)} · 设计规范`,
+      text: formatDesignSpecsMarkdown(),
+    });
     notify("已提取页面设计规范并生成画布卡片");
     returnToCanvas();
   };
@@ -1744,17 +1720,13 @@ export function LoomBrowserDetailWorkspace({
     if (!state.url) return;
     const md = extractedAsset?.markdown || formatDesignSpecsMarkdown();
     const assetName = extractedAsset?.name || state.title || formatCompactUrl(state.url);
-    window.dispatchEvent(
-      new CustomEvent("loom:stage-composer-context", {
-        detail: {
-          id: `design-spec:${extractedAsset?.id || state.url}`,
-          kind: "canvas",
-          label: `设计规范 · ${assetName}`,
-          hiddenContext: `请严格遵循这份已提取的设计规范「${assetName}」进行设计或页面生成：\n\n${md}`,
-          openChat: true,
-        },
-      }),
-    );
+    emitLoomCanvasEvent("loom:stage-composer-context", {
+      id: `design-spec:${extractedAsset?.id || state.url}`,
+      kind: "canvas",
+      label: `设计规范 · ${assetName}`,
+      hiddenContext: `请严格遵循这份已提取的设计规范「${assetName}」进行设计或页面生成：\n\n${md}`,
+      openChat: true,
+    });
     notify("已将设计规范作为引用标签加入对话框");
   };
 
@@ -1766,15 +1738,11 @@ export function LoomBrowserDetailWorkspace({
       return;
     }
     const bodyText = `# ${state.title || "网页摘要"}\n\n来源：${state.url}\n\n${extractedText.trim()}`;
-    window.dispatchEvent(
-      new CustomEvent("loom:browser-spawn-text", {
-        detail: {
-          ...(nodeId ? { sourceNodeId: nodeId } : {}),
-          title: `${(state.title || "网页").slice(0, 22)} · 正文`,
-          text: bodyText.slice(0, 6000),
-        },
-      }),
-    );
+    emitLoomCanvasEvent("loom:browser-spawn-text", {
+      ...(nodeId ? { sourceNodeId: nodeId } : {}),
+      title: `${(state.title || "网页").slice(0, 22)} · 正文`,
+      text: bodyText.slice(0, 6000),
+    });
     notify("已提取网页正文为文本卡");
     returnToCanvas();
   };
@@ -1835,15 +1803,11 @@ export function LoomBrowserDetailWorkspace({
         savedPath = payload.file.path;
       }
 
-      window.dispatchEvent(
-        new CustomEvent("loom:browser-spawn-image", {
-          detail: {
-            ...(nodeId ? { sourceNodeId: nodeId } : {}),
-            path: savedPath,
-            title: img.alt || state.title || "网页参考图",
-          },
-        }),
-      );
+      emitLoomCanvasEvent("loom:browser-spawn-image", {
+        ...(nodeId ? { sourceNodeId: nodeId } : {}),
+        path: savedPath,
+        title: img.alt || state.title || "网页参考图",
+      });
       return true;
     },
     [agentId, nativeBrowser, nodeId, sessionId, state.title],
@@ -2121,7 +2085,6 @@ export function LoomBrowserDetailWorkspace({
           <div className="relative w-full max-w-md">
             <Search
               className="pointer-events-none absolute start-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-              strokeWidth={1.85}
             />
             <input
               ref={addressInputRef}
@@ -2273,7 +2236,7 @@ export function LoomBrowserDetailWorkspace({
                   onSubmit={handleStartSubmit}
                   className="relative flex items-center rounded-full border border-border/70 bg-card/95 p-1.5 ps-5 shadow-[0_6px_24px_rgba(20,21,24,0.05)] backdrop-blur-md focus-within:ring-2 focus-within:ring-primary/15 dark:shadow-none"
                 >
-                  <Search className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.85} />
+                  <Search className="size-4 shrink-0 text-muted-foreground" />
                   <input
                     type="text"
                     value={startQuery}
@@ -2307,31 +2270,10 @@ export function LoomBrowserDetailWorkspace({
               </div>
             </section>
 
-            {/* Curated Websites Section (Clean Placeholders Ready for Future Web Curations) */}
-            <section className="flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-foreground">
-                  灵感精选
-                </h2>
-                <span className="text-[12px] text-muted-foreground">
-                  常用灵感网页展区 · 敬请期待
-                </span>
-              </div>
-
-              <div
-                data-testid="browser-inspiration-placeholders"
-                className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3"
-              >
-                {PLACEHOLDER_SLOT_INDICES.map((slot) => (
-                  <div
-                    key={`placeholder-slot-${slot}`}
-                    className="flex aspect-[16/10] items-center justify-center rounded-2xl border border-dashed border-border/75 bg-card/55 backdrop-blur-xs"
-                  >
-                    <span className="text-[12px] text-muted-foreground/75">精选网页占位</span>
-                  </div>
-                ))}
-              </div>
-            </section>
+            {/* Curated Websites Section (29 Categorized Design & AI Inspiration Sites) */}
+            <LoomBrowserInspirationShowcase
+              onOpenUrl={(url) => void navigate("load", { url })}
+            />
           </div>
         </main>
       ) : (
@@ -3200,14 +3142,10 @@ export function LoomBrowserDetailWorkspace({
                         const targetDsId = extractedAsset.id;
                         returnToCanvas();
                         window.setTimeout(() => {
-                          window.dispatchEvent(
-                            new CustomEvent("loom:focus-design-system-card", {
-                              detail: {
-                                designSystemId: targetDsId,
-                                ...(nodeId ? { sourceNodeId: nodeId } : {}),
-                              },
-                            }),
-                          );
+                          emitLoomCanvasEvent("loom:focus-design-system-card", {
+                            designSystemId: targetDsId,
+                            ...(nodeId ? { sourceNodeId: nodeId } : {}),
+                          });
                         }, 90);
                       }}
                       className="shrink-0 font-medium text-foreground underline-offset-2 hover:underline"
@@ -3300,7 +3238,7 @@ export function LoomBrowserDetailWorkspace({
                 className="inline-flex items-center gap-1 text-[12px] font-medium text-foreground transition-colors hover:underline"
               >
                 <span>在原站点查看</span>
-                <ExternalLink className="size-3.5" strokeWidth={1.8} />
+                <ExternalLink className="size-3.5" />
               </a>
             ) : null
           }
@@ -3461,7 +3399,7 @@ export function LoomBrowserDetailWorkspace({
                 {savingCollect ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  <BookmarkPlus className="size-4" strokeWidth={1.8} />
+                  <BookmarkPlus className="size-4" />
                 )}
                 <span>{savingCollect ? "正在保存到素材库…" : "确认保存到素材库"}</span>
               </AssetPrimaryButton>

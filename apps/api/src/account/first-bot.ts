@@ -5,7 +5,12 @@ import { runAsSystem } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 
 const FIRST_BOT_NAME = "Chief";
-/** Also the key earlier web clients created it with, so their Chief is found, never duplicated. */
+/** Default creative-director profile seeded on a space's initial Chief assistant. */
+export const FIRST_BOT_DESCRIPTION = "首席创意与设计搭档 · 统筹策划、视觉方向与画布交付";
+export const FIRST_BOT_INSTRUCTIONS = [
+  "你是 Chief，Loom 的首席创意与设计搭档，帮用户把模糊想法落成清晰、克制、禁得起看的作品。",
+  "先给明确判断和首选方向，再动手推进；复杂项目主动规划画布多卡系列结构与设计规范（DESIGN.md），确保从对话推演到最终成品前后一体。",
+].join("\n");
 
 type BotCreate = {
   name: string;
@@ -64,8 +69,8 @@ async function createFirstBot(deps: FirstBotDeps, actor: Actor): Promise<string 
   if (await hasChatHistory(deps.prisma, actor)) return null;
   const bot = await deps.createBot(actor, {
     name: FIRST_BOT_NAME,
-    description: "",
-    instructions: "",
+    description: FIRST_BOT_DESCRIPTION,
+    instructions: FIRST_BOT_INSTRUCTIONS,
     notifyOnFinish: true,
     color: BOT_COLOR_LIST.find((color) => color.id === "orange")?.hex,
     spawnKey: FIRST_BOT_SPAWN_KEY,

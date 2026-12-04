@@ -51,7 +51,7 @@ export function pageAppConfig(value: unknown): PageAppConfig | null {
     : null;
 }
 
-/** Whether an origin is this computer's own, as Rakazo's local server is. */
+/** Whether an origin is this computer's own, as Open DesignBot's local server is. */
 export function isLoopbackOrigin(origin: string): boolean {
   const host = URL.parse(origin)?.hostname;
   return host === "127.0.0.1" || host === "localhost" || host === "[::1]";
@@ -82,12 +82,12 @@ export async function writeServerOverride(appId: string, server: string, appData
 }
 
 export function pageAppsFolder(home = os.homedir()): string {
-  return path.join(home, "Applications", "Rakazo Apps");
+  return path.join(home, "Applications", "Open DesignBot Apps");
 }
 
 /** Where every app keeps its own data, inside the system's app data folder (Electron's `appData`). */
 export function pageAppsDataDir(appData: string): string {
-  return path.join(appData, "Rakazo Apps");
+  return path.join(appData, "Open DesignBot Apps");
 }
 
 /** An app's own data: its token and its window's browser data. */

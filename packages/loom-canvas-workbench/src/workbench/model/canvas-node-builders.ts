@@ -81,7 +81,6 @@ export type BuildCardNodeArgs = {
   canvasResources: CanvasReferenceAsset[];
   primaryImage?: WorkbenchImage;
   primaryImagePromptOpen?: boolean;
-  primaryImageToast?: string;
   primaryImageCropSaving?: boolean;
   primaryImageActions: WorkbenchCardData['primaryImageActions'];
   callbacks: {

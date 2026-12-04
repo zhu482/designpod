@@ -106,7 +106,6 @@ export function ToolActivityDisclosure({
         <ChevronRight
           aria-hidden
           size={14}
-          strokeWidth={1.8}
           className="transition-transform duration-150 group-data-panel-open:rotate-90 motion-reduce:transition-none"
         />
         <span className="flex items-center gap-2">

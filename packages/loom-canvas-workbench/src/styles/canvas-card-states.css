@@ -1,0 +1,595 @@
+/* =====================================================================
+ * Unified Physical Ticket & Dotted Empty / Failed Card States
+ * Strictly restored 1:1 from 03.html ("实体通行票据风格")
+ * ===================================================================== */
+
+.canvas-workbench {
+  --loom-card-surface: #ffffff;
+  --loom-card-surface-low: #f5f5f7;
+  --loom-card-surface-hover: #efeff2;
+  --loom-card-ink: #141518;
+  --loom-card-ink-hover: #26282e;
+  --loom-card-on-primary: #ffffff;
+  --loom-card-muted: #5b5e66;
+  --loom-card-outline: #e6e7eb;
+  --loom-card-outline-50: rgba(230, 231, 235, 0.5);
+  --loom-card-outline-60: rgba(230, 231, 235, 0.6);
+  --loom-card-outline-80: rgba(230, 231, 235, 0.8);
+  --loom-card-dot: rgba(20, 21, 26, 0.12);
+  --loom-card-error: #ba1a1a;
+  --loom-card-on-error: #ffffff;
+  --loom-card-notch-bg: var(--bg-app, #f5f5f7);
+}
+
+[data-theme="dark"] .canvas-workbench,
+.dark .canvas-workbench {
+  --loom-card-surface: #1a1b1f;
+  --loom-card-surface-low: #1e2025;
+  --loom-card-surface-hover: #26282e;
+  --loom-card-ink: #f5f5f7;
+  --loom-card-ink-hover: #e6e7eb;
+  --loom-card-on-primary: #141518;
+  --loom-card-muted: #a1a5ae;
+  --loom-card-outline: #2e3037;
+  --loom-card-outline-50: rgba(46, 48, 55, 0.65);
+  --loom-card-outline-60: rgba(46, 48, 55, 0.8);
+  --loom-card-outline-80: rgba(46, 48, 55, 0.9);
+  --loom-card-dot: rgba(245, 245, 247, 0.14);
+  --loom-card-error: #ffb4ab;
+  --loom-card-on-error: #690005;
+  --loom-card-notch-bg: var(--bg-app, #121316);
+}
+
+/* Flush container contract so each unified state owns its exact 03.html spacing */
+.canvas-workbench .basic-output-frame[data-state="empty"],
+.canvas-workbench .basic-output-frame[data-state="failed"],
+.canvas-workbench .minimax-image-frame[data-state="empty"],
+.canvas-workbench .minimax-image-frame[data-state="failed"],
+.canvas-workbench .image-asset-node.is-failed .image-asset-frame {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  background: var(--loom-card-surface);
+}
+
+/* Shared 48x48 Icon Badge (used across all 9 cards in 03.html) */
+.canvas-workbench .loom-card-icon-badge {
+  position: relative;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--loom-card-surface);
+  border: 1px solid var(--loom-card-outline-60);
+  box-shadow: 0 1px 2px rgba(20, 21, 24, 0.04);
+  color: var(--loom-card-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.canvas-workbench .loom-card-icon-badge > svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+}
+
+/* Shared Ticket Tear Line (left/right semicircular notches + dashed line) */
+.canvas-workbench .loom-ticket-tear {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 4px 0;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.canvas-workbench .loom-ticket-tear-notch {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--loom-card-notch-bg);
+  border: 1px solid var(--loom-card-outline-50);
+  flex-shrink: 0;
+}
+
+.canvas-workbench .loom-ticket-tear-notch.is-left {
+  margin-left: -8px;
+}
+
+.canvas-workbench .loom-ticket-tear-notch.is-right {
+  margin-right: -8px;
+}
+
+.canvas-workbench .loom-ticket-tear-line {
+  flex: 1 1 auto;
+  height: 0;
+  border-top: 1px dashed var(--loom-card-outline);
+  margin: 0 8px;
+}
+
+/* =====================================================================
+ * Pattern 1: Ticket Starter Card (01 · 文本空态 & 02 · 镜头脚本空态)
+ * ===================================================================== */
+
+.canvas-workbench .basic-text-starter-card {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  display: flex;
+  flex-direction: column;
+  background: var(--loom-card-surface);
+}
+
+.canvas-workbench .canvas-node-starter {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: inherit;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background: var(--loom-card-surface);
+  color: var(--loom-card-ink);
+  user-select: none;
+}
+
+.canvas-workbench .canvas-node-starter.node-drag-surface {
+  margin: 0;
+  padding: 0;
+  cursor: grab;
+}
+
+.canvas-workbench .canvas-node-starter.node-drag-surface:active {
+  cursor: grabbing;
+}
+
+.canvas-workbench .canvas-node-starter-head {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 28px 24px 20px;
+  margin: auto 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.canvas-workbench .canvas-node-starter-head.is-clickable {
+  cursor: pointer;
+}
+
+.canvas-workbench .canvas-node-starter-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.canvas-workbench .canvas-node-starter-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.44px;
+  color: var(--loom-card-ink);
+}
+
+.canvas-workbench .canvas-node-starter-subtitle {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--loom-card-muted);
+}
+
+.canvas-workbench .canvas-node-starter-body {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.canvas-workbench .canvas-node-starter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.canvas-workbench .canvas-node-starter-hint {
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  color: var(--loom-card-muted);
+}
+
+.canvas-workbench .canvas-node-starter-actions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.canvas-workbench .canvas-node-starter-actions > button {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 36px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--loom-card-surface-low) 80%, transparent);
+  color: var(--loom-card-ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.canvas-workbench .canvas-node-starter-actions > button:hover:not(:disabled) {
+  background: var(--loom-card-surface-hover);
+  color: var(--loom-card-ink);
+}
+
+.canvas-workbench .canvas-node-starter-actions > button:active:not(:disabled) {
+  background: var(--loom-card-surface-hover);
+}
+
+.canvas-workbench .canvas-node-starter-actions > button svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--loom-card-ink);
+  opacity: 1;
+}
+
+.canvas-workbench .canvas-node-starter-actions > button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* =====================================================================
+ * Pattern 1B: Filled Text Card Footer (03 · 文本有内容态)
+ * ===================================================================== */
+
+.canvas-workbench .loom-ticket-footer {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  flex-shrink: 0;
+  background: var(--loom-card-surface);
+  overflow: hidden;
+}
+
+.canvas-workbench .loom-ticket-footer-grid {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 20px 20px;
+  background: color-mix(in srgb, var(--loom-card-surface-low) 25%, transparent);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.canvas-workbench .loom-ticket-footer-grid > button {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--loom-card-outline-50);
+  background: color-mix(in srgb, var(--loom-card-surface-low) 90%, transparent);
+  color: var(--loom-card-ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.canvas-workbench .loom-ticket-footer-grid > button:hover:not(:disabled) {
+  background: var(--loom-card-surface-hover);
+  color: var(--loom-card-ink);
+}
+
+.canvas-workbench .loom-ticket-footer-grid > button svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  color: var(--loom-card-ink);
+}
+
+/* =====================================================================
+ * Pattern 2: Dotted Empty Frame (04 图片 / 05 白板 / 06 视频 / 07 网页 / 08 PPT)
+ * ===================================================================== */
+
+.canvas-workbench .loom-empty-card-wrap {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  border-radius: inherit;
+  overflow: hidden;
+  background: var(--loom-card-surface);
+  display: flex;
+  flex-direction: column;
+}
+
+.canvas-workbench .loom-empty-card-frame {
+  box-sizing: border-box;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 16px;
+  border: 1px dashed var(--loom-card-outline-80);
+  background-color: color-mix(in srgb, var(--loom-card-surface-low) 35%, transparent);
+  background-image: radial-gradient(circle, var(--loom-card-dot) 1px, transparent 1px);
+  background-size: 16px 16px;
+  font-family: inherit;
+  outline: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.canvas-workbench .loom-empty-card-frame.is-interactive {
+  cursor: pointer;
+}
+
+.canvas-workbench .loom-empty-card-frame:hover,
+.canvas-workbench .loom-empty-card-frame.is-interactive:hover {
+  background-color: color-mix(in srgb, var(--loom-card-surface-low) 35%, transparent);
+  border-color: var(--loom-card-outline-80);
+}
+
+.canvas-workbench .loom-empty-card-wrap input[type="file"] {
+  display: none;
+}
+
+.canvas-workbench .loom-empty-card-hint {
+  margin: 0;
+  max-width: 240px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--loom-card-muted);
+  text-wrap: pretty;
+}
+
+/* =====================================================================
+ * Pattern 3: Generation Failed State (09 · 生成失败态)
+ * ===================================================================== */
+
+.canvas-workbench .loom-canvas-failed-wrap {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  border-radius: inherit;
+  overflow: hidden;
+  background: var(--loom-card-surface);
+  display: flex;
+  flex-direction: column;
+}
+
+.canvas-workbench .loom-canvas-failed-stage {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 16px;
+  border: 1px dashed var(--loom-card-outline-80);
+  background-color: color-mix(in srgb, var(--loom-card-surface-low) 35%, transparent);
+  background-image: radial-gradient(circle, var(--loom-card-dot) 1px, transparent 1px);
+  background-size: 16px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+  padding: 24px;
+}
+
+.canvas-workbench .loom-canvas-failed-icon {
+  position: relative;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--loom-card-surface);
+  border: 1px solid var(--loom-card-outline-60);
+  box-shadow: 0 1px 2px rgba(20, 21, 24, 0.04);
+  color: var(--loom-card-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.canvas-workbench .loom-canvas-failed-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: var(--loom-card-error);
+  color: var(--loom-card-on-error);
+  box-shadow:
+    0 0 0 2px var(--loom-card-surface),
+    0 1px 2px rgba(20, 21, 24, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.canvas-workbench .loom-canvas-failed-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.canvas-workbench .loom-canvas-failed-title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.14px;
+  font-weight: 600;
+  color: var(--loom-card-ink);
+}
+
+.canvas-workbench .loom-canvas-failed-reason {
+  margin: 0;
+  max-width: 230px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--loom-card-muted);
+  text-wrap: pretty;
+  word-break: break-word;
+}
+
+.canvas-workbench .loom-canvas-failed-retry {
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--loom-card-ink);
+  color: var(--loom-card-on-primary);
+  padding: 8px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.1px;
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgba(20, 21, 24, 0.08);
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.canvas-workbench .loom-canvas-failed-retry:hover:not(:disabled) {
+  background: var(--loom-card-ink-hover);
+}
+
+.canvas-workbench .loom-canvas-failed-retry:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Compact failed pill when a card retains an existing preview during revision failure */
+.canvas-workbench .loom-canvas-failed-compact {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--loom-card-outline-80);
+  background: color-mix(in srgb, var(--loom-card-surface) 94%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 6px 20px rgba(20, 21, 24, 0.08);
+}
+
+.canvas-workbench .loom-canvas-failed-compact-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--loom-card-error);
+  color: var(--loom-card-on-error);
+  flex-shrink: 0;
+}
+
+.canvas-workbench .loom-canvas-failed-compact-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--loom-card-muted);
+}
+
+.canvas-workbench .loom-canvas-failed-compact-retry {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--loom-card-ink);
+  color: var(--loom-card-on-primary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.canvas-workbench .loom-canvas-failed-compact-retry:hover:not(:disabled) {
+  background: var(--loom-card-ink-hover);
+}

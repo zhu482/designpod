@@ -26,7 +26,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { AccountAccess, LinkSsoRow } from "../../components/account/AccountAccess";
 import { PasskeySettings } from "../../components/account/PasskeySettings";
 import { DesktopUpdateSection } from "../../components/DesktopUpdates";
-import { AccountDataSettings } from "../../components/settings/AccountDataSettings";
 import { ApiKeysSettings } from "../../components/settings/ApiKeysSettings";
 import { McpClientsSettings } from "../../components/settings/McpClientsSettings";
 import {
@@ -59,14 +58,12 @@ import type {
   ChatSortOrder,
   ExternalLinkBehavior,
   NotificationMode,
-  UpdateChannel,
 } from "../../lib/preferences/loom-personal-preferences";
 import {
   agentDockPreference,
   appBehaviorPreference,
   chatSortPreference,
   compactMessageActionsPreference,
-  computerUsePreferences,
   externalLinkBehaviorPreference,
   notificationModePreference,
   notificationSoundPreference,
@@ -75,7 +72,6 @@ import {
   requestAgentDockExpanded,
   resolveDockBotIds,
   unpinBotFromDock,
-  updatePreferences,
 } from "../../lib/preferences/loom-personal-preferences";
 import { remoteImagesPreference } from "../../lib/preferences/remote-images-preference";
 import type { AppearancePreference } from "../../lib/preferences/ui-appearance";
@@ -447,44 +443,6 @@ export function LoomAppearancePanel({
           }
         />
 
-        {onBotAvatarSetChange ? (
-          <SettingsRow
-            label={
-              <SettingLabel
-                title={<span id={botStyleLabelId}>助手形象风格</span>}
-                description="切换新建和默认助手头像的绘制风格。"
-              />
-            }
-            control={
-              <div className="space-y-1">
-                <ToggleGroup
-                  aria-labelledby={botStyleLabelId}
-                  data-testid="bot-style-select"
-                  value={botAvatarSet ? [botAvatarSet] : []}
-                  onValueChange={([next]) => {
-                    if (!next || next === botAvatarSet) return;
-                    setBotStyleError(null);
-                    onBotAvatarSetChange(next as BotAvatarSet).catch(() =>
-                      setBotStyleError(t`Couldn't update bot style`),
-                    );
-                  }}
-                  spacing={1}
-                  variant="segmented"
-                  className="grid min-w-0 grid-cols-2"
-                >
-                  <ToggleGroupItem value="organic">经典</ToggleGroupItem>
-                  <ToggleGroupItem value="rakazo">Rakazo</ToggleGroupItem>
-                </ToggleGroup>
-                {botStyleError ? (
-                  <p role="alert" className="text-body-sm text-destructive">
-                    {botStyleError}
-                  </p>
-                ) : null}
-              </div>
-            }
-          />
-        ) : null}
-
         <AppIconPicker />
       </SettingsGroup>
 
@@ -678,8 +636,6 @@ export function LoomProfilePanel({
   email,
   name,
   onNameSaved,
-  onAccountImported,
-  onImportAgent,
 }: Pick<
   SettingsGeneralProps,
   "email" | "name" | "onNameSaved" | "onAccountImported" | "onImportAgent"
@@ -851,8 +807,7 @@ export function LoomProfilePanel({
       <ApiKeysSettings />
       <McpClientsSettings />
 
-      <SettingsGroup title="账号数据与注销" data-testid="account-data">
-        <AccountDataSettings onImported={onAccountImported} onImportAgent={onImportAgent} />
+      <SettingsGroup title="账号安全与注销" data-testid="account-data">
         <AccountAccess onSecurity={setAccountSecurity} />
       </SettingsGroup>
     </div>
@@ -868,7 +823,6 @@ const SHORTCUT_OPTIONS = [
 
 export function LoomAppBehaviorPanel() {
   const localBehavior = appBehaviorPreference.use();
-  const linkBehavior = externalLinkBehaviorPreference.use();
   const bridge = desktopBridge()?.appBehavior;
   const [desktopError, setDesktopError] = useState<string | null>(null);
 
@@ -902,7 +856,6 @@ export function LoomAppBehaviorPanel() {
   const launchId = useId();
   const trayId = useId();
   const shortcutId = useId();
-  const linksId = useId();
 
   return (
     <div className="space-y-6" data-testid="loom-app-behavior-panel">
@@ -969,32 +922,6 @@ export function LoomAppBehaviorPanel() {
           {desktopError}
         </p>
       ) : null}
-
-      <SettingsGroup title="外部链接">
-        <SettingsRow
-          label={
-            <SettingLabel
-              htmlFor={linksId}
-              title="打开外部链接的方式"
-              description="选择点击外链时直接跳系统默认浏览器还是先弹窗确认。"
-            />
-          }
-          control={
-            <OptionSelect
-              id={linksId}
-              className={`w-52 max-w-full ${SETTINGS_SELECT_PILL}`}
-              value={linkBehavior}
-              onValueChange={(next) =>
-                externalLinkBehaviorPreference.set(next as ExternalLinkBehavior)
-              }
-              options={[
-                { value: "ask_untrusted", label: "打开未信任站点前询问" },
-                { value: "browser_direct", label: "直接用默认浏览器打开" },
-              ]}
-            />
-          }
-        />
-      </SettingsGroup>
 
       {desktopBridge()?.server?.change ? (
         <SettingsGroup title="服务器连接">
@@ -1117,7 +1044,7 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
             </div>
           ) : (
             <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary/85 text-foreground">
-              <PanelRight className="size-4" strokeWidth={1.85} />
+              <PanelRight className="size-4" />
             </div>
           )}
           <div className="min-w-0">
@@ -1325,141 +1252,36 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
 }
 
 export function LoomComputerUsePanel({
+  hasCloudOrDevices = false,
   children,
 }: {
   hasCloudOrDevices?: boolean;
   children?: ReactNode;
 }) {
-  const prefs = computerUsePreferences.use();
-  const confirmId = useId();
-  const bgId = useId();
-
   return (
     <div className="space-y-6" data-testid="loom-computer-use-panel">
-      <SettingsGroup title="控制与安全策略">
-        <SettingsRow
-          label={
-            <SettingLabel
-              htmlFor={confirmId}
-              title="执行敏感操作前确认"
-              description="涉及提交表单、付款、删除文件或系统设置更改时先弹出确认。"
-            />
-          }
-          control={
-            <Switch
-              id={confirmId}
-              data-testid="computer-use-confirm-toggle"
-              checked={prefs.requireConfirmation}
-              onCheckedChange={(checked) =>
-                computerUsePreferences.set({ ...prefs, requireConfirmation: checked })
-              }
-            />
-          }
-        />
-
-        <SettingsRow
-          label={
-            <SettingLabel
-              htmlFor={bgId}
-              title="允许后台窗口控制"
-              description="开启后助手可在非当前焦点的应用窗口内继续执行操作。"
-            />
-          }
-          control={
-            <Switch
-              id={bgId}
-              data-testid="computer-use-bg-toggle"
-              checked={prefs.allowBackgroundControl}
-              onCheckedChange={(checked) =>
-                computerUsePreferences.set({ ...prefs, allowBackgroundControl: checked })
-              }
-            />
-          }
-        />
-      </SettingsGroup>
-
       {children}
+      {!hasCloudOrDevices ? (
+        <div className="rounded-3xl border border-border/60 bg-card px-6 py-5 text-[13px] leading-relaxed text-muted-foreground shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
+          请在 Loom 桌面端登录当前账号，完成本机配对后即可在此授权助手控制这台电脑的屏幕与键鼠。
+        </div>
+      ) : null}
     </div>
   );
 }
 
 export function LoomUpdatesPanel() {
-  const prefs = updatePreferences.use();
   const hasDesktopUpdater = Boolean(desktopBridge()?.update);
-  const channelId = useId();
-  const downloadId = useId();
-  const installId = useId();
 
   return (
     <div className="space-y-6" data-testid="loom-updates-panel">
-      {hasDesktopUpdater ? <DesktopUpdateSection /> : null}
-
-      <SettingsGroup title="更新策略">
-        <SettingsRow
-          label={
-            <SettingLabel
-              htmlFor={channelId}
-              title="更新通道"
-              description="稳定版适合日常主力创作；预览版会抢先推送最新功能与体验优化。"
-            />
-          }
-          control={
-            <OptionSelect
-              id={channelId}
-              data-testid="updates-channel-select"
-              className={`w-48 max-w-full ${SETTINGS_SELECT_PILL}`}
-              value={prefs.channel}
-              onValueChange={(value) =>
-                updatePreferences.set({ ...prefs, channel: value as UpdateChannel })
-              }
-              options={[
-                { value: "stable", label: "稳定版（推荐）" },
-                { value: "beta", label: "预览版（Beta）" },
-              ]}
-            />
-          }
-        />
-
-        <SettingsRow
-          label={
-            <SettingLabel
-              htmlFor={downloadId}
-              title="自动下载更新"
-              description="检测到新版本时在后台静默下载安装包，不打断当前工作。"
-            />
-          }
-          control={
-            <Switch
-              id={downloadId}
-              data-testid="updates-autodownload-toggle"
-              checked={prefs.autoDownload}
-              onCheckedChange={(checked) =>
-                updatePreferences.set({ ...prefs, autoDownload: checked })
-              }
-            />
-          }
-        />
-
-        <SettingsRow
-          label={
-            <SettingLabel
-              htmlFor={installId}
-              title="空闲时自动安装更新"
-              description="助手全部处于空闲状态时自动重启并完成版本更新。"
-            />
-          }
-          control={
-            <Switch
-              id={installId}
-              data-testid="updates-autoinstall-toggle"
-              checked={prefs.autoInstall}
-              onCheckedChange={(checked) =>
-                updatePreferences.set({ ...prefs, autoInstall: checked })
-              }
-            />
-          }
-        />
-      </SettingsGroup>
+      {hasDesktopUpdater ? (
+        <DesktopUpdateSection />
+      ) : (
+        <div className="rounded-3xl border border-border/60 bg-card px-6 py-5 text-[13px] leading-relaxed text-muted-foreground shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
+          自动更新仅在 Loom 桌面端正式安装包中可用。
+        </div>
+      )}
     </div>
   );
 }

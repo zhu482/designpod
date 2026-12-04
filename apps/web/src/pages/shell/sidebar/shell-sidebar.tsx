@@ -409,7 +409,7 @@ function CollapsedSidebarTrigger({
           }}
           className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <PanelLeft className="size-4 rtl:rotate-180" strokeWidth={1.75} aria-hidden="true" />
+          <PanelLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
         </button>
       </IconTooltip>
 
@@ -432,7 +432,7 @@ function CollapsedSidebarTrigger({
                     }}
                     className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <PanelLeft className="size-3.5 rtl:rotate-180" strokeWidth={1.8} />
+                    <PanelLeft className="size-3.5 rtl:rotate-180" />
                   </button>
                 </IconTooltip>
               </div>
@@ -442,7 +442,6 @@ function CollapsedSidebarTrigger({
               <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-full border border-border/70 bg-muted/50 px-2.5 text-muted-foreground transition-all focus-within:border-foreground/25 focus-within:bg-card">
                 <Search
                   className="size-3.5 shrink-0 opacity-70"
-                  strokeWidth={1.9}
                   aria-hidden="true"
                 />
                 <input
@@ -487,7 +486,7 @@ function CollapsedSidebarTrigger({
                     }}
                     className="grid size-4 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground"
                   >
-                    <X className="size-3" strokeWidth={2} aria-hidden="true" />
+                    <X className="size-3" aria-hidden="true" />
                   </button>
                 ) : null}
               </div>
@@ -498,7 +497,7 @@ function CollapsedSidebarTrigger({
                     data-testid="create-menu-trigger"
                     className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <Plus className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
+                    <Plus className="size-3.5" aria-hidden="true" />
                   </PopoverTrigger>
                 </IconTooltip>
                 {createMenuOpen ? (

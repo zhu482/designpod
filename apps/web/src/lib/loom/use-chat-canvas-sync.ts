@@ -1,4 +1,6 @@
 import { buildLoomFileUrl, type LoomCanvasJsonValue } from "@loom/canvas-host/canvas";
+import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
+import { mutateCanvasStateWithRetry } from "./canvas-state-mutator";
 import type { CanvasCardRef } from "@rakazo/chat-ui/web";
 import { isAttachmentImageMimeType, type ThreadMessage } from "@rakazo/contracts";
 import { inferAttachmentMimeType } from "@rakazo/core";
@@ -560,99 +562,80 @@ export function useChatCanvasSync({
           return { addedCount: 0, restoredCount: 0, resolvedCardIds: [] };
         }
 
-        const attemptPatch = async (
-          retryOnConflict: boolean,
-        ): Promise<{ addedCount: number; restoredCount: number; resolvedCardIds: string[] }> => {
-          const snapshot = await backend.getCanvasState(agentId, projectId);
-          if (scopeKeyRef.current !== currentScope) {
-            return { addedCount: 0, restoredCount: 0, resolvedCardIds: [] };
-          }
+        return mutateCanvasStateWithRetry({
+          backend,
+          agentId,
+          projectId,
+          shouldAbort: () => scopeKeyRef.current !== currentScope,
+          plan: async (remoteState) => {
+            if (scopeKeyRef.current !== currentScope) {
+              return { skip: true, result: { addedCount: 0, restoredCount: 0, resolvedCardIds: [] } };
+            }
 
-          const remoteState = snapshot.state ?? {};
-          const existingImages = asArray<ExistingCanvasImageLike & Record<string, unknown>>(
-            remoteState.workbenchImages,
-          );
-          const existingBasicNodes = asArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
-            remoteState.workbenchBasicNodes,
-          );
-          const remoteKnownIds = asStringArray(remoteState[SYNC_KNOWN_IDS_KEY]);
-          const knownSet = new Set<string>(remoteKnownIds);
-
-          const nextImages = [...existingImages];
-          const nextBasicNodes = [...existingBasicNodes];
-          const nextKnownSet = new Set(remoteKnownIds);
-          const resolvedCardIds: string[] = [];
-          let addedCount = 0;
-          let restoredCount = 0;
-
-          for (const item of payloads) {
-            const matchInImages = nextImages.find(
-              (img) =>
-                img.id === item.cardId ||
-                (typeof img.chatSyncHash === "string" && img.chatSyncHash === item.hash16),
+            const existingImages = asArray<ExistingCanvasImageLike & Record<string, unknown>>(
+              remoteState.workbenchImages,
             );
-            const matchInBasic = nextBasicNodes.find(
-              (node) =>
-                node.id === item.cardId ||
-                (typeof node.chatSyncHash === "string" && node.chatSyncHash === item.hash16),
+            const existingBasicNodes = asArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
+              remoteState.workbenchBasicNodes,
             );
-            const existing = matchInImages ?? matchInBasic;
-            if (existing && typeof existing.id === "string") {
+            const remoteKnownIds = asStringArray(remoteState[SYNC_KNOWN_IDS_KEY]);
+            const knownSet = new Set<string>(remoteKnownIds);
+
+            const nextImages = [...existingImages];
+            const nextBasicNodes = [...existingBasicNodes];
+            const nextKnownSet = new Set(remoteKnownIds);
+            const resolvedCardIds: string[] = [];
+            let addedCount = 0;
+            let restoredCount = 0;
+
+            for (const item of payloads) {
+              const matchInImages = nextImages.find(
+                (img) =>
+                  img.id === item.cardId ||
+                  (typeof img.chatSyncHash === "string" && img.chatSyncHash === item.hash16),
+              );
+              const matchInBasic = nextBasicNodes.find(
+                (node) =>
+                  node.id === item.cardId ||
+                  (typeof node.chatSyncHash === "string" && node.chatSyncHash === item.hash16),
+              );
+              const existing = matchInImages ?? matchInBasic;
+              if (existing && typeof existing.id === "string") {
+                localKnownRef.current.add(item.cardId);
+                resolvedCardIds.push(existing.id);
+                continue;
+              }
+              if (
+                !forceRestore &&
+                (knownSet.has(item.cardId) || localKnownRef.current.has(item.cardId))
+              ) {
+                resolvedCardIds.push(item.cardId);
+                continue;
+              }
+
+              const wasPreviouslyKnown = knownSet.has(item.cardId);
+              await appendCardFromBytes(item, nextImages, nextBasicNodes);
+              nextKnownSet.add(item.cardId);
               localKnownRef.current.add(item.cardId);
-              resolvedCardIds.push(existing.id);
-              continue;
-            }
-            if (!forceRestore && (knownSet.has(item.cardId) || localKnownRef.current.has(item.cardId))) {
               resolvedCardIds.push(item.cardId);
-              continue;
+              addedCount += 1;
+              if (wasPreviouslyKnown) restoredCount += 1;
             }
 
-            const wasPreviouslyKnown = knownSet.has(item.cardId);
-            await appendCardFromBytes(item, nextImages, nextBasicNodes);
-            nextKnownSet.add(item.cardId);
-            localKnownRef.current.add(item.cardId);
-            resolvedCardIds.push(item.cardId);
-            addedCount += 1;
-            if (wasPreviouslyKnown) restoredCount += 1;
-          }
+            if (addedCount === 0) {
+              return { skip: true, result: { addedCount: 0, restoredCount: 0, resolvedCardIds } };
+            }
 
-          if (addedCount === 0) {
-            return { addedCount: 0, restoredCount: 0, resolvedCardIds };
-          }
-
-          try {
-            await backend.patchCanvasState({
-              agentId,
-              ...(projectId ? { projectId } : {}),
+            return {
               changes: {
                 workbenchImages: nextImages as unknown as LoomCanvasJsonValue,
                 workbenchBasicNodes: nextBasicNodes as unknown as LoomCanvasJsonValue,
                 [SYNC_KNOWN_IDS_KEY]: Array.from(nextKnownSet),
               },
-              base: {
-                ...(remoteState.workbenchImages !== undefined
-                  ? { workbenchImages: remoteState.workbenchImages }
-                  : {}),
-                ...(remoteState.workbenchBasicNodes !== undefined
-                  ? { workbenchBasicNodes: remoteState.workbenchBasicNodes }
-                  : {}),
-                ...(remoteState[SYNC_KNOWN_IDS_KEY] !== undefined
-                  ? { [SYNC_KNOWN_IDS_KEY]: remoteState[SYNC_KNOWN_IDS_KEY] }
-                  : {}),
-              },
-              expectedRevision: snapshot.revision,
-            });
-            window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
-            return { addedCount, restoredCount, resolvedCardIds };
-          } catch (error) {
-            if (retryOnConflict) {
-              return attemptPatch(false);
-            }
-            throw error;
-          }
-        };
-
-        return attemptPatch(true);
+              result: { addedCount, restoredCount, resolvedCardIds },
+            };
+          },
+        });
       };
 
       const task = queueRef.current.then(runSync, runSync);
@@ -686,194 +669,176 @@ export function useChatCanvasSync({
           return { addedCount: 0, restoredCount: 0, resolvedCardIds: [] };
         }
 
-        const attemptPatch = async (
-          retryOnConflict: boolean,
-        ): Promise<{ addedCount: number; restoredCount: number; resolvedCardIds: string[] }> => {
-          const snapshot = await backend.getCanvasState(agentId, projectId);
-          if (scopeKeyRef.current !== currentScope) {
-            return { addedCount: 0, restoredCount: 0, resolvedCardIds: [] };
-          }
-
-          const remoteState = snapshot.state ?? {};
-          const existingImages = asArray<ExistingCanvasImageLike & Record<string, unknown>>(
-            remoteState.workbenchImages,
-          );
-          const existingBasicNodes = asArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
-            remoteState.workbenchBasicNodes,
-          );
-          const remoteKnownIds = asStringArray(remoteState[SYNC_KNOWN_IDS_KEY]);
-          const knownSet = new Set<string>(remoteKnownIds);
-
-          const findCardForArtifact = (
-            cardId: string,
-            artifactId: string,
-          ): (Record<string, unknown> & { id: string }) | undefined => {
-            for (const img of existingImages) {
-              if (typeof img.id !== "string" || !img.id) continue;
-              const linkedIds = asStringArray(img.chatArtifactIds);
-              if (img.id === cardId || linkedIds.includes(artifactId)) {
-                return img as Record<string, unknown> & { id: string };
-              }
+        return mutateCanvasStateWithRetry({
+          backend,
+          agentId,
+          projectId,
+          shouldAbort: () => scopeKeyRef.current !== currentScope,
+          plan: async (remoteState) => {
+            if (scopeKeyRef.current !== currentScope) {
+              return { skip: true, result: { addedCount: 0, restoredCount: 0, resolvedCardIds: [] } };
             }
-            for (const node of existingBasicNodes) {
-              if (typeof node.id !== "string" || !node.id) continue;
-              const linkedIds = asStringArray(node.chatArtifactIds);
-              if (node.id === cardId || linkedIds.includes(artifactId)) {
-                return node as Record<string, unknown> & { id: string };
-              }
-            }
-            return undefined;
-          };
 
-          const resolvedCardIds: string[] = [];
-          const pendingItems: SyncableChatItem[] = [];
+            const existingImages = asArray<ExistingCanvasImageLike & Record<string, unknown>>(
+              remoteState.workbenchImages,
+            );
+            const existingBasicNodes = asArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
+              remoteState.workbenchBasicNodes,
+            );
+            const remoteKnownIds = asStringArray(remoteState[SYNC_KNOWN_IDS_KEY]);
+            const knownSet = new Set<string>(remoteKnownIds);
 
-          for (const item of items) {
-            const matched = findCardForArtifact(item.cardId, item.artifactId);
-            if (matched) {
-              localKnownRef.current.add(item.cardId);
-              artifactCardIdMapRef.current.set(item.artifactId, matched.id);
-              resolvedCardIds.push(matched.id);
-              continue;
-            }
-            if (!forceRestore && (knownSet.has(item.cardId) || localKnownRef.current.has(item.cardId))) {
-              resolvedCardIds.push(artifactCardIdMapRef.current.get(item.artifactId) ?? item.cardId);
-              continue;
-            }
-            pendingItems.push(item);
-          }
-
-          if (pendingItems.length === 0) {
-            return { addedCount: 0, restoredCount: 0, resolvedCardIds };
-          }
-
-          const nextImages = [...existingImages];
-          const nextBasicNodes = [...existingBasicNodes];
-          const nextKnownSet = new Set(remoteKnownIds);
-          let addedCount = 0;
-          let restoredCount = 0;
-          let metadataUpdated = false;
-
-          const target: ArtifactTarget = options?.fetchTarget ?? artifactTarget ?? { botId: agentId };
-
-          for (const item of pendingItems) {
-            const wasPreviouslyKnown = knownSet.has(item.cardId);
-            try {
-              const bytes = await fetchArtifactBytes(target, item.artifactId);
-              const hash16 = await computeBytesShortHash(bytes);
-
-              // Check hash-based deduplication against pending draft cards synced on upload
-              const hashMatchImgIdx = nextImages.findIndex(
-                (img) => typeof img.chatSyncHash === "string" && img.chatSyncHash === hash16,
-              );
-              const hashMatchBasicIdx =
-                hashMatchImgIdx === -1
-                  ? nextBasicNodes.findIndex(
-                      (node) => typeof node.chatSyncHash === "string" && node.chatSyncHash === hash16,
-                    )
-                  : -1;
-
-              if (hashMatchImgIdx !== -1) {
-                const matched = nextImages[hashMatchImgIdx]!;
-                const matchedId = typeof matched.id === "string" ? matched.id : item.cardId;
-                const prevArtifacts = asStringArray(matched.chatArtifactIds);
-                if (!prevArtifacts.includes(item.artifactId)) {
-                  nextImages[hashMatchImgIdx] = {
-                    ...matched,
-                    chatArtifactIds: [...prevArtifacts, item.artifactId],
-                  };
-                  metadataUpdated = true;
+            const findCardForArtifact = (
+              cardId: string,
+              artifactId: string,
+            ): (Record<string, unknown> & { id: string }) | undefined => {
+              for (const img of existingImages) {
+                if (typeof img.id !== "string" || !img.id) continue;
+                const linkedIds = asStringArray(img.chatArtifactIds);
+                if (img.id === cardId || linkedIds.includes(artifactId)) {
+                  return img as Record<string, unknown> & { id: string };
                 }
-                nextKnownSet.add(item.cardId);
+              }
+              for (const node of existingBasicNodes) {
+                if (typeof node.id !== "string" || !node.id) continue;
+                const linkedIds = asStringArray(node.chatArtifactIds);
+                if (node.id === cardId || linkedIds.includes(artifactId)) {
+                  return node as Record<string, unknown> & { id: string };
+                }
+              }
+              return undefined;
+            };
+
+            const resolvedCardIds: string[] = [];
+            const pendingItems: SyncableChatItem[] = [];
+
+            for (const item of items) {
+              const matched = findCardForArtifact(item.cardId, item.artifactId);
+              if (matched) {
                 localKnownRef.current.add(item.cardId);
-                artifactCardIdMapRef.current.set(item.artifactId, matchedId);
-                resolvedCardIds.push(matchedId);
+                artifactCardIdMapRef.current.set(item.artifactId, matched.id);
+                resolvedCardIds.push(matched.id);
                 continue;
               }
-
-              if (hashMatchBasicIdx !== -1) {
-                const matched = nextBasicNodes[hashMatchBasicIdx]!;
-                const matchedId = typeof matched.id === "string" ? matched.id : item.cardId;
-                const prevArtifacts = asStringArray(matched.chatArtifactIds);
-                if (!prevArtifacts.includes(item.artifactId)) {
-                  nextBasicNodes[hashMatchBasicIdx] = {
-                    ...matched,
-                    chatArtifactIds: [...prevArtifacts, item.artifactId],
-                  };
-                  metadataUpdated = true;
-                }
-                nextKnownSet.add(item.cardId);
-                localKnownRef.current.add(item.cardId);
-                artifactCardIdMapRef.current.set(item.artifactId, matchedId);
-                resolvedCardIds.push(matchedId);
+              if (
+                !forceRestore &&
+                (knownSet.has(item.cardId) || localKnownRef.current.has(item.cardId))
+              ) {
+                resolvedCardIds.push(artifactCardIdMapRef.current.get(item.artifactId) ?? item.cardId);
                 continue;
               }
+              pendingItems.push(item);
+            }
 
-              await appendCardFromBytes(
-                {
-                  cardId: item.cardId,
-                  kind: item.kind,
-                  name: item.name,
-                  mimeType: item.mimeType,
-                  zone: item.zone,
-                  bytes,
-                  hash16,
-                  artifactId: item.artifactId,
-                },
-                nextImages,
-                nextBasicNodes,
-              );
+            if (pendingItems.length === 0) {
+              return { skip: true, result: { addedCount: 0, restoredCount: 0, resolvedCardIds } };
+            }
 
-              nextKnownSet.add(item.cardId);
-              localKnownRef.current.add(item.cardId);
-              artifactCardIdMapRef.current.set(item.artifactId, item.cardId);
-              resolvedCardIds.push(item.cardId);
-              addedCount += 1;
-              if (wasPreviouslyKnown) restoredCount += 1;
-            } catch {
-              if (!forceRestore) {
+            const nextImages = [...existingImages];
+            const nextBasicNodes = [...existingBasicNodes];
+            const nextKnownSet = new Set(remoteKnownIds);
+            let addedCount = 0;
+            let restoredCount = 0;
+            let metadataUpdated = false;
+
+            const target: ArtifactTarget =
+              options?.fetchTarget ?? artifactTarget ?? { botId: agentId };
+
+            for (const item of pendingItems) {
+              const wasPreviouslyKnown = knownSet.has(item.cardId);
+              try {
+                const bytes = await fetchArtifactBytes(target, item.artifactId);
+                const hash16 = await computeBytesShortHash(bytes);
+
+                // Check hash-based deduplication against pending draft cards synced on upload
+                const hashMatchImgIdx = nextImages.findIndex(
+                  (img) => typeof img.chatSyncHash === "string" && img.chatSyncHash === hash16,
+                );
+                const hashMatchBasicIdx =
+                  hashMatchImgIdx === -1
+                    ? nextBasicNodes.findIndex(
+                        (node) => typeof node.chatSyncHash === "string" && node.chatSyncHash === hash16,
+                      )
+                    : -1;
+
+                if (hashMatchImgIdx !== -1) {
+                  const matched = nextImages[hashMatchImgIdx]!;
+                  const matchedId = typeof matched.id === "string" ? matched.id : item.cardId;
+                  const prevArtifacts = asStringArray(matched.chatArtifactIds);
+                  if (!prevArtifacts.includes(item.artifactId)) {
+                    nextImages[hashMatchImgIdx] = {
+                      ...matched,
+                      chatArtifactIds: [...prevArtifacts, item.artifactId],
+                    };
+                    metadataUpdated = true;
+                  }
+                  nextKnownSet.add(item.cardId);
+                  localKnownRef.current.add(item.cardId);
+                  artifactCardIdMapRef.current.set(item.artifactId, matchedId);
+                  resolvedCardIds.push(matchedId);
+                  continue;
+                }
+
+                if (hashMatchBasicIdx !== -1) {
+                  const matched = nextBasicNodes[hashMatchBasicIdx]!;
+                  const matchedId = typeof matched.id === "string" ? matched.id : item.cardId;
+                  const prevArtifacts = asStringArray(matched.chatArtifactIds);
+                  if (!prevArtifacts.includes(item.artifactId)) {
+                    nextBasicNodes[hashMatchBasicIdx] = {
+                      ...matched,
+                      chatArtifactIds: [...prevArtifacts, item.artifactId],
+                    };
+                    metadataUpdated = true;
+                  }
+                  nextKnownSet.add(item.cardId);
+                  localKnownRef.current.add(item.cardId);
+                  artifactCardIdMapRef.current.set(item.artifactId, matchedId);
+                  resolvedCardIds.push(matchedId);
+                  continue;
+                }
+
+                await appendCardFromBytes(
+                  {
+                    cardId: item.cardId,
+                    kind: item.kind,
+                    name: item.name,
+                    mimeType: item.mimeType,
+                    zone: item.zone,
+                    bytes,
+                    hash16,
+                    artifactId: item.artifactId,
+                  },
+                  nextImages,
+                  nextBasicNodes,
+                );
+
+                nextKnownSet.add(item.cardId);
                 localKnownRef.current.add(item.cardId);
+                artifactCardIdMapRef.current.set(item.artifactId, item.cardId);
+                resolvedCardIds.push(item.cardId);
+                addedCount += 1;
+                if (wasPreviouslyKnown) restoredCount += 1;
+              } catch {
+                if (!forceRestore) {
+                  localKnownRef.current.add(item.cardId);
+                }
               }
             }
-          }
 
-          if (addedCount === 0 && !metadataUpdated) {
-            return { addedCount: 0, restoredCount: 0, resolvedCardIds };
-          }
+            if (addedCount === 0 && !metadataUpdated) {
+              return { skip: true, result: { addedCount: 0, restoredCount: 0, resolvedCardIds } };
+            }
 
-          try {
-            await backend.patchCanvasState({
-              agentId,
-              ...(projectId ? { projectId } : {}),
+            return {
               changes: {
                 workbenchImages: nextImages as unknown as LoomCanvasJsonValue,
                 workbenchBasicNodes: nextBasicNodes as unknown as LoomCanvasJsonValue,
                 [SYNC_KNOWN_IDS_KEY]: Array.from(nextKnownSet),
               },
-              base: {
-                ...(remoteState.workbenchImages !== undefined
-                  ? { workbenchImages: remoteState.workbenchImages }
-                  : {}),
-                ...(remoteState.workbenchBasicNodes !== undefined
-                  ? { workbenchBasicNodes: remoteState.workbenchBasicNodes }
-                  : {}),
-                ...(remoteState[SYNC_KNOWN_IDS_KEY] !== undefined
-                  ? { [SYNC_KNOWN_IDS_KEY]: remoteState[SYNC_KNOWN_IDS_KEY] }
-                  : {}),
-              },
-              expectedRevision: snapshot.revision,
-            });
-            window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
-            return { addedCount, restoredCount, resolvedCardIds };
-          } catch (error) {
-            if (retryOnConflict) {
-              return attemptPatch(false);
-            }
-            throw error;
-          }
-        };
-
-        return attemptPatch(true);
+              result: { addedCount, restoredCount, resolvedCardIds },
+            };
+          },
+        });
       };
 
       const task = queueRef.current.then(runSync, runSync);
@@ -949,9 +914,7 @@ export function useChatCanvasSync({
       if (result.addedCount > 0) {
         if (workspaceModeRef.current === "canvas" && lastCardId) {
           // User uploaded directly inside Canvas mode: smoothly focus & flash the new moodboard card!
-          window.dispatchEvent(
-            new CustomEvent("loom:locate-canvas-node", { detail: { nodeId: lastCardId } }),
-          );
+          emitLoomCanvasEvent("loom:locate-canvas-node", { nodeId: lastCardId });
         } else if (workspaceModeRef.current === "chat") {
           setUnseenCanvasCount((prev) => prev + result.addedCount);
         }

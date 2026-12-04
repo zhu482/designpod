@@ -1,6 +1,13 @@
 import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@loom/contracts/ipc";
 import { Button, FailureStateCard, humanizeUiError, Spinner } from "@rakazo/ui-web";
-import { FileText, Image as ImageIcon, Search, Trash2, Upload, Video } from "lucide-react";
+import {
+  FileText,
+  Image as ImageIcon,
+  Search,
+  Trash2,
+  Upload,
+  Video,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loomPersonalAssetsApi } from "../../lib/loom/loom-api-client";
 
@@ -44,7 +51,7 @@ export function LoomPersonalAssetsView() {
       const res = await loomPersonalAssetsApi.list();
       setAssets(res.assets.filter((a) => !a.deletedAt && a.kind !== "folder"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载 Loom 个人素材库失败");
+      setError(err instanceof Error ? err.message : "加载个人素材库失败");
     } finally {
       setLoading(false);
     }

@@ -19,6 +19,7 @@ import {
   LoomVideoDetailWorkspace,
   LoomWebDetailWorkspace,
 } from "@loom/canvas-host";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@loom/canvas-workbench";
 import {
   type CanvasTableData,
   isBinarySpreadsheetFile,
@@ -407,8 +408,9 @@ export function LoomWorkspacePanel({
       });
       setActiveTabPath(tabPath);
     };
-    window.addEventListener("loom:open-table-detail", onOpenTableDetail);
-    return () => window.removeEventListener("loom:open-table-detail", onOpenTableDetail);
+    return onLoomCanvasEvent("loom:open-table-detail", (_detail, event) =>
+      onOpenTableDetail(event),
+    );
   }, []);
 
   const handleStageText = useCallback(
@@ -423,16 +425,12 @@ export function LoomWorkspacePanel({
       const hiddenContext = ref.path
         ? `[画布对象：${ref.label}] (${ref.path})`
         : `[画布对象：${ref.label}]`;
-      window.dispatchEvent(
-        new CustomEvent("loom:stage-composer-context", {
-          detail: {
-            id: `canvas:${ref.path || ref.label}`,
-            kind: "canvas",
-            label: ref.label,
-            hiddenContext,
-          },
-        }),
-      );
+      emitLoomCanvasEvent("loom:stage-composer-context", {
+        id: `canvas:${ref.path || ref.label}`,
+        kind: "canvas",
+        label: ref.label,
+        hiddenContext,
+      });
       showToast(`已将「${ref.label}」作为引用标签加入输入框`);
     },
     [showToast],
@@ -538,7 +536,7 @@ export function LoomWorkspacePanel({
         <div className="flex h-11 shrink-0 items-center justify-between border-b border-border/70 bg-background/95 px-3">
           <div className="flex items-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-foreground/[0.06] px-2.5 py-1 text-body-sm font-medium text-foreground">
-              <Home className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+              <Home className="size-3.5" aria-hidden="true" />
               <span>首页</span>
             </span>
           </div>
@@ -551,7 +549,7 @@ export function LoomWorkspacePanel({
                 onClick={() => void handleCreateProject()}
                 className="text-muted-foreground hover:text-foreground"
               >
-                <Plus className="size-4" strokeWidth={1.75} />
+                <Plus className="size-4" />
               </Button>
             </IconTooltip>
             <IconTooltip label="关闭面板">
@@ -562,7 +560,7 @@ export function LoomWorkspacePanel({
                 onClick={onClose}
                 className="text-muted-foreground hover:text-foreground"
               >
-                <X className="size-4" strokeWidth={1.75} />
+                <X className="size-4" />
               </Button>
             </IconTooltip>
           </div>
@@ -598,7 +596,7 @@ export function LoomWorkspacePanel({
               onClick={onOpenLibrary}
               className="h-8 gap-1.5 rounded-lg bg-background px-3 text-body-sm font-normal shadow-2xs"
             >
-              <FolderOpen className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
+              <FolderOpen className="size-3.5 text-muted-foreground" />
               <span>资料库</span>
             </Button>
             <Button
@@ -607,7 +605,7 @@ export function LoomWorkspacePanel({
               onClick={onOpenSettings}
               className="h-8 gap-1.5 rounded-lg bg-background px-3 text-body-sm font-normal shadow-2xs"
             >
-              <Settings className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
+              <Settings className="size-3.5 text-muted-foreground" />
               <span>助手设置</span>
             </Button>
             {!activeGroup ? (
@@ -617,7 +615,7 @@ export function LoomWorkspacePanel({
                 onClick={onOpenRoutines}
                 className="h-8 gap-1.5 rounded-lg bg-background px-3 text-body-sm font-normal shadow-2xs"
               >
-                <CalendarClock className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
+                <CalendarClock className="size-3.5 text-muted-foreground" />
                 <span>定时任务 ({routinesCount})</span>
               </Button>
             ) : null}
@@ -629,7 +627,7 @@ export function LoomWorkspacePanel({
               <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
                 {projects.length}
               </div>
-              <div className="mt-1 truncate text-[11px] text-muted-foreground">Loom 无限画布</div>
+              <div className="mt-1 truncate text-[11px] text-muted-foreground">Open DesignBot 无限画布</div>
             </div>
             <div className="rounded-xl border border-border/70 bg-background p-3 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
               <div className="text-label text-muted-foreground">画布卡片</div>
@@ -670,7 +668,7 @@ export function LoomWorkspacePanel({
                 onClick={() => void handleCreateProject()}
                 className="h-8 shrink-0 gap-1 rounded-lg px-2.5 text-label font-medium"
               >
-                <Plus className="size-3.5" strokeWidth={2} />
+                <Plus className="size-3.5" />
                 <span>新建项目</span>
               </Button>
             </div>
@@ -801,7 +799,7 @@ export function LoomWorkspacePanel({
             className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-body-sm text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
             title="返回项目首页"
           >
-            <Home className="size-3.5" strokeWidth={1.8} />
+            <Home className="size-3.5" />
             <span>首页</span>
           </button>
 
@@ -857,7 +855,7 @@ export function LoomWorkspacePanel({
               variant="ghost"
               size="icon-xs"
               aria-label="项目文件与个人素材"
-              onClick={() => window.dispatchEvent(new CustomEvent("loom:toggle-project-assets"))}
+              onClick={() => emitLoomCanvasEvent("loom:toggle-project-assets")}
               className="text-muted-foreground hover:text-foreground"
             >
               <FolderOpen className="size-3.5" />
@@ -1066,7 +1064,7 @@ export function LoomWorkspacePanel({
           onLocateCard={(cardId) => {
             setActiveTabPath(null);
             setDrawerOpen(false);
-            window.dispatchEvent(new CustomEvent("loom:locate-canvas-card", { detail: { cardId } }));
+            emitLoomCanvasEvent("loom:locate-canvas-card", { cardId });
           }}
         />
       ) : null}

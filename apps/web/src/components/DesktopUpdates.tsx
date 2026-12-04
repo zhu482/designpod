@@ -185,7 +185,7 @@ export function DesktopUpdateSection() {
           className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary/85 text-foreground"
           aria-hidden="true"
         >
-          <CloudDownload className="size-4" strokeWidth={1.85} />
+          <CloudDownload className="size-4" />
         </div>
         <div className="min-w-0">
           <div className="text-[14px] font-semibold text-foreground">

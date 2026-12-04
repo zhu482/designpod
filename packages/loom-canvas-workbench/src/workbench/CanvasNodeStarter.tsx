@@ -1,35 +1,194 @@
-'use client';
-
-import React from 'react';
-import { Icon, type IconName } from '../ui/Icon';
-import { cr } from '../locales/canvas-remainder';
-import { getCanvasHostContext } from '../platform/api-base';
+import type * as React from "react";
+import { cr } from "../locales/canvas-remainder";
+import { getCanvasHostContext } from "../platform/api-base";
+import type { IconName } from "../ui/Icon";
+import { Icon } from "../ui/Icon";
 
 /**
- * Shared empty-state composition for canvas cards.
- *
- * The surrounding node owns its border, selection and connection semantics;
- * this primitive keeps the central glyph, hint and action rhythm identical.
+ * Shared physical-ticket perforated tear line (semicircular cutouts + dashed line).
+ * Strictly matches 03.html cards 01, 02, and 03.
+ */
+export function CanvasTicketTearLine() {
+  return (
+    <div className="loom-ticket-tear" aria-hidden="true">
+      <div className="loom-ticket-tear-notch is-left" />
+      <div className="loom-ticket-tear-line" />
+      <div className="loom-ticket-tear-notch is-right" />
+    </div>
+  );
+}
+
+/**
+ * Pattern 1: Unified Ticket Starter Card (01 · 文本空态 & 02 · 镜头脚本空态).
  */
 export function CanvasNodeStarter({
-  actions,
   icon,
+  title,
+  subtitle,
+  actionsLabel = "快捷指令",
+  onHeaderClick,
+  actions,
+  readOnly = Boolean(getCanvasHostContext().preview),
 }: {
+  icon: IconName | React.ReactNode;
+  title?: string;
+  subtitle?: string;
+  actionsLabel?: string;
+  onHeaderClick?: (event: React.MouseEvent<HTMLElement>) => void;
   actions: React.ReactNode;
-  icon: IconName;
+  readOnly?: boolean;
 }) {
-  const readOnly = Boolean(getCanvasHostContext().preview);
+  const iconNode =
+    typeof icon === "string" ? <Icon name={icon as IconName} size={22} strokeWidth={1.75} /> : icon;
+  const clickableHeader = Boolean(onHeaderClick && !readOnly);
+
+  const headerInner = (
+    <>
+      <div className="canvas-node-starter-copy">
+        {title ? <span className="canvas-node-starter-title">{title}</span> : null}
+        {subtitle ? <span className="canvas-node-starter-subtitle">{subtitle}</span> : null}
+      </div>
+      <div className="loom-card-icon-badge" aria-hidden="true">
+        {iconNode}
+      </div>
+    </>
+  );
+
   return (
     <div className="canvas-node-starter node-drag-surface">
-      <div className="canvas-node-starter-content">
-        <Icon className="canvas-node-starter-glyph" name={icon} size={56} strokeWidth={1.8} />
-        <div className="canvas-node-starter-action-stack">
-          <span className="canvas-node-starter-hint">{readOnly ? cr().previewEmptyNode : cr().tryLabel}</span>
-          {!readOnly && <div className="canvas-node-starter-actions nodrag nowheel" onDoubleClick={event => event.stopPropagation()}>
-            {actions}
-          </div>}
+      {clickableHeader ? (
+        <button
+          type="button"
+          className="canvas-node-starter-head is-clickable"
+          onClick={onHeaderClick}
+        >
+          {headerInner}
+        </button>
+      ) : (
+        <div className="canvas-node-starter-head">{headerInner}</div>
+      )}
+
+      <CanvasTicketTearLine />
+
+      <div className="canvas-node-starter-body">
+        <div className="canvas-node-starter-bar">
+          <span className="canvas-node-starter-hint">
+            {readOnly ? cr().previewEmptyNode : actionsLabel}
+          </span>
         </div>
+        {!readOnly ? (
+          <fieldset
+            className="canvas-node-starter-actions nodrag nowheel"
+            aria-label={actionsLabel}
+            onPointerDown={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+          >
+            {actions}
+          </fieldset>
+        ) : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * Pattern 1B: Unified Filled Text Card Bottom Action Footer (03 · 文本有内容态).
+ */
+export function CanvasTicketFooter({
+  ariaLabel,
+  className,
+  children,
+}: {
+  ariaLabel?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <fieldset
+      className={className ? `loom-ticket-footer ${className}` : "loom-ticket-footer"}
+      aria-label={ariaLabel}
+      onPointerDown={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+    >
+      <CanvasTicketTearLine />
+      <div className="loom-ticket-footer-grid">{children}</div>
+    </fieldset>
+  );
+}
+
+/**
+ * Pattern 2: Unified Dotted Empty Card Surface (04 图片 / 05 白板 / 06 视频 / 07 网页 / 08 PPT).
+ */
+export function CanvasEmptyCardSurface({
+  icon,
+  hint,
+  interactive = true,
+  className,
+  frameClassName,
+  ariaLabel,
+  tabIndex,
+  onClick,
+  onDoubleClick,
+  onKeyDown,
+  onDragOver,
+  onDrop,
+  children,
+}: {
+  icon: React.ReactNode;
+  hint: React.ReactNode;
+  interactive?: boolean;
+  className?: string;
+  frameClassName?: string;
+  ariaLabel?: string;
+  tabIndex?: number;
+  onClick?: React.MouseEventHandler<HTMLElement>;
+  onDoubleClick?: React.MouseEventHandler<HTMLElement>;
+  onKeyDown?: React.KeyboardEventHandler<HTMLElement>;
+  onDragOver?: React.DragEventHandler<HTMLElement>;
+  onDrop?: React.DragEventHandler<HTMLElement>;
+  children?: React.ReactNode;
+}) {
+  const frameClasses = [
+    "loom-empty-card-frame",
+    interactive ? "is-interactive" : "",
+    frameClassName || "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const hasHandlers = Boolean(onClick || onDoubleClick || onKeyDown || onDragOver || onDrop);
+
+  const frameInner = (
+    <>
+      <div className="loom-card-icon-badge" aria-hidden="true">
+        {icon}
+      </div>
+      <span className="loom-empty-card-hint">{hint}</span>
+    </>
+  );
+
+  return (
+    <section
+      className={className ? `loom-empty-card-wrap ${className}` : "loom-empty-card-wrap"}
+      aria-label={ariaLabel}
+    >
+      {hasHandlers ? (
+        <button
+          type="button"
+          className={frameClasses}
+          tabIndex={tabIndex}
+          onClick={onClick}
+          onDoubleClick={onDoubleClick}
+          onKeyDown={onKeyDown}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
+        >
+          {frameInner}
+        </button>
+      ) : (
+        <div className={frameClasses}>{frameInner}</div>
+      )}
+      {children}
+    </section>
   );
 }

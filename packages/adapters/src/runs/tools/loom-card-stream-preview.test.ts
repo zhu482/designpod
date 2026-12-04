@@ -201,4 +201,33 @@ describe("extractStreamableLoomCardPreview", () => {
       ],
     });
   });
+
+  it("pre-creates early even when text streams before path, while waiting for path on JSON payloads", () => {
+    const earlyStory = extractStreamableLoomCardPreview(
+      "loom_write_file",
+      { text: "# 雨停的那一站\n\n末班车开走的时候，雨还没停。" },
+      '{"text":"# 雨停的那一站\\n\\n末班车开走的时候，雨还没停。',
+    );
+    expect(earlyStory).toMatchObject({
+      kind: "document",
+      title: "雨停的那一站",
+    });
+
+    const earlyHtml = extractStreamableLoomCardPreview(
+      "loom_write_file",
+      { text: "<!doctype html><html><head><title>发布会官网</title>" },
+      '{"text":"<!doctype html><html><head><title>发布会官网</title>',
+    );
+    expect(earlyHtml).toMatchObject({
+      kind: "webpage",
+      title: "发布会官网",
+    });
+
+    const earlyJson = extractStreamableLoomCardPreview(
+      "loom_write_file",
+      { text: '{"shots":[{"title":"镜头一"}]}' },
+      '{"text":"{\\"shots\\":[{\\"title\\":\\"镜头一\\"}]}',
+    );
+    expect(earlyJson).toBeNull();
+  });
 });

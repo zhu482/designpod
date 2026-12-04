@@ -1,3 +1,4 @@
+import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
 import type {
   LoomCanvasBackend,
   LoomCanvasFileInfo,
@@ -92,6 +93,7 @@ import type {
   LoomWorkflowUpdateInput,
 } from "@loom/contracts/workflow-graph";
 import { clearSpaceSelection, selectedSpaceId, withSpaceHeaders } from "../query/rpc";
+import type { LoomCuratedSkill } from "./loom-marketplace-catalog";
 
 const TRANSIENT_GATEWAY_STATUSES = new Set([502, 503, 504]);
 
@@ -258,9 +260,7 @@ export const loomMediaApi = {
       method: "POST",
       body: JSON.stringify(input),
     });
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("loom:media-config-saved"));
-    }
+    emitLoomCanvasEvent("loom:media-config-saved");
     return next;
   },
   testProvider(input: LoomMediaTestInput): Promise<LoomMediaTestResult> {
@@ -605,6 +605,8 @@ export const loomInspirationApi = {
     readonly projectId?: string | null | undefined;
     readonly url: string;
     readonly fallbackUrl?: string | undefined;
+    readonly cardKind?: "image" | "browser" | undefined;
+    readonly browserUrl?: string | undefined;
     readonly itemId?: string | undefined;
     readonly itemType?: number | undefined;
     readonly title: string;
@@ -612,11 +614,13 @@ export const loomInspirationApi = {
     readonly source?: string | undefined;
   }): Promise<{
     readonly cardId: string;
-    readonly relPath: string;
-    readonly src: string;
-    readonly width: number;
-    readonly height: number;
-    readonly contentType: string;
+    readonly cardKind?: "image" | "browser" | undefined;
+    readonly browserUrl?: string | undefined;
+    readonly relPath?: string | undefined;
+    readonly src?: string | undefined;
+    readonly width?: number | undefined;
+    readonly height?: number | undefined;
+    readonly contentType?: string | undefined;
   }> {
     return loomJsonFetch("/api/loom/inspiration/add-to-canvas", {
       method: "POST",
@@ -658,6 +662,7 @@ export const loomInspirationApi = {
     if (input.q) params.set("q", input.q);
     if (input.sort) params.set("sort", input.sort);
     if (input.seed !== undefined) params.set("seed", String(input.seed));
+    if (input.offset !== undefined) params.set("offset", String(input.offset));
     if (input.limit !== undefined) params.set("limit", String(input.limit));
     const qs = params.toString();
     return loomJsonFetch(`/api/loom/inspiration/web/search${qs ? `?${qs}` : ""}`);
@@ -667,6 +672,30 @@ export const loomInspirationApi = {
       method: "POST",
       body: JSON.stringify(input),
     });
+  },
+  searchBrandInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+    const params = new URLSearchParams();
+    if (input.category) params.set("category", input.category);
+    if (input.style) params.set("style", input.style);
+    if (input.sourceId) params.set("sourceId", input.sourceId);
+    if (input.q) params.set("q", input.q);
+    if (input.sort) params.set("sort", input.sort);
+    if (input.seed !== undefined) params.set("seed", String(input.seed));
+    if (input.offset !== undefined) params.set("offset", String(input.offset));
+    if (input.limit !== undefined) params.set("limit", String(input.limit));
+    const qs = params.toString();
+    return loomJsonFetch(`/api/loom/inspiration/brand/search${qs ? `?${qs}` : ""}`);
+  },
+  refreshBrandInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+    return loomJsonFetch("/api/loom/inspiration/brand/refresh", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  resolveInspirationVideoUrl(rawUrl?: string | null): string | undefined {
+    const trimmed = rawUrl?.trim();
+    if (!trimmed || !/^https?:\/\//i.test(trimmed)) return undefined;
+    return `/api/loom/inspiration/media/video?url=${encodeURIComponent(trimmed)}`;
   },
   getDailyReport(input: DailyReportGetInput = {}): Promise<DailyReportGetResult> {
     const params = new URLSearchParams();
@@ -1520,3 +1549,19 @@ export const loomWorkspaceSettingsApi = {
     });
   },
 };
+
+export interface LoomOfficialSkillsCatalogResponse {
+  readonly items: LoomCuratedSkill[];
+  readonly totalCount: number;
+  readonly updatedAt: string | null;
+  readonly source: "cloud" | "cache";
+}
+
+export async function fetchOfficialSkillsCatalog(options?: {
+  refresh?: boolean;
+}): Promise<LoomOfficialSkillsCatalogResponse> {
+  const qs = options?.refresh ? "?refresh=1" : "";
+  return loomJsonFetch<LoomOfficialSkillsCatalogResponse>(
+    `/api/loom/official-skills/catalog${qs}`,
+  );
+}

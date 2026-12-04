@@ -3,11 +3,12 @@ import { localizeDaemonMessage } from '../locales/daemon-messages';
 import { vn } from '../locales/video-node';
 import styles from './VideoCanvasNode.module.css';
 import { CanvasFailedState } from './CanvasFailedState';
+import { CanvasEmptyCardSurface } from './CanvasNodeStarter';
 import { PROJECT_LAYOUT, projectLayoutPath, videoGenerationLengths } from '@loom/contracts';import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
 import { useCanvasUiHost } from '../platform/ui-host';
 
 import React from 'react';
-import { ArrowUp, Download, Eye, Maximize2 } from 'lucide-react';
+import { ArrowUp, Download, Eye, Maximize2, Play } from 'lucide-react';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
 import { useCanvasMediaCatalog } from '../platform/media-catalog';
 import { useCanvasFlush } from '../platform/canvas-compat';
@@ -232,10 +233,12 @@ export function VideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
               controls playsInline preload="metadata" src={projectFileUrl(result.path)}
               onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()} />
           ) : (
-            <div className={styles.unconfiguredEmpty} aria-label={vn().ui.previewArea}>
-              <Icon name="video" size={48} />
-              <p role="status">{vn().errors.noVideoModel}</p>
-            </div>
+            <CanvasEmptyCardSurface
+              interactive={false}
+              icon={<Icon name="video" size={22} strokeWidth={1.7} />}
+              hint={vn().errors.noVideoModel}
+              ariaLabel={vn().ui.previewArea}
+            />
           )}
         </CanvasOutputFrame>
         {result && selected && <p className={styles.unconfiguredNotice} role="status">{vn().errors.noVideoModel}</p>}
@@ -903,6 +906,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
       onDownload={activeResult && !busy && !submitting ? downloadActive : undefined}
       downloadLabel={vn().ui.downloadVideo}
       onResizeEnd={(width, height) => data.onPatch(item.id, { width, height })}
+      onRenameTitle={(title) => data.onPatch(item.id, { title })}
       sourceOrigin={{
         x: item.x,
         y: item.y,
@@ -982,7 +986,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
             <>
               <img className="video-node-media" src={poster.image} alt={vn().labels.videoPreview} decoding="async" draggable={false} />
               <span className="video-node-poster-play" aria-hidden="true">
-                <svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.2 2.8a.9.9 0 0 1 1.36-.77l8.2 5.2a.9.9 0 0 1 0 1.54l-8.2 5.2A.9.9 0 0 1 4.2 13.2V2.8Z" /></svg>
+                <Play size={16} fill="currentColor" strokeWidth={1.75} />
               </span>
             </>
           ) : <div className="canvas-static-preview"><Icon name="video" size={48} /></div>}
@@ -1018,9 +1022,11 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
             onRetry={videoCanRun ? () => { void generate(canRetrieve); } : undefined}
           />
         ) : (
-          <div className="basic-output-empty" aria-label={vn().ui.previewArea}>
-            <Icon name="video" size={52} />
-          </div>
+          <CanvasEmptyCardSurface
+            icon={<Icon name="video" size={22} strokeWidth={1.7} />}
+            hint="拖入视频，或点击输入提示词生成"
+            ariaLabel={vn().ui.previewArea}
+          />
         )}
 
         {activeResult && videoFailed ? (

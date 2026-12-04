@@ -11,7 +11,7 @@ import { storyboardShotReferences, storyboardReferenceContext, storyboardReferen
 import { selectedStoryboardShotImage } from './storyboard-shot-images';
 
 import React from 'react';
-import { ArrowUp, ChevronLeft, ChevronRight, Clapperboard, Copy, FilePenLine, Globe, Maximize2, Minimize2, Monitor, MousePointer2, Pencil, Pointer, Presentation, Smartphone, Sparkles, Tablet, Undo2 } from 'lucide-react';
+import { ArrowUp, ChevronLeft, ChevronRight, Clapperboard, Copy, FilePenLine, Globe, ImagePlus, Maximize2, Minimize2, Monitor, MousePointer2, Pencil, Pointer, Presentation, Smartphone, Sparkles, Tablet, Undo2 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
 import { CanvasTextToolbar } from './CanvasTextToolbar';
@@ -38,6 +38,7 @@ import { CanvasNodeSourceHandle } from './CanvasNodeSourceHandle';
 import { CanvasNodeActions } from './CanvasNodeActions';
 import { CanvasWorkflowStepBadge, type CanvasWorkflowStepBadgeInfo } from './CanvasWorkflowStepBadge';
 import { submitAgentTask } from '../platform/agent-bridge';
+import { onLoomCanvasEvent } from '../platform/canvas-event-bus';
 import { useCanvasInteractionStatus, useCanvasFlush } from '../platform/canvas-compat';
 import { projectFileUrl, getCanvasHostContext } from '../platform/api-base';
 import { stageCanvasObject, canvasObjectReference } from '../platform/object-bridge';
@@ -85,7 +86,10 @@ import { ClipCanvasNode } from './ClipCanvasNode';
 import type { CanvasClipTimeline } from './clip-timeline';
 import { CanvasOutputFrame, CanvasOutputNode, CanvasOutputStatus } from './CanvasOutputNode';
 import { CanvasGeneratingWave } from './CanvasGeneratingWave';
-import { CanvasNodeStarter } from './CanvasNodeStarter';
+import { ProgressiveWebpagePreview, useProgressiveHtmlStream } from './ProgressiveWebpagePreview';
+import { progressiveHtmlStreamStore } from './progressive-html-morph';
+import { CanvasEditableTitle, handleCanvasCardKeyDown } from './CanvasCardPrimitives';
+import { CanvasEmptyCardSurface, CanvasNodeStarter, CanvasTicketFooter } from './CanvasNodeStarter';
 import { excludedCanvasDownstreamKinds } from './canvas-node-catalog';
 import { resolveVideoFrameSize } from './video-frame-size';
 import { HTML_PAGE_CARD_SIZE } from './visual-node-size';
@@ -122,10 +126,10 @@ import {
 
 export type CanvasBasicNodeKind = 'text' | 'sketch' | 'page' | 'image' | 'artifact' | 'storyboard' | 'video' | 'clip' | 'browser' | 'design-system' | 'table' | 'chart' | 'audio';
 
-export const TEXT_CARD_DEFAULT_WIDTH = 420;
-export const TEXT_CARD_DEFAULT_HEIGHT = 520;
+export const TEXT_CARD_DEFAULT_WIDTH = 460;
+export const TEXT_CARD_DEFAULT_HEIGHT = 340;
 export const STORYBOARD_CARD_DEFAULT_WIDTH = TEXT_CARD_DEFAULT_WIDTH;
-export const STORYBOARD_CARD_DEFAULT_HEIGHT = 520;
+export const STORYBOARD_CARD_DEFAULT_HEIGHT = 296;
 // Compact storyboard board/list editor defaults to a readable 3-column cinema card grid (980px).
 export const STORYBOARD_EDITOR_DEFAULT_WIDTH = 980;
 export const STORYBOARD_EDITOR_MIN_WIDTH = 760;
@@ -784,6 +788,32 @@ function TextArtifactNode({
         ? 'RTF'
         : '';
   const documentPath = canvasTextDocumentPath(item);
+  const hydratedFilePathRef = React.useRef<string>('');
+  const onPatchRef = React.useRef(data.onPatch);
+  onPatchRef.current = data.onPatch;
+
+  React.useEffect(() => {
+    if (isPdf || wordExtBadge || running) return;
+    if (item.text?.trim()) return;
+    const linkedPath = item.projectFilePath?.trim() || '';
+    if (!linkedPath || !/\.(md|markdown|txt)$/i.test(linkedPath)) return;
+    if (hydratedFilePathRef.current === linkedPath) return;
+    const url = safeProjectFileUrl(linkedPath);
+    if (!url) return;
+    hydratedFilePathRef.current = linkedPath;
+    let cancelled = false;
+    void fetch(url, { credentials: 'include' })
+      .then((res) => (res.ok ? res.text() : ''))
+      .then((content) => {
+        if (!cancelled && content.trim()) {
+          onPatchRef.current(item.id, { text: content });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isPdf, item.id, item.projectFilePath, item.text, running, wordExtBadge]);
 
   const artifact = React.useMemo<ArtifactDescriptor>(() => ({
     id: `canvas-text-${item.id}`,
@@ -814,7 +844,7 @@ function TextArtifactNode({
         return;
       }
       const result = await openTextDocument({
-        preferContent: true,
+        preferContent: Boolean(item.text?.trim()),
         path: documentPath,
         title: item.title || bn().labels.text,
         content: item.text || '',
@@ -855,11 +885,14 @@ function TextArtifactNode({
   // Editing mode persists after leaving a card; only active focus owns the formatting bar.
   const showInlineToolbar = Boolean(selected && showInlineEditor && editorFocused);
   const contextActions = getCanvasHostContext().preview || !selected ? null : (
-    <div className="basic-text-context-actions nodrag nopan" role="group" aria-label={bn().actions.continueFromText} onDoubleClick={event => event.stopPropagation()}>
-      <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('storyboard'); }}><Icon name="storyboard" size={14} /><span>{bn().actions.splitStoryboard}</span></Button>
-      <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('image'); }}><Icon name="image" size={14} /><span>{bn().actions.generateImage}</span></Button>
-      <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('video'); }}><Icon name="video" size={14} /><span>{bn().actions.textToVideo}</span></Button>
-    </div>
+    <CanvasTicketFooter
+      className="basic-text-context-actions nodrag nopan"
+      ariaLabel={bn().actions.continueFromText}
+    >
+      <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('storyboard'); }}><Icon name="storyboard" size={15} /><span>{bn().actions.splitStoryboard}</span></Button>
+      <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('image'); }}><Icon name="image" size={15} /><span>{bn().actions.generateImage}</span></Button>
+      <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('video'); }}><Icon name="video" size={15} /><span>{bn().actions.textToVideo}</span></Button>
+    </CanvasTicketFooter>
   );
 
   return (
@@ -868,6 +901,7 @@ function TextArtifactNode({
       data-canvas-node-surface
       className={`basic-text-artifact-node${selected ? ' is-selected' : ''}${isEmpty ? ' is-empty' : ' is-filled'}${openingDocument ? ' is-opening-document' : ''}`}
       tabIndex={0}
+      onKeyDown={event => handleCanvasCardKeyDown(event, { onRemove: () => data.onRemove(item.id) })}
     >
       <NodeResizer
         isVisible={selected}
@@ -881,7 +915,10 @@ function TextArtifactNode({
         kind="text"
         title={(
           <>
-            <span className="basic-node-label-text">{displayTitle}</span>
+            <CanvasEditableTitle
+              title={displayTitle}
+              onRename={title => data.onPatch(item.id, { title })}
+            />
             {upstreamUpdated && (
               hasInstruction && !running ? (
                 <button
@@ -1099,11 +1136,18 @@ function TextArtifactNode({
         <div className="basic-text-starter-card node-drag-surface">
           <CanvasNodeStarter
             icon="text"
+            title="空白文本"
+            subtitle="点击直接落笔，或选用下方快捷指令"
+            actionsLabel="快捷指令"
+            onHeaderClick={event => {
+              event.stopPropagation();
+              beginInlineEditing();
+            }}
             actions={<>
-              <Button type="button" variant="ghost" onDoubleClick={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); beginInlineEditing(); }}><Icon name="edit" size={15} /><span>{bn().panels.writeYourself}</span></Button>
-              <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('storyboard'); }}><Icon name="storyboard" size={15} /><span>{bn().actions.splitStoryboard}</span></Button>
-              <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('image'); }}><Icon name="image" size={15} /><span>{bn().actions.generateImage}</span></Button>
-              <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('video'); }}><Icon name="video" size={15} /><span>{bn().actions.textToVideo}</span></Button>
+              <Button type="button" variant="ghost" onDoubleClick={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); beginInlineEditing(); }}><Icon name="edit" size={16} /><span>{bn().panels.writeYourself}</span></Button>
+              <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('storyboard'); }}><Icon name="storyboard" size={16} /><span>{bn().actions.splitStoryboard}</span></Button>
+              <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('image'); }}><Icon name="image" size={16} /><span>{bn().actions.generateImage}</span></Button>
+              <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); startConnected('video'); }}><Icon name="video" size={16} /><span>{bn().actions.textToVideo}</span></Button>
             </>}
           />
         </div>
@@ -1140,8 +1184,9 @@ function TextArtifactNode({
         </div>
       ) : (
         <div
-          className="basic-text-result article-review-node node-drag-surface"
+          className={`basic-text-result article-review-node node-drag-surface${selected ? ' nowheel' : ''}`}
           data-generating={running ? 'true' : undefined}
+          onWheel={selected ? event => event.stopPropagation() : undefined}
           onDoubleClick={event => {
             event.stopPropagation();
             void openEditor();
@@ -1345,6 +1390,13 @@ function PageBody({
     : undefined;
   const running = busy || progressStatus === 'running' || (!progressStatus && nodeGenStatus === 'running');
   const failed = !running && (progressStatus ? progressStatus === 'failed' : nodeGenStatus === 'failed');
+  const liveStream = useProgressiveHtmlStream(node.id);
+  const showProgressiveStream = Boolean(running && liveStream?.html);
+  React.useEffect(() => {
+    if (!running) {
+      progressiveHtmlStreamStore.clear(node.id);
+    }
+  }, [running, node.id]);
   const generationError = (progressStatus ? generationProgress?.error : undefined) || node.generation?.error || bn().status.retryAfterEdit;
   const previewPath = node.projectFilePath || node.generation?.previewPath;
   const totalSlides = node.generation?.totalSlides ?? 0;
@@ -1407,25 +1459,37 @@ function PageBody({
       }
     };
     void probe();
-    if (!running) return () => { disposed = true; };
+    const unsubCanvasUpdate = onLoomCanvasEvent('loom:canvas-refresh-now', (detailEvent) => {
+      if (disposed || detailEvent?.phase === 'streaming') return;
+      if (Array.isArray(detailEvent?.nodeIds) && detailEvent.nodeIds.includes(node.id)) {
+        void probe();
+      }
+    });
+    if (!running) {
+      return () => {
+        disposed = true;
+        unsubCanvasUpdate();
+      };
+    }
     const timer = window.setInterval(() => { void probe(); }, 1_000);
-    return () => { disposed = true; window.clearInterval(timer); };
-  }, [previewUrl, running, isCanvasInteractionActive]);
+    return () => {
+      disposed = true;
+      unsubCanvasUpdate();
+      window.clearInterval(timer);
+    };
+  }, [previewUrl, running, node.id, isCanvasInteractionActive]);
   React.useEffect(() => {
     if (!previewPath) return;
     const normalizedPreviewPath = previewPath.replace(/\\/g, '/').replace(/^\/+/, '');
     const eventName = isPresentation ? 'loom:presentation-saved' : 'loom:webpage-saved';
-    const handleSaved = (event: Event) => {
-      const detailEvent = (event as CustomEvent<{ path?: string }>).detail;
+    return onLoomCanvasEvent(eventName, (detailEvent) => {
       const savedPath = typeof detailEvent?.path === 'string'
         ? detailEvent.path.replace(/\\/g, '/').replace(/^\/+/, '')
         : '';
       if (!savedPath || savedPath !== normalizedPreviewPath) return;
       if (previewUrl) setVerifiedPreviewUrl(previewUrl);
       setFilePreviewRevision(revision => revision + 1);
-    };
-    window.addEventListener(eventName, handleSaved);
-    return () => window.removeEventListener(eventName, handleSaved);
+    });
   }, [isPresentation, previewPath, previewUrl]);
   const [openingDetail, setOpeningDetail] = React.useState(false);
 
@@ -1839,10 +1903,19 @@ function PageBody({
       >
         <CanvasOutputFrame
           state={running ? 'generating' : failed ? 'failed' : previewReady ? 'preview' : 'empty'}
-          hasContent={previewReady}
+          hasContent={previewReady && !showProgressiveStream}
           generatingLabel={progressDetail}
         >
-          {previewReady ? <>
+          {showProgressiveStream ? (
+            <ProgressiveWebpagePreview
+              html={liveStream!.html}
+              imageSlots={liveStream!.imageSlots}
+              title={node.title}
+              presentation={isPresentation}
+              viewportWidth={viewportWidth}
+              onContentHeightChange={isPresentation ? undefined : handleContentHeightChange}
+            />
+          ) : previewReady ? <>
             {uiHost?.renderArtifactPreview ? uiHost.renderArtifactPreview({
               src: previewSrc,
               title: node.title,
@@ -1895,20 +1968,16 @@ function PageBody({
                 error={generationError}
                 onRetry={() => { void submit({ useSavedPrompt: true }); }}
               />
-            ) : <div className="basic-web-empty-card">
-                  <div className="basic-output-empty"><OutputIcon format={format} size={20} /></div>
-                  <span className="basic-web-empty-hint">{isPresentation ? '进入详情逐页制作，或在下方让 AI 生成演示文稿' : '进入详情可视化精修，或在下方让 AI 生成网页'}</span>
-                  <button
-                    type="button"
-                    className="basic-web-empty-btn nodrag nopan"
-                    disabled={openingDetail}
-                    onPointerDown={event => event.stopPropagation()}
-                    onClick={event => {
-                      event.stopPropagation();
-                      void openHtmlDetail(isPresentation ? 'presentation' : 'web');
-                    }}
-                  >{isPresentation ? bn().actions.editPpt : bn().actions.openDetail}</button>
-                </div>}
+            ) : (
+              <CanvasEmptyCardSurface
+                icon={<OutputIcon format={format} size={22} />}
+                hint={isPresentation ? '进入详情逐页制作，或在下方让 AI 生成演示文稿' : '进入详情可视化精修，或在下方让 AI 生成网页'}
+                onDoubleClick={event => {
+                  event.stopPropagation();
+                  if (!openingDetail) void openHtmlDetail(isPresentation ? 'presentation' : 'web');
+                }}
+              />
+            )}
         </CanvasOutputFrame>
       </div>
       {!isPresentation && previewPath && (
@@ -2189,6 +2258,7 @@ function PageCanvasNode({
       onRemove={() => data.onRemove(item.id)}
       onDuplicate={() => data.onDuplicate(item.id)}
       onResizeEnd={(width, height) => data.onPatch(item.id, { width, height })}
+      onRenameTitle={(title) => data.onPatch(item.id, { title })}
       sourceOrigin={{
         x: item.x,
         y: item.y,
@@ -2283,10 +2353,10 @@ function CanvasArtifactNode({
 function ImageBody({ onPick }: { onPick: (file: File) => void }) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   return (
-    <div
-      className="basic-node-image-drop nodrag"
-      role="button"
-      tabIndex={0}
+    <CanvasEmptyCardSurface
+      className="nodrag"
+      icon={<ImagePlus size={22} strokeWidth={1.7} />}
+      hint="拖入图片，或点击输入提示词生成"
       onClick={() => inputRef.current?.click()}
       onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') inputRef.current?.click(); }}
       onDragOver={event => { event.preventDefault(); event.stopPropagation(); }}
@@ -2297,9 +2367,6 @@ function ImageBody({ onPick }: { onPick: (file: File) => void }) {
         if (file) onPick(file);
       }}
     >
-      <NodeGlyph kind="image" />
-      <strong>{bn().actions.addImage}</strong>
-      <span>{bn().panels.clickOrDropImage}</span>
       <input
         ref={inputRef}
         type="file"
@@ -2311,7 +2378,7 @@ function ImageBody({ onPick }: { onPick: (file: File) => void }) {
           event.currentTarget.value = '';
         }}
       />
-    </div>
+    </CanvasEmptyCardSurface>
   );
 }
 
@@ -2440,9 +2507,10 @@ function StoryboardArtifactNode({
       upstreamUpdated={upstreamUpdated}
       onRefreshStale={() => { void generateStoryboardScript(undefined, true); }}
       minWidth={item.storyboard ? STORYBOARD_EDITOR_MIN_WIDTH : STORYBOARD_CARD_DEFAULT_WIDTH}
-      minHeight={item.storyboard ? editorHeight : 420}
+      minHeight={item.storyboard ? editorHeight : STORYBOARD_CARD_DEFAULT_HEIGHT}
       maxHeight={item.storyboard ? editorHeight : undefined}
       selected={selected}
+      onRenameTitle={(title) => data.onPatch(item.id, { title })}
       sourceOrigin={{
         x: item.x,
         y: item.y,
@@ -2540,17 +2608,15 @@ function StoryboardArtifactNode({
             onRetry={canRetryStoryboard ? () => { void generateStoryboardScript(undefined, true); } : undefined}
           />
         ) : item.storyboardEntryMode === 'generate' ? (
-          <div className="loom-storyboard-empty-card">
-            <span className="loom-storyboard-empty-badge" aria-hidden="true">
-              <Clapperboard size={20} strokeWidth={1.7} />
-            </span>
-            <strong className="loom-storyboard-empty-title">准备生成镜头脚本</strong>
-            <span className="loom-storyboard-empty-hint">
-              {allLinkedSources.length > 0
+          <CanvasEmptyCardSurface
+            interactive={false}
+            icon={<Clapperboard size={22} strokeWidth={1.7} />}
+            hint={
+              allLinkedSources.length > 0
                 ? `已连入「${allLinkedSources[0]!.name}」${allLinkedSources.length > 1 ? `等 ${allLinkedSources.length} 项素材` : ''}，在下方补充风格或直接生成`
-                : '连入脚本文本或参考图，或在下方输入剧情一键拆解分镜'}
-            </span>
-          </div>
+                : '连入脚本文本或参考图，或在下方输入剧情一键拆解分镜'
+            }
+          />
         ) : (
           <StoryboardEntryBody
             onChooseGenerate={chooseTextGeneration}
@@ -2625,8 +2691,9 @@ function SketchCanvasNode({ data, selected }: { data: BasicCanvasNodeData; selec
     selected={selected}
     minWidth={280}
     minHeight={200}
-    sourceOrigin={{ x: item.x, y: item.y, width: item.width || 420, height: item.height || 300 }}
+    sourceOrigin={{ x: item.x, y: item.y, width: item.width || 460, height: item.height || 300 }}
     onResizeEnd={(width, height) => data.onPatch(item.id, { width, height })}
+    onRenameTitle={(title) => data.onPatch(item.id, { title })}
     onRemove={() => data.onRemove(item.id)}
     onDuplicate={() => data.onDuplicate(item.id)}
     onAddConnectedNode={(kind, origin) => data.onAddConnectedNode(item.id, kind, origin)}
@@ -2670,7 +2737,17 @@ function SketchCanvasNode({ data, selected }: { data: BasicCanvasNodeData; selec
       {running && !(!pending && Boolean(item.projectFilePath)) ? (
         <CanvasOutputStatus detail={sketchStatusDetail} />
       ) : failed ? (
-        <CanvasFailedState kind="sketch" error={item.generation?.error} />
+        <CanvasFailedState
+          kind="sketch"
+          error={item.generation?.error}
+          onRetry={
+            data.workflowStepBadge?.status === 'failed' &&
+            data.workflowStepBadge.stepId &&
+            data.workflowStepBadge.onRetryStep
+              ? () => data.workflowStepBadge?.onRetryStep?.(data.workflowStepBadge.stepId!)
+              : undefined
+          }
+        />
       ) : (
         host?.renderSketch?.({ path, selected: Boolean(selected), pending, onCreated: handleCreated, onStatsChange: setStatsText })
       )}
@@ -2703,9 +2780,9 @@ function BasicCanvasNodeComponent({ data, selected }: NodeProps<Node<BasicCanvas
     })}
   /> : null;
   if (item.kind === 'text') return <><TextArtifactNode data={data} selected={selected} />{versions}</>;
-  if (item.kind === 'table') return <TableCanvasNode node={item} selected={selected} onPatch={data.onPatch} onDuplicate={data.onDuplicate} onRemove={data.onRemove} />;
-  if (item.kind === 'chart') return <ChartCanvasNode node={item} selected={selected} onPatch={data.onPatch} onDuplicate={data.onDuplicate} onRemove={data.onRemove} />;
-  if (item.kind === 'audio') return <AudioCanvasNode node={item} selected={selected} onDuplicate={data.onDuplicate} onRemove={data.onRemove} />;
+  if (item.kind === 'table') return <TableCanvasNode node={item} selected={selected} onPatch={data.onPatch} onDuplicate={data.onDuplicate} onRemove={data.onRemove} onAddConnectedNode={data.onAddConnectedNode} />;
+  if (item.kind === 'chart') return <ChartCanvasNode node={item} selected={selected} onPatch={data.onPatch} onDuplicate={data.onDuplicate} onRemove={data.onRemove} onAddConnectedNode={data.onAddConnectedNode} />;
+  if (item.kind === 'audio') return <AudioCanvasNode node={item} selected={selected} onPatch={data.onPatch} onDuplicate={data.onDuplicate} onRemove={data.onRemove} onAddConnectedNode={data.onAddConnectedNode} />;
   if (item.kind === 'artifact') return <CanvasArtifactNode data={data} selected={selected} />;
   if (item.kind === 'page') return <PageCanvasNode data={data} selected={selected} versions={versions} />;
   if (item.kind === 'storyboard') return <><StoryboardArtifactNode data={data} selected={selected} />{versions}</>;
@@ -2841,22 +2918,75 @@ export function buildBasicCanvasNode(args: {
   const isHtmlPage = args.node.kind === 'page';
   const isBrowser = args.node.kind === 'browser';
   const isStoryboard = args.node.kind === 'storyboard';
+  const isSketch = args.node.kind === 'sketch';
   const isVideo = args.node.kind === 'video';
   const isClip = args.node.kind === 'clip';
+  const isEmptyText =
+    args.node.kind === 'text' && !args.node.text?.trim() && !args.node.projectFilePath;
+  const isEmptyPage = isHtmlPage && !args.node.projectFilePath;
+  const isEmptySketch = isSketch && args.node.sketchPending === true;
   const storyboardHeight = isStoryboard && args.node.storyboard
     ? args.node.height || storyboardEditorHeight(args.node.storyboard.shots.length)
     : undefined;
   const videoFrame = isVideo ? resolveVideoFrameSize(args.node.width, args.node.height, args.node.videoAspect) : null;
+  const resolvedWidth =
+    args.node.kind === 'text' &&
+    (args.node.width === 350 || args.node.width === 440 || (isEmptyText && args.node.width === 420))
+      ? TEXT_CARD_DEFAULT_WIDTH
+      : isBrowser
+        ? Math.max(args.node.width || 0, BROWSER_CARD_DEFAULT_WIDTH)
+        : isHtmlPage
+          ? isEmptyPage && args.node.width === 640
+            ? HTML_PAGE_CARD_SIZE.width
+            : Math.max(args.node.width || 0, HTML_PAGE_CARD_SIZE.width)
+          : isSketch
+            ? isEmptySketch && (!args.node.width || args.node.width === 420)
+              ? 460
+              : args.node.width || 460
+            : isStoryboard
+              ? args.node.storyboard
+                ? (args.node.width || 0) < STORYBOARD_EDITOR_MIN_WIDTH
+                  ? STORYBOARD_EDITOR_DEFAULT_WIDTH
+                  : args.node.width
+                : args.node.width === 420 || args.node.width === 480 || args.node.width === 680
+                  ? STORYBOARD_CARD_DEFAULT_WIDTH
+                  : Math.max(args.node.width || 0, STORYBOARD_CARD_DEFAULT_WIDTH)
+              : isVideo
+                ? videoFrame!.width
+                : isClip
+                  ? Math.max(args.node.width || 0, 760)
+                  : args.node.width;
+  const resolvedHeight =
+    args.node.kind === 'text' &&
+    (args.node.height === 360 ||
+      args.node.height === 500 ||
+      args.node.height === 620 ||
+      (isEmptyText && args.node.height === 520))
+      ? TEXT_CARD_DEFAULT_HEIGHT
+      : isBrowser
+        ? Math.max(args.node.height || 0, BROWSER_CARD_DEFAULT_HEIGHT)
+        : isHtmlPage
+          ? isEmptyPage && args.node.height === 360
+            ? HTML_PAGE_CARD_SIZE.height
+            : Math.max(args.node.height || 0, HTML_PAGE_CARD_SIZE.height)
+          : isSketch
+            ? args.node.height || 300
+            : isStoryboard
+              ? storyboardHeight ??
+                (args.node.height === 420 || args.node.height === 520 || args.node.height === 560
+                  ? STORYBOARD_CARD_DEFAULT_HEIGHT
+                  : Math.max(args.node.height || 0, STORYBOARD_CARD_DEFAULT_HEIGHT))
+              : isVideo
+                ? videoFrame!.height
+                : isClip
+                  ? Math.max(args.node.height || 0, 146)
+                  : args.node.height;
   return {
     id: args.node.id,
     type: 'basicCanvas',
     position: { x: args.node.x, y: args.node.y },
-    width: args.node.kind === 'text' && (args.node.width === 350 || args.node.width === 440)
-      ? TEXT_CARD_DEFAULT_WIDTH
-      : isBrowser ? Math.max(args.node.width || 0, BROWSER_CARD_DEFAULT_WIDTH) : isHtmlPage ? Math.max(args.node.width || 0, HTML_PAGE_CARD_SIZE.width) : isStoryboard ? (args.node.storyboard ? ((args.node.width || 0) < STORYBOARD_EDITOR_MIN_WIDTH ? STORYBOARD_EDITOR_DEFAULT_WIDTH : args.node.width) : ((args.node.width === 480 || args.node.width === 680) ? STORYBOARD_CARD_DEFAULT_WIDTH : Math.max(args.node.width || 0, STORYBOARD_CARD_DEFAULT_WIDTH))) : isVideo ? videoFrame!.width : isClip ? Math.max(args.node.width || 0, 760) : args.node.width,
-    height: args.node.kind === 'text' && (args.node.height === 360 || args.node.height === 500 || args.node.height === 620)
-      ? TEXT_CARD_DEFAULT_HEIGHT
-      : isBrowser ? Math.max(args.node.height || 0, BROWSER_CARD_DEFAULT_HEIGHT) : isHtmlPage ? Math.max(args.node.height || 0, HTML_PAGE_CARD_SIZE.height) : isStoryboard ? (storyboardHeight ?? ((args.node.height === 420 || args.node.height === 560) ? STORYBOARD_CARD_DEFAULT_HEIGHT : Math.max(args.node.height || 0, 420))) : isVideo ? videoFrame!.height : isClip ? Math.max(args.node.height || 0, 146) : args.node.height,
+    width: resolvedWidth,
+    height: resolvedHeight,
     ...(args.selected === undefined ? {} : { selected: args.selected }),
     draggable: true,
     dragHandle: '.node-drag-surface',

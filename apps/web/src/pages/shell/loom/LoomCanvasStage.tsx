@@ -1,6 +1,7 @@
 import "@loom/brand/tokens.css";
 import "@loom/components/styles.css";
 import "./loom-host.css";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@loom/canvas-workbench";
 import type {
   LoomAgentTaskDisplay,
   LoomArtifactResource,
@@ -43,7 +44,7 @@ import {
 import type { Bot, ThreadMessage } from "@rakazo/contracts";
 import { humanizeUiError, PageCrashFallback, toast } from "@rakazo/ui-web";
 import {
-  Clapperboard,
+  Film as Clapperboard,
   Eye,
   EyeOff,
   FileCode2,
@@ -868,17 +869,27 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         });
       }
     };
-    window.addEventListener("loom:canvas-view-state", onViewState);
-    window.addEventListener("loom:canvas-tool-state", onToolState);
-    window.addEventListener("loom:canvas-minimap-state", onMinimapState);
-    window.addEventListener("loom:project-assets-state", onAssetsState);
-    window.addEventListener("loom:canvas-history-state", onHistoryState);
+    const offView = onLoomCanvasEvent("loom:canvas-view-state", (_detail, event) =>
+      onViewState(event),
+    );
+    const offTool = onLoomCanvasEvent("loom:canvas-tool-state", (_detail, event) =>
+      onToolState(event),
+    );
+    const offMinimap = onLoomCanvasEvent("loom:canvas-minimap-state", (_detail, event) =>
+      onMinimapState(event),
+    );
+    const offAssets = onLoomCanvasEvent("loom:project-assets-state", (_detail, event) =>
+      onAssetsState(event),
+    );
+    const offHistory = onLoomCanvasEvent("loom:canvas-history-state", (_detail, event) =>
+      onHistoryState(event),
+    );
     return () => {
-      window.removeEventListener("loom:canvas-view-state", onViewState);
-      window.removeEventListener("loom:canvas-tool-state", onToolState);
-      window.removeEventListener("loom:canvas-minimap-state", onMinimapState);
-      window.removeEventListener("loom:project-assets-state", onAssetsState);
-      window.removeEventListener("loom:canvas-history-state", onHistoryState);
+      offView();
+      offTool();
+      offMinimap();
+      offAssets();
+      offHistory();
     };
   }, []);
 
@@ -894,8 +905,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
 
   // Track currently selected canvas node IDs and sync live focus to .loom/live-focus.json
   useEffect(() => {
-    const onSelectionChanged = (event: Event) => {
-      const detail = (event as CustomEvent<{ selectedIds?: unknown }>).detail;
+    return onLoomCanvasEvent("loom:canvas-selection-changed", (detail) => {
       const ids = Array.isArray(detail?.selectedIds)
         ? detail.selectedIds.filter(
             (id): id is string => typeof id === "string" && id.trim().length > 0,
@@ -904,9 +914,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       setSelectedNodeIds((prev) =>
         prev.length === ids.length && prev.every((v, idx) => v === ids[idx]) ? prev : ids,
       );
-    };
-    window.addEventListener("loom:canvas-selection-changed", onSelectionChanged);
-    return () => window.removeEventListener("loom:canvas-selection-changed", onSelectionChanged);
+    });
   }, []);
 
   useEffect(() => {
@@ -948,11 +956,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     }
     setActiveTabPath(null);
     const dispatchLocate = () => {
-      window.dispatchEvent(
-        new CustomEvent("loom:locate-canvas-node", {
-          detail: { nodeId: locateCardRequest.cardId },
-        }),
-      );
+      emitLoomCanvasEvent("loom:locate-canvas-node", { nodeId: locateCardRequest.cardId });
     };
     const rafId = window.requestAnimationFrame(dispatchLocate);
     const retryTimer = window.setTimeout(dispatchLocate, 350);
@@ -964,9 +968,8 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
 
   // Toast feedback & project count refresh when AI updates canvas cards
   useEffect(() => {
-    const onAiTouchedSummary = (event: Event) => {
+    return onLoomCanvasEvent("loom:ai-touched-summary", (detail) => {
       if (!isActive) return;
-      const detail = (event as CustomEvent<{ titles?: unknown }>).detail;
       const titles = Array.isArray(detail?.titles)
         ? detail.titles.filter((t): t is string => typeof t === "string" && t.trim().length > 0)
         : [];
@@ -975,9 +978,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         `AI 已更新画布卡片：${titles.slice(0, 2).join("、")}${titles.length > 2 ? " 等" : ""}`,
       );
       onProjectsMutatedRef.current?.();
-    };
-    window.addEventListener("loom:ai-touched-summary", onAiTouchedSummary);
-    return () => window.removeEventListener("loom:ai-touched-summary", onAiTouchedSummary);
+    });
   }, [isActive, showToast]);
 
   // Reconcile pending card text generation tasks when transcript or running state updates
@@ -1128,13 +1129,11 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
               outputPath,
             },
           ]);
-          window.dispatchEvent(
-            new CustomEvent(
-              entry.binding.format === "presentation"
-                ? "loom:presentation-saved"
-                : "loom:webpage-saved",
-              { detail: { path: outputPath } },
-            ),
+          emitLoomCanvasEvent(
+            entry.binding.format === "presentation"
+              ? "loom:presentation-saved"
+              : "loom:webpage-saved",
+            { path: outputPath },
           );
           showToast(
             entry.binding.format === "presentation"
@@ -1305,17 +1304,13 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             /\.(md|markdown|reasoning\.json|sketch\.json|timeline\.json|ppt\.html|html)$/i,
             "",
           ) || fileName;
-        window.dispatchEvent(
-          new CustomEvent("loom:canvas-tool-action", {
-            detail: {
-              action: "add-linked-file-node",
-              kind: cardKind,
-              filePath: createdPath,
-              title: cleanTitle,
-              ...(kind === "document" ? { initialText: initialWrittenText } : {}),
-            },
-          }),
-        );
+        emitLoomCanvasEvent("loom:canvas-tool-action", {
+          action: "add-linked-file-node",
+          kind: cardKind,
+          filePath: createdPath,
+          title: cleanTitle,
+          ...(kind === "document" ? { initialText: initialWrittenText } : {}),
+        });
         onProjectsMutatedRef.current?.();
         await handleOpenArtifact({
           kind: "project-file",
@@ -1378,31 +1373,26 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   );
 
   useEffect(() => {
-    const onOpenBrowserTab = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{
+    return onLoomCanvasEvent("loom:open-browser-tab", (detail) => {
+      handleOpenBrowserTab(
+        detail as {
           sessionId?: string;
           nodeId?: string;
           title?: string;
           url?: string;
           mode?: "desktop" | "mobile";
-        }>
-      ).detail;
-      handleOpenBrowserTab(detail);
-    };
-    window.addEventListener("loom:open-browser-tab", onOpenBrowserTab);
-    return () => window.removeEventListener("loom:open-browser-tab", onOpenBrowserTab);
+        },
+      );
+    });
   }, [handleOpenBrowserTab]);
 
   useEffect(() => {
-    const onOpenTableDetail = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{
-          nodeId?: string;
-          title?: string;
-          tableData?: CanvasTableData;
-        }>
-      ).detail;
+    return onLoomCanvasEvent("loom:open-table-detail", (rawDetail) => {
+      const detail = rawDetail as {
+        nodeId?: string;
+        title?: string;
+        tableData?: CanvasTableData;
+      };
       if (!detail?.nodeId) return;
       const tabPath = `table://${detail.nodeId}`;
       const tabName = detail.title?.trim() || "数据表";
@@ -1421,9 +1411,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           : [...prev, nextTab];
       });
       setActiveTabPath(tabPath);
-    };
-    window.addEventListener("loom:open-table-detail", onOpenTableDetail);
-    return () => window.removeEventListener("loom:open-table-detail", onOpenTableDetail);
+    });
   }, []);
 
   const handleCloseTab = useCallback((path: string) => {
@@ -1496,16 +1484,12 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         onSwitchToChat?.();
       }
       window.setTimeout(() => {
-        window.dispatchEvent(
-          new CustomEvent("loom:stage-composer-context", {
-            detail: {
-              id: `canvas:${ref.path || ref.label}`,
-              kind: "canvas",
-              label: ref.label,
-              hiddenContext,
-            },
-          }),
-        );
+        emitLoomCanvasEvent("loom:stage-composer-context", {
+          id: `canvas:${ref.path || ref.label}`,
+          kind: "canvas",
+          label: ref.label,
+          hiddenContext,
+        });
         focusRakazoComposer();
       }, 60);
       showToast(`已将「${ref.label}」作为引用标签加入输入框`);
@@ -1874,11 +1858,15 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         }, 600),
       );
     };
-    window.addEventListener("loom:document-saved", onDocumentSaved);
-    window.addEventListener("loom:canvas-text-card-edited", onCardTextEdited);
+    const offDocSaved = onLoomCanvasEvent("loom:document-saved", (_detail, event) =>
+      onDocumentSaved(event),
+    );
+    const offCardEdited = onLoomCanvasEvent("loom:canvas-text-card-edited", (_detail, event) =>
+      onCardTextEdited(event),
+    );
     return () => {
-      window.removeEventListener("loom:document-saved", onDocumentSaved);
-      window.removeEventListener("loom:canvas-text-card-edited", onCardTextEdited);
+      offDocSaved();
+      offCardEdited();
       for (const timer of pendingWrites.values()) clearTimeout(timer);
       pendingWrites.clear();
     };
@@ -1927,34 +1915,28 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         | { action: "set-background"; background: "dots" | "grid" | "none" }
         | { action: "set-tone"; tone: "default" | "warm-gray" | "cool-gray" },
     ) => {
-      window.dispatchEvent(new CustomEvent("loom:canvas-view-action", { detail }));
+      emitLoomCanvasEvent("loom:canvas-view-action", detail);
     },
     [],
   );
 
   const dispatchHistoryAction = useCallback((action: "undo" | "redo") => {
-    window.dispatchEvent(new CustomEvent("loom:canvas-history-action", { detail: { action } }));
+    emitLoomCanvasEvent("loom:canvas-history-action", { action });
   }, []);
 
   const dispatchToolMode = useCallback((tool: "pointer" | "hand") => {
     setCanvasTool(tool);
-    window.dispatchEvent(
-      new CustomEvent("loom:canvas-tool-action", { detail: { action: "set-tool", tool } }),
-    );
+    emitLoomCanvasEvent("loom:canvas-tool-action", { action: "set-tool", tool });
   }, []);
 
   const dispatchAddNode = useCallback((kind: InsertableNodeKind) => {
     setOpenMenu("none");
     setActiveTabPath(null);
-    window.dispatchEvent(
-      new CustomEvent("loom:canvas-tool-action", { detail: { action: "add-node", kind } }),
-    );
+    emitLoomCanvasEvent("loom:canvas-tool-action", { action: "add-node", kind });
   }, []);
 
   useEffect(() => {
-    const onFocusMain = () => setActiveTabPath(null);
-    window.addEventListener("loom:canvas-focus-main", onFocusMain);
-    return () => window.removeEventListener("loom:canvas-focus-main", onFocusMain);
+    return onLoomCanvasEvent("loom:canvas-focus-main", () => setActiveTabPath(null));
   }, []);
 
   return (
@@ -1976,7 +1958,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                 : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
             }`}
           >
-            <Layers className="size-3.5 shrink-0" strokeWidth={1.8} />
+            <Layers className="size-3.5 shrink-0" />
             <span>画布</span>
           </button>
 
@@ -2024,7 +2006,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
               }`}
             >
-              <Plus className="size-4" strokeWidth={1.85} />
+              <Plus className="size-4" />
             </button>
 
             {newTabMenuOpen ? (
@@ -2074,7 +2056,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         >
           <button
             type="button"
-            onClick={() => window.dispatchEvent(new CustomEvent("loom:canvas-toggle-minimap"))}
+            onClick={() => emitLoomCanvasEvent("loom:canvas-toggle-minimap")}
             aria-label="小地图"
             title={minimapOpen ? "隐藏小地图" : "显示小地图"}
             className={`flex size-6 items-center justify-center rounded-full transition-colors ${
@@ -2330,7 +2312,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
 
             <button
               type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent("loom:toggle-project-assets"))}
+              onClick={() => emitLoomCanvasEvent("loom:toggle-project-assets")}
               aria-label="项目文件"
               title="项目文件"
               className={`flex size-7 items-center justify-center rounded-full transition-colors ${
@@ -2640,31 +2622,23 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         }}
         onStageFileResult={({ promptText, filename }) => {
           setFigmaModalOpen(false);
-          window.dispatchEvent(
-            new CustomEvent("loom:stage-composer-context", {
-              detail: {
-                id: `figma-file:${filename}`,
-                kind: "figma",
-                label: `Figma · ${filename}`,
-                hiddenContext: promptText,
-              },
-            }),
-          );
+          emitLoomCanvasEvent("loom:stage-composer-context", {
+            id: `figma-file:${filename}`,
+            kind: "figma",
+            label: `Figma · ${filename}`,
+            hiddenContext: promptText,
+          });
           focusRakazoComposer();
           showToast(`已将 ${filename} 作为设计稿引用加入输入框`);
         }}
         onStageUrlPrompt={(promptText) => {
           setFigmaModalOpen(false);
-          window.dispatchEvent(
-            new CustomEvent("loom:stage-composer-context", {
-              detail: {
-                id: "figma-url",
-                kind: "figma",
-                label: "Figma 链接",
-                hiddenContext: promptText,
-              },
-            }),
-          );
+          emitLoomCanvasEvent("loom:stage-composer-context", {
+            id: "figma-url",
+            kind: "figma",
+            label: "Figma 链接",
+            hiddenContext: promptText,
+          });
           focusRakazoComposer();
           showToast("已将 Figma 设计稿引用加入输入框");
         }}

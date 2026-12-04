@@ -4,6 +4,7 @@ import React from 'react';
 import { Button } from '@loom/components';
 import { Icon } from '../ui/Icon';
 import { cr } from '../locales/canvas-remainder';
+import { emitLoomCanvasEvent } from '../platform/canvas-event-bus';
 import { CanvasPreviewImage } from './CanvasPreviewImage';
 
 const CanvasComposerFocusContext = React.createContext<string | null | undefined>(undefined);
@@ -30,7 +31,7 @@ type CanvasComposerShellProps = Omit<React.ComponentPropsWithoutRef<'form'>, 'cl
 };
 
 export function openCanvasProjectAssets() {
-  window.dispatchEvent(new CustomEvent('loom:toggle-project-assets'));
+  emitLoomCanvasEvent('loom:toggle-project-assets');
 }
 
 export function CanvasComposerShell({

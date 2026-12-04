@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { onLoomCanvasEvent } from "@loom/canvas-workbench";
 import { buildPresentationScopedPrompt } from "@loom/canvas-host/panels/presentation";
 import { buildWebPageScopedPrompt } from "@loom/canvas-host/panels/webpage";
 import type { AgentSkillCatalogEntry, Bot, Group, ThreadSnapshot } from "@rakazo/contracts";
@@ -115,6 +116,7 @@ export function ChatComposerArea({
   onOpenSchedule,
   onOpenInspiration,
   canvasDetailScope,
+  embedded = false,
 }: {
   composer: ReturnType<typeof useComposerActions>;
   inGroup: boolean;
@@ -159,6 +161,8 @@ export function ChatComposerArea({
   onOpenSchedule?: (() => void) | undefined;
   onOpenInspiration?: (() => void) | undefined;
   canvasDetailScope?: CanvasDetailComposerScope | null;
+  /** Compact embedded styling (used by the floating Agent Dock popover). */
+  embedded?: boolean;
 }) {
   const { t } = useLingui();
   const [sideQuestionMode, setSideQuestionMode] = useState(false);
@@ -217,8 +221,9 @@ export function ChatComposerArea({
         }
       }
     };
-    window.addEventListener("loom:stage-composer-context", onStageContext);
-    return () => window.removeEventListener("loom:stage-composer-context", onStageContext);
+    return onLoomCanvasEvent("loom:stage-composer-context", (_detail, event) =>
+      onStageContext(event),
+    );
   }, []);
 
   const { replyTarget } = composer;
@@ -239,7 +244,7 @@ export function ChatComposerArea({
         chips.push({
           id: `sel:${sel.path}`,
           label: sel.chipLabel,
-          icon: <Sparkles size={12} strokeWidth={1.8} className="shrink-0 text-muted-foreground" />,
+          icon: <Sparkles size={12} className="shrink-0 text-muted-foreground" />,
           removeLabel: `移除 ${sel.chipLabel}`,
           onRemove: () => canvasDetailScope.onRemoveSelection(sel.path),
         });
@@ -281,7 +286,7 @@ export function ChatComposerArea({
       chips.push({
         id: `staged:${ctx.id}`,
         label: ctx.label,
-        icon: <Layers size={12} strokeWidth={1.8} className="shrink-0 text-foreground/75" />,
+        icon: <Layers size={12} className="shrink-0 text-foreground/75" />,
         removeLabel: `移除引用 ${ctx.label}`,
         onRemove: () => setStagedContexts((prev) => prev.filter((item) => item.id !== ctx.id)),
       });
@@ -653,7 +658,7 @@ export function ChatComposerArea({
   };
   return (
     // Let messages continue behind the composer's rounded top corners.
-    <div className="pointer-events-none relative z-30 -mt-7">
+    <div className={embedded ? "relative z-30 shrink-0" : "pointer-events-none relative z-30 -mt-7"}>
       <div className="pointer-events-none absolute inset-x-0 bottom-full mb-1.5 flex flex-col gap-1.5">
         {recordingSkill ? (
           <div className={`pointer-events-none flex justify-start ${TRANSCRIPT_CONTENT_PADDING}`}>
@@ -680,6 +685,7 @@ export function ChatComposerArea({
       <Composer
         key={chatKey}
         draftKey={chatKey}
+        embedded={embedded}
         enterToSend={enterToSend}
         sendColors={sendColors}
         modelPicker={

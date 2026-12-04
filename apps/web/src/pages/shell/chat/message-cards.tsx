@@ -78,7 +78,7 @@ export function ChoiceCard({
             onClick={() => answer.run({ dismiss: true })}
             className="absolute end-2 top-2 text-muted-foreground"
           >
-            <X size={16} strokeWidth={1.8} />
+            <X size={16} />
           </Button>
         ) : null}
         <div className="pe-8 text-body-lg text-foreground/90">
@@ -628,7 +628,7 @@ export function ArtifactImage({
               }}
               className="pointer-events-auto size-7 rounded-full border border-white/80 bg-background/90 text-foreground shadow-sm backdrop-blur-sm hover:bg-card dark:border-border"
             >
-              <LocateFixed className="size-3.5" strokeWidth={1.9} />
+              <LocateFixed className="size-3.5" />
             </Button>
           </IconTooltip>
         </div>

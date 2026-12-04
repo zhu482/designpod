@@ -56,7 +56,7 @@ function BrowserPageAppButton({ pageId, className }: { pageId: string; className
         window.open(pageWebAppUrl(pageId, spaceId), "_blank", "noopener");
       }}
     >
-      <MonitorDown strokeWidth={1.5} />
+      <MonitorDown />
     </Button>
   );
 }
@@ -106,7 +106,7 @@ function DesktopPageAppButton({ page, className }: { page: InstallablePage; clas
         aria-label={t`Open app`}
         onClick={() => void bridge.open(app.appId)}
       >
-        <AppWindow strokeWidth={1.5} />
+        <AppWindow />
       </Button>
     );
   const abilityLabels: Record<PageAbility, string> = {
@@ -122,7 +122,7 @@ function DesktopPageAppButton({ page, className }: { page: InstallablePage; clas
         aria-label={t`Install app`}
         onClick={() => setConfirming(true)}
       >
-        <MonitorDown strokeWidth={1.5} />
+        <MonitorDown />
       </Button>
       <AlertDialog
         open={confirming}

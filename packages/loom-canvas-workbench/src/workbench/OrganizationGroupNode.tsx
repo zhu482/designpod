@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@loom/components';
-import { memo, useState } from 'react';
+import { memo } from 'react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
 import { CanvasNodeActions } from './CanvasNodeActions';
@@ -11,6 +11,7 @@ import type { OrganizationGroup } from './canvas-organization-groups';
 import { CanvasNodeSourceHandle } from './CanvasNodeSourceHandle';
 import type { CanvasNodeCreationKind } from './canvas-node-catalog';
 import { cr } from '../locales/canvas-remainder';
+import { notifyCanvasToast } from '../platform/canvas-toast';
 
 export type OrganizationGroupData = {
   group: OrganizationGroup;
@@ -22,10 +23,15 @@ export type OrganizationGroupData = {
 };
 
 export const OrganizationGroupNode = memo(function OrganizationGroupNode({ data, selected }: NodeProps<Node<OrganizationGroupData>>) {
-  const [error, setError] = useState('');
   return <CanvasGroupFrame selected={selected}>
-    <CanvasNodeSourceHandle level="group" onAddNode={kind => setError(data.onAddNode(kind) || '')} excludedKinds={['clip', 'video', 'storyboard', 'text']} />
-    {error && <div role="alert" className="image-group-operation-error">{error}</div>}
+    <CanvasNodeSourceHandle
+      level="group"
+      onAddNode={kind => {
+        const error = data.onAddNode(kind);
+        if (error) notifyCanvasToast(error, 'error');
+      }}
+      excludedKinds={['clip', 'video', 'storyboard', 'text']}
+    />
     <div className="image-group-chrome nopan">
       <div className="image-group-anchor">
         <div className="image-group-label node-drag-surface" title={cr().dragWholeGroup}>
@@ -34,7 +40,15 @@ export const OrganizationGroupNode = memo(function OrganizationGroupNode({ data,
         </div>
         <CanvasNodeActions>
           <CanvasGroupName name={data.group.name} onRename={data.onRename} />
-          <Button variant="ghost" onClick={() => setError(data.onDissolve() || '')}>{cr().ungroup}</Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              const error = data.onDissolve();
+              if (error) notifyCanvasToast(error, 'error');
+            }}
+          >
+            {cr().ungroup}
+          </Button>
         </CanvasNodeActions>
       </div>
     </div>

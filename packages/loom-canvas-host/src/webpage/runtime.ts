@@ -105,7 +105,7 @@ export const DEFAULT_NEW_WEBPAGE_HTML = `<!DOCTYPE html>
   <header class="mx-auto flex max-w-5xl items-center justify-between border-b border-[#E6E7EB]/60 px-8 py-5">
     <div class="flex items-center gap-2.5">
       <div class="flex h-7 w-7 items-center justify-center rounded-xl bg-[#141518] text-xs font-semibold text-white">L</div>
-      <span class="text-sm font-semibold tracking-tight text-[#141518]">Loom Studio</span>
+      <span class="text-sm font-semibold tracking-tight text-[#141518]">Open DesignBot</span>
     </div>
     <nav class="flex items-center gap-6 text-xs font-medium text-[#5B5E66]">
       <a href="#showcase" class="hover:text-[#141518]">灵感图集</a>
@@ -130,7 +130,7 @@ export const DEFAULT_NEW_WEBPAGE_HTML = `<!DOCTYPE html>
         <div class="md:col-span-6">
           <img
             src="${HERO_ARTWORK_DATA_URL}"
-            alt="Loom Studio 主视觉概念图"
+            alt="Open DesignBot 主视觉概念图"
             class="w-full aspect-[5/3] rounded-2xl object-cover border border-[#E6E7EB]/70 shadow-sm"
           />
         </div>

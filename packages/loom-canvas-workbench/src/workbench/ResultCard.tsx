@@ -24,7 +24,7 @@ export type ResultCardAction = {
 export type ResultCardProps = {
   artifact: ArtifactDescriptor;
   actions?: ResultCardAction[];
-  onOpen: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  onOpen: (event: React.MouseEvent<HTMLElement>) => void;
   /** Some canvas nodes use the preview as an in-card mode switch and own their actions outside. */
   showFooter?: boolean;
   /** Canvas text already has a node label; its reading surface needs only the document. */
@@ -194,6 +194,35 @@ export const ResultCard = React.memo(function ResultCard({ artifact, actions = [
   const previewNode = artifact.renderer === 'audio' && artifact.resource.kind === 'project-file' ? (
     <div className="result-card-summary-preview nodrag nopan nowheel" onPointerDown={event => event.stopPropagation()}>
       <audio controls preload="metadata" src={projectFileUrl(artifact.resource.path)} aria-label={artifact.title} style={{ width: '100%' }} />
+    </div>
+  ) : artifact.renderer === 'document' ? (
+    <div
+      role="button"
+      tabIndex={0}
+      className="result-card-open"
+      title={openLabel}
+      aria-label={openLabel}
+      onPointerDown={event => {
+        pointerDownPosRef.current = { x: event.clientX, y: event.clientY };
+      }}
+      onClick={event => {
+        const down = pointerDownPosRef.current;
+        pointerDownPosRef.current = null;
+        if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        onOpen(event);
+      }}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onOpen(event as unknown as React.MouseEvent<HTMLElement>);
+        }
+      }}
+    >
+      <Preview artifact={artifact} />
     </div>
   ) : (
     <Button

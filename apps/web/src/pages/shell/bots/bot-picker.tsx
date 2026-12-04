@@ -9,7 +9,13 @@ import {
   CommandList,
   CommandSeparator,
 } from "@rakazo/ui-web";
-import { Import, Info, Lock, Plus, Users } from "lucide-react";
+import {
+  Download as Import,
+  Info,
+  Lock,
+  Plus,
+  Users,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { IconTooltip } from "../../../components/IconTooltip";
 
@@ -81,7 +87,7 @@ export function BotCreatePicker({
                 className="gap-2"
               >
                 <span className="flex size-[22px] shrink-0 items-center justify-center">
-                  <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
+                  <Plus size={16} aria-hidden="true" />
                 </span>
                 {createLabel}
               </CommandItem>
@@ -94,7 +100,7 @@ export function BotCreatePicker({
                 className="gap-2"
               >
                 <span className="flex size-[22px] shrink-0 items-center justify-center">
-                  <Import size={16} strokeWidth={1.8} aria-hidden="true" />
+                  <Import size={16} aria-hidden="true" />
                 </span>
                 {importLabel}
               </CommandItem>
@@ -106,7 +112,7 @@ export function BotCreatePicker({
               className="gap-2"
             >
               <span className="flex size-[22px] shrink-0 items-center justify-center">
-                <Users size={16} strokeWidth={1.8} aria-hidden="true" />
+                <Users size={16} aria-hidden="true" />
               </span>
               <Trans>New group chat</Trans>
             </CommandItem>
@@ -117,7 +123,7 @@ export function BotCreatePicker({
               className="gap-2"
             >
               <span className="flex size-[22px] shrink-0 items-center justify-center">
-                <Lock size={16} strokeWidth={1.8} aria-hidden="true" />
+                <Lock size={16} aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1 truncate">
                 <Trans>New private space</Trans>
@@ -172,7 +178,7 @@ function PickerInfo({ testId, label }: { testId: string; label: string }) {
         onKeyDown={(event) => event.stopPropagation()}
         className="-mr-2 shrink-0 cursor-default rounded p-1 text-muted-foreground/70 opacity-0 transition-opacity duration-150 group-focus-within/command-item:opacity-100 group-hover/command-item:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
       >
-        <Info size={14} strokeWidth={1.8} aria-hidden="true" />
+        <Info size={14} aria-hidden="true" />
       </button>
     </IconTooltip>
   );

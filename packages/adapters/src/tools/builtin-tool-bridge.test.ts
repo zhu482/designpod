@@ -41,6 +41,15 @@ describe("built-in tool bridge", () => {
       "connect_app",
       "find_tool",
       "list_files",
+      "loom_design_system",
+      "loom_edit_canvas",
+      "loom_generate_artifact",
+      "loom_generate_media",
+      "loom_read_canvas",
+      "loom_read_file",
+      "loom_search_library_assets",
+      "loom_upsert_canvas_card",
+      "loom_write_file",
       "message_bot",
       "message_user",
       "read_file",
@@ -55,31 +64,24 @@ describe("built-in tool bridge", () => {
       "shell",
       "skill_read",
       "update_bot",
-      "update_preferences",
       "use_tool",
       "web_fetch",
       "web_search",
       "write_file",
     ]);
-    // request_secret carries the card and contact kinds; update_bot carries instructions paging;
-    // the history tools point at files from earlier messages; a watch says it takes no other timing;
-    // read_file takes a line range; ask_user carries the content being decided about, and says
-    // the person can still type their own answer;
-    // search_history lists earlier tool work by kind without a keyword; message_bot is the
-    // most used deferred tool, and a lookup before each message cost a step; schedule_create says
-    // whether a routine runs in its chat, and takes the events (webhook, Git, chat, email) a
-    // routine can start on, saying a Git event needs no connected app; schedule_list reaches a
-    // managed bot's routines; update_bot carries the settings its owner can change and says
-    // another bot's are read with list_fleet;
-    // update_preferences includes the chat model picker and reply streaming; remember takes a
-    // list of operations so one call can make room and add, each with an optional end, and edits
-    // the Space's shared memory too, and says what stays out of memory and how to make room
-    // without abbreviating; shell says to open the bot's screen when a graphical program
-    // finds no display; schedule_create takes an end date for a repeat or watch, so a limited
-    // stretch is one routine; find_tool also finds apps and paid services.
-    expect(definitionBytes(listed)).toBeLessThanOrEqual(38_379);
+    // Core Loom canvas/creation/library/design-system tools + high-frequency daily tools stay eager;
+    // low-frequency specialty tools (asset staging/management, loom_browser, preferences, email) defer to find_tool.
+    expect(definitionBytes(listed)).toBeLessThanOrEqual(58_000);
     expect(deferred.map((tool) => tool.name)).toEqual(
-      expect.arrayContaining(["render_plot", "create_space", "generate_secret", "scratchpad_add"]),
+      expect.arrayContaining([
+        "render_plot",
+        "create_space",
+        "generate_secret",
+        "scratchpad_add",
+        "loom_use_library_asset",
+        "loom_browser",
+        "update_preferences",
+      ]),
     );
   });
 

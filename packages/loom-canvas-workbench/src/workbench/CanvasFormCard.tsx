@@ -1,9 +1,12 @@
 'use client';
 
 import React from 'react';
+import { CircleCheck, FileText, GitBranch, Send, Zap } from 'lucide-react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { useCanvasLocale } from '../platform/canvas-locale';
 import type { CanvasWorkflowStepStatus } from '../platform/workflow-bridge';
+import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
+import { CanvasEditableTitle, handleCanvasCardKeyDown } from './CanvasCardPrimitives';
 import styles from './CanvasFormCard.module.css';
 
 export type CanvasFormCardRole = 'trigger' | 'asset' | 'approval' | 'condition' | 'output';
@@ -108,40 +111,18 @@ export type CanvasFormCardData = {
 
 function RoleIcon({ role }: { role: CanvasFormCardRole }) {
   if (role === 'trigger') {
-    return (
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path d="M9 1.8 3.6 9h4.1L7 14.2 12.4 7H8.3L9 1.8Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-      </svg>
-    );
+    return <Zap size={14} strokeWidth={1.75} aria-hidden="true" />;
   }
   if (role === 'asset') {
-    return (
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <rect x="2.2" y="2.8" width="11.6" height="10.4" rx="2" stroke="currentColor" strokeWidth="1.35" />
-        <path d="M5 6.2h6M5 9.2h4" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-      </svg>
-    );
+    return <FileText size={14} strokeWidth={1.75} aria-hidden="true" />;
   }
   if (role === 'approval') {
-    return (
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <circle cx="8" cy="8" r="5.8" stroke="currentColor" strokeWidth="1.35" />
-        <path d="M5.6 8.2 7.3 9.9 10.6 6.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
+    return <CircleCheck size={14} strokeWidth={1.75} aria-hidden="true" />;
   }
   if (role === 'condition') {
-    return (
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path d="M8 2.2 13.8 8 8 13.8 2.2 8 8 2.2Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
-      </svg>
-    );
+    return <GitBranch size={14} strokeWidth={1.75} aria-hidden="true" />;
   }
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M3 8.5 13 3.2 9.8 13 7.8 9.2 3 8.5Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
-    </svg>
-  );
+  return <Send size={14} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 function parseQuestions(...raws: Array<string | null | undefined>): CanvasFormQuestion[] {
@@ -363,6 +344,8 @@ export const CanvasFormCard = React.memo(function CanvasFormCard({ data, selecte
       data-status={status}
       data-selected={selected ? 'true' : undefined}
       data-testid={`canvas-form-card-${node.role}`}
+      tabIndex={0}
+      onKeyDown={event => handleCanvasCardKeyDown(event, { onRemove: () => onRemove(node.id) })}
     >
       {showTargetHandle && (
         <Handle
@@ -379,7 +362,11 @@ export const CanvasFormCard = React.memo(function CanvasFormCard({ data, selecte
         </span>
         <div className={styles.headerMain}>
           <div className={styles.titleRow}>
-            <span className={styles.title} title={node.title}>{node.title}</span>
+            <CanvasEditableTitle
+              className={styles.title}
+              title={node.title}
+              onRename={next => onPatchNode(node.id, { title: next })}
+            />
             <span className={styles.statusPill} data-status={status}>{statusText(status, isZh)}</span>
           </div>
           <span className={styles.roleTag}>{roleLabel(node.role, isZh)}</span>
@@ -398,18 +385,7 @@ export const CanvasFormCard = React.memo(function CanvasFormCard({ data, selecte
               {isZh ? '去编辑 ↗' : 'Edit ↗'}
             </button>
           )}
-          <button
-            type="button"
-            className={styles.iconBtn}
-            aria-label={isZh ? '移除卡片' : 'Remove card'}
-            title={isZh ? '移除' : 'Remove'}
-            onClick={e => {
-              e.stopPropagation();
-              onRemove(node.id);
-            }}
-          >
-            ×
-          </button>
+          <CanvasCardMoreMenu onRemove={() => onRemove(node.id)} />
         </div>
       </div>
 

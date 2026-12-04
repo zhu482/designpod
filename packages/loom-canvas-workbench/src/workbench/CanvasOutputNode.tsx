@@ -7,6 +7,7 @@ import type { ImageConnectedNodeKind, ImageConnectedNodeOrigin } from './ImageAs
 import { CanvasNodeSourceHandle } from './CanvasNodeSourceHandle';
 import { CanvasNodeActions } from './CanvasNodeActions';
 import { CanvasGeneratingWave } from './CanvasGeneratingWave';
+import { CanvasEditableTitle, handleCanvasCardKeyDown } from './CanvasCardPrimitives';
 import type { CanvasNodeCreationKind } from './canvas-node-catalog';
 import { cr } from '../locales/canvas-remainder';
 
@@ -66,6 +67,7 @@ export const CanvasOutputNode = React.memo(function CanvasOutputNode({
   onDownload,
   downloadLabel,
   onResizeEnd,
+  onRenameTitle,
   selected = false,
   sourceOrigin,
   title,
@@ -91,6 +93,7 @@ export const CanvasOutputNode = React.memo(function CanvasOutputNode({
   onDownload?: () => void;
   downloadLabel?: string;
   onResizeEnd: (width: number, height: number) => void;
+  onRenameTitle?: (nextTitle: string) => void;
   selected?: boolean;
   sourceOrigin: ImageConnectedNodeOrigin;
   title: string;
@@ -106,12 +109,7 @@ export const CanvasOutputNode = React.memo(function CanvasOutputNode({
         data-canvas-node-surface
         className={`basic-output-generator${className ? ` ${className}` : ''}${selected ? ' is-selected' : ''}`}
         tabIndex={0}
-        onKeyDown={event => {
-          if ((event.key === 'Backspace' || event.key === 'Delete') && event.target === event.currentTarget) {
-            event.preventDefault();
-            onRemove();
-          }
-        }}
+        onKeyDown={event => handleCanvasCardKeyDown(event, { onRemove })}
       >
         <NodeResizer
           isVisible={selected}
@@ -125,7 +123,11 @@ export const CanvasOutputNode = React.memo(function CanvasOutputNode({
         />
         <div className="basic-output-title node-drag-surface">
           <span className="basic-output-title-icon">{icon}</span>
-          <span className="basic-output-title-label">{title}</span>
+          <CanvasEditableTitle
+            title={title}
+            onRename={onRenameTitle}
+            className="basic-output-title-label"
+          />
           {upstreamUpdated && (
             onRefreshStale ? (
               <button

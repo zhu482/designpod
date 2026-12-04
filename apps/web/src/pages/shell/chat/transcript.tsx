@@ -912,7 +912,7 @@ export const Transcript = memo(function Transcript({
           atEnd ? "pointer-events-none translate-y-2 opacity-0" : "translate-y-0 opacity-100"
         }`}
       >
-        <ArrowDown strokeWidth={1.8} className="size-[17px]" />
+        <ArrowDown className="size-4" />
       </Button>
     </div>
   );

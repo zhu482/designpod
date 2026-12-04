@@ -11,7 +11,7 @@ import {
   Plus,
   Search,
   Trash2,
-  Unlock,
+  LockOpen as Unlock,
   Upload,
   X,
 } from "lucide-react";

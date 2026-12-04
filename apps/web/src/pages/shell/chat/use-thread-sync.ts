@@ -1,3 +1,4 @@
+import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
 import type {
   AppBootstrap,
   Bot,
@@ -487,8 +488,9 @@ export function useThreadSync({
           event.payload.loomCanvas &&
           typeof event.payload.loomCanvas === "object"
         ) {
-          window.dispatchEvent(
-            new CustomEvent("loom:canvas-refresh-now", { detail: event.payload.loomCanvas }),
+          emitLoomCanvasEvent(
+            "loom:canvas-refresh-now",
+            event.payload.loomCanvas as Record<string, unknown>,
           );
         }
         if (isRunTerminalEvent(event)) refreshRoutineHistory(event.runId);
@@ -590,8 +592,9 @@ export function useThreadSync({
           event.payload.loomCanvas &&
           typeof event.payload.loomCanvas === "object"
         ) {
-          window.dispatchEvent(
-            new CustomEvent("loom:canvas-refresh-now", { detail: event.payload.loomCanvas }),
+          emitLoomCanvasEvent(
+            "loom:canvas-refresh-now",
+            event.payload.loomCanvas as Record<string, unknown>,
           );
         }
         if (isRunTerminalEvent(event)) refreshRoutineHistory(event.runId);

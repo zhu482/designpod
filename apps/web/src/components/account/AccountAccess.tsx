@@ -107,7 +107,6 @@ export function DeleteAccountForm({
             <TriangleAlert
               aria-hidden
               className="mt-0.5 size-4 shrink-0 text-destructive"
-              strokeWidth={1.75}
             />
             <p>
               <Trans>This permanently deletes your account and data.</Trans>

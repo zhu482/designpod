@@ -23,7 +23,7 @@ export function DownloadPdfButton({
       title={t`Opens your browser's print dialog. Choose Save as PDF as the destination.`}
       onClick={() => window.print()}
     >
-      <Download className={iconClassName} strokeWidth={1.5} />
+      <Download className={iconClassName} />
       <span className={labelClassName}>
         <Trans>Download PDF</Trans>
       </span>

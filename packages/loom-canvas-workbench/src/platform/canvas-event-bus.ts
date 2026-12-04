@@ -1,0 +1,235 @@
+/**
+ * Strongly-typed event bus for Loom canvas cross-surface communication.
+ *
+ * Wraps standard `window` `CustomEvent`s with exact wire-compatible `loom:*`
+ * event names so external listeners, host shells, and existing tests continue
+ * to interoperate without any breaking changes.
+ */
+
+export interface LoomCanvasHistoryStateDetail {
+  canUndo: boolean;
+  canRedo: boolean;
+  undoCount: number;
+  redoCount: number;
+}
+
+export interface LoomCanvasHistoryAppliedDetail {
+  kind: "undo" | "redo";
+  status: "applied" | "skipped-conflict";
+  undoCount: number;
+  redoCount: number;
+}
+
+export interface LoomCanvasHistoryActionDetail {
+  action: "undo" | "redo";
+}
+
+export interface LoomCanvasAiTouchedNodesDetail {
+  nodeIds: string[];
+  at: number;
+  phase?: "creating" | "updated" | "failed";
+}
+
+export interface LoomCanvasAiTouchedSummaryDetail {
+  nodeIds: string[];
+  titles: string[];
+  offscreen: boolean;
+  phase?: "creating" | "updated" | "failed";
+  at: number;
+}
+
+export interface LoomCanvasAiActionDetail {
+  id: string;
+  type: "refresh-downstream" | "run-node";
+  nodeId: string;
+  onlyStale?: boolean;
+  at: number;
+}
+
+export interface LoomCanvasNodeSummary {
+  id: string;
+  title: string;
+  kind: string;
+  browserUrl?: string;
+  browserSessionId?: string;
+  filePath?: string;
+  textExcerpt?: string;
+}
+
+export interface LoomCanvasSelectionChangedDetail {
+  selectedIds: string[];
+  selectedNodes: LoomCanvasNodeSummary[];
+}
+
+export interface LoomCanvasSendSelectionToChatDetail {
+  nodes: LoomCanvasNodeSummary[];
+}
+
+export interface LoomCanvasViewStateDetail {
+  zoom: number;
+  background: "dots" | "grid" | "none";
+  tone:
+    | "default"
+    | "warm-gray"
+    | "cool-gray"
+    | "paper"
+    | "sage"
+    | "mist-blue"
+    | "lavender"
+    | "blush"
+    | "sand";
+  connectionsVisible: boolean;
+}
+
+export interface LoomCanvasViewActionDetail {
+  action:
+    | "zoom-in"
+    | "zoom-out"
+    | "fit-view"
+    | "zoom-to"
+    | "tidy-connections"
+    | "tidy-task-type"
+    | "revert-layout"
+    | "set-background"
+    | "set-tone"
+    | "toggle-connections";
+  zoom?: number;
+  background?: "dots" | "grid" | "none";
+  tone?: "default" | "warm-gray" | "cool-gray";
+  connectionsVisible?: boolean;
+}
+
+export interface LoomCanvasToolStateDetail {
+  tool: "pointer" | "hand";
+}
+
+export interface LoomCanvasToolActionDetail {
+  action: "set-tool" | "add-node" | "add-linked-file-node";
+  tool?: "pointer" | "hand";
+  kind?: string;
+  filePath?: string;
+  title?: string;
+  initialText?: string;
+}
+
+export interface LoomCanvasEventMap {
+  "loom:canvas-refresh-now": Record<string, unknown> | undefined;
+  "loom:canvas-text-delivery-changed": { projectId?: string };
+  "loom:canvas-history-state": LoomCanvasHistoryStateDetail;
+  "loom:canvas-history-action": LoomCanvasHistoryActionDetail;
+  "loom:canvas-history-applied": LoomCanvasHistoryAppliedDetail;
+  "loom:ai-touched-nodes": LoomCanvasAiTouchedNodesDetail;
+  "loom:ai-touched-summary": LoomCanvasAiTouchedSummaryDetail;
+  "loom:ai-canvas-action": LoomCanvasAiActionDetail;
+  "loom:locate-canvas-node": {
+    nodeId?: string;
+    nodeIds?: string[];
+    cardId?: string;
+    select?: boolean;
+    zoom?: number;
+  };
+  "loom:locate-canvas-card": { cardId: string };
+  "loom:canvas-selection-changed": LoomCanvasSelectionChangedDetail;
+  "loom:canvas-send-selection-to-chat": LoomCanvasSendSelectionToChatDetail;
+  "loom:canvas-view-state": LoomCanvasViewStateDetail;
+  "loom:canvas-view-action": LoomCanvasViewActionDetail;
+  "loom:canvas-tool-state": LoomCanvasToolStateDetail;
+  "loom:canvas-tool-action": LoomCanvasToolActionDetail;
+  "loom:canvas-minimap-state": { open: boolean };
+  "loom:canvas-toggle-minimap": undefined;
+  "loom:canvas-focus-main": undefined;
+  "loom:canvas-retry-card": {
+    nodeId?: string;
+    cardId?: string;
+    title?: string;
+    kind?: string;
+    handled?: boolean;
+  };
+  "loom:canvas-text-card-edited": Record<string, unknown>;
+  "loom:toggle-project-assets": undefined;
+  "loom:project-assets-state": { open?: boolean };
+  "loom:project-file-references": { projectId?: string; references: unknown };
+  "loom:request-project-file-references": { projectId?: string } | undefined;
+  "loom:locate-project-file": { projectId?: string; fileName?: string };
+  "loom:project-file-location-result": { fileName?: string; found: boolean };
+  "loom:project-deliverables-changed": { projectId?: string; cardIds?: unknown };
+  "loom:request-project-deliverables": undefined;
+  "loom:toggle-project-deliverable": {
+    nodeId: string;
+    title: string;
+    kind: string;
+    isDeliverable: boolean;
+  };
+  "loom:media-config-saved": undefined;
+  "loom:stage-composer-context": Record<string, unknown>;
+  "loom:select-composer-skill": {
+    skillName: string;
+    description?: string;
+  };
+  "loom:open-table-detail": Record<string, unknown>;
+  "loom:open-browser-tab": Record<string, unknown>;
+  "loom:browser-sync": Record<string, unknown>;
+  "loom:browser-spawn-image": Record<string, unknown>;
+  "loom:browser-spawn-text": Record<string, unknown>;
+  "loom:browser-spawn-design-system": Record<string, unknown>;
+  "loom:create-browser-node": Record<string, unknown>;
+  "loom:focus-design-system-card": {
+    nodeId?: string;
+    cardId?: string;
+    designSystemId?: string;
+    sourceNodeId?: string;
+  };
+  "loom:document-saved": { path?: string; markdown?: string; [key: string]: unknown };
+  "loom:presentation-saved": { path?: string; [key: string]: unknown };
+  "loom:webpage-saved": { path?: string; [key: string]: unknown };
+  "loom:video-exported-to-canvas": Record<string, unknown>;
+  "loom:open-routine": { routineId: string };
+  "loom:trigger-screenshot": Record<string, unknown> | undefined;
+  "loom:design-systems-updated": Record<string, unknown> | undefined;
+}
+
+export type LoomCanvasEventName = keyof LoomCanvasEventMap;
+
+type OptionalDetailEventNames = {
+  [K in LoomCanvasEventName]: undefined extends LoomCanvasEventMap[K] ? K : never;
+}[LoomCanvasEventName];
+
+type RequiredDetailEventNames = Exclude<LoomCanvasEventName, OptionalDetailEventNames>;
+
+export function emitLoomCanvasEvent<K extends OptionalDetailEventNames>(
+  name: K,
+  detail?: LoomCanvasEventMap[K],
+): void;
+export function emitLoomCanvasEvent<K extends RequiredDetailEventNames>(
+  name: K,
+  detail: LoomCanvasEventMap[K],
+): void;
+export function emitLoomCanvasEvent<K extends LoomCanvasEventName>(
+  name: K,
+  detail?: LoomCanvasEventMap[K],
+): void {
+  if (typeof window === "undefined") return;
+  const event =
+    detail === undefined
+      ? new CustomEvent(name)
+      : new CustomEvent<LoomCanvasEventMap[K]>(name, { detail });
+  window.dispatchEvent(event);
+}
+
+export function onLoomCanvasEvent<K extends LoomCanvasEventName>(
+  name: K,
+  handler: (detail: LoomCanvasEventMap[K], event: CustomEvent<LoomCanvasEventMap[K]>) => void,
+): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const listener: EventListener = (rawEvent) => {
+    const customEvent = rawEvent as CustomEvent<LoomCanvasEventMap[K]>;
+    handler(customEvent.detail, customEvent);
+  };
+  window.addEventListener(name, listener);
+  return () => window.removeEventListener(name, listener);
+}
+
+export const loomCanvasBus = {
+  emit: emitLoomCanvasEvent,
+  on: onLoomCanvasEvent,
+} as const;

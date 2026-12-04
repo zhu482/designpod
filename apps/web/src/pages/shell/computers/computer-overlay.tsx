@@ -179,7 +179,7 @@ export function ComputerOverlay({
               aria-label={t`Close computer`}
               onClick={() => onClose()}
             >
-              <X size={16} strokeWidth={1.8} />
+              <X size={16} />
             </Button>
           </div>
         </div>

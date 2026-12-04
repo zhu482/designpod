@@ -5,7 +5,7 @@ import { pageAppArgument } from "./page-app-launch.js";
 
 /** The Start Menu folder that holds every app's shortcut, inside Electron's `appData`. */
 export function startMenuFolder(appData: string): string {
-  return path.join(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Rakazo Apps");
+  return path.join(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Open DesignBot Apps");
 }
 
 /** Device names Windows reserves, alone or before any extension. */

@@ -1,7 +1,7 @@
 import type { ModelMark } from "@rakazo/core";
 import { modelMark } from "@rakazo/core";
 import { cn } from "@rakazo/ui-web";
-import { CpuIcon, ImageIcon, Server, Terminal } from "lucide-react";
+import { Cpu as CpuIcon, Image as ImageIcon, HardDrive as Server, Terminal } from "lucide-react";
 import { ModelMarkIcon } from "./ModelMarkIcon";
 
 const NAME_KEYWORD_RULES: ReadonlyArray<readonly [RegExp, string]> = [

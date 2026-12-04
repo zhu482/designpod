@@ -14,7 +14,13 @@ import {
   Spinner,
 } from "@rakazo/ui-web";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Globe, MoreHorizontal, Search, Users } from "lucide-react";
+import {
+  ChevronRight,
+  Globe,
+  Ellipsis as MoreHorizontal,
+  Search,
+  Users,
+} from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { formatRelativeTime } from "../../lib/locale/relative-time";
 import { pageMutationOptions } from "../../lib/pages/page-actions";

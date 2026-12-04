@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  Clapperboard,
-  FilePenLine,
-  FileText,
-  Globe,
-  ImageOff,
-  Presentation,
-  RefreshCw,
-  VideoOff,
-} from "lucide-react";
+import { RefreshCw, Sparkles, X } from "lucide-react";
 
 export type CanvasFailedKind =
   | "image"
@@ -45,30 +36,20 @@ export function humanizeCanvasFailureReason(raw?: string | null): string {
   if (/401|403|unauthorized|api key|未登录|未配置|连接可用/i.test(cleaned)) {
     return "模型通道未就绪，请检查设置";
   }
+  if (/model.*not\s*found|unsupported\s*model|模型不可用|未找到模型/i.test(cleaned)) {
+    return "当前模型暂不可用，请切换后重试";
+  }
+  if (
+    /codex\s*cli|claude\s*cli|退出码|exit\s*code|reading prompt from|spawn\s+|enoent|sigkill|sigterm|command failed|subprocess|stderr|traceback/i.test(
+      cleaned,
+    )
+  ) {
+    return "生成服务执行异常，请重试";
+  }
 
   const firstLine = (cleaned.split(/\r?\n/)[0] ?? "").replace(/\s+/g, " ").trim();
   if (!firstLine) return "本次生成未能完成，请重试";
   return firstLine.length > 44 ? `${firstLine.slice(0, 41)}...` : firstLine;
-}
-
-function renderFailedKindIcon(kind: CanvasFailedKind, size: number) {
-  const props = { size, strokeWidth: 1.75, "aria-hidden": true as const };
-  switch (kind) {
-    case "image":
-      return <ImageOff {...props} />;
-    case "video":
-      return <VideoOff {...props} />;
-    case "storyboard":
-      return <Clapperboard {...props} />;
-    case "page":
-      return <Globe {...props} />;
-    case "presentation":
-      return <Presentation {...props} />;
-    case "sketch":
-      return <FilePenLine {...props} />;
-    default:
-      return <FileText {...props} />;
-  }
 }
 
 export function CanvasFailedState({
@@ -97,12 +78,13 @@ export function CanvasFailedState({
     return (
       <div
         className="loom-canvas-failed-compact nodrag nopan"
+        data-kind={kind}
         role="alert"
         onPointerDown={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
       >
         <span className="loom-canvas-failed-compact-icon" aria-hidden="true">
-          {renderFailedKindIcon(kind, 14)}
+          <X size={11} strokeWidth={2.3} />
         </span>
         <span className="loom-canvas-failed-compact-text" title={rawError || undefined}>
           {reason}
@@ -138,12 +120,13 @@ export function CanvasFailedState({
   }
 
   return (
-    <div className="loom-canvas-failed-wrap" role="alert">
+    <div className="loom-canvas-failed-wrap" data-kind={kind} role="alert">
       <div className="loom-canvas-failed-stage">
-        <div className="loom-canvas-failed-glow-lavender" aria-hidden="true" />
-        <div className="loom-canvas-failed-glow-apricot" aria-hidden="true" />
         <span className="loom-canvas-failed-icon" aria-hidden="true">
-          {renderFailedKindIcon(kind, 18)}
+          <Sparkles size={22} strokeWidth={1.65} />
+          <span className="loom-canvas-failed-badge" aria-hidden="true">
+            <X size={12} strokeWidth={2.2} />
+          </span>
         </span>
         <div className="loom-canvas-failed-copy">
           <strong className="loom-canvas-failed-title">{title}</strong>
@@ -151,7 +134,7 @@ export function CanvasFailedState({
             {reason}
           </span>
         </div>
-        {(onRetry || secondaryAction) ? (
+        {onRetry || secondaryAction ? (
           <div className="nodrag nopan flex flex-wrap items-center justify-center gap-2">
             {onRetry ? (
               <button
@@ -165,7 +148,7 @@ export function CanvasFailedState({
                   onRetry();
                 }}
               >
-                <RefreshCw size={13.5} strokeWidth={2} aria-hidden="true" />
+                <RefreshCw size={14.5} strokeWidth={1.9} aria-hidden="true" />
                 <span>{retryLabel}</span>
               </button>
             ) : null}

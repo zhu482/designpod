@@ -187,7 +187,7 @@ export function CreateGroupForm({
           onClick={onCancel}
           className="text-muted-foreground"
         >
-          <X className="size-4.5" strokeWidth={1.75} />
+          <X className="size-4.5" />
         </Button>
       </div>
       {error ? (
@@ -324,7 +324,7 @@ export function GroupSettings({
           disabled={saving}
           onClick={onClose}
         >
-          <X className="size-4.5" strokeWidth={1.75} />
+          <X className="size-4.5" />
         </Button>
       </div>
       {error ? (

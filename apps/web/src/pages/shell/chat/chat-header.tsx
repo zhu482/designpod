@@ -127,7 +127,7 @@ export function ChatHeader({
             onClick={onOpenNavigation}
             className="app-no-drag size-8 shrink-0 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground md:hidden"
           >
-            <Menu strokeWidth={1.75} className="size-4" />
+            <Menu className="size-4" />
           </Button>
 
           <div
@@ -153,7 +153,7 @@ export function ChatHeader({
                 data-voice-ready={voiceReady ? "" : undefined}
                 className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Phone strokeWidth={1.75} className="size-4" />
+                <Phone className="size-4" />
               </button>
             </IconTooltip>
           ) : null}
@@ -170,7 +170,7 @@ export function ChatHeader({
                 onClick={() => setInviteOpen(true)}
                 className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Gift strokeWidth={1.75} className="size-4" />
+                <Gift className="size-4" />
               </button>
             </IconTooltip>
           ) : null}
@@ -242,7 +242,7 @@ export function ChatHeader({
                                 </span>
                               </span>
                               {isCurrent ? (
-                                <Check className="size-3.5 shrink-0 text-primary" strokeWidth={2} />
+                                <Check className="size-3.5 shrink-0 text-primary" />
                               ) : null}
                             </button>
                           );
@@ -311,7 +311,6 @@ export function ChatHeader({
                 </span>
                 <ChevronDown
                   className="size-3.5 shrink-0 text-muted-foreground"
-                  strokeWidth={1.8}
                   aria-hidden="true"
                 />
               </PopoverTrigger>
@@ -354,7 +353,7 @@ export function ChatHeader({
                             </span>
                           </span>
                           {isCurrent ? (
-                            <Check className="size-3.5 shrink-0 text-foreground" strokeWidth={2} />
+                            <Check className="size-3.5 shrink-0 text-foreground" />
                           ) : null}
                         </button>
                       );
@@ -375,7 +374,7 @@ export function ChatHeader({
                         }}
                         className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-start text-body-sm font-medium text-foreground transition-colors hover:bg-muted"
                       >
-                        <Plus className="size-3.5 text-muted-foreground" strokeWidth={2} />
+                        <Plus className="size-3.5 text-muted-foreground" />
                         <span>新建项目</span>
                       </button>
                     </>
@@ -405,7 +404,7 @@ export function ChatHeader({
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <MessageSquare className="size-3.5" strokeWidth={1.85} aria-hidden="true" />
+                <MessageSquare className="size-3.5" aria-hidden="true" />
                 <span>对话</span>
               </button>
               <button
@@ -420,7 +419,7 @@ export function ChatHeader({
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <LayoutGrid className="size-3.5" strokeWidth={1.85} aria-hidden="true" />
+                <LayoutGrid className="size-3.5" aria-hidden="true" />
                 <span>画布</span>
                 {workspaceMode === "chat" && unseenCanvasCount > 0 ? (
                   <span
@@ -443,7 +442,7 @@ export function ChatHeader({
                 onClick={onTogglePanel}
                 className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <PanelRight className="size-4" strokeWidth={1.75} />
+                <PanelRight className="size-4" />
               </button>
             </IconTooltip>
           ) : null}
@@ -481,7 +480,7 @@ function MeetingsControl({ botId }: { botId: string }) {
           onClick={() => setView("meetings")}
           className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Video strokeWidth={1.75} className="size-4" />
+          <Video className="size-4" />
         </button>
       </IconTooltip>
       {view !== "closed" ? (

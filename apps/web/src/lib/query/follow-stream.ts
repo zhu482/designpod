@@ -27,6 +27,7 @@ export function followStream<T>(
 ): () => void {
   let active = true;
   let controller: AbortController | undefined;
+  let activeIterator: AsyncIterator<T> | undefined;
   let cancelRetry: (() => void) | undefined;
   let openFailures = 0;
   void (async () => {
@@ -37,13 +38,19 @@ export function followStream<T>(
       try {
         const stream = await open(controller.signal);
         opened = true;
-        for await (const frame of stream) {
-          if (!active) return;
-          onFrame(frame);
+        const iterator = stream[Symbol.asyncIterator]();
+        activeIterator = iterator;
+        while (active) {
+          const step = await iterator.next();
+          if (step.done || !active) break;
+          onFrame(step.value);
         }
       } catch (cause) {
         failure = cause;
       } finally {
+        const iter = activeIterator;
+        activeIterator = undefined;
+        if (iter?.return) void Promise.resolve(iter.return()).catch(() => undefined);
         controller.abort();
       }
       if (!active) return;
@@ -66,6 +73,9 @@ export function followStream<T>(
   })();
   return () => {
     active = false;
+    const iter = activeIterator;
+    activeIterator = undefined;
+    if (iter?.return) void Promise.resolve(iter.return()).catch(() => undefined);
     controller?.abort();
     cancelRetry?.();
   };

@@ -313,7 +313,7 @@ export function LoomChatDesignSystemPickerModal({
                       )}
                       {checked ? (
                         <span className="absolute top-2 right-2 flex size-5.5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                          <Check className="size-3" strokeWidth={2.6} />
+                          <Check className="size-3" />
                         </span>
                       ) : null}
                     </div>

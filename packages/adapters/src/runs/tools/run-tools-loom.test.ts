@@ -447,7 +447,7 @@ describe("loomToolHandlers canvas schema alignment", () => {
     const res = await runTool(
       "loom_generate_media",
       ctx,
-      { kind: "image", title: "一只猫", prompt: "一只猫" },
+      { kind: "image", title: "一只猫", prompt: "一只猫", wait: true },
       execId,
     );
 
@@ -587,6 +587,30 @@ describe("loomToolHandlers canvas schema alignment", () => {
       kind: "clip",
       title: "产品宣传片粗剪",
       projectFilePath: "outputs/clips/promo.timeline.json",
+    });
+  });
+
+  it("populates markdown story body into text canvas cards written via loom_write_file", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const storyBody = "# 雨停的那一站\n\n末班车开走的时候，雨还没停。\n\n牛奶在便利店第二排。明天见。";
+
+    const res = await runTool("loom_write_file", ctx, {
+      path: "outputs/stories/雨停的那一站.md",
+      card_title: "雨停的那一站",
+      text: storyBody,
+    });
+    expect(res.ok).toBe(true);
+
+    const readRes = await runTool("loom_read_canvas", ctx, { project_id: "default" });
+    const nodes = (readRes.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
+      .workbenchBasicNodes;
+    const textNode = nodes.find((n) => n.kind === "text");
+    expect(textNode).toMatchObject({
+      kind: "text",
+      title: "雨停的那一站",
+      text: storyBody,
+      projectFilePath: "outputs/stories/雨停的那一站.md",
     });
   });
 });

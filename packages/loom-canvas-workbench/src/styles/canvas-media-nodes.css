@@ -2,7 +2,7 @@
 .canvas-workbench .image-asset-node {
   --kind: var(--visual-accent);
   position: relative;
-  border-radius: var(--r-md);
+  border-radius: var(--canvas-card-radius);
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
   box-shadow: var(--shadow-sm);
@@ -35,13 +35,13 @@
   border-color: color-mix(in srgb, var(--kind) 45%, var(--border-strong));
 }
 .canvas-workbench .image-asset-node.is-selected {
-  border-color: var(--text-strong, #202020);
-  box-shadow: 0 0 0 1px var(--text-strong, #202020), var(--shadow-md);
+  border-color: transparent;
+  box-shadow: var(--canvas-card-selected-shadow);
 }
 .canvas-workbench .image-asset-frame {
   position: relative;
   overflow: visible;
-  border-radius: calc(var(--r-md) - 1px);
+  border-radius: calc(var(--canvas-card-radius) - 1px);
   background: var(--bg-muted);
   cursor: grab;
 }
@@ -155,33 +155,33 @@
    避免向上溢出的操作胶囊被相邻图片节点遮挡 */
 .canvas-workbench .xy-flow-host .react-flow__node:has(.image-asset-node.is-selected),
 .canvas-workbench .xy-flow-host .react-flow__node:has(.image-action-capsule:hover) {
-  z-index: 1000 !important;
+  z-index: var(--canvas-z-editor-node) !important;
 }
 /* CropEditor / RotateEditor own these markers: keep selection handles above neighboring images. */
 .canvas-workbench .xy-flow-host .react-flow__node:has([data-crop-editor]),
 .canvas-workbench .xy-flow-host .react-flow__node:has([data-rotate-editor]) {
-  z-index: 5000 !important;
+  z-index: var(--canvas-z-modal) !important;
 }
 .canvas-workbench .xy-flow-host .react-flow__node:has(.minimax-annotation-v2) {
-  z-index: 5000 !important;
+  z-index: var(--canvas-z-modal) !important;
 }
 .canvas-workbench .image-action-capsule {
   position: absolute;
   left: 50%;
   top: 0;
   transform: translateX(-50%) translateY(calc(-100% - 14px));
-  z-index: 25;
+  z-index: var(--canvas-z-toolbar);
   display: flex;
   align-items: center;
   gap: 4px;
   height: 44px;
   padding: 4px;
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--canvas-glass-border);
   border-radius: var(--r-pill);
-  background: rgba(255,255,255,0.94);
-  box-shadow: var(--shadow-md);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--canvas-glass-bg);
+  box-shadow: var(--canvas-glass-shadow);
+  backdrop-filter: var(--canvas-glass-blur);
+  -webkit-backdrop-filter: var(--canvas-glass-blur);
   opacity: 0;
   pointer-events: none;
   transition: opacity 140ms ease, transform 140ms ease;
@@ -457,25 +457,7 @@
   transition: opacity 140ms;
 }
 .canvas-workbench .icp-submit:hover { opacity: 0.88; }
-.canvas-workbench .image-asset-toast {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  max-width: calc(100% - 24px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 5px 10px;
-  border-radius: var(--r-pill);
-  background: rgba(23, 23, 23, 0.82);
-  color: var(--openbot-text-on-accent);
-  font-size: 11px;
-  font-weight: 550;
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: var(--shadow-sm);
-  z-index: 40;
-}
+/* Per-card image toasts and group errors are now unified into global dispatchLoomToast. */
 
 /* ─── image group + selection capsule ─────────── */
 .canvas-workbench .image-group-node {
@@ -493,19 +475,7 @@
   border-color: rgba(15, 23, 42, 0.22);
   background: rgba(15, 23, 42, 0.03);
 }
-.canvas-workbench .image-group-operation-error {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  margin-top: 8px;
-  padding: 8px 12px;
-  max-width: 360px;
-  border-radius: var(--radius-button, 8px);
-  background: var(--bg-panel, white);
-  color: var(--text-secondary);
-  box-shadow: var(--shadow-sm);
-  font-size: 12px;
-}
+/* Group operation errors route through global dispatchLoomToast. */
 /* 标签：与框左对齐，底边距框 12px；padding-bottom 同时作为 hover 热区桥 */
 .canvas-workbench .image-group-chrome {
   position: absolute;
@@ -595,8 +565,8 @@
   border-color: transparent;
 }
 .canvas-workbench .image-asset-node.is-grouped.is-selected {
-  border-color: var(--text-strong, #202020);
-  box-shadow: 0 0 0 1px var(--text-strong, #202020), var(--shadow-md);
+  border-color: transparent;
+  box-shadow: var(--canvas-card-selected-shadow);
 }
 .canvas-workbench .image-asset-node.is-grouped .image-asset-frame { cursor: grab; }
 

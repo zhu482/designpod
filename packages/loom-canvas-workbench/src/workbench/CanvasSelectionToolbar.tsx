@@ -2,53 +2,13 @@
 
 import React from 'react';
 import { NodeToolbar, Position, type Node } from '@xyflow/react';
+import { AlignStartVertical, Copy, Lock, Trash2, Unlock } from 'lucide-react';
 import { Button } from '@loom/components';
 import { Icon } from '../ui/Icon';
 import { canvasSelectionChrome } from '../locales/chrome';
 import { useCanvasLocale } from '../platform/canvas-locale';
 import type { CanvasAlignMode } from './canvas-power-ops';
 import { WorkflowDockIcon } from './CanvasWorkflowPicker';
-
-function AlignIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-      <path d="M2.5 2.5v11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-      <rect x="4.8" y="3.8" width="8.2" height="3.1" rx="1" fill="none" stroke="currentColor" strokeWidth="1.3" />
-      <rect x="4.8" y="9.1" width="5.4" height="3.1" rx="1" fill="none" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  );
-}
-
-function LockIcon({ locked }: { locked: boolean }) {
-  return locked ? (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <rect x="3.5" y="7" width="9" height="6.5" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.35" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-    </svg>
-  ) : (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <rect x="3.5" y="7" width="9" height="6.5" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.35" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 4.7-1.1" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function DuplicateIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <rect x="5.2" y="5.2" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M10.5 5.2V3.8A1.3 1.3 0 0 0 9.2 2.5H3.8A1.3 1.3 0 0 0 2.5 3.8v5.4a1.3 1.3 0 0 0 1.3 1.3h1.4" fill="none" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <path d="M3 4.5h10M6.2 4.5V3.3a.8.8 0 0 1 .8-.8h2a.8.8 0 0 1 .8.8v1.2M4.5 4.5l.6 8a1.2 1.2 0 0 0 1.2 1.1h3.4a1.2 1.2 0 0 0 1.2-1.1l.6-8" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 /** A selection owns one toolbar. React Flow owns viewport-relative placement. */
 export function CanvasSelectionToolbar({
@@ -158,7 +118,7 @@ export function CanvasSelectionToolbar({
             aria-expanded={alignOpen}
             onClick={() => setAlignOpen(current => !current)}
           >
-            <AlignIcon />
+            <AlignStartVertical size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>{alignLabel}</span>
           </Button>
           {alignOpen ? (
@@ -190,7 +150,7 @@ export function CanvasSelectionToolbar({
           title={isChinese ? '批量复制 (⌘D)' : 'Duplicate (⌘D)'}
           onClick={onDuplicate}
         >
-          <DuplicateIcon />
+          <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
         </Button>
       )}
       {onToggleLock && (
@@ -201,7 +161,11 @@ export function CanvasSelectionToolbar({
           title={allLocked ? (isChinese ? '解锁位置 (⌘⇧L)' : 'Unlock (⌘⇧L)') : (isChinese ? '锁定位置 (⌘⇧L)' : 'Lock (⌘⇧L)')}
           onClick={onToggleLock}
         >
-          <LockIcon locked={Boolean(allLocked)} />
+          {allLocked ? (
+            <Lock size={14} strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <Unlock size={14} strokeWidth={1.75} aria-hidden="true" />
+          )}
         </Button>
       )}
       {onDelete && (
@@ -213,7 +177,7 @@ export function CanvasSelectionToolbar({
           title={isChinese ? '删除选中 (⌫)' : 'Delete selected (⌫)'}
           onClick={onDelete}
         >
-          <TrashIcon />
+          <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
         </Button>
       )}
       <span className="selection-group-divider" aria-hidden="true" />

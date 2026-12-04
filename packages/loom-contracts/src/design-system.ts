@@ -85,6 +85,27 @@ export interface DesignSystemCraftRules {
   readonly "asset-generation-boundary": Readonly<Record<string, string | boolean>>;
 }
 
+export interface DesignSystemCompositionSpec {
+  readonly gridSystem:
+    | "12-column"
+    | "asymmetric-split"
+    | "bento-modular"
+    | "sidebar-workbench"
+    | "editorial-column";
+  readonly heroArchetype:
+    | "editorial-left"
+    | "centered-focus"
+    | "split-media"
+    | "full-bleed-immersive"
+    | "workbench-preview";
+  readonly heroAlignment: "left" | "center";
+  readonly heroRestraint: "minimal-quiet" | "balanced" | "rich-showcase";
+  readonly whitespaceRatio: "compact-dense" | "balanced-editorial" | "generous-gallery";
+  readonly sectionRhythm: string;
+  readonly maxContentWidth: string;
+  readonly navPattern: "minimal-pill-cta" | "standard-links" | "sidebar-rail";
+}
+
 export interface DesignSystemSpecIR {
   readonly name: string;
   readonly description: string;
@@ -105,6 +126,7 @@ export interface DesignSystemSpecIR {
   readonly typography: Readonly<Record<string, Partial<DesignSystemTypographyTier>>>;
   readonly layoutSummary: string;
   readonly spacing: Readonly<Record<string, string>>;
+  readonly composition?: DesignSystemCompositionSpec;
   readonly elevationSummary: string;
   readonly surfaceLevels: readonly DesignSystemSurfaceLevel[];
   readonly elevation: Readonly<Record<string, string>>;
@@ -181,6 +203,7 @@ export interface DesignSystemParsedView {
   };
   readonly typography: Readonly<Record<string, DesignSystemTypographyTier>>;
   readonly spacing: Readonly<Record<string, string>>;
+  readonly composition?: DesignSystemCompositionSpec;
   readonly elevation: Readonly<Record<string, string>>;
   readonly materials: Readonly<Record<string, unknown>>;
   readonly rounded: Readonly<Record<string, string>>;
@@ -283,6 +306,8 @@ export interface DesignSystemBrowserSnapshotInput {
 export interface DesignSystemExtractInput {
   readonly mode: "url" | "browser-session" | "browser-snapshot" | "image" | "video";
   readonly url?: string;
+  /** Optional remote image URL (for image extraction without base64 upload or fallback cover). */
+  readonly imageUrl?: string;
   readonly sessionId?: string;
   readonly snapshot?: DesignSystemBrowserSnapshotInput;
   readonly coverBase64?: string;

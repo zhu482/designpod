@@ -3,12 +3,12 @@ import type { ComposerMention, ComposerMentionBinding, SlashActionId } from "@ra
 import { composerMentionSegments, mentionChipKey } from "@rakazo/core";
 import { BotAvatar, resolvePersonaColorDef } from "@rakazo/ui-web";
 import {
-  Clapperboard,
+  Film as Clapperboard,
   Clock,
   FileText,
   FolderOpen,
   Globe,
-  ImageIcon,
+  Image as ImageIcon,
   LayoutGrid,
   Palette,
   PenTool,
@@ -37,29 +37,29 @@ function LoomCardGlyph({ cardKind, size }: { cardKind?: string; size: number }) 
   switch (cardKind) {
     case "image":
       return (
-        <ImageIcon size={size} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />
+        <ImageIcon size={size} className="shrink-0 text-muted-foreground" />
       );
     case "video":
-      return <Video size={size} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
+      return <Video size={size} className="shrink-0 text-muted-foreground" />;
     case "webpage":
-      return <Globe size={size} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
+      return <Globe size={size} className="shrink-0 text-muted-foreground" />;
     case "presentation":
       return (
-        <Presentation size={size} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />
+        <Presentation size={size} className="shrink-0 text-muted-foreground" />
       );
     case "storyboard":
       return (
-        <Clapperboard size={size} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />
+        <Clapperboard size={size} className="shrink-0 text-muted-foreground" />
       );
     case "sketch":
-      return <PenTool size={size} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
+      return <PenTool size={size} className="shrink-0 text-muted-foreground" />;
     case "design-system":
-      return <Palette size={size} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
+      return <Palette size={size} className="shrink-0 text-muted-foreground" />;
     case "text":
-      return <FileText size={size} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
+      return <FileText size={size} className="shrink-0 text-muted-foreground" />;
     default:
       return (
-        <LayoutGrid size={size} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />
+        <LayoutGrid size={size} className="shrink-0 text-muted-foreground" />
       );
   }
 }
@@ -90,18 +90,18 @@ export function MentionOptionIcon({ mention }: { mention: ComposerMention }) {
       );
     }
     if (mention.cardKind === "design-system") {
-      return <Palette size={15} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
+      return <Palette size={15} className="shrink-0 text-muted-foreground" />;
     }
-    return <FolderOpen size={15} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
+    return <FolderOpen size={15} className="shrink-0 text-muted-foreground" />;
   }
   if (mention.kind === "workflow") {
-    return <Workflow size={15} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
+    return <Workflow size={15} className="shrink-0 text-muted-foreground" />;
   }
   if (mention.kind === "routine") {
-    return <Clock size={16} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />;
+    return <Clock size={16} className="shrink-0 text-muted-foreground" />;
   }
   if (mention.kind === "connector") {
-    return <Puzzle size={16} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />;
+    return <Puzzle size={16} className="shrink-0 text-muted-foreground" />;
   }
   if (mention.kind === "group") {
     return (
@@ -139,18 +139,18 @@ function MentionCardIcon({ mention }: { mention: ComposerMention }) {
   }
   if (mention.kind === "library_asset") {
     if (mention.cardKind === "design-system") {
-      return <Palette size={12} strokeWidth={1.75} className="text-muted-foreground/80" />;
+      return <Palette size={12} className="text-muted-foreground/80" />;
     }
-    return <FolderOpen size={12} strokeWidth={1.75} className="text-muted-foreground/80" />;
+    return <FolderOpen size={12} className="text-muted-foreground/80" />;
   }
   if (mention.kind === "workflow") {
-    return <Workflow size={12} strokeWidth={1.75} className="text-muted-foreground/80" />;
+    return <Workflow size={12} className="text-muted-foreground/80" />;
   }
   if (mention.kind === "routine") {
-    return <Clock size={12} strokeWidth={1.7} className="text-muted-foreground/70" />;
+    return <Clock size={12} className="text-muted-foreground/70" />;
   }
   if (mention.kind === "connector") {
-    return <Puzzle size={12} strokeWidth={1.7} className="text-muted-foreground/70" />;
+    return <Puzzle size={12} className="text-muted-foreground/70" />;
   }
   if (mention.kind === "group" || mention.kind === "everyone") {
     return (
@@ -254,7 +254,7 @@ export function ComposerChip({
           onClick={onRemove}
           className="text-muted-foreground transition-colors hover:text-foreground"
         >
-          <X size={12} strokeWidth={2} />
+          <X size={12} />
         </button>
       ) : null}
     </span>

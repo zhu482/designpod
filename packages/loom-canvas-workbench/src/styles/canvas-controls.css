@@ -200,10 +200,8 @@
   box-shadow: var(--shadow-md);
 }
 .canvas-workbench .basic-canvas-node.is-selected {
-  border-color: var(--text-strong);
-  box-shadow:
-    0 0 0 1px var(--text-strong),
-    var(--shadow-md);
+  border-color: transparent;
+  box-shadow: var(--canvas-card-selected-shadow);
 }
 .canvas-workbench .basic-canvas-label {
   position: absolute;
@@ -232,6 +230,10 @@
 .canvas-workbench .basic-text-artifact-node.is-selected .basic-canvas-label,
 .canvas-workbench .basic-table-artifact-node:hover .basic-canvas-label,
 .canvas-workbench .basic-table-artifact-node.is-selected .basic-canvas-label,
+.canvas-workbench .basic-chart-artifact-node:hover .basic-canvas-label,
+.canvas-workbench .basic-chart-artifact-node.is-selected .basic-canvas-label,
+.canvas-workbench .basic-audio-artifact-node:hover .basic-canvas-label,
+.canvas-workbench .basic-audio-artifact-node.is-selected .basic-canvas-label,
 .canvas-workbench .basic-canvas-node:hover .basic-canvas-label,
 .canvas-workbench .basic-canvas-node.is-selected .basic-canvas-label {
   color: var(--text-primary);
@@ -287,96 +289,7 @@
   font: 500 12px / 18px inherit;
 }
 
-/* 文本与分镜的空态共用同一个内容骨架；节点外壳仍由各自领域组件负责。 */
-.canvas-workbench .canvas-node-starter {
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border-radius: inherit;
-  background: var(--bg-panel, #fff);
-}
-.canvas-workbench .canvas-node-starter.node-drag-surface {
-  margin: 0;
-  padding: 0;
-}
-.canvas-workbench .canvas-node-starter-content {
-  box-sizing: border-box;
-  display: flex;
-  width: 100%;
-  height: 100%;
-  min-height: 100px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 40px clamp(24px, 10%, 40px);
-  gap: 28px;
-  overflow: hidden;
-  color: var(--text-secondary, #777);
-}
-.canvas-workbench .canvas-node-starter-content > .canvas-node-starter-glyph {
-  width: 56px;
-  height: 56px;
-  margin: 0;
-  flex: 0 0 56px;
-  color: var(--text-muted, #8f8f8f);
-  opacity: 0.52;
-}
-.canvas-workbench .canvas-node-starter-action-stack {
-  display: grid;
-  width: min(100%, 260px);
-  gap: 4px;
-}
-.canvas-workbench .canvas-node-starter-hint {
-  padding: 0 12px 6px;
-  color: var(--text-muted, #8f8f8f);
-  font-size: 13px;
-  line-height: 20px;
-}
-.canvas-workbench .canvas-node-starter-actions {
-  display: grid;
-  width: 100%;
-  gap: 4px;
-}
-.canvas-workbench .canvas-node-starter-actions > button {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  min-height: 40px;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: var(--openbot-radius-md);
-  color: var(--text-node-selected, #252525);
-  background: transparent;
-  font-size: 16px;
-  font-weight: 400;
-  line-height: 20px;
-  text-align: left;
-  white-space: nowrap;
-  transition:
-    color 140ms ease,
-    background-color 140ms ease,
-    transform 140ms ease;
-}
-.canvas-workbench .canvas-node-starter-actions > button:hover:not(:disabled) {
-  color: var(--text-primary, #171717);
-  background: var(--text-node-control-hover, #f3f3f3);
-  transform: translateX(2px);
-}
-.canvas-workbench .canvas-node-starter-actions > button:active:not(:disabled) {
-  background: var(--openbot-bg-grouped);
-  transform: translateX(1px);
-}
-.canvas-workbench .canvas-node-starter-actions > button svg {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-}
+/* Starter card styles are unified in canvas-card-states.css. */
 .canvas-workbench .storyboard-source-summary {
   color: var(--mm-canvas-controls-text-muted, #737373);
   font-size: 12px;
@@ -3696,8 +3609,8 @@
 }
 .canvas-workbench .basic-text-artifact-node.is-selected .basic-text-starter-card,
 .canvas-workbench .basic-text-artifact-node.is-selected .basic-text-result {
-  border-color: var(--text-node-border);
-  outline: max(1.5px, calc(1.5px / var(--canvas-zoom, 1))) solid var(--text-node-selected);
+  border-color: transparent;
+  outline: var(--canvas-card-ring-width) solid var(--canvas-card-ring-color);
   outline-offset: 0;
 }
 .canvas-workbench .basic-text-artifact-node .result-card-inner {
@@ -4078,23 +3991,23 @@
 }
 .canvas-workbench .basic-output-generator.is-selected .basic-output-frame,
 .canvas-workbench .basic-text-artifact-node.is-selected .basic-output-frame {
-  border-color: var(--border-default);
-  outline: max(1.5px, calc(1.5px / var(--canvas-zoom, 1))) solid var(--text-strong);
+  border-color: transparent;
+  outline: var(--canvas-card-ring-width) solid var(--canvas-card-ring-color);
 }
 .canvas-workbench .basic-output-generator .basic-node-resizer-line {
   border-color: transparent !important;
 }
 .canvas-workbench .basic-design-system-node {
-  border-radius: 22px !important;
+  border-radius: var(--canvas-card-radius) !important;
   overflow: visible;
 }
 .canvas-workbench .basic-design-system-node .basic-output-frame {
   display: flex !important;
   flex-direction: column !important;
   place-items: stretch !important;
-  border-radius: 22px !important;
+  border-radius: var(--canvas-card-radius) !important;
   overflow: hidden !important;
-  box-shadow: 0 16px 40px rgba(20, 21, 24, 0.08);
+  box-shadow: 0 14px 36px rgba(20, 21, 24, 0.08);
 }
 .canvas-workbench .basic-output-empty {
   display: grid;
@@ -4107,47 +4020,7 @@
   width: 52px;
   height: 52px;
 }
-.canvas-workbench .basic-web-empty-card {
-  display: flex;
-  max-width: 280px;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 16px;
-  text-align: center;
-  color: var(--text-muted);
-}
-.canvas-workbench .basic-web-empty-card .basic-output-empty {
-  width: 44px;
-  height: 44px;
-}
-.canvas-workbench .basic-web-empty-card .basic-output-empty svg {
-  width: 44px;
-  height: 44px;
-}
-.canvas-workbench .basic-web-empty-hint {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-.canvas-workbench .basic-web-empty-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--openbot-radius-pill);
-  border: 1px solid var(--border-default);
-  background: var(--bg-panel, #fff);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.canvas-workbench .basic-web-empty-btn:hover {
-  background: var(--bg-subtle, rgba(0, 0, 0, 0.04));
-  border-color: var(--border-strong);
-}
+/* Webpage & presentation empty-state styles are unified in canvas-card-states.css. */
 .canvas-workbench .basic-output-state {
   display: flex;
   max-width: 260px;
@@ -4503,7 +4376,9 @@
     transform 120ms ease;
 }
 .canvas-workbench .basic-canvas-node.is-selected .basic-node-handle,
-.canvas-workbench .basic-table-artifact-node.is-selected .basic-node-handle {
+.canvas-workbench .basic-table-artifact-node.is-selected .basic-node-handle,
+.canvas-workbench .basic-chart-artifact-node.is-selected .basic-node-handle,
+.canvas-workbench .basic-audio-artifact-node.is-selected .basic-node-handle {
   opacity: 1;
 }
 .canvas-workbench .basic-node-handle:hover {

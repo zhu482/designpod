@@ -3,7 +3,14 @@ import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { BotAvatarSet, LabFeature, SpaceMemoryConfig } from "@rakazo/contracts";
 import { Button } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Layers, Search, User, X, XIcon } from "lucide-react";
+import {
+  ChevronLeft as CaretLeft,
+  ChevronRight as CaretRight,
+  Search as MagnifyingGlass,
+  Layers as Stack,
+  User,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PlanUsage } from "../../components/billing/PlanUsage";
 import {
@@ -30,12 +37,8 @@ import type { SettingsSpace } from "../shell/create-delete-dialogs";
 import type { SettingsSection } from "../shell/shell-overlay-url";
 import { ShellTopBarSlot, useShellTopBar } from "../shell/shell-topbar-context";
 import { ComputerSettingsPanel } from "./AccountSettingsOverlay";
-import { BillingSettingsPanel } from "./BillingSettingsPanel";
 import { LabsSettingsPanel } from "./LabsSettingsPanel";
-import {
-  LoomNotificationChannelsPanel,
-  MessagingAppsReadinessCard,
-} from "./LoomNotificationChannelsPanel";
+import { LoomNotificationChannelsPanel } from "./LoomNotificationChannelsPanel";
 import {
   LoomAgentDockPanel,
   LoomAppBehaviorPanel,
@@ -53,7 +56,6 @@ import {
   LoomBrowserProfilesPanel,
   LoomMembersDirectPanel,
   LoomMigrationPanel,
-  LoomPersonalityPanel,
   LoomRemoteDesktopPanel,
   LoomSitesSettingsPanel,
   LoomStorageSettingsPanel,
@@ -212,7 +214,7 @@ export function SettingsOverlay({
     messaging: messagingEnabled,
     wallet: Boolean(paymentWalletProvider),
     computer: showComputer,
-    billing: billingEnabled,
+    billing: false,
     updates: showUpdates,
     labs: labsAvailable.length > 0,
   });
@@ -376,7 +378,7 @@ export function SettingsOverlay({
             : "border border-transparent font-normal text-muted-foreground hover:bg-card/70 hover:text-foreground dark:hover:bg-accent/60"
         }`}
       >
-        <Icon className="size-4 shrink-0" strokeWidth={1.75} />
+        <Icon className="size-4 shrink-0" />
         <span className="whitespace-nowrap">{item.label}</span>
       </button>
     );
@@ -412,7 +414,7 @@ export function SettingsOverlay({
               activeModelsDetail ? activeModelsDetail.onBack() : onSectionChange("spaces")
             }
           >
-            <ChevronLeft className="rtl:rotate-180" />
+            <CaretLeft className="size-4 rtl:rotate-180" />
           </Button>
         ) : null}
         <div className="min-w-0">
@@ -428,7 +430,7 @@ export function SettingsOverlay({
               >
                 {sectionTitle}
               </button>
-              <ChevronRight
+              <CaretRight
                 className="size-4 shrink-0 text-muted-foreground rtl:rotate-180"
                 aria-hidden
               />
@@ -464,7 +466,7 @@ export function SettingsOverlay({
             onClick={requestClose}
             className="size-8 rounded-full border border-border/70 bg-card text-muted-foreground shadow-xs hover:bg-muted hover:text-foreground dark:shadow-none"
           >
-            <XIcon />
+            <X className="size-4" />
           </Button>
         </div>
       ) : null}
@@ -508,7 +510,7 @@ export function SettingsOverlay({
               onClick={requestClose}
               className="size-8 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
-              <XIcon className="size-4" />
+              <X className="size-4" />
             </Button>
           </div>
         </ShellTopBarSlot>
@@ -524,7 +526,7 @@ export function SettingsOverlay({
           disabled={!navOverflow.previous || panelBusy}
           onClick={() => scrollSections(-1)}
         >
-          <ChevronLeft className="rtl:rotate-180" />
+          <CaretLeft className="size-4 rtl:rotate-180" />
         </Button>
         <nav
           ref={setNav}
@@ -545,9 +547,8 @@ export function SettingsOverlay({
             ) : null}
 
             <div className="flex h-8 w-full items-center gap-2 rounded-full border border-border/70 bg-card px-3 transition-colors focus-within:border-foreground/25 focus-within:ring-1 focus-within:ring-border">
-              <Search
+              <MagnifyingGlass
                 className="size-3.5 shrink-0 text-muted-foreground"
-                strokeWidth={1.8}
                 aria-hidden="true"
               />
               <input
@@ -661,7 +662,7 @@ export function SettingsOverlay({
                   className="flex w-full items-center justify-between gap-2 rounded-2xl border border-border/60 bg-card px-3 py-2.5 text-start shadow-[0_2px_8px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-secondary/60 dark:shadow-none"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <Layers className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.8} />
+                    <Stack className="size-4 shrink-0 text-muted-foreground" />
                     <span className="truncate text-[13px] font-medium text-foreground">
                       {space?.name
                         ? isZh
@@ -672,7 +673,7 @@ export function SettingsOverlay({
                           : "Workspace settings"}
                     </span>
                   </span>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                  <CaretRight className="size-4 shrink-0 text-muted-foreground" />
                 </button>
               ) : (
                 <button
@@ -683,12 +684,12 @@ export function SettingsOverlay({
                   className="flex w-full items-center justify-between gap-2 rounded-2xl border border-border/60 bg-card px-3 py-2.5 text-start shadow-[0_2px_8px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-secondary/60 dark:shadow-none"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <User className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.8} />
+                    <User className="size-4 shrink-0 text-muted-foreground" />
                     <span className="truncate text-[13px] font-medium text-foreground">
                       {isZh ? "个人设置" : "Personal settings"}
                     </span>
                   </span>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                  <CaretRight className="size-4 shrink-0 text-muted-foreground" />
                 </button>
               )}
             </div>
@@ -702,7 +703,7 @@ export function SettingsOverlay({
           disabled={!navOverflow.next || panelBusy}
           onClick={() => scrollSections(1)}
         >
-          <ChevronRight className="rtl:rotate-180" />
+          <CaretRight className="size-4 rtl:rotate-180" />
         </Button>
       </div>
 
@@ -764,15 +765,11 @@ export function SettingsOverlay({
                 />
               ) : null}
               {section === "workspace-general" ? (
-                <LoomWorkspaceGeneralPanel
-                  spaces={spaces}
-                  onOpenSpace={(spaceId) => onOpenSpace?.(spaceId)}
-                  onNewSpace={onNewSpace && (() => leaveSettings(onNewSpace))}
-                  onBusyChange={setVoiceBusy}
-                />
+                <LoomWorkspaceGeneralPanel onBusyChange={setVoiceBusy} />
               ) : null}
-              {section === "personality" ? <LoomPersonalityPanel /> : null}
-              {section === "bot-defaults" ? <LoomBotDefaultsPanel /> : null}
+              {section === "personality" || section === "bot-defaults" ? (
+                <LoomBotDefaultsPanel />
+              ) : null}
               {section === "browser-profiles" ? <LoomBrowserProfilesPanel /> : null}
               {section === "sites" ? <LoomSitesSettingsPanel /> : null}
               {section === "members" ? <LoomMembersDirectPanel /> : null}
@@ -841,7 +838,7 @@ export function SettingsOverlay({
               {section === "messaging" ? (
                 <div className="space-y-8">
                   <LoomNotificationChannelsPanel />
-                  {messagingEnabled ? <MessagingSettingsPanel /> : <MessagingAppsReadinessCard />}
+                  {messagingEnabled ? <MessagingSettingsPanel /> : null}
                 </div>
               ) : null}
               {section === "wallet" && paymentWalletProvider ? (
@@ -883,9 +880,6 @@ export function SettingsOverlay({
                   available={labsAvailable}
                   onLabsChange={onLabsChange}
                 />
-              ) : null}
-              {section === "billing" && billingEnabled ? (
-                <BillingSettingsPanel client={shellRpc} />
               ) : null}
               {section === "updates" ? <LoomUpdatesPanel /> : null}
               {section === "models" ? (

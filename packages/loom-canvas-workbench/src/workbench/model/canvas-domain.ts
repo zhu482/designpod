@@ -387,7 +387,6 @@ export type WorkbenchCardData = {
   canvasResources: CanvasReferenceAsset[];
   primaryImage?: WorkbenchImage;
   primaryImagePromptOpen?: boolean;
-  primaryImageToast?: string;
   primaryImageCropSaving?: boolean;
   primaryImageActions: {
     onRetry?: (id: string) => void;

@@ -1,9 +1,9 @@
 {
   "name": "@rakazo/desktop",
-  "productName": "Rakazo",
+  "productName": "Open DesignBot",
   "version": "0.16.0",
   "author": {
-    "name": "Rakazo"
+    "name": "Open DesignBot"
   },
   "license": "Apache-2.0",
   "type": "module",
@@ -39,12 +39,12 @@
     "yaml": "2.9.1"
   },
   "build": {
-    "appId": "dev.rakazo.desktop",
+    "appId": "dev.opendesignbot.desktop",
     "protocols": [
       {
-        "name": "Rakazo",
+        "name": "Open DesignBot",
         "schemes": [
-          "rakazo"
+          "opendesignbot"
         ]
       }
     ],
@@ -85,8 +85,8 @@
       "entitlements": "assets/entitlements.mac.plist",
       "entitlementsInherit": "assets/entitlements.mac.plist",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Rakazo uses the microphone for dictation and voice calls with your bots.",
-        "NSSpeechRecognitionUsageDescription": "Rakazo turns what you say into text for dictation and voice calls with your bots."
+        "NSMicrophoneUsageDescription": "Open DesignBot uses the microphone for dictation and voice calls with your bots.",
+        "NSSpeechRecognitionUsageDescription": "Open DesignBot turns what you say into text for dictation and voice calls with your bots."
       },
       "extraResources": [
         {
@@ -161,12 +161,6 @@
         "AppImage"
       ]
     },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "elie222",
-        "repo": "rakazo"
-      }
-    ]
+    "publish": []
   }
 }

@@ -17,7 +17,7 @@ import {
   toast,
 } from "@rakazo/ui-web";
 import {
-  BookmarkPlus,
+  Bookmark as BookmarkPlus,
   Check,
   Code2,
   Copy,
@@ -178,7 +178,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
               className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-start hover:bg-accent"
             >
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-muted text-foreground">
-                <FileText size={21} strokeWidth={1.8} />
+                <FileText size={21} />
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-body font-medium">{props.name}</span>
@@ -194,7 +194,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
                 onClick={handleLocate}
                 className="grid w-12 shrink-0 place-items-center border-s border-border text-muted-foreground hover:bg-accent hover:text-foreground"
               >
-                <LocateFixed size={18} strokeWidth={1.85} />
+                <LocateFixed size={18} />
               </button>
             </IconTooltip>
             <IconTooltip label={t`Download ${props.name}`}>
@@ -204,7 +204,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
                 onClick={() => void startDownload()}
                 className="grid w-14 shrink-0 place-items-center border-s border-border text-muted-foreground hover:bg-accent hover:text-foreground"
               >
-                <Download size={19} strokeWidth={1.8} />
+                <Download size={19} />
               </button>
             </IconTooltip>
           </BuiCard>
@@ -243,9 +243,9 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
           >
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-muted text-foreground">
               {props.mimeType === "text/html" ? (
-                <Code2 size={21} strokeWidth={1.8} />
+                <Code2 size={21} />
               ) : (
-                <FileText size={21} strokeWidth={1.8} />
+                <FileText size={21} />
               )}
             </span>
             <span className="min-w-0">
@@ -263,7 +263,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
                 onClick={handleLocate}
                 className="grid w-12 shrink-0 place-items-center border-s border-border text-muted-foreground hover:bg-accent hover:text-foreground"
               >
-                <LocateFixed size={18} strokeWidth={1.85} />
+                <LocateFixed size={18} />
               </button>
             </IconTooltip>
           ) : null}
@@ -274,7 +274,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
               onClick={() => void startDownload()}
               className="grid w-14 shrink-0 place-items-center border-s border-border text-muted-foreground hover:bg-accent hover:text-foreground"
             >
-              <Download size={19} strokeWidth={1.8} />
+              <Download size={19} />
             </button>
           </IconTooltip>
         </BuiCard>
@@ -617,7 +617,7 @@ function AudioArtifactPreview({ onDownload, onLocate, ...props }: PlayableArtifa
           onClick={() => void onDownload()}
           className="text-muted-foreground"
         >
-          <Download strokeWidth={1.8} className="size-[19px]" />
+          <Download className="size-[19px]" />
         </Button>
       </div>
       {state.status === "loading" ? (
@@ -958,7 +958,7 @@ function SvgArtifactPreview({
                 onClick={onLocate}
                 className="text-muted-foreground"
               >
-                <LocateFixed size={17} strokeWidth={1.85} />
+                <LocateFixed size={17} />
               </Button>
             </IconTooltip>
           ) : null}
@@ -971,7 +971,7 @@ function SvgArtifactPreview({
               onClick={() => void onDownload()}
               className="text-muted-foreground"
             >
-              <Download size={18} strokeWidth={1.8} />
+              <Download size={18} />
             </Button>
           </IconTooltip>
         </div>

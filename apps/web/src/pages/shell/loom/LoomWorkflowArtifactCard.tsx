@@ -12,7 +12,7 @@ import {
   Globe,
   Image as ImageIcon,
   Layers,
-  LayoutDashboard,
+  LayoutGrid as LayoutDashboard,
   LayoutGrid,
   Loader2,
   Lock,
@@ -24,7 +24,7 @@ import {
   Sparkles,
   Trash2,
   Type,
-  Unlock,
+  LockOpen as Unlock,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 

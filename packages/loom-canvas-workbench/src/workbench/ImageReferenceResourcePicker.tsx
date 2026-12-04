@@ -2,6 +2,7 @@
 import { ir } from '../locales/image-reference-picker';
 
 import React from 'react';
+import { Check, Film, Image as ImageIcon, Music, Search, Upload, X } from 'lucide-react';
 import { Button } from '@loom/components';
 
 import {
@@ -118,21 +119,15 @@ type DesignTemplatePayload = {
 };
 
 function MiniMaxImagePlaceholderIcon() {
-  return (
-    <svg viewBox="0 0 56 56" aria-hidden="true">
-      <rect x="7" y="8" width="42" height="40" rx="5" fill="currentColor" opacity="0.72" />
-      <circle cx="38" cy="19" r="3.2" fill="#fff" />
-      <path d="m12 43 11.5-18 8 11 5-6 8.5 13H12Z" fill="#fff" />
-    </svg>
-  );
+  return <ImageIcon size={28} strokeWidth={1.5} aria-hidden="true" />;
 }
 
 function MediaReferencePlaceholderIcon({ kind }: { kind: CanvasReferenceResourceKind }) {
   if (kind === 'audio') {
-    return <svg viewBox="0 0 56 56" aria-hidden="true"><path d="M23 39V16l20-4v22" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /><circle cx="17" cy="40" r="7" fill="currentColor" /><circle cx="37" cy="35" r="7" fill="currentColor" /></svg>;
+    return <Music size={28} strokeWidth={1.5} aria-hidden="true" />;
   }
   if (kind === 'video') {
-    return <svg viewBox="0 0 56 56" aria-hidden="true"><rect x="7" y="12" width="42" height="32" rx="5" fill="currentColor" opacity=".72" /><path d="m24 21 14 7-14 7V21Z" fill="#fff" /></svg>;
+    return <Film size={28} strokeWidth={1.5} aria-hidden="true" />;
   }
   return <MiniMaxImagePlaceholderIcon />;
 }
@@ -360,7 +355,7 @@ function LegacyImageReferenceResourcePicker({
             })
             : <h2 id="minimax-resource-title">{libraryOnly ? ir().pickImageTemplate : mediaMode ? ir().pickClipMedia : ir().pickResource}</h2>}
           <Button variant="ghost" size="icon" onClick={onClose} aria-label={ir().closePicker}>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
           </Button>
         </header>
 
@@ -381,7 +376,7 @@ function LegacyImageReferenceResourcePicker({
             })}
             {tab !== 'upload' && (
               <label className="minimax-resource-search">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="m13 13 4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+                <Search size={15} strokeWidth={1.75} aria-hidden="true" />
                 <CompositionSafeInput value={query} onValueChange={setQuery} placeholder={ir().searchResources} />
               </label>
             )}
@@ -411,7 +406,7 @@ function LegacyImageReferenceResourcePicker({
                 })}
               {libraryOnly && (
                 <label className="minimax-resource-search">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="m13 13 4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+                  <Search size={15} strokeWidth={1.75} aria-hidden="true" />
                   <CompositionSafeInput value={query} onValueChange={setQuery} placeholder={ir().searchResources} />
                 </label>
               )}
@@ -435,7 +430,7 @@ function LegacyImageReferenceResourcePicker({
                         {item.preview && item.kind === 'image' ? <img src={item.preview} alt="" draggable={false} /> : null}
                         {item.preview && item.kind === 'video' ? <video src={item.preview} muted preload="metadata" playsInline /> : null}
                         {!item.preview || item.kind === 'audio' ? <MediaReferencePlaceholderIcon kind={item.kind || 'image'} /> : null}
-                        {item.checked && <i aria-hidden="true">✓</i>}
+                        {item.checked && <i aria-hidden="true"><Check size={12} strokeWidth={2.2} /></i>}
                       </span>
                       <span className="minimax-resource-label" title={item.name}>
                         <b>{item.name}</b>
@@ -450,7 +445,7 @@ function LegacyImageReferenceResourcePicker({
           </>
         ) : (
           <label className="minimax-resource-upload">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <Upload size={22} strokeWidth={1.75} aria-hidden="true" />
             <strong>{applying ? ir().adding : mediaMode ? ir().pickLocalMedia : ir().pickLocalImages}</strong>
             <span>{mediaMode ? ir().supportMediaMulti : ir().supportImageMulti}</span>
             <input type="file" accept={acceptedKinds.map(kind => `${kind}/*`).join(',')} multiple={!singleSelection} disabled={applying} onChange={event => {
@@ -620,7 +615,7 @@ function LegacyArtifactTemplateResourcePicker({
         <header className="minimax-resource-head">
           <h2 id="presentation-template-resource-title">{ir().pickArtifactTemplate(artifactLabel)}</h2>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label={ir().closeArtifactLibrary(artifactLabel)}>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
           </Button>
         </header>
         <div className="minimax-resource-tools is-library">
@@ -638,7 +633,7 @@ function LegacyArtifactTemplateResourcePicker({
             ],
           })}
           <label className="minimax-resource-search">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="m13 13 4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+            <Search size={15} strokeWidth={1.75} aria-hidden="true" />
             <CompositionSafeInput value={query} onValueChange={setQuery} placeholder={ir().searchArtifactTemplates(artifactLabel)} />
           </label>
         </div>
@@ -650,7 +645,7 @@ function LegacyArtifactTemplateResourcePicker({
                 <CanvasSelectionItem key={template.id} selected={pendingId === template.id} selectedClassName="is-selected" onClick={() => setPendingId(template.id)}>
                   <span className="minimax-resource-thumb is-artifact-template">
                     {template.posterUrl ? <img src={template.posterUrl} alt="" draggable={false} /> : <MiniMaxImagePlaceholderIcon />}
-                    {pendingId === template.id && <i aria-hidden="true">✓</i>}
+                    {pendingId === template.id && <i aria-hidden="true"><Check size={12} strokeWidth={2.2} /></i>}
                   </span>
                   <span className="minimax-resource-label" title={template.title}>
                     <b>{template.title}</b><small>{template.category}</small>

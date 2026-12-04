@@ -224,18 +224,27 @@ describe("LoomWorkspaceSettingsPanels", () => {
     }
   });
 
-  it("saves bot default behaviors via LoomBotDefaultsPanel", async () => {
+  it("saves unified style, global instructions, and finish notification via LoomBotDefaultsPanel", async () => {
     const view = await renderPanel(<LoomBotDefaultsPanel />);
     try {
-      const replySelect = view.container.querySelector<HTMLSelectElement>(
-        '[data-testid="bot-defaults-reply-mode-select"]',
+      const textarea = view.container.querySelector<HTMLTextAreaElement>(
+        '[data-testid="personality-custom-instructions"]',
       )!;
+      const setNativeValue = Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      )?.set;
       await act(async () => {
-        replySelect.value = "messages";
-        replySelect.dispatchEvent(new Event("change", { bubbles: true }));
+        setNativeValue?.call(textarea, "优先给结论");
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
       });
+
+      const saveBtn = view.container.querySelector<HTMLButtonElement>(
+        '[data-testid="personality-save-btn"]',
+      )!;
+      await act(async () => saveBtn.click());
       expect(apiMocks.saveSettings).toHaveBeenCalledWith({
-        botDefaults: { replyMode: "messages" },
+        personality: { customInstructions: "优先给结论" },
       });
 
       const notifyToggle = view.container.querySelector<HTMLButtonElement>(

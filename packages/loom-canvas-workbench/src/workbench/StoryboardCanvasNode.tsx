@@ -117,9 +117,16 @@ export function StoryboardEntryBody({
   return (
     <CanvasNodeStarter
       icon="storyboard"
+      title="空白镜头脚本"
+      subtitle="点击自由编写，或选用下方方式生成"
+      actionsLabel="快捷指令"
+      onHeaderClick={event => {
+        event.stopPropagation();
+        onChooseEdit();
+      }}
       actions={<>
-        <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); onChooseGenerate(); }}><Icon name="sparkle" size={15} /><span>{sb.type.fromText}</span></Button>
-        <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); onChooseEdit(); }}><Icon name="edit" size={15} /><span>{sb.type.freeEdit}</span></Button>
+        <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); onChooseGenerate(); }}><Icon name="sparkle" size={16} /><span>{sb.type.fromText}</span></Button>
+        <Button type="button" variant="ghost" onClick={event => { event.stopPropagation(); onChooseEdit(); }}><Icon name="edit" size={16} /><span>{sb.type.freeEdit}</span></Button>
       </>}
     />
   );
@@ -1398,8 +1405,7 @@ export function StoryboardCanvasBody({
           </section>
         ) : viewMode === 'board' ? (
           <section
-            className={`storyboard-board-section nodrag nopan${boardScrollable ? ' nowheel is-scrollable' : ''}`}
-            onWheel={event => { if (boardScrollable) event.stopPropagation(); }}
+            className={`storyboard-board-section nodrag nopan${boardScrollable ? ' is-scrollable' : ''}`}
             aria-label={sb.labels.shotList}
           >
             <div className="storyboard-board-grid">
@@ -1598,9 +1604,8 @@ export function StoryboardCanvasBody({
         ) : (
           <section
             ref={tableRef}
-            className={`storyboard-shot-section nodrag nopan${listScrollable ? ' nowheel is-scrollable' : ''}`}
+            className={`storyboard-shot-section nodrag nopan${listScrollable ? ' is-scrollable' : ''}`}
             style={{ maxHeight: listScrollable ? tableHeight : undefined }}
-            onWheel={event => { if (listScrollable) event.stopPropagation(); }}
             aria-label={sb.labels.shotList}
             role="table"
           >
@@ -1609,7 +1614,7 @@ export function StoryboardCanvasBody({
                 <span key={label} role="columnheader">{label}</span>
               ))}
             </div>
-            <div className="storyboard-shot-list nowheel" role="rowgroup" onWheel={event => { if (listScrollable) event.stopPropagation(); }}>
+            <div className="storyboard-shot-list" role="rowgroup">
               {plan.shots.map((shot, index) => {
                 const videoState = shotVideos[shot.id];
                 return (

@@ -1087,7 +1087,7 @@ export const DailyReportView: React.FC<DailyReportViewProps> = ({ bridge, theme 
                         <li key={t.id} data-done={t.done ? "1" : undefined}>
                           <span className="nd-todo__box">{t.done ? <Check size={11} /> : null}</span>
                           <span className="nd-todo__text">{cleanText(t.text)}</span>
-                          <span className="nd-todo__who">{t.owner === "you" ? (en ? "You" : "需要你") : "Loom"}</span>
+                          <span className="nd-todo__who">{t.owner === "you" ? (en ? "You" : "需要你") : "Open DesignBot"}</span>
                         </li>
                       ))}
                     </ul>

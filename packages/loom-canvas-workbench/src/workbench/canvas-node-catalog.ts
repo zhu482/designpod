@@ -11,7 +11,7 @@ export type CanvasNodeCreationOption = {
   kind: CanvasNodeCreationKind;
   label: string;
   description: string;
-  icon: 'type' | 'edit' | 'gallery-horizontal' | 'artifact-page' | 'artifact-presentation' | 'artifact-image' | 'artifact-video' | 'scissors' | 'browser' | 'layers' | 'eye' | 'play';
+  icon: 'type' | 'edit' | 'gallery-horizontal' | 'artifact-page' | 'artifact-presentation' | 'artifact-image' | 'artifact-video' | 'scissors' | 'browser' | 'palette' | 'table' | 'bar-chart' | 'music';
   disabled?: boolean;
   badge?: string;
 };
@@ -37,11 +37,15 @@ const NODE_ICONS = {
   page: 'artifact-page',
   presentation: 'artifact-presentation',
   browser: 'browser',
-  'design-system': 'layers',
-  table: 'layers',
-  chart: 'eye',
-  audio: 'play',
+  'design-system': 'palette',
+  table: 'table',
+  chart: 'bar-chart',
+  audio: 'music',
 } as const satisfies Record<CanvasNodeCreationKind, CanvasNodeCreationOption['icon']>;
+
+export function canvasNodeIconName(kind: CanvasNodeCreationKind): CanvasNodeCreationOption['icon'] {
+  return NODE_ICONS[kind];
+}
 
 export const CANVAS_NODE_MENU_GROUPS: readonly (readonly CanvasNodeCreationKind[])[] = [
   ['image', 'text', 'sketch'],

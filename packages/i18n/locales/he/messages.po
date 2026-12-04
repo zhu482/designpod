@@ -1523,7 +1523,7 @@ msgstr "אישור חד-פעמי"
 
 #: apps/web/src/lib/calls/dictation.ts
 msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
-msgstr "יש לאפשר ל-Rakazo להשתמש בזיהוי דיבור ובמיקרופון בהגדרות המערכת."
+msgstr "יש לאפשר ל-Open DesignBot להשתמש בזיהוי דיבור ובמיקרופון בהגדרות המערכת."
 
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
@@ -2838,7 +2838,7 @@ msgstr "בחירת תיקייה"
 #: apps/web/src/components/billing/CreditChoice.tsx
 #: apps/web/src/components/billing/SubscriptionGate.tsx
 msgid "Choose how to use Rakazo"
-msgstr "בחירת אופן השימוש ב-Rakazo"
+msgstr "בחירת אופן השימוש ב-Open DesignBot"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose your {home} folder, or a backup of it."
@@ -3342,7 +3342,7 @@ msgstr "חברו את ה-AI שלכם"
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "Connect your own API key in Models or choose Rakazo credits in Billing."
-msgstr "חבר מפתח API משלך במודלים או בחר בקרדיטים של Rakazo בחיוב."
+msgstr "חבר מפתח API משלך במודלים או בחר בקרדיטים של Open DesignBot בחיוב."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -5902,7 +5902,7 @@ msgstr "מסתיים ב-{day}"
 
 #: apps/web/src/pages/shell/composer/github-star-prompt.tsx
 msgid "Enjoying Rakazo?"
-msgstr "נהנים מ-Rakazo?"
+msgstr "נהנים מ-Open DesignBot?"
 
 #: packages/i18n/src/user-error.ts
 msgid "Enter a password"
@@ -6712,7 +6712,7 @@ msgstr "איך לדעת שזה עבד"
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "How will you use Rakazo?"
-msgstr "איך Rakazo ישמש אותך?"
+msgstr "איך Open DesignBot ישמש אותך?"
 
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 msgid "http://127.0.0.1:8000/v1"
@@ -6848,7 +6848,7 @@ msgstr "בשימוש"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
-msgstr "בדפדפן, יש להתחבר ולהדביק את הקוד הזה כשתתבקש. לאחר מכן לחזור אל Rakazo."
+msgstr "בדפדפן, יש להתחבר ולהדביק את הקוד הזה כשתתבקש. לאחר מכן לחזור אל Open DesignBot."
 
 #: apps/web/src/pages/settings/BillingSettingsPanel.tsx
 msgid "Inactive"
@@ -8659,7 +8659,7 @@ msgstr "לא חלק מ-{organizationName}. יוכלו לראות רק את המ�
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Not in Rakazo's catalog"
-msgstr "לא בקטלוג של Rakazo"
+msgstr "לא בקטלוג של Open DesignBot"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/web/src/pages/plugins/plugin-browse.tsx
@@ -8688,7 +8688,7 @@ msgstr "לא באתר HTTPS"
 
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Not reviewed by Rakazo. Only add it if you trust this address."
-msgstr "לא נבדק על ידי Rakazo. יש להוסיף רק אם הכתובת הזו מהימנה."
+msgstr "לא נבדק על ידי Open DesignBot. יש להוסיף רק אם הכתובת הזו מהימנה."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
@@ -8714,11 +8714,11 @@ msgstr "לא נשלחה. הקשה לניסיון חוזר"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Not supported in Rakazo"
-msgstr "לא נתמך ב-Rakazo"
+msgstr "לא נתמך ב-Open DesignBot"
 
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Not used by Rakazo"
-msgstr "לא בשימוש ב-Rakazo"
+msgstr "לא בשימוש ב-Open DesignBot"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -8982,7 +8982,7 @@ msgstr "פתיחת תמונה {0} מתוך {1}"
 #: apps/web/src/pages/auth/Redeem.tsx
 #: apps/web/src/pages/SharedPage.tsx
 msgid "Open Rakazo"
-msgstr "פתיחת Rakazo"
+msgstr "פתיחת Open DesignBot"
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Open settings"
@@ -9702,26 +9702,26 @@ msgstr "ציטוט הבחירה"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Rakazo"
-msgstr "Rakazo"
+msgstr "Open DesignBot"
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 #: apps/web/src/pages/onboarding/use-onboarding-model.ts
 msgid "Rakazo credits"
-msgstr "קרדיטים של Rakazo"
+msgstr "קרדיטים של Open DesignBot"
 
 #: apps/mobile/lib/billing/self-hosted-support.ts
 msgid "Rakazo is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help."
-msgstr "Rakazo זמין לאירוח עצמי בחינם. אם ברצונך לתמוך בו, מנויים יכולים לפנות לעזרה בכתובת support@rakazo.com."
+msgstr "Open DesignBot זמין לאירוח עצמי בחינם. אם ברצונך לתמוך בו, מנויים יכולים לפנות לעזרה בכתובת Open DesignBot."
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "rakazo-shared and IDs starting with bot- are reserved for Rakazo."
-msgstr "rakazo-shared ומזהים שמתחילים ב-bot- שמורים ל-Rakazo."
+msgstr "rakazo-shared ומזהים שמתחילים ב-bot- שמורים ל-Open DesignBot."
 
 #: apps/mobile/app/(settings)/account.tsx
 msgid "Rate Rakazo"
-msgstr "דירוג Rakazo"
+msgstr "דירוג Open DesignBot"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
@@ -9785,7 +9785,7 @@ msgstr "שליפה ממאגרים"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Recall from this peer; save to Rakazo’s own peers."
-msgstr "שליפה מהעמית הזה; שמירה בעמיתים של Rakazo."
+msgstr "שליפה מהעמית הזה; שמירה בעמיתים של Open DesignBot."
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Recall only"
@@ -10532,7 +10532,7 @@ msgstr "חזרה לתיבת הדואר הנכנס"
 #: apps/web/src/pages/integrations/ConnectionCallback.tsx
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
 msgid "Return to Rakazo"
-msgstr "חזרה ל-Rakazo"
+msgstr "חזרה ל-Open DesignBot"
 
 #. placeholder {0}: bot.name
 #: apps/web/src/pages/shell/bots/bot-export-picker.tsx
@@ -11496,7 +11496,7 @@ msgstr "התחברות מחדש אל {0}"
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Sign in to Rakazo"
-msgstr "התחברות ל-Rakazo"
+msgstr "התחברות ל-Open DesignBot"
 
 #: packages/i18n/src/user-error.ts
 msgid "Sign in to your account, then link this provider in settings"
@@ -11527,7 +11527,7 @@ msgstr "הרשמה"
 
 #: apps/mobile/app/sign-in.tsx
 msgid "Sign up for Rakazo"
-msgstr "הרשמה ל-Rakazo"
+msgstr "הרשמה ל-Open DesignBot"
 
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign-in button label"
@@ -11892,7 +11892,7 @@ msgstr "יש להתחיל את החיבור מלקוח ה-MCP."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Start using Rakazo"
-msgstr "התחלת שימוש ב-Rakazo"
+msgstr "התחלת שימוש ב-Open DesignBot"
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -12063,7 +12063,7 @@ msgstr "תמיכה תמורת $25 לחודש"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/lib/billing/self-hosted-support.ts
 msgid "Support Rakazo"
-msgstr "תמיכה ב-Rakazo"
+msgstr "תמיכה ב-Open DesignBot"
 
 #: apps/mobile/app/(settings)/model-settings.tsx
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
@@ -12206,11 +12206,11 @@ msgstr "בדיקות"
 
 #: apps/web/src/components/billing/CreditChoice.tsx
 msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
-msgstr "תודה שהצטרפת מוקדם. להפעלת Rakazo בענן יש עלויות אמיתיות, ולכן השירות הפך לבתשלום. הוא עדיין חינמי ב<0>אירוח עצמי</0>."
+msgstr "תודה שהצטרפת מוקדם. להפעלת Open DesignBot בענן יש עלויות אמיתיות, ולכן השירות הפך לבתשלום. הוא עדיין חינמי ב<0>אירוח עצמי</0>."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you self-host."
-msgstr "תודה שהצטרפת מוקדם. להפעלת Rakazo בענן יש עלויות אמיתיות, ולכן השירות הפך לבתשלום. הוא עדיין חינמי באירוח עצמי."
+msgstr "תודה שהצטרפת מוקדם. להפעלת Open DesignBot בענן יש עלויות אמיתיות, ולכן השירות הפך לבתשלום. הוא עדיין חינמי באירוח עצמי."
 
 #: apps/mobile/components/bots/bot-email.tsx
 #: apps/web/src/components/BotEmailAddressField.tsx
@@ -12223,7 +12223,7 @@ msgstr "זה לא נראה כמו כתובת URL"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "That isn't a bot export from Rakazo."
-msgstr "זה לא ייצוא בוט מ-Rakazo."
+msgstr "זה לא ייצוא בוט מ-Open DesignBot."
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "That isn't a Grok Bot export. Paste the Bot's whole reply."
@@ -12231,7 +12231,7 @@ msgstr "זה לא ייצוא של בוט Grok. יש להדביק את כל הת�
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL did not look like a Rakazo server"
-msgstr "הכתובת הזו לא נראית כמו שרת Rakazo"
+msgstr "הכתובת הזו לא נראית כמו שרת Open DesignBot"
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL is missing a host"
@@ -12386,7 +12386,7 @@ msgstr "אסימון ההתחברות פג או בוטל. יש לחבר מחדש
 #: apps/mobile/app/meeting-transcript.tsx
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
 msgid "The transcript will be removed from Rakazo."
-msgstr "התמליל יוסר מ-Rakazo."
+msgstr "התמליל יוסר מ-Open DesignBot."
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -12559,7 +12559,7 @@ msgstr "הטיוטה הזו אינה זמינה"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
-msgstr "הייצוא הזה חדש מדי בשביל Rakazo. יש לעדכן את Rakazo ולנסות שוב."
+msgstr "הייצוא הזה חדש מדי בשביל Open DesignBot. יש לעדכן את Open DesignBot ולנסות שוב."
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is too large to import."
@@ -12720,7 +12720,7 @@ msgstr "השרת הזה לא ביקש הרשאה דרך הדפדפן."
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "This server has no events Rakazo can watch"
-msgstr "לשרת הזה אין אירועים ש-Rakazo יכול לעקוב אחריהם"
+msgstr "לשרת הזה אין אירועים ש-Open DesignBot יכול לעקוב אחריהם"
 
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "This server is already connected. Disconnect it first to authorize again."
@@ -12748,7 +12748,7 @@ msgstr "למרחב הזה יש כספת משלו. הבוטים שלו שומרי
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
-msgstr "התחברות עם המנוי הזה עדיין לא זמינה ב-Rakazo. אפשר להשתמש בפרטי גישה של ההתקנה או לבחור ספק אחר."
+msgstr "התחברות עם המנוי הזה עדיין לא זמינה ב-Open DesignBot. אפשר להשתמש בפרטי גישה של ההתקנה או לבחור ספק אחר."
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 msgid "This template is no longer available."
@@ -13234,7 +13234,7 @@ msgstr "התקדמות העדכון"
 
 #: apps/web/src/lib/integrations/meeting-calendar-connect.ts
 msgid "Update Rakazo to connect your calendar from the desktop app."
-msgstr "יש לעדכן את Rakazo כדי לחבר את היומן מאפליקציית שולחן העבודה."
+msgstr "יש לעדכן את Open DesignBot כדי לחבר את היומן מאפליקציית שולחן העבודה."
 
 #: apps/mobile/lib/api/client-update.ts
 #: apps/web/src/lib/platform/client-update.ts
@@ -13415,7 +13415,7 @@ msgstr "לסיסמאות יש להשתמש בקלט מוגן."
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Use Rakazo credits"
-msgstr "שימוש בקרדיטים של Rakazo"
+msgstr "שימוש בקרדיטים של Open DesignBot"
 
 #: apps/mobile/components/models/organization-model-settings.tsx
 #: apps/web/src/pages/model-settings/organization-model-settings.tsx
@@ -13698,7 +13698,7 @@ msgstr "ברוכים השבים"
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "Welcome to Rakazo"
-msgstr "ברוכים הבאים ל-Rakazo"
+msgstr "ברוכים הבאים ל-Open DesignBot"
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "What about its memories?"
@@ -13711,7 +13711,7 @@ msgstr "במה המרחב הזה יכול להשתמש?"
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "What do you most want Rakazo to help with?"
-msgstr "במה הכי חשוב לך ש-Rakazo יעזור?"
+msgstr "במה הכי חשוב לך ש-Open DesignBot יעזור?"
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "What do you want me on first?"

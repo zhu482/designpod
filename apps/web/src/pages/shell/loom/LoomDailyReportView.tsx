@@ -22,12 +22,12 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loomInspirationApi } from "../../../lib/loom/loom-api-client";
 import type { ExploreChannelOption } from "./LoomExploreFilterSidebar";
 import {
   ExploreChannelGroup,
-  ExploreFilterPill,
+  ExploreFilterRow,
   ExploreFilterSection,
   LoomExploreFilterSidebar,
 } from "./LoomExploreFilterSidebar";
@@ -108,22 +108,178 @@ function normalizeUrlForDedup(url?: string | null): string {
   }
 }
 
-function MasonryCoverImage({ src, alt }: { src: string; alt: string }) {
+function MasonryCoverImage({
+  src,
+  alt,
+  sourceName,
+  eager = false,
+}: {
+  src: string;
+  alt: string;
+  sourceName: string;
+  eager?: boolean;
+}) {
+  const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (failed || !src) return null;
+  if (!src) return null;
   return (
-    <div className="overflow-hidden border-b border-border/40 bg-muted/30">
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
-        className="max-h-48 w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-      />
+    <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border/40 bg-muted/35">
+      {!loaded && !failed ? (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 animate-pulse bg-gradient-to-br from-secondary/80 via-muted/40 to-secondary/70"
+        />
+      ) : null}
+      {failed ? (
+        <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-[11.5px] font-medium text-muted-foreground/70">
+          <span className="truncate">{sourceName}</span>
+        </div>
+      ) : (
+        <img
+          src={src}
+          alt={alt}
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
+          fetchPriority={eager ? "high" : "auto"}
+          referrerPolicy="no-referrer"
+          onLoad={() => setLoaded(true)}
+          onError={() => {
+            setFailed(true);
+            setLoaded(true);
+          }}
+          className={`block size-full object-cover transition-all duration-300 group-hover:scale-[1.02] ${
+            loaded ? "opacity-100" : "opacity-0"
+          }`}
+        />
+      )}
     </div>
   );
 }
+
+const NewsStreamCard = memo(function NewsStreamCard({
+  item,
+  index,
+  selected,
+  onToggleSelect,
+  onChat,
+  onAddToCanvas,
+  onSaveToLibrary,
+}: {
+  item: NewsFeedItem;
+  index: number;
+  selected: boolean;
+  onToggleSelect: (id: string) => void;
+  onChat: (actionItem: NewsActionItem) => void;
+  onAddToCanvas?: (items: readonly NewsActionItem[]) => Promise<void> | void;
+  onSaveToLibrary?: (items: readonly NewsActionItem[]) => Promise<void> | void;
+}) {
+  const title = item.titleZh || item.title;
+  const summary = item.summaryZh || item.summary || "";
+  const timeLabel = formatRelativeNewsTime(item.publishedAt || item.fetchedAt);
+  const actionItem: NewsActionItem = {
+    id: item.id,
+    category: item.category,
+    title,
+    summary,
+    source: item.sourceName,
+    href: item.url,
+    timeLabel,
+    thumbnail: item.thumbnail,
+    kicker: item.kicker,
+  };
+
+  return (
+    <article
+      onClick={() => openExternalUrl(item.url)}
+      className={`group overflow-hidden rounded-2xl border bg-card transition-all duration-150 hover:border-foreground/20 hover:shadow-[0_10px_28px_rgba(20,21,24,0.06)] ${
+        item.url ? "cursor-pointer" : ""
+      } ${selected ? "border-primary/50 ring-2 ring-primary/15" : "border-border/60"}`}
+    >
+      {item.thumbnail ? (
+        <MasonryCoverImage
+          src={item.thumbnail}
+          alt={title}
+          sourceName={item.sourceName}
+          eager={index < 12}
+        />
+      ) : null}
+
+      <div className="flex flex-col gap-2 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <button
+              type="button"
+              aria-label={selected ? "取消选择" : "选择"}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleSelect(item.id);
+              }}
+              className={`flex size-4 shrink-0 items-center justify-center rounded border transition-all ${
+                selected
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-background text-transparent opacity-0 group-hover:opacity-100 hover:border-foreground/40"
+              }`}
+            >
+              <Check className="size-3" />
+            </button>
+            <span className="truncate text-[11px] font-medium text-muted-foreground">
+              {item.sourceName}
+            </span>
+          </div>
+          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+            {timeLabel}
+          </span>
+        </div>
+
+        <h3 className="text-[14.5px] font-semibold leading-snug text-foreground group-hover:text-primary">
+          {title}
+        </h3>
+
+        {summary ? (
+          <p className="line-clamp-3 text-[12.5px] leading-[1.6] text-muted-foreground">
+            {summary}
+          </p>
+        ) : null}
+
+        <div
+          className="flex items-center justify-end gap-1.5 pt-1 opacity-0 transition-opacity group-hover:opacity-100"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => onChat(actionItem)}
+            className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground"
+          >
+            <Sparkles className="size-3" />
+            <span>发给 AI</span>
+          </button>
+          {onAddToCanvas ? (
+            <button
+              type="button"
+              aria-label="加入画布"
+              title="加入画布"
+              onClick={() => void onAddToCanvas([actionItem])}
+              className="flex size-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground"
+            >
+              <Layers className="size-3" />
+            </button>
+          ) : null}
+          {onSaveToLibrary ? (
+            <button
+              type="button"
+              aria-label="存入资料库"
+              title="存入资料库"
+              onClick={() => void onSaveToLibrary([actionItem])}
+              className="flex size-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground"
+            >
+              <Bookmark className="size-3" />
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </article>
+  );
+});
 
 export function LoomDailyReportView({
   report,
@@ -170,7 +326,25 @@ export function LoomDailyReportView({
   const [loadingFeed, setLoadingFeed] = useState(true);
   const [refreshingFeed, setRefreshingFeed] = useState(false);
   const [visibleFeedCount, setVisibleFeedCount] = useState(NEWS_WATERFALL_PAGE_SIZE);
+  const [streamColumnCount, setStreamColumnCount] = useState(3);
   const loadMoreFeedRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = streamSectionRef.current ?? mainScrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const updateCols = (width: number) => {
+      if (width >= 980) setStreamColumnCount(3);
+      else if (width >= 600) setStreamColumnCount(2);
+      else setStreamColumnCount(1);
+    };
+    updateCols(el.clientWidth);
+    const observer = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width;
+      if (w) updateCols(w);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [batchBusy, setBatchBusy] = useState<"canvas" | "library" | null>(null);
@@ -390,6 +564,19 @@ export function LoomDailyReportView({
     return rawFeedItems.filter((item) => !topDigestUrlSet.has(normalizeUrlForDedup(item.url)));
   }, [rawFeedItems, searchInput, streamSourceId, topDigestUrlSet]);
 
+  // Deterministic row-major fixed columns so cards never jump between columns when images load or pages append
+  const streamColumns = useMemo(() => {
+    const visible = otherFeedItems.slice(0, visibleFeedCount);
+    const cols: Array<Array<{ item: NewsFeedItem; index: number }>> = Array.from(
+      { length: streamColumnCount },
+      () => [],
+    );
+    for (let i = 0; i < visible.length; i += 1) {
+      cols[i % streamColumnCount]!.push({ item: visible[i]!, index: i });
+    }
+    return cols;
+  }, [otherFeedItems, streamColumnCount, visibleFeedCount]);
+
   const sourcesList = feedData?.sources ?? [];
 
   const feedItemToActionItem = useCallback(
@@ -500,7 +687,7 @@ export function LoomDailyReportView({
             onClick={onOpenConfig}
             className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-background px-3 py-2 text-[12px] leading-[16px] font-medium text-foreground transition-colors duration-120 hover:bg-secondary dark:bg-secondary/75 dark:hover:bg-secondary"
           >
-            <SlidersHorizontal className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
+            <SlidersHorizontal className="size-3.5 text-muted-foreground" />
             <span>来源配置</span>
           </button>
         }
@@ -514,24 +701,30 @@ export function LoomDailyReportView({
           onSelect={handleSwitchChannel}
         />
 
-        {/* 2. 来源筛选 (Fluid Borderless Mist Pills) */}
+        {/* 2. 来源筛选 (Equal-Width Full-Row Mist Items with Brand Emblems) */}
         <ExploreFilterSection
           title="来源筛选"
           actionLabel={streamSourceId ? "重置" : undefined}
           onAction={() => setStreamSourceId(undefined)}
         >
-          <div className="flex flex-wrap gap-1.5">
-            <ExploreFilterPill
+          <div className="flex flex-col gap-1">
+            <ExploreFilterRow
               active={streamSourceId === undefined}
               onClick={() => setStreamSourceId(undefined)}
             >
-              <span>全部来源</span>
-            </ExploreFilterPill>
+              <span className="truncate">全部来源</span>
+              {sourcesList.length > 0 ? (
+                <span className="shrink-0 font-mono text-[11px] tabular-nums opacity-65">
+                  {sourcesList.reduce((acc, s) => acc + s.count, 0)}
+                </span>
+              ) : null}
+            </ExploreFilterRow>
             {sourcesList.map((src) => {
               const active = streamSourceId === src.id;
               return (
-                <ExploreFilterPill
+                <ExploreFilterRow
                   key={src.id}
+                  title={src.name}
                   active={active}
                   onClick={() => {
                     const next = active ? undefined : src.id;
@@ -544,21 +737,23 @@ export function LoomDailyReportView({
                     }
                   }}
                 >
-                  <LoomNewsSourceIcon
-                    id={src.id}
-                    name={src.name}
-                    mark={src.mark}
-                    bg={src.bg}
-                    fg={src.fg}
-                    className="size-4 shrink-0"
-                  />
-                  <span className="truncate">{src.name}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <LoomNewsSourceIcon
+                      id={src.id}
+                      name={src.name}
+                      mark={src.mark}
+                      bg={src.bg}
+                      fg={src.fg}
+                      className="size-4 shrink-0"
+                    />
+                    <span className="truncate">{src.name}</span>
+                  </span>
                   {src.count > 0 ? (
-                    <span className="shrink-0 font-mono text-[10.5px] tabular-nums opacity-65">
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums opacity-65">
                       {src.count}
                     </span>
                   ) : null}
-                </ExploreFilterPill>
+                </ExploreFilterRow>
               );
             })}
           </div>
@@ -602,7 +797,7 @@ export function LoomDailyReportView({
                 {digestBusy ? (
                   <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  <RefreshCw className="size-3.5" strokeWidth={1.8} />
+                  <RefreshCw className="size-3.5" />
                 )}
                 <span>
                   {digestBusy
@@ -618,9 +813,14 @@ export function LoomDailyReportView({
 
             {/* One-Sentence Digest Rows — Direct Click Opens Original Webpage */}
             {digestInitialLoading ? (
-              <div className="flex items-center justify-center py-9 text-[13px] text-muted-foreground">
-                <Loader2 className="mr-2 size-4 animate-spin" />
-                <span>正在加载今日速览…</span>
+              <div className="flex min-h-[216px] flex-col justify-center gap-3 px-5 py-5">
+                {Array.from({ length: 5 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="h-5 animate-pulse rounded-md bg-secondary/75"
+                    style={{ width: `${88 - idx * 6}%` }}
+                  />
+                ))}
               </div>
             ) : topDigestRows.length === 0 ? (
               <div className="flex items-center justify-between gap-4 px-5 py-5">
@@ -636,7 +836,7 @@ export function LoomDailyReportView({
                     onClick={() => onGenerate("design")}
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-[12px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                   >
-                    <Sparkles className="size-3.5" strokeWidth={1.8} />
+                    <Sparkles className="size-3.5" />
                     <span>生成今日速览</span>
                   </button>
                 ) : null}
@@ -703,7 +903,7 @@ export function LoomDailyReportView({
                           }
                           className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground opacity-0 transition-opacity group-hover:opacity-100"
                         >
-                          <Sparkles className="size-3" strokeWidth={1.8} />
+                          <Sparkles className="size-3" />
                           <span>发给 AI</span>
                         </button>
                         {row.href ? (
@@ -714,7 +914,7 @@ export function LoomDailyReportView({
                             aria-label={`访问原文：${row.title}`}
                             className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                           >
-                            <ExternalLink className="size-3.5" strokeWidth={1.8} />
+                            <ExternalLink className="size-3.5" />
                           </a>
                         ) : null}
                       </div>
@@ -790,7 +990,7 @@ export function LoomDailyReportView({
                     className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-foreground hover:bg-muted/75"
                   >
                     <span>{activeSourceObj.name}</span>
-                    <X className="size-3" strokeWidth={2} />
+                    <X className="size-3" />
                   </button>
                 ) : null}
               </div>
@@ -799,7 +999,6 @@ export function LoomDailyReportView({
                 <div className="relative w-52">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-                    strokeWidth={1.8}
                   />
                   <input
                     type="search"
@@ -816,7 +1015,7 @@ export function LoomDailyReportView({
                       aria-label="清空搜索"
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                     >
-                      <X className="size-3" strokeWidth={2} />
+                      <X className="size-3" />
                     </button>
                   ) : null}
                 </div>
@@ -831,7 +1030,7 @@ export function LoomDailyReportView({
                   {refreshingFeed || feedData?.refreshing ? (
                     <Loader2 className="size-3.5 animate-spin" />
                   ) : (
-                    <RefreshCw className="size-3.5" strokeWidth={1.8} />
+                    <RefreshCw className="size-3.5" />
                   )}
                   <span>刷新</span>
                 </button>
@@ -848,106 +1047,25 @@ export function LoomDailyReportView({
                 暂无更多匹配资讯。
               </div>
             ) : (
-              /* True CSS Multi-Column Masonry Waterfall — Progressive Render to Keep DOM Light */
+              /* Fixed-Column Zero-Jank Masonry Waterfall — Cards Never Jump Across Columns */
               <>
-                <div className="columns-1 gap-4 md:columns-2 xl:columns-3">
-                  {otherFeedItems.slice(0, visibleFeedCount).map((item) => {
-                  const title = item.titleZh || item.title;
-                  const summary = item.summaryZh || item.summary || "";
-                  const selected = selectedIds.has(item.id);
-                  const actionItem = feedItemToActionItem(item);
-                  return (
-                    <article
-                      key={item.id}
-                      onClick={() => openExternalUrl(item.url)}
-                      className={`group mb-4 break-inside-avoid overflow-hidden rounded-2xl border bg-card transition-all duration-150 hover:border-foreground/20 hover:shadow-[0_10px_28px_rgba(20,21,24,0.06)] ${
-                        item.url ? "cursor-pointer" : ""
-                      } ${
-                        selected
-                          ? "border-primary/50 ring-2 ring-primary/15"
-                          : "border-border/60"
-                      }`}
-                    >
-                      {item.thumbnail ? (
-                        <MasonryCoverImage src={item.thumbnail} alt={title} />
-                      ) : null}
-
-                      <div className="flex flex-col gap-2 p-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <button
-                              type="button"
-                              aria-label={selected ? "取消选择" : "选择"}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleSelectItem(item.id);
-                              }}
-                              className={`flex size-4 shrink-0 items-center justify-center rounded border transition-all ${
-                                selected
-                                  ? "border-primary bg-primary text-primary-foreground"
-                                  : "border-border bg-background text-transparent opacity-0 group-hover:opacity-100 hover:border-foreground/40"
-                              }`}
-                            >
-                              <Check className="size-3" strokeWidth={2.5} />
-                            </button>
-                            <span className="truncate text-[11px] font-medium text-muted-foreground">
-                              {item.sourceName}
-                            </span>
-                          </div>
-                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
-                            {formatRelativeNewsTime(item.publishedAt || item.fetchedAt)}
-                          </span>
-                        </div>
-
-                        <h3 className="text-[14.5px] font-semibold leading-snug text-foreground group-hover:text-primary">
-                          {title}
-                        </h3>
-
-                        {summary ? (
-                          <p className="line-clamp-3 text-[12.5px] leading-[1.6] text-muted-foreground">
-                            {summary}
-                          </p>
-                        ) : null}
-
-                        <div
-                          className="flex items-center justify-end gap-1.5 pt-1 opacity-0 transition-opacity group-hover:opacity-100"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleChatActionItem(actionItem)}
-                            className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground"
-                          >
-                            <Sparkles className="size-3" strokeWidth={1.8} />
-                            <span>发给 AI</span>
-                          </button>
-                          {onAddNewsToCanvas ? (
-                            <button
-                              type="button"
-                              aria-label="加入画布"
-                              title="加入画布"
-                              onClick={() => void onAddNewsToCanvas([actionItem])}
-                              className="flex size-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground"
-                            >
-                              <Layers className="size-3" strokeWidth={1.8} />
-                            </button>
-                          ) : null}
-                          {onSaveNewsToLibrary ? (
-                            <button
-                              type="button"
-                              aria-label="存入资料库"
-                              title="存入资料库"
-                              onClick={() => void onSaveNewsToLibrary([actionItem])}
-                              className="flex size-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground"
-                            >
-                              <Bookmark className="size-3" strokeWidth={1.8} />
-                            </button>
-                          ) : null}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                <div className="flex items-start gap-4">
+                  {streamColumns.map((col, colIdx) => (
+                    <div key={colIdx} className="flex min-w-0 flex-1 flex-col gap-4">
+                      {col.map(({ item, index }) => (
+                        <NewsStreamCard
+                          key={item.id}
+                          item={item}
+                          index={index}
+                          selected={selectedIds.has(item.id)}
+                          onToggleSelect={toggleSelectItem}
+                          onChat={handleChatActionItem}
+                          onAddToCanvas={onAddNewsToCanvas}
+                          onSaveToLibrary={onSaveNewsToLibrary}
+                        />
+                      ))}
+                    </div>
+                  ))}
                 </div>
                 {visibleFeedCount < otherFeedItems.length ? (
                   <div ref={loadMoreFeedRef} className="flex justify-center py-4">
@@ -982,7 +1100,7 @@ export function LoomDailyReportView({
                 onClick={handleBatchTopicSummary}
                 className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[#141518] transition-opacity hover:opacity-90"
               >
-                <Sparkles className="size-3.5" strokeWidth={2} />
+                <Sparkles className="size-3.5" />
                 <span>合并发给 AI 总结</span>
               </button>
               {onAddNewsToCanvas ? (
@@ -995,7 +1113,7 @@ export function LoomDailyReportView({
                   {batchBusy === "canvas" ? (
                     <Loader2 className="size-3.5 animate-spin" />
                   ) : (
-                    <Layers className="size-3.5" strokeWidth={1.8} />
+                    <Layers className="size-3.5" />
                   )}
                   <span>入画布</span>
                 </button>
@@ -1010,7 +1128,7 @@ export function LoomDailyReportView({
                   {batchBusy === "library" ? (
                     <Loader2 className="size-3.5 animate-spin" />
                   ) : (
-                    <Bookmark className="size-3.5" strokeWidth={1.8} />
+                    <Bookmark className="size-3.5" />
                   )}
                   <span>存资料库</span>
                 </button>
@@ -1021,7 +1139,7 @@ export function LoomDailyReportView({
                 onClick={() => setSelectedIds(new Set())}
                 className="flex size-7 items-center justify-center rounded-full text-primary-foreground/75 transition-colors hover:bg-white/15 hover:text-primary-foreground"
               >
-                <X className="size-3.5" strokeWidth={2} />
+                <X className="size-3.5" />
               </button>
             </div>
           </div>

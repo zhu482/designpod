@@ -52,7 +52,7 @@ export function SaveScreenshotButton({ botId }: { botId: string }) {
           disabled={capture.pending}
           onClick={() => capture.run(undefined)}
         >
-          <Camera size={16} strokeWidth={1.8} />
+          <Camera size={16} />
         </Button>
       </IconTooltip>
     </>

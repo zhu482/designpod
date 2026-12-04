@@ -7,7 +7,7 @@ import {
   ChevronDown,
   Copy,
   Loader2,
-  MessageSquareText,
+  MessageSquare as MessageSquareText,
   MousePointerClick,
   Play,
   Plus,

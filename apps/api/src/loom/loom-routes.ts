@@ -1,7 +1,16 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { readdir, readFile, stat } from "node:fs/promises";
+import {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
+import { Readable } from "node:stream";
 import { computeMoodboardPlacement } from "@loom/contracts/canvas-layout";
 import type { DailyReportKind } from "@loom/contracts/inspiration";
 import { isDailyReportKind } from "@loom/contracts/inspiration";
@@ -50,6 +59,9 @@ import type { Actor } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { runAsTenant } from "@rakazo/db";
 import type { Context, Hono } from "hono";
+import { mountLoomBotHabitsRoutes } from "./loom-bot-habits-routes.js";
+import { createPluginMarketplaceMirror } from "../integrations/plugin-marketplace-mirror.js";
+import { createOfficialSkillsMirror } from "./loom-official-skills-mirror.js";
 import { mountLoomBrowserRoutes } from "./loom-browser-routes.js";
 import { mountLoomDesignSystemRoutes } from "./loom-design-system-routes.js";
 import {
@@ -256,6 +268,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       ? cwdResourcesDir
       : repoResourcesDir;
   const inspirationService = new LoomInspirationService(engineDataRoot, { resourcesDir });
+  const pluginMarketplaceMirror = createPluginMarketplaceMirror({ dataDir: deps.dataDir });
+  const officialSkillsMirror = createOfficialSkillsMirror({ dataDir: deps.dataDir });
   let latestDailyActor: { userId: string; spaceId: string } | null = null;
   if (deps.runPersonalAssetPrompt) {
     inspirationService.setLlmPrompt(async (prompt) => {
@@ -1909,8 +1923,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     try {
       const body = await c.req.json();
-      if (!isPlainObject(body) || typeof body.url !== "string" || !body.url.trim()) {
-        return c.json({ ok: false, error: "url is required" }, 400);
+      if (!isPlainObject(body)) {
+        return c.json({ ok: false, error: "Invalid JSON body" }, 400);
       }
       const rawAgentId = typeof body.agentId === "string" ? body.agentId.trim() : "";
       const key = scopedAgentKey(actor, rawAgentId);
@@ -1923,6 +1937,86 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         typeof body.title === "string" && body.title.trim() ? body.title.trim() : "灵感参考图";
       const promptText = typeof body.prompt === "string" ? body.prompt.trim() : "";
       const sourceLabel = typeof body.source === "string" ? body.source.trim() : "";
+      const cardKind = body.cardKind === "browser" ? "browser" : "image";
+      const browserUrl =
+        typeof body.browserUrl === "string" && /^https?:\/\//i.test(body.browserUrl.trim())
+          ? body.browserUrl.trim()
+          : undefined;
+
+      // Live website inspiration → create a real interactive Browser Canvas Card
+      if (cardKind === "browser" && browserUrl) {
+        const cardW = 640;
+        const cardH = 460;
+        const cardId = `insp-web-${randomUUID().slice(0, 8)}`;
+
+        const patchBrowserCard = async (retry: boolean): Promise<void> => {
+          const snap = await canvasStore.getCanvasState(key, projectId);
+          const state = snap.state ?? {};
+          const existingImages = Array.isArray(state.workbenchImages)
+            ? (state.workbenchImages as Array<Record<string, unknown>>)
+            : [];
+          const existingBasicNodes = Array.isArray(state.workbenchBasicNodes)
+            ? (state.workbenchBasicNodes as Array<Record<string, unknown>>)
+            : [];
+
+          const { x: posX, y: posY } = computeMoodboardPlacement(
+            { images: existingImages, basicNodes: existingBasicNodes },
+            { width: cardW, height: cardH },
+          );
+
+          const nextBasicNodes = [
+            ...existingBasicNodes,
+            {
+              id: cardId,
+              kind: "browser",
+              x: posX,
+              y: posY,
+              width: cardW,
+              height: cardH,
+              title: title.slice(0, 64),
+              browserUrl,
+              browserTitle: title.slice(0, 64),
+              browserMode: "desktop",
+              ...(promptText ? { text: promptText } : {}),
+              chatSyncZone: "moodboard",
+            },
+          ];
+
+          try {
+            await canvasStore.patchCanvasState({
+              agentId: key,
+              ...(projectId ? { projectId } : {}),
+              changes: {
+                workbenchBasicNodes:
+                  nextBasicNodes as unknown as LoomCanvasRecord["workbenchBasicNodes"],
+              },
+              base: {
+                ...(state.workbenchBasicNodes !== undefined
+                  ? { workbenchBasicNodes: state.workbenchBasicNodes }
+                  : {}),
+              },
+              expectedRevision: snap.revision,
+            });
+          } catch (err) {
+            if (retry) {
+              await patchBrowserCard(false);
+              return;
+            }
+            throw err;
+          }
+        };
+
+        await patchBrowserCard(true);
+        return c.json({
+          cardId,
+          cardKind: "browser" as const,
+          browserUrl,
+        });
+      }
+
+      if (typeof body.url !== "string" || !body.url.trim()) {
+        return c.json({ ok: false, error: "url is required" }, 400);
+      }
 
       const imgBuf = await inspirationService.getOriginalImageBuffer({
         url: body.url.trim(),
@@ -2052,6 +2146,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       await patchCard(true);
       return c.json({
         cardId,
+        cardKind: "image" as const,
         relPath,
         src,
         width: dims.width,
@@ -2210,6 +2305,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
       const seedRaw = c.req.query("seed");
       const seed = seedRaw ? Number(seedRaw) : undefined;
+      const offsetRaw = c.req.query("offset");
+      const offset = offsetRaw ? Number(offsetRaw) : undefined;
       const limitRaw = c.req.query("limit");
       const limit = limitRaw ? Number(limitRaw) : undefined;
       return c.json(
@@ -2222,6 +2319,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           ...(q ? { q } : {}),
           ...(sort ? { sort } : {}),
           ...(seed !== undefined && Number.isFinite(seed) ? { seed } : {}),
+          ...(offset !== undefined && Number.isFinite(offset) ? { offset } : {}),
           ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
         }),
       );
@@ -2286,6 +2384,421 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       );
     } catch (error) {
       return jsonError(c, error, 400);
+    }
+  });
+
+  app.get("/api/loom/inspiration/web/image/:filename", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const filename = decodeURIComponent(c.req.param("filename"));
+    try {
+      const resolved = await inspirationService.getWebInspirationImage(filename);
+      if (!resolved) return c.json({ ok: false, error: "Web inspiration image unavailable" }, 404);
+      return new Response(new Uint8Array(resolved.body), {
+        status: 200,
+        headers: {
+          "Content-Type": resolved.contentType,
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    } catch (error) {
+      return jsonError(c, error, 404);
+    }
+  });
+
+  app.get("/api/loom/inspiration/brand/search", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    try {
+      const category = c.req.query("category")?.trim() || undefined;
+      const style = c.req.query("style")?.trim() || undefined;
+      const sourceId = c.req.query("sourceId")?.trim() || undefined;
+      const q = c.req.query("q")?.trim() || undefined;
+      const sortRaw = c.req.query("sort");
+      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
+      const seedRaw = c.req.query("seed");
+      const seed = seedRaw ? Number(seedRaw) : undefined;
+      const offsetRaw = c.req.query("offset");
+      const offset = offsetRaw ? Number(offsetRaw) : undefined;
+      const limitRaw = c.req.query("limit");
+      const limit = limitRaw ? Number(limitRaw) : undefined;
+      return c.json(
+        inspirationService.searchBrandInspiration({
+          ...(category ? { category } : {}),
+          ...(style ? { style } : {}),
+          ...(sourceId ? { sourceId } : {}),
+          ...(q ? { q } : {}),
+          ...(sort ? { sort } : {}),
+          ...(seed !== undefined && Number.isFinite(seed) ? { seed } : {}),
+          ...(offset !== undefined && Number.isFinite(offset) ? { offset } : {}),
+          ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
+        }),
+      );
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.post("/api/loom/inspiration/brand/refresh", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    try {
+      const body = await c.req.json().catch(() => ({}));
+      const category =
+        isPlainObject(body) && typeof body.category === "string" && body.category.trim()
+          ? body.category.trim()
+          : undefined;
+      const style =
+        isPlainObject(body) && typeof body.style === "string" && body.style.trim()
+          ? body.style.trim()
+          : undefined;
+      const sourceId =
+        isPlainObject(body) && typeof body.sourceId === "string" && body.sourceId.trim()
+          ? body.sourceId.trim()
+          : undefined;
+      const q =
+        isPlainObject(body) && typeof body.q === "string" && body.q.trim()
+          ? body.q.trim()
+          : undefined;
+      const sortRaw = isPlainObject(body) ? body.sort : undefined;
+      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
+      const seed =
+        isPlainObject(body) && typeof body.seed === "number" && Number.isFinite(body.seed)
+          ? body.seed
+          : undefined;
+      const limit =
+        isPlainObject(body) && typeof body.limit === "number" && Number.isFinite(body.limit)
+          ? body.limit
+          : undefined;
+      return c.json(
+        await inspirationService.refreshBrandInspiration({
+          ...(category ? { category } : {}),
+          ...(style ? { style } : {}),
+          ...(sourceId ? { sourceId } : {}),
+          ...(q ? { q } : {}),
+          ...(sort ? { sort } : {}),
+          ...(seed !== undefined ? { seed } : {}),
+          ...(limit !== undefined ? { limit } : {}),
+        }),
+      );
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.get("/api/loom/inspiration/brand/image/:filename", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const filename = decodeURIComponent(c.req.param("filename"));
+    try {
+      const resolved = await inspirationService.getBrandInspirationImage(filename);
+      if (!resolved) return c.json({ ok: false, error: "Brand inspiration image unavailable" }, 404);
+      return new Response(new Uint8Array(resolved.body), {
+        status: 200,
+        headers: {
+          "Content-Type": resolved.contentType,
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    } catch (error) {
+      return jsonError(c, error, 404);
+    }
+  });
+
+  app.get("/api/loom/marketplace/icon/:filename", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const filename = decodeURIComponent(c.req.param("filename"));
+    try {
+      const resolved = await pluginMarketplaceMirror.loadIcon(filename);
+      if (!resolved) return c.json({ ok: false, error: "Marketplace icon unavailable" }, 404);
+      return new Response(new Uint8Array(resolved.body), {
+        status: 200,
+        headers: {
+          "Content-Type": resolved.contentType,
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    } catch (error) {
+      return jsonError(c, error, 404);
+    }
+  });
+
+  app.get("/api/loom/official-skills/catalog", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const forceRefresh = c.req.query("refresh") === "1";
+    try {
+      const snapshot = await officialSkillsMirror.loadCatalog({ forceRefresh });
+      if (!snapshot) {
+        return c.json({ ok: false, error: "Official skills catalog unavailable" }, 503);
+      }
+      return c.json({
+        ok: true,
+        items: snapshot.items,
+        totalCount: snapshot.items.length,
+        updatedAt: snapshot.updatedAt,
+        source: snapshot.source,
+      });
+    } catch (error) {
+      return jsonError(c, error, 500);
+    }
+  });
+
+  app.get("/api/loom/official-skills/preview/:filename", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const filename = decodeURIComponent(c.req.param("filename"));
+    try {
+      const resolved = await officialSkillsMirror.loadPreview(filename);
+      if (!resolved) return c.json({ ok: false, error: "Official skill preview unavailable" }, 404);
+      return new Response(new Uint8Array(resolved.body), {
+        status: 200,
+        headers: {
+          "Content-Type": resolved.contentType,
+          "Cache-Control": "public, max-age=86400",
+        },
+      });
+    } catch (error) {
+      return jsonError(c, error, 404);
+    }
+  });
+
+  app.get("/api/loom/official-skills/md/:slug", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const slug = decodeURIComponent(c.req.param("slug"));
+    try {
+      const resolved = await officialSkillsMirror.loadMarkdown(slug);
+      if (!resolved) return c.json({ ok: false, error: "Official skill markdown unavailable" }, 404);
+      return new Response(resolved.content, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/markdown; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Loom-Skill-Source": resolved.source,
+        },
+      });
+    } catch (error) {
+      return jsonError(c, error, 404);
+    }
+  });
+
+  // Streaming Range + on-demand local disk-cache video proxy for curated inspiration MP4s.
+  // Strips Referer (fixes 403 hotlink blocks on BunnyCDN/details.so) and caches viewed videos
+  // locally so subsequent hover previews and detail playback start in 0ms.
+  const ALLOWED_VIDEO_HOSTS = new Set([
+    "posts.design",
+    "www.posts.design",
+    "inspiration-library.b-cdn.net",
+    "pub-1e5b4001b36b47e28e6a2fb775966a79.r2.dev",
+    "v.bentogrids.com",
+  ]);
+  const videoCacheDir = join(inspirationService.inspirationDir, "video-cache");
+  const videoCacheInflight = new Set<string>();
+  const VIDEO_PROXY_UA =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+  app.get("/api/loom/inspiration/media/video", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const rawUrl = c.req.query("url")?.trim() ?? "";
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return c.json({ ok: false, error: "Invalid video url" }, 400);
+    }
+    if (
+      (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+      !ALLOWED_VIDEO_HOSTS.has(parsed.hostname.toLowerCase()) ||
+      !/\.(?:mp4|webm)$/i.test(parsed.pathname)
+    ) {
+      return c.json({ ok: false, error: "Video host not allowed" }, 403);
+    }
+
+    const ext = parsed.pathname.toLowerCase().endsWith(".webm") ? "webm" : "mp4";
+    const contentType = ext === "webm" ? "video/webm" : "video/mp4";
+    const cacheKey = `${createHash("sha1").update(parsed.toString()).digest("hex").slice(0, 24)}.${ext}`;
+    const diskPath = join(videoCacheDir, cacheKey);
+    const rangeHeader = c.req.header("range");
+    const MAX_VIDEO_CACHE_BYTES = 32 * 1024 * 1024;
+
+    // 1. Fast path: serve directly from local disk cache with exact HTTP Range support (0ms SSD)
+    try {
+      const info = await stat(diskPath);
+      if (info.isFile() && info.size > 0) {
+        const size = info.size;
+        if (rangeHeader) {
+          const m = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+          if (m) {
+            const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2] || 0));
+            const end = m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
+            if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && end < size) {
+              const stream = Readable.toWeb(createReadStream(diskPath, { start, end })) as ReadableStream;
+              return new Response(stream, {
+                status: 206,
+                headers: {
+                  "Content-Type": contentType,
+                  "Content-Length": String(end - start + 1),
+                  "Content-Range": `bytes ${start}-${end}/${size}`,
+                  "Accept-Ranges": "bytes",
+                  "Cache-Control": "public, max-age=31536000, immutable",
+                },
+              });
+            }
+          }
+        }
+        const stream = Readable.toWeb(createReadStream(diskPath)) as ReadableStream;
+        return new Response(stream, {
+          status: 200,
+          headers: {
+            "Content-Type": contentType,
+            "Content-Length": String(size),
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "public, max-age=31536000, immutable",
+          },
+        });
+      }
+    } catch {
+      // disk miss — stream upstream once
+    }
+
+    const persistStreamToDisk = (stream: ReadableStream<Uint8Array>, expectedBytes?: number) => {
+      if (videoCacheInflight.has(cacheKey)) {
+        void stream.cancel().catch(() => {});
+        return;
+      }
+      videoCacheInflight.add(cacheKey);
+      void (async () => {
+        const tmpPath = `${diskPath}.tmp.${Date.now()}`;
+        try {
+          const reader = stream.getReader();
+          const chunks: Buffer[] = [];
+          let total = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            total += value.byteLength;
+            if (total > MAX_VIDEO_CACHE_BYTES) {
+              await reader.cancel();
+              return;
+            }
+            chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+          }
+          if (total === 0) return;
+          if (expectedBytes && expectedBytes > 0 && total !== expectedBytes) return;
+          await mkdir(videoCacheDir, { recursive: true });
+          await writeFile(tmpPath, Buffer.concat(chunks, total));
+          await rename(tmpPath, diskPath);
+        } catch {
+          await unlink(tmpPath).catch(() => {});
+        } finally {
+          videoCacheInflight.delete(cacheKey);
+        }
+      })();
+    };
+
+    const fillCacheAfterClient = () => {
+      if (videoCacheInflight.has(cacheKey) || existsSync(diskPath)) return;
+      videoCacheInflight.add(cacheKey);
+      void (async () => {
+        const tmpPath = `${diskPath}.tmp.${Date.now()}`;
+        try {
+          const fullRes = await fetch(parsed.toString(), {
+            signal: AbortSignal.timeout(45_000),
+            referrerPolicy: "no-referrer",
+            headers: { "User-Agent": VIDEO_PROXY_UA },
+          });
+          if (!fullRes.ok) return;
+          const cl = Number(fullRes.headers.get("content-length") || 0);
+          if (cl > MAX_VIDEO_CACHE_BYTES) return;
+          const buf = Buffer.from(await fullRes.arrayBuffer());
+          if (buf.byteLength === 0 || buf.byteLength > MAX_VIDEO_CACHE_BYTES) return;
+          await mkdir(videoCacheDir, { recursive: true });
+          await writeFile(tmpPath, buf);
+          await rename(tmpPath, diskPath);
+        } catch {
+          await unlink(tmpPath).catch(() => {});
+        } finally {
+          videoCacheInflight.delete(cacheKey);
+        }
+      })();
+    };
+
+    // 2. Single-stream upstream fetch (NO concurrent double-download starving first frame!)
+    try {
+      const upstream = await fetch(parsed.toString(), {
+        signal: AbortSignal.timeout(25_000),
+        referrerPolicy: "no-referrer",
+        headers: {
+          "User-Agent": VIDEO_PROXY_UA,
+          ...(rangeHeader ? { Range: rangeHeader } : {}),
+        },
+      });
+      if (!upstream.ok && upstream.status !== 206) {
+        return c.json({ ok: false, error: `Upstream video error (${upstream.status})` }, 502);
+      }
+
+      const headers = new Headers();
+      headers.set("Content-Type", upstream.headers.get("content-type") || contentType);
+      headers.set("Accept-Ranges", upstream.headers.get("accept-ranges") || "bytes");
+      headers.set("Cache-Control", "public, max-age=31536000, immutable");
+      const clRaw = upstream.headers.get("content-length");
+      const clNum = clRaw ? Number(clRaw) : 0;
+      if (clRaw) headers.set("Content-Length", clRaw);
+      const cr = upstream.headers.get("content-range");
+      if (cr) headers.set("Content-Range", cr);
+
+      // Check if this single response already carries the entire file from byte 0 -> EOF
+      const crFullMatch = cr ? /^bytes\s+0-(\d+)\/(\d+)$/i.exec(cr.trim()) : null;
+      const isFullFromZero =
+        upstream.status === 200 ||
+        (crFullMatch !== null && Number(crFullMatch[1]) + 1 === Number(crFullMatch[2]));
+      const expectedTotal = crFullMatch ? Number(crFullMatch[2]) : clNum;
+
+      if (upstream.body && isFullFromZero && expectedTotal <= MAX_VIDEO_CACHE_BYTES && !videoCacheInflight.has(cacheKey)) {
+        const [clientStream, diskStream] = upstream.body.tee();
+        persistStreamToDisk(diskStream, expectedTotal || undefined);
+        return new Response(clientStream, {
+          status: upstream.status,
+          headers,
+        });
+      }
+
+      // Bounded Range probe: give 100% bandwidth to browser first, then gently cache after stream ends
+      if (upstream.body && !videoCacheInflight.has(cacheKey)) {
+        const reader = upstream.body.getReader();
+        const passthrough = new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            try {
+              const { done, value } = await reader.read();
+              if (done) {
+                controller.close();
+                fillCacheAfterClient();
+              } else {
+                controller.enqueue(value);
+              }
+            } catch (err) {
+              controller.error(err);
+            }
+          },
+          cancel() {
+            void reader.cancel().catch(() => {});
+          },
+        });
+        return new Response(passthrough, {
+          status: upstream.status,
+          headers,
+        });
+      }
+
+      return new Response(upstream.body, {
+        status: upstream.status,
+        headers,
+      });
+    } catch (error) {
+      return jsonError(c, error, 500);
     }
   });
 
@@ -3092,6 +3605,20 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     engineDataRoot,
     requireActor,
     findCanvasReferences: findDesignSystemCanvasReferences,
+  });
+
+  mountLoomBotHabitsRoutes(app, {
+    engineDataRoot,
+    requireActor,
+    getPersonalAssetStore,
+    getDisabledSkillsForBot: (spaceId, botId) => {
+      const spaceKey = sanitizeSegment(spaceId) ?? "default";
+      const cleanBot = sanitizeSegment(botId);
+      if (!cleanBot) return [];
+      return readBotSkillsStore().spaces[spaceKey]?.[cleanBot] ?? [];
+    },
+    prisma: deps.prisma,
+    runPrompt: deps.runPersonalAssetPrompt,
   });
 
   return {

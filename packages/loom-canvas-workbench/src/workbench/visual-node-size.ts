@@ -1,13 +1,13 @@
 export const VISUAL_NODE_SIZE = {
-  '1:1': { width: 350, height: 350 },
+  '1:1': { width: 340, height: 340 },
   '2:3': { width: 280, height: 420 },
-  '3:2': { width: 420, height: 280 },
+  '3:2': { width: 460, height: 306 },
   '3:4': { width: 300, height: 400 },
   '4:3': { width: 400, height: 300 },
   '4:5': { width: 320, height: 400 },
   '5:4': { width: 400, height: 320 },
   '9:16': { width: 236, height: 420 },
-  '16:9': { width: 420, height: 236 },
+  '16:9': { width: 460, height: 260 },
   '21:9': { width: 462, height: 198 },
 };
 
@@ -34,5 +34,5 @@ export function getVisualImageNodeSize(
   };
 }
 
-/** Widescreen HTML/PPT cards so dropped pages keep a desktop layout. */
-export const HTML_PAGE_CARD_SIZE = { width: 640, height: 360 } as const;
+/** Widescreen HTML/PPT cards aligned with the unified 300px empty card height. */
+export const HTML_PAGE_CARD_SIZE = { width: 534, height: 300 } as const;

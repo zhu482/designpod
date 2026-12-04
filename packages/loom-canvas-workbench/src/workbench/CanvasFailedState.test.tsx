@@ -5,6 +5,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CanvasFailedState, humanizeCanvasFailureReason } from "./CanvasFailedState";
+import { CanvasWorkflowStepBadge } from "./CanvasWorkflowStepBadge";
 
 describe("humanizeCanvasFailureReason", () => {
   it("maps 502/503/504 gateway errors to a calm retry message", () => {
@@ -21,6 +22,10 @@ describe("humanizeCanvasFailureReason", () => {
       "请求频率受限，请稍后再试",
     );
     expect(humanizeCanvasFailureReason("Unauthorized API key")).toBe("模型通道未就绪，请检查设置");
+    expect(
+      humanizeCanvasFailureReason("Codex CLI 生图退出码 null: Reading prompt from stdin"),
+    ).toBe("生成服务执行异常，请重试");
+    expect(humanizeCanvasFailureReason("spawn claude ENOENT")).toBe("生成服务执行异常，请重试");
     expect(humanizeCanvasFailureReason("")).toBe("本次生成未能完成，请重试");
   });
 });
@@ -43,7 +48,7 @@ describe("CanvasFailedState", () => {
     container.remove();
   });
 
-  it("renders full Ethereal Mist failed card and triggers retry", () => {
+  it("renders unified 03.html ticket failed card with error badge and zero glow blobs", () => {
     const onRetry = vi.fn();
 
     act(() => {
@@ -55,6 +60,9 @@ describe("CanvasFailedState", () => {
     expect(alert?.textContent).toContain("生成未能完成");
     expect(alert?.textContent).toContain("服务连接暂时中断，请重试");
     expect(alert?.textContent).not.toContain("错误详情");
+    expect(container.querySelector(".loom-canvas-failed-badge")).not.toBeNull();
+    expect(container.querySelector(".loom-canvas-failed-glow-lavender")).toBeNull();
+    expect(container.querySelector(".loom-canvas-failed-glow-apricot")).toBeNull();
 
     const retryButton = container.querySelector<HTMLButtonElement>(".loom-canvas-failed-retry");
     expect(retryButton?.textContent).toContain("重新生成");
@@ -83,5 +91,27 @@ describe("CanvasFailedState", () => {
       retryButton?.click();
     });
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("CanvasWorkflowStepBadge keeps only status pill on failure without duplicate errorBar or retry button", () => {
+    const onRetryStep = vi.fn();
+
+    act(() => {
+      root.render(
+        <CanvasWorkflowStepBadge
+          info={{
+            roleLabel: "生图步骤",
+            status: "failed",
+            stepId: "step-1",
+            error: "Codex CLI 生图退出码 null",
+            onRetryStep,
+          }}
+        />,
+      );
+    });
+
+    expect(container.textContent).toContain("执行失败");
+    expect(container.textContent).not.toContain("Codex CLI");
+    expect(container.querySelector("button")).toBeNull();
   });
 });

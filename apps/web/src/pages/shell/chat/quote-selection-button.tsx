@@ -69,7 +69,7 @@ export const QuoteSelectionButton = memo(function QuoteSelectionButton({
         onClick={onQuote}
         className="px-3 shadow-md"
       >
-        <TextQuote strokeWidth={2} />
+        <TextQuote />
         {t`Reply`}
         <span className="hidden text-label text-muted-foreground pointer-fine:inline">
           {quoteShortcutLabel({ desktop: Boolean(desktopBridge()), apple: isApplePlatform() })}

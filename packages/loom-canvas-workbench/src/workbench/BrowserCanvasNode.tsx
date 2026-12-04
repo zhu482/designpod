@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@loom/components";
-import { dispatchLoomToast } from "@loom/contracts";
 import { useReactFlow } from "@xyflow/react";
 import {
   ArrowLeft,
@@ -23,9 +22,12 @@ import {
 import type React from "react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { getCanvasHostContext } from "../platform/api-base";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "../platform/canvas-event-bus";
+import { notifyCanvasToast } from "../platform/canvas-toast";
 import type { BasicCanvasNodeData, CanvasBasicNode } from "./BasicCanvasNode";
 import { CanvasSendToChatButton } from "./BasicCanvasNode";
 import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
+import { CanvasSaveAssetButton } from "./CanvasSaveAssetButton";
 import { CanvasOutputNode } from "./CanvasOutputNode";
 import { useCanvasRenderDetail } from "./CanvasRenderPolicy";
 import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
@@ -262,8 +264,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
   const nativeBrowser = getDesktopNativeBrowser();
 
   const flashNotice = useCallback((msg: string) => {
-    const isError = /失败|错误|异常|未能|超时|无法|不可用/.test(msg);
-    dispatchLoomToast({ tone: isError ? "error" : "success", message: msg });
+    notifyCanvasToast(msg);
   }, []);
 
   const syncNodeMetaRef = useRef<(next: BrowserSessionState) => void>(() => {});
@@ -361,7 +362,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             updatedAt: Date.now(),
           };
           getBrowserSyncCache()[sessionId] = syncDetail;
-          window.dispatchEvent(new CustomEvent("loom:browser-sync", { detail: syncDetail }));
+          emitLoomCanvasEvent("loom:browser-sync", syncDetail as unknown as Record<string, unknown>);
         }
       } catch (err) {
         if (options?.silentSyncOnly) return;
@@ -419,12 +420,9 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
     if (cached && cached.source === "detail" && cached.url) {
       applyDetailSync(cached);
     }
-    const onSync = (event: Event) => {
-      const detail = (event as CustomEvent<BrowserSyncPayload>).detail;
-      if (detail) applyDetailSync(detail);
-    };
-    window.addEventListener("loom:browser-sync", onSync);
-    return () => window.removeEventListener("loom:browser-sync", onSync);
+    return onLoomCanvasEvent("loom:browser-sync", (detail) => {
+      if (detail) applyDetailSync(detail as unknown as BrowserSyncPayload);
+    });
   }, [applyDetailSync, sessionId]);
 
   // Also subscribe to Electron nativeBrowser state changes directly for this sessionId
@@ -687,15 +685,11 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
       if (!res.ok || !payload.ok || !payload.file?.path) {
         throw new Error(payload.error || "截屏失败");
       }
-      window.dispatchEvent(
-        new CustomEvent("loom:browser-spawn-image", {
-          detail: {
-            sourceNodeId: item.id,
-            path: payload.file.path,
-            title: state.title || "网页截屏",
-          },
-        }),
-      );
+      emitLoomCanvasEvent("loom:browser-spawn-image", {
+        sourceNodeId: item.id,
+        path: payload.file.path,
+        title: state.title || "网页截屏",
+      });
       flashNotice("已截屏并生成画布图片卡");
     } catch (err) {
       flashNotice(err instanceof Error ? err.message : "截屏失败");
@@ -830,38 +824,34 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
       ).slice(0, 5);
 
       data.onPatch(item.id, { text: asset.markdown.slice(0, 8000) });
-      window.dispatchEvent(
-        new CustomEvent("loom:browser-spawn-design-system", {
-          detail: {
-            sourceNodeId: item.id,
-            designSystemId: asset.id,
-            title: asset.name,
-            markdown: asset.markdown,
-            snapshot: {
-              id: asset.id,
-              name: asset.name,
-              description: asset.description,
-              source: asset.source,
-              ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
-              ...(asset.brandIconUrl ? { brandIconUrl: asset.brandIconUrl } : {}),
-              displayFont: asset.parsed.typography["display-md"]?.fontFamily || "Inter",
-              bodyFont: asset.parsed.typography["body-md"]?.fontFamily || "Inter",
-              auditScore: asset.audit.totalScore,
-              previewTheme: {
-                isDark,
-                background: active.background || (isDark ? "#0C0D10" : "#F5F5F7"),
-                surface: active.surface || (isDark ? "#17181E" : "#FFFFFF"),
-                ink: active["on-background"] || (isDark ? "#F5F5F7" : "#141518"),
-                mutedInk: active["on-surface-variant"] || (isDark ? "#9EA3B0" : "#6C727B"),
-                primary: active.primary || (isDark ? "#FFFFFF" : "#141518"),
-                onPrimary: active["on-primary"] || (isDark ? "#0C0D10" : "#FFFFFF"),
-                border: active["outline-variant"] || (isDark ? "rgba(255,255,255,0.14)" : "rgba(12,18,24,0.10)"),
-                dots,
-              },
-            },
+      emitLoomCanvasEvent("loom:browser-spawn-design-system", {
+        sourceNodeId: item.id,
+        designSystemId: asset.id,
+        title: asset.name,
+        markdown: asset.markdown,
+        snapshot: {
+          id: asset.id,
+          name: asset.name,
+          description: asset.description,
+          source: asset.source,
+          ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
+          ...(asset.brandIconUrl ? { brandIconUrl: asset.brandIconUrl } : {}),
+          displayFont: asset.parsed.typography["display-md"]?.fontFamily || "Inter",
+          bodyFont: asset.parsed.typography["body-md"]?.fontFamily || "Inter",
+          auditScore: asset.audit.totalScore,
+          previewTheme: {
+            isDark,
+            background: active.background || (isDark ? "#0C0D10" : "#F5F5F7"),
+            surface: active.surface || (isDark ? "#17181E" : "#FFFFFF"),
+            ink: active["on-background"] || (isDark ? "#F5F5F7" : "#141518"),
+            mutedInk: active["on-surface-variant"] || (isDark ? "#9EA3B0" : "#6C727B"),
+            primary: active.primary || (isDark ? "#FFFFFF" : "#141518"),
+            onPrimary: active["on-primary"] || (isDark ? "#0C0D10" : "#FFFFFF"),
+            border: active["outline-variant"] || (isDark ? "rgba(255,255,255,0.14)" : "rgba(12,18,24,0.10)"),
+            dots,
           },
-        }),
-      );
+        },
+      });
       flashNotice("已提取设计规范、存入「我的提取」并打开画布卡片");
     } catch (err) {
       flashNotice(err instanceof Error ? err.message : "提取规范失败");
@@ -1012,6 +1002,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
       onRemove={() => data.onRemove(item.id)}
       onDuplicate={() => data.onDuplicate(item.id)}
       onResizeEnd={(width, height) => data.onPatch(item.id, { width, height })}
+      onRenameTitle={(nextTitle) => data.onPatch(item.id, { title: nextTitle })}
       sourceOrigin={{
         x: item.x,
         y: item.y,
@@ -1034,17 +1025,13 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             data-tooltip="在大屏标签页中打开"
             aria-label="大屏"
             onClick={() =>
-              window.dispatchEvent(
-                new CustomEvent("loom:open-browser-tab", {
-                  detail: {
-                    sessionId,
-                    nodeId: item.id,
-                    title: visibleTitle,
-                    url: state.url,
-                    mode: state.viewportMode,
-                  },
-                }),
-              )
+              emitLoomCanvasEvent("loom:open-browser-tab", {
+                sessionId,
+                nodeId: item.id,
+                title: visibleTitle,
+                url: state.url,
+                mode: state.viewportMode,
+              })
             }
           >
             <Maximize2 size={14} strokeWidth={1.85} />
@@ -1076,6 +1063,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
           </Button>
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasSendToChatButton node={item} />
+          <CanvasSaveAssetButton nodeId={item.id} />
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasCardMoreMenu
             extraItems={[
@@ -1201,7 +1189,8 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
 
         <div
           ref={stageRef}
-          className={`basic-browser-stage${hasPage ? " nodrag nowheel" : ""}`}
+          className={`basic-browser-stage${hasPage ? ` nodrag${selected ? " nowheel" : ""}` : ""}`}
+          data-canvas-wheel-capture={hasPage && !isAiControlling ? "selected" : undefined}
           tabIndex={hasPage && !isAiControlling ? 0 : undefined}
           onPointerDown={(e) => {
             selectSelfOnInteract(e);
@@ -1332,7 +1321,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                   });
                 }}
                 onWheel={(e) => {
-                  if (isAiControlling) return;
+                  if (!selected || isAiControlling || e.ctrlKey || e.metaKey) return;
                   e.preventDefault();
                   e.stopPropagation();
                   const pos = mapCoords(e.clientX, e.clientY);
@@ -1358,7 +1347,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
 
           {isAiControlling ? (
             <div
-              className="basic-browser-ai-readonly-shield nodrag nopan nowheel"
+              className={`basic-browser-ai-readonly-shield nodrag nopan${selected ? " nowheel" : ""}`}
               aria-hidden="true"
               onPointerDown={(e) => {
                 selectSelfOnInteract(e);
@@ -1367,6 +1356,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                 flashNotice("AI 正在操作中，悬停卡片并点击「接管」即可编辑");
               }}
               onWheel={(e) => {
+                if (!selected || e.ctrlKey || e.metaKey) return;
                 e.preventDefault();
                 e.stopPropagation();
               }}

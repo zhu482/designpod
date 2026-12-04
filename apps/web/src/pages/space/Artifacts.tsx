@@ -32,18 +32,19 @@ import { skipToken, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack
 import {
   Check,
   ChevronLeft,
+  Code2,
   Copy,
   Download,
   FileCode2,
   FileText,
-  ImageIcon,
+  Image as ImageIcon,
   LayoutGrid,
   List,
   Lock,
   Maximize2,
   Minimize2,
   Search,
-  SearchX,
+  Search as SearchX,
   Trash2,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -607,15 +608,15 @@ function ArtifactStackArt() {
       <div
         className={`${sheet} start-3 origin-bottom -rotate-10 items-start justify-center ps-3 text-muted-foreground`}
       >
-        <ImageIcon className="size-5" strokeWidth={1.6} />
+        <ImageIcon className="size-5" />
       </div>
       <div
         className={`${sheet} end-3 origin-bottom rotate-10 items-end justify-center pe-3 text-muted-foreground`}
       >
-        <FileCode2 className="size-5" strokeWidth={1.6} />
+        <FileCode2 className="size-5" />
       </div>
       <div className={`${sheet} inset-x-0 mx-auto h-22 w-17 gap-1.5 p-2.5 shadow-md`}>
-        <FileText className="mb-1 size-4 text-foreground/80" strokeWidth={1.8} />
+        <FileText className="mb-1 size-4 text-foreground/80" />
         <span className="h-1 w-full rounded-full bg-muted-foreground/25" />
         <span className="h-1 w-4/5 rounded-full bg-muted-foreground/25" />
         <span className="h-1 w-full rounded-full bg-muted-foreground/25" />
@@ -857,7 +858,7 @@ function ArtifactCard({
           }}
           className="absolute bottom-3 end-3 bg-card text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100"
         >
-          <Trash2 strokeWidth={1.9} />
+          <Trash2 />
         </Button>
       </IconTooltip>
     </div>
@@ -923,7 +924,7 @@ function ArtifactRow({
           }}
           className="absolute inset-y-0 end-2 my-auto text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100"
         >
-          <Trash2 strokeWidth={1.9} />
+          <Trash2 />
         </Button>
       </IconTooltip>
     </div>
@@ -932,29 +933,10 @@ function ArtifactRow({
 
 function ArtifactMimeIcon({ mimeType, small }: { mimeType: string; small?: boolean }) {
   const size = small ? 12 : 16;
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {mimeType === "text/html" ? (
-        <>
-          <polyline points="8 6 2 12 8 18" />
-          <polyline points="16 6 22 12 16 18" />
-        </>
-      ) : (
-        <>
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-          <polyline points="14 2 14 8 20 8" />
-        </>
-      )}
-    </svg>
+  return mimeType === "text/html" ? (
+    <Code2 size={size} aria-hidden="true" />
+  ) : (
+    <FileText size={size} aria-hidden="true" />
   );
 }
 
@@ -1048,9 +1030,9 @@ function PreviewPane({
                   onClick={() => void copy(new TextDecoder("utf-8").decode(state.bytes))}
                 >
                   {copied ? (
-                    <Check size={15} strokeWidth={1.9} />
+                    <Check size={15} />
                   ) : (
-                    <Copy size={15} strokeWidth={1.9} />
+                    <Copy size={15} />
                   )}
                 </Button>
               </IconTooltip>
@@ -1068,7 +1050,7 @@ function PreviewPane({
                 downloadArtifactBytes(state.artifact.name, state.artifact.mimeType, state.bytes)
               }
             >
-              <Download className="me-1.5" size={15} strokeWidth={1.9} />
+              <Download className="me-1.5" size={15} />
               <Trans>Download</Trans>
             </Button>
             <IconTooltip label={maximized ? t`Show list` : t`Maximize`}>
@@ -1080,9 +1062,9 @@ function PreviewPane({
                 className="text-muted-foreground"
               >
                 {maximized ? (
-                  <Minimize2 size={15} strokeWidth={1.9} />
+                  <Minimize2 size={15} />
                 ) : (
-                  <Maximize2 size={15} strokeWidth={1.9} />
+                  <Maximize2 size={15} />
                 )}
               </Button>
             </IconTooltip>
@@ -1102,7 +1084,7 @@ function PreviewPane({
             <ArtifactPreview artifact={state.artifact} bytes={state.bytes} />
             {state.artifact.mimeType === "text/html" ? (
               <div className="absolute bottom-3 end-3 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1.5 text-caption text-white">
-                <Lock size={12} strokeWidth={2} />
+                <Lock size={12} />
                 <span>
                   <Trans>Isolated preview: no access to your account</Trans>
                 </span>

@@ -108,7 +108,6 @@ export function ImportSetupCard({
                   role="img"
                   aria-label={t`Done`}
                   size={16}
-                  strokeWidth={2}
                   className="shrink-0 text-success"
                 />
               ) : target && onOpen ? (

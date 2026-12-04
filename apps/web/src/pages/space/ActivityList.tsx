@@ -408,7 +408,6 @@ function ActivitySection({
             <span className="tabular-nums">{count}</span>
             <ChevronDown
               size={14}
-              strokeWidth={1.8}
               className={open ? "transition-transform" : "-rotate-90 transition-transform"}
               aria-hidden="true"
             />

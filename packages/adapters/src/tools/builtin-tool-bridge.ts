@@ -54,7 +54,6 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "message_bot",
   "skill_read",
   "update_bot",
-  "update_preferences",
   "remember",
   "save_memory",
   "recall_memory",
@@ -64,19 +63,16 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "search_history",
   "read_history",
   READ_MEETING_TRANSCRIPT,
-  "read_email",
-  "send_email",
   "end_call",
-  "loom_list_projects",
   "loom_read_canvas",
   "loom_read_file",
   "loom_write_file",
   "loom_upsert_canvas_card",
+  "loom_edit_canvas",
+  "loom_generate_artifact",
   "loom_generate_media",
-  "loom_browser_open",
-  "loom_browser_snapshot",
-  "loom_browser_act",
-  "loom_browser_collect",
+  "loom_search_library_assets",
+  "loom_design_system",
 ]);
 
 const FLEET_NAMES: ReadonlySet<string> = new Set(FLEET_TOOL_NAMES);
@@ -100,6 +96,7 @@ const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   ["cloud agents", (name) => name.startsWith("cloud_agent_")],
   ["purchases", (name) => name.includes("purchase") || name === "paid_request"],
   ["email", (name) => name.includes("email")],
+  ["settings", (name) => name === "update_preferences"],
   ["loom", (name) => name.startsWith("loom_")],
 ];
 

@@ -137,7 +137,7 @@ export function PageView({
             className={closeButtonClass}
             style={closeButtonStyle}
           >
-            <X className={compact ? "size-6" : "size-[18px]"} strokeWidth={compact ? 2.2 : 1.7} />
+            <X className={compact ? "size-6" : "size-[18px]"} />
           </DialogClose>
           <div
             className={`pointer-events-none absolute inset-x-0 z-10 flex justify-center print:hidden ${compact ? "top-[6px] px-[106px]" : `${macChrome ? "top-[38px]" : "top-[2px]"} px-[140px]`}`}
@@ -256,7 +256,6 @@ function TitlePill({ title, onRename }: { title: string; onRename?: (title: stri
         <Pencil
           aria-hidden="true"
           className="-mr-1 size-3.5 shrink-0 text-foreground/50 opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100 pointer-coarse:opacity-100"
-          strokeWidth={1.8}
         />
       ) : null}
     </DialogTitle>

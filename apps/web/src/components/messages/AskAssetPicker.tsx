@@ -1,10 +1,14 @@
 import { isAttachmentImageMimeType } from "@rakazo/contracts";
 import { inferAttachmentMimeType } from "@rakazo/core";
-import type { LoomPersonalAsset } from "@loom/contracts";
+import {
+  type LoomPersonalAsset,
+  normalizeCanvasCardKind,
+  resolveCanvasCardKindLabel,
+} from "@loom/contracts";
 import { Button, cn, Input } from "@rakazo/ui-web";
 import {
   Check,
-  Clapperboard,
+  Film as Clapperboard,
   FileText,
   FolderOpen,
   Globe,
@@ -90,19 +94,12 @@ function classifyBasicCanvasKind(
   rawKind: string | undefined,
   rawFormat: string | undefined,
 ): { kind: CanvasSelectableCard["kind"]; kindLabel: string } {
-  const kind = rawKind?.toLowerCase() ?? "";
-  const format = rawFormat?.toLowerCase() ?? "";
-  if (kind === "image") return { kind: "image", kindLabel: "图片" };
-  if (kind === "video") return { kind: "video", kindLabel: "视频" };
-  if (kind === "presentation" || (kind === "page" && format === "presentation")) {
-    return { kind: "document", kindLabel: "演示文稿" };
-  }
-  if (kind === "webpage" || kind === "page") return { kind: "document", kindLabel: "网页" };
-  if (kind === "storyboard") return { kind: "document", kindLabel: "分镜" };
-  if (kind === "text" || kind === "document" || kind === "note" || kind === "markdown") {
-    return { kind: "document", kindLabel: "文档" };
-  }
-  return { kind: "other", kindLabel: "画布卡片" };
+  const canonical = normalizeCanvasCardKind(rawKind, rawFormat);
+  const kindLabel = resolveCanvasCardKindLabel(canonical, "zh-CN");
+  if (canonical === "image") return { kind: "image", kindLabel };
+  if (canonical === "video" || canonical === "clip") return { kind: "video", kindLabel };
+  if (canonical !== "other") return { kind: "document", kindLabel };
+  return { kind: "other", kindLabel };
 }
 
 function matchesKindFilter(
@@ -619,7 +616,7 @@ export function AskAssetPicker({
                       )}
                       {isSelected ? (
                         <span className="absolute end-1 top-1 grid size-4 place-items-center rounded-full bg-foreground text-background">
-                          <Check className="size-2.5" strokeWidth={2.5} />
+                          <Check className="size-2.5" />
                         </span>
                       ) : null}
                     </div>
@@ -708,7 +705,7 @@ export function AskAssetPicker({
                       )}
                       {isSelected ? (
                         <span className="absolute end-1 top-1 grid size-4 place-items-center rounded-full bg-foreground text-background">
-                          <Check className="size-2.5" strokeWidth={2.5} />
+                          <Check className="size-2.5" />
                         </span>
                       ) : null}
                     </div>

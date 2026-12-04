@@ -1,7 +1,15 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@rakazo/contracts";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@rakazo/ui-web";
-import { ArrowLeft, ArrowRight, PanelLeft, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  PanelLeft,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { WindowChrome } from "../../../components/WindowChrome";
 import { desktopBridge, windowChromeKind } from "../../../lib/platform/desktop";
@@ -82,7 +90,7 @@ export function SidebarHeader({
           aria-label={t`Create`}
           data-testid="create-menu-trigger"
         >
-          <Plus className={ICON} strokeWidth={STROKE} aria-hidden="true" />
+          <Plus className={ICON} aria-hidden="true" />
         </PopoverTrigger>
       </IconTooltip>
       {createMenuOpen ? (
@@ -138,7 +146,7 @@ export function SidebarHeader({
             data-testid="restore-bots-sidebar"
             onClick={() => setBotsSidebarCollapsedPref(false)}
           >
-            <PanelLeft className={TOGGLE_ICON} strokeWidth={STROKE} aria-hidden="true" />
+            <PanelLeft className={TOGGLE_ICON} aria-hidden="true" />
           </Button>
         </IconTooltip>
         {createPopover}
@@ -162,7 +170,7 @@ export function SidebarHeader({
               onClick={() => window.history.back()}
               className="size-7 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
-              <ArrowLeft className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
             </Button>
           </IconTooltip>
           <IconTooltip label="前进下一页">
@@ -173,7 +181,7 @@ export function SidebarHeader({
               onClick={() => window.history.forward()}
               className="size-7 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
-              <ArrowRight className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+              <ArrowRight className="size-3.5" aria-hidden="true" />
             </Button>
           </IconTooltip>
           <IconTooltip label={t`Minimize bots`}>
@@ -185,7 +193,7 @@ export function SidebarHeader({
               onClick={() => setBotsSidebarCollapsedPref(true)}
               className="hidden size-7 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground md:inline-flex"
             >
-              <PanelLeft className="size-3.5" strokeWidth={STROKE} aria-hidden="true" />
+              <PanelLeft className="size-3.5" aria-hidden="true" />
             </Button>
           </IconTooltip>
         </div>
@@ -209,7 +217,7 @@ export function SidebarHeader({
           data-testid="sidebar-search"
           className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full border border-border/70 bg-card px-3 text-muted-foreground transition-colors focus-within:border-foreground/25 focus-within:ring-1 focus-within:ring-border"
         >
-          <Search className="size-3.5 shrink-0 opacity-75" strokeWidth={1.9} aria-hidden="true" />
+          <Search className="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
           <input
             type="text"
             value={searchQuery}
@@ -234,7 +242,7 @@ export function SidebarHeader({
               onClick={() => onClearSearch?.()}
               className="grid size-4 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground"
             >
-              <X className="size-3" strokeWidth={2} aria-hidden="true" />
+              <X className="size-3" aria-hidden="true" />
             </button>
           ) : null}
           {activityMode && onToggleActivityFilters ? (

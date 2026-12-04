@@ -95,7 +95,7 @@ export function AuthPage({
     ) : mode === "in" ? (
       "欢迎回来"
     ) : mode === "up" ? (
-      "欢迎来到 Loom"
+      "欢迎来到 Open DesignBot"
     ) : (
       "重置密码"
     );
@@ -104,7 +104,7 @@ export function AuthPage({
     sent || codeStep
       ? "请输入邮件收到的验证码继续"
       : mode === "in"
-        ? "登录你的本地 Loom 账号继续创作"
+        ? "登录你的本地 Open DesignBot 账号继续创作"
         : mode === "up"
           ? "创建本地账号以管理你的本机工作区，所有资产与密钥留在 Mac"
           : "输入你注册时使用的邮箱以重置密码";
@@ -490,7 +490,7 @@ export function AuthPage({
                         setEmailBlurred(false);
                       }}
                       onBlur={() => setEmailBlurred(true)}
-                      placeholder="name@loom.local"
+                      placeholder="name@opendesignbot.local"
                       type="email"
                       required
                       size="xl"

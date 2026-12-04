@@ -10,16 +10,68 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentDockPreference } from "../../../lib/preferences/loom-personal-preferences";
 
 const api = vi.hoisted(() => ({
+  me: vi.fn(async () => ({ userId: "user-1", phoneCallsEnabled: false, chatPreferences: {} })),
+  bots: {
+    list: vi.fn(async () => []),
+  },
   threads: {
     get: vi.fn(),
     subscribe: vi.fn(),
     send: vi.fn(),
     stop: vi.fn(),
+    retry: vi.fn(),
+    react: vi.fn(),
+    answer: vi.fn(),
   },
   artifacts: {
     get: vi.fn(),
     create: vi.fn(),
   },
+  agentSkills: {
+    list: vi.fn(async () => []),
+  },
+  messaging: {
+    status: vi.fn(async () => ({ enabled: false, providers: [] })),
+  },
+  memory: {
+    providerConfig: vi.fn(async () => null),
+  },
+  voice: {
+    status: vi.fn(async () => null),
+  },
+  models: {
+    credentials: vi.fn(async () => []),
+    list: vi.fn(async () => []),
+  },
+  usage: {
+    limits: vi.fn(async () => []),
+    breakdown: vi.fn(async () => ({ models: [] })),
+  },
+  routines: {
+    list: vi.fn(async () => []),
+    listForMentions: vi.fn(async () => ({})),
+  },
+  connections: {
+    catalog: vi.fn(async () => []),
+    list: vi.fn(async () => []),
+  },
+  onboarding: {
+    start: vi.fn(async () => ({})),
+    promptFocus: vi.fn(async () => ({})),
+  },
+}));
+
+vi.mock("@lingui/react/macro", () => {
+  const t = (parts: TemplateStringsArray, ...values: unknown[]) =>
+    parts.reduce((text, part, index) => `${text}${index > 0 ? values[index - 1] : ""}${part}`, "");
+  return {
+    useLingui: () => ({ t, i18n: { locale: "zh-CN" } }),
+    Trans: ({ children }: { children?: ReactNode }) => children,
+  };
+});
+
+vi.mock("../../../components/billing/SubscriptionGate", () => ({
+  useBilling: () => ({ status: null, showPlans: () => {} }),
 }));
 
 vi.mock("../../../lib/query/rpc", () => ({
@@ -63,6 +115,14 @@ afterEach(() => {
 
 async function renderDockOverlay(onOpenInMain = vi.fn()) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   vi.stubGlobal("URL", {
     createObjectURL: vi.fn(() => "blob:dock-preview-1"),
     revokeObjectURL: vi.fn(),
@@ -199,28 +259,28 @@ describe("LoomAgentDockOverlay", () => {
         view.container.querySelector<HTMLButtonElement>('button[aria-label="关闭大图"]')?.click();
       });
 
-      // Type and send a message
+      // Type and send a message via the shared canvas Composer
+      expect(view.container.querySelector('[data-testid="composer-bar"]')).toBeTruthy();
+      expect(view.container.querySelector('[data-testid="composer-plus-trigger"]')).toBeTruthy();
       const input = view.container.querySelector<HTMLTextAreaElement>(
-        '[data-testid="agent-dock-input"]',
+        '[data-testid="composer-bar"] textarea[name="chat-message"]',
       )!;
       await act(async () => {
         const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
         setter?.call(input, "按这个方向继续");
         input.dispatchEvent(new Event("input", { bubbles: true }));
       });
-      const sendBtn = view.container.querySelector<HTMLButtonElement>(
-        '[data-testid="agent-dock-send"]',
-      )!;
+      const sendBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!;
       await act(async () => {
         sendBtn.click();
       });
+      await act(flush);
       await act(flush);
 
       expect(api.threads.send).toHaveBeenCalledWith(
         expect.objectContaining({
           botId: "bot-1",
           text: "按这个方向继续",
-          imageHandling: "confirm",
         }),
       );
 
@@ -249,7 +309,7 @@ describe("LoomAgentDockOverlay", () => {
 
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
       let input = view.container.querySelector<HTMLTextAreaElement>(
-        '[data-testid="agent-dock-input"]',
+        '[data-testid="composer-bar"] textarea[name="chat-message"]',
       )!;
       await act(async () => {
         setter?.call(input, "Chief 的草稿");
@@ -259,13 +319,17 @@ describe("LoomAgentDockOverlay", () => {
       // Switch directly to bot-2 on vertical rail
       await act(async () => seat2.click());
       await act(flush);
-      input = view.container.querySelector<HTMLTextAreaElement>('[data-testid="agent-dock-input"]')!;
+      input = view.container.querySelector<HTMLTextAreaElement>(
+        '[data-testid="composer-bar"] textarea[name="chat-message"]',
+      )!;
       expect(input.value).toBe("");
 
-      // Switch back to bot-1 -> draft preserved
+      // Switch back to bot-1 -> draft preserved via shared composer-draft store
       await act(async () => seat1.click());
       await act(flush);
-      input = view.container.querySelector<HTMLTextAreaElement>('[data-testid="agent-dock-input"]')!;
+      input = view.container.querySelector<HTMLTextAreaElement>(
+        '[data-testid="composer-bar"] textarea[name="chat-message"]',
+      )!;
       expect(input.value).toBe("Chief 的草稿");
 
       // Switch to bot-2, unpin from header menu, then re-pin from + menu

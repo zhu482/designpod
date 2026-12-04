@@ -7,6 +7,7 @@ export const LOOM_TOOL_NAMES = [
   "loom_write_file",
   "loom_upsert_canvas_card",
   "loom_edit_canvas",
+  "loom_generate_artifact",
   "loom_manage_project",
   "loom_list_media_models",
   "loom_generate_media",
@@ -15,8 +16,10 @@ export const LOOM_TOOL_NAMES = [
   "loom_save_library_asset",
   "loom_manage_library",
   "loom_design_system",
+  "loom_web_design_kit",
   "loom_list_workflows",
   "loom_run_workflow",
+  "loom_browser",
   "loom_browser_open",
   "loom_browser_snapshot",
   "loom_browser_act",
@@ -31,7 +34,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_list_projects",
     description:
-      "List all Loom infinite canvas projects for this assistant (or group), including activeProjectId, card counts, and deliverable counts.",
+      "List all Loom infinite canvas projects (列出所有画布项目 / 项目列表) for this assistant (or group), including activeProjectId, card counts, and deliverable counts.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -180,7 +183,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_generate_media",
     description:
-      "Generate or edit an image (including transparent cutout) or generate a video (t2v/i2v/first-last frames) using the configured Loom Media Service, save it into this assistant's Loom workspace, and place a live generating card onto the canvas immediately. Fast images return the finished file; slower images/videos return `{ ok: true, pending: true, canvasCard }` after ~45s and auto-fill the canvas card in the background (never retry or poll in a loop — simply tell the user it is generating on the canvas and link `[title](canvas:<projectId>/<nodeId>)`). Emit `kind` and `title` BEFORE `prompt`.",
+      "Generate or edit an image (including transparent cutout) or generate a video (t2v/i2v/first-last frames) using the configured Loom Media Service, save it into this assistant's Loom workspace, and place a live generating card onto the canvas immediately. When placing on canvas (`place_on_canvas !== false`), defaults to `wait: false` and returns `{ ok: true, pending: true, canvasCard }` immediately so the loading card appears right away while generating in the background (NEVER claim it is already finished, and never retry or poll in a loop — tell the user honestly it is generating on the canvas and link `[title](canvas:<projectId>/<nodeId>)`). Emit `kind` and `title` BEFORE `prompt`.",
     inputSchema: {
       type: "object",
       properties: {
@@ -227,7 +230,8 @@ export const loomTools: ConnectorTool[] = [
         reference_images: {
           type: "array",
           items: { type: "string" },
-          description: "Optional workspace relative paths of reference images.",
+          description:
+            "Optional workspace relative paths or confirmed personal-asset references (`personal-asset:<assetId>`).",
         },
         project_id: {
           type: "string",
@@ -240,7 +244,7 @@ export const loomTools: ConnectorTool[] = [
         wait: {
           type: "boolean",
           description:
-            "Whether to wait for generation completion before returning (default true for images, false for videos).",
+            "Whether to wait for generation completion before returning (default false when placing on canvas so the loading card spawns immediately in parallel; default true when place_on_canvas=false).",
         },
         prompt: {
           type: "string",
@@ -255,7 +259,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_list_media_models",
     description:
-      "List available image and video models configured in Loom Media Service along with supported aspect ratios, resolutions, and durations.",
+      "List available image and video models (列出可用生图/视频模型、比例与分辨率) configured in Loom Media Service along with supported aspect ratios, resolutions, and durations.",
     inputSchema: {
       type: "object",
       properties: {
@@ -490,7 +494,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_manage_project",
     description:
-      "Manage Loom canvas projects and project archives: create, select, rename, or delete projects (only delete after explicit user confirmation), inspect or update brief/todos/decisions/stage, and mark or unmark finalized deliverables.",
+      "Manage Loom canvas projects and project archives (项目管理、新建/切换/重命名/删除项目、简报 brief、待办 todo、决策、交付物): create, select, rename, or delete projects (only delete after explicit user confirmation), inspect or update brief/todos/decisions/stage, and mark or unmark finalized deliverables.",
     inputSchema: {
       type: "object",
       properties: {
@@ -572,7 +576,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_search_library_assets",
     description:
-      "Search the user's Personal Library (创作资料库) for saved images, style references, documents, videos, prompts, and tagged assets. Use whenever the user asks about previously saved assets, brand guidelines, visual references, or materials.",
+      "Search the user's Personal Library (创作资料库) for saved images, style references, documents, videos, prompts, and tagged assets. ONLY call when the user explicitly asks to search saved library assets or reuse prior materials — do NOT call speculatively before creating fresh webpages/PPTs/storyboards, and do NOT use this for Design Systems (use `loom_design_system` instead).",
     inputSchema: {
       type: "object",
       properties: {
@@ -647,7 +651,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_save_library_asset",
     description:
-      "Save an important deliverable or reference file from this assistant's Loom workspace into the user's Personal Library so it persists across projects and appears in the knowledge graph.",
+      "Save an important deliverable or reference file from this assistant's Loom workspace into the user's Personal Library (保存到创作资料库 / 收藏素材) so it persists across projects and appears in the knowledge graph.",
     inputSchema: {
       type: "object",
       properties: {
@@ -685,7 +689,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_manage_library",
     description:
-      "Organize Personal Library folders and asset metadata: list_folders, create_folder, move_asset, update_asset, or delete_asset (requires confirmation).",
+      "Organize Personal Library folders and asset metadata (资料库管理、文件夹列表/新建/移动/修改/删除): list_folders, create_folder, move_asset, update_asset, or delete_asset (requires confirmation).",
     inputSchema: {
       type: "object",
       properties: {
@@ -805,9 +809,53 @@ export const loomTools: ConnectorTool[] = [
     },
   },
   {
+    name: "loom_web_design_kit",
+    description:
+      "Loom Web Design asset & visual QA toolkit (网页设计工具箱、网页审计 audit、字体搭配、图标库、生图能力检查): query curated Chinese/Latin open-source webfont pairings (list_fonts), inspect the 6 distinct open-source icon families with auto-hydration syntax (list_icons), check if enterprise image generation is ready (check_image_capability), or run headless Chromium desktop/mobile visual & geometry audit on a generated HTML webpage (audit_webpage).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["list_fonts", "list_icons", "check_image_capability", "audit_webpage"],
+          description: "Web design toolkit action to execute.",
+        },
+        query: {
+          type: "string",
+          description: "Optional keyword for action='list_fonts'.",
+        },
+        mood: {
+          type: "string",
+          enum: ["tech-dark", "modern-saas", "editorial-serif", "humanist-warm", "swiss-finance", "creative-brand"],
+          description: "Optional aesthetic mood filter for action='list_fonts'.",
+        },
+        language: {
+          type: "string",
+          enum: ["zh-CN", "latin", "mono"],
+          description: "Optional language filter for action='list_fonts'.",
+        },
+        file_path: {
+          type: "string",
+          description: "Workspace relative HTML file path for action='audit_webpage' (e.g. 'outputs/pages/landing.html').",
+        },
+        capture_screenshots: {
+          type: "boolean",
+          description: "Whether to save full-page desktop/mobile PNG screenshots during audit_webpage (default true).",
+        },
+        check_mobile: {
+          type: "boolean",
+          description: "Whether to also audit 390×844 mobile viewport (default true).",
+        },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+    readOnly: true,
+  },
+  {
     name: "loom_list_workflows",
     description:
-      "List available Loom creative workflows in this space, or inspect a single workflow's nodes, edges, and recent runs when workflow_id is provided.",
+      "List available Loom creative workflows (列出工作流 / 查看工作流节点与运行记录) in this space, or inspect a single workflow's nodes, edges, and recent runs when workflow_id is provided.",
     inputSchema: {
       type: "object",
       properties: {
@@ -823,7 +871,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_run_workflow",
     description:
-      "Start a Loom workflow run and optionally wait up to wait_ms for completion, or check the live status and outputs of an existing workflow run.",
+      "Start a Loom workflow run (运行工作流 / 查询工作流执行状态与产物) and optionally wait up to wait_ms for completion, or check the live status and outputs of an existing workflow run.",
     inputSchema: {
       type: "object",
       properties: {
@@ -855,6 +903,206 @@ export const loomTools: ConnectorTool[] = [
           description: "Optional max milliseconds to wait for completion (0-25000, default 12000).",
         },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_generate_artifact",
+    description:
+      "One-stop parallel generator for HTML webpages, 16:9 HTML presentations, and stories/long Markdown documents on the Loom canvas. Immediately spawns a live loading card on the canvas and starts background generation, returning immediately (`pending: true`) by default so you can write chat copy/explanations in parallel while the card loads and auto-updates in-place.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        format: {
+          type: "string",
+          enum: ["webpage", "presentation", "document"],
+          description: "Target format: 'webpage' for interactive HTML pages, 'presentation' for 16:9 slide decks, 'document' for stories/PRDs/articles.",
+        },
+        title: {
+          type: "string",
+          description: "Concise natural human-readable title for the canvas card (e.g. '2026 新品发布会官网', 'Q4 增长复盘演示', '雨停的那一站').",
+        },
+        prompt: {
+          type: "string",
+          minLength: 1,
+          description: "Detailed creative brief, story/doc outline, sections/slides outline, style direction, or revision instructions.",
+        },
+        slides: {
+          type: "integer",
+          minimum: 2,
+          maximum: 30,
+          description: "Optional slide count for 'presentation' format (default 6-8 slides).",
+        },
+        design_system_id: {
+          type: "string",
+          description: "Optional DESIGN.md asset ID to enforce brand palette, typography, and surface craft (for webpage/presentation).",
+        },
+        media_tier: {
+          type: "string",
+          enum: ["auto", "code-only", "image-only", "full-media"],
+          description:
+            "Optional capability tier override: 'auto' (default) probes configured image/video models automatically; 'code-only' skips image/video generation for instant pure-code physical craft; 'image-only' caps at bespoke images without generating video; 'full-media' enables real video generation (when configured).",
+        },
+        images: {
+          type: "array",
+          maxItems: 3,
+          description:
+            "Optional 1–3 bespoke images to generate in parallel in the background and embed directly into this webpage/presentation as real local URLs. Pass image briefs HERE instead of calling loom_generate_media beforehand so the loading webpage card spawns on Turn 1 immediately.",
+          items: {
+            type: "object",
+            properties: {
+              slot: {
+                type: "string",
+                description: "Short slot label indicating where the image goes (e.g. 'hero', 'section-1', 'gallery-2').",
+              },
+              prompt: {
+                type: "string",
+                minLength: 1,
+                description: "Concrete visual photography or illustration prompt for this image.",
+              },
+              aspect_ratio: {
+                type: "string",
+                description: "Optional aspect ratio (e.g. '16:9', '4:3', '3:4', '1:1'). Defaults to '16:9'.",
+              },
+              role: {
+                type: "string",
+                enum: ["subject", "atmosphere"],
+                description:
+                  "Optional visual role: 'atmosphere' generates a pure text-free breathing light/bokeh/volumetric backdrop engineered to sit behind translucent glass UI and display typography; 'subject' (default) frames a clean editorial subject with text safe-zones.",
+              },
+            },
+            required: ["prompt"],
+            additionalProperties: false,
+          },
+        },
+        videos: {
+          type: "array",
+          maxItems: 2,
+          description:
+            "Optional 1–2 bespoke videos to generate in parallel in the background and embed into this webpage/presentation (auto-extracts first-frame poster JPEG, plus ffmpeg scroll-scrub frame sequence when role='scroll-scrub'). Only pass videos when the user asked for video or confirmed full-media tier (takes ~2 min).",
+          items: {
+            type: "object",
+            properties: {
+              slot: {
+                type: "string",
+                description: "Short slot label indicating where the video goes (e.g. 'hero', 'showcase').",
+              },
+              prompt: {
+                type: "string",
+                minLength: 1,
+                description: "Concrete cinematography prompt (zero text, zero watermarks, zero neon purple/blue glow).",
+              },
+              aspect_ratio: {
+                type: "string",
+                description: "Optional aspect ratio (defaults to '16:9').",
+              },
+              duration: {
+                type: "integer",
+                minimum: 3,
+                maximum: 15,
+                description: "Optional video duration in seconds (default 6).",
+              },
+              role: {
+                type: "string",
+                enum: ["ambient-loop", "scroll-scrub"],
+                description:
+                  "'ambient-loop' (default) plays a serene looping background video with poster; 'scroll-scrub' unpacks frames via ffmpeg for smooth 60fps scroll-driven Canvas scrubbing plus raw MP4 toggle.",
+              },
+            },
+            required: ["prompt"],
+            additionalProperties: false,
+          },
+        },
+        card_id: {
+          type: "string",
+          description: "Optional existing canvas card ID to regenerate or revise in-place.",
+        },
+        source_path: {
+          type: "string",
+          description: "Optional existing workspace file path to revise in-place.",
+        },
+        output_path: {
+          type: "string",
+          description: "Optional output path inside the workspace. Omit to auto-name cleanly.",
+        },
+        project_id: {
+          type: "string",
+          description: "Optional Loom project ID. Omit to target the active project.",
+        },
+        wait: {
+          type: "boolean",
+          description: "Default false (returns immediately while the card loads in background so you can write chat copy in parallel). Set true only if a follow-up tool in this same turn needs the finished file.",
+        },
+      },
+      required: ["format", "prompt"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_browser",
+    description:
+      "Unified built-in Loom canvas browser tool. Supports action='open' (navigate/create browser card), action='snapshot' (inspect URL/title/DOM/interactive elements), action='act' (click/type/scroll/back/forward/reload/wait), and action='collect' (save screenshot/text/images to canvas or workspace).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["open", "snapshot", "act", "collect"],
+          description: "Browser operation to run.",
+        },
+        url: {
+          type: "string",
+          description: "For action='open': target http/https URL or search query.",
+        },
+        node_id: {
+          type: "string",
+          description: "Optional existing canvas browser node ID.",
+        },
+        session_id: {
+          type: "string",
+          description: "Optional explicit browser session ID (e.g. 'collector' or 'node-<nodeId>').",
+        },
+        mode: {
+          type: "string",
+          description: "For action='open': 'desktop' | 'mobile'. For action='collect': 'screenshot' | 'text' | 'images'.",
+        },
+        project_id: {
+          type: "string",
+          description: "Optional Loom canvas project ID.",
+        },
+        place_on_canvas: {
+          type: "boolean",
+          description: "For action='open': whether to place/update the browser node on canvas (default true).",
+        },
+        actions: {
+          type: "array",
+          description: "For action='act': ordered browser actions (click, type, press, scroll, back, forward, reload, wait).",
+          items: {
+            type: "object",
+            additionalProperties: true,
+          },
+        },
+        image_urls: {
+          type: "array",
+          items: { type: "string" },
+          description: "For action='collect' with mode='images': specific image URLs to save.",
+        },
+        max_images: {
+          type: "integer",
+          minimum: 1,
+          maximum: 12,
+          description: "For action='collect' with mode='images': max images to save (default 6).",
+        },
+        title: {
+          type: "string",
+          description: "For action='collect': optional title for the collected card/file.",
+        },
+        add_to_canvas: {
+          type: "boolean",
+          description: "For action='collect': whether to place collected result on canvas (default true).",
+        },
+      },
+      required: ["action"],
       additionalProperties: false,
     },
   },

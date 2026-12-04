@@ -2,33 +2,23 @@ import type { CanvasCardRef } from "@rakazo/chat-ui/web";
 import { ChatMarkdown, RemoteImagesContext } from "@rakazo/chat-ui/web";
 import type {
   Bot,
+  ComputerStatus,
+  Group,
   MessageBlock,
-  ProductEvent,
   ThreadMessage,
   ThreadSnapshot,
 } from "@rakazo/contracts";
-import { isAttachmentImageMimeType } from "@rakazo/contracts";
-import {
-  activeThreadRuns,
-  applyThreadSendReceipt,
-  inferAttachmentMimeType,
-  isRunTerminalEvent,
-  isThreadSnapshotEvent,
-  newClientId,
-  reduceThreadSnapshot,
-} from "@rakazo/core";
+import { consecutiveImageRun, isAttachmentImageMimeType } from "@rakazo/contracts";
+import { activeThreadRuns } from "@rakazo/core";
 import { BotAvatar, Spinner } from "@rakazo/ui-web";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowUp,
   Bot as BotIcon,
   Check,
   Copy,
   Download,
   Ellipsis,
   EyeOff,
-  FileText,
-  ImagePlus,
   Maximize2,
   PanelRightClose,
   Plus,
@@ -40,14 +30,20 @@ import {
   ZoomIn,
 } from "lucide-react";
 import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard";
 import { LoomCanvasCardInlinePreview } from "../../../components/messages/LoomCanvasCardInlinePreview";
-import { readFileAsBase64 } from "../../../lib/composer/pending-attachments";
-import { prepareImage } from "../../../lib/composer/prepare-image";
-import { useOpenCanvasCard } from "../../../lib/loom/loom-canvas-navigation";
+import { composerEnterToSendPreference } from "../../../lib/composer/composer-enter-to-send-pref";
+import { parseUserMessageDisplay } from "../../../lib/loom/chat-message-display";
+import {
+  LoomCanvasNavigationProvider,
+  useOpenCanvasCard,
+} from "../../../lib/loom/loom-canvas-navigation";
+import { createPageSession } from "../../../lib/pages/pages";
 import { useArtifactImage } from "../../../lib/pages/use-artifact-image";
 import { desktopBridge } from "../../../lib/platform/desktop";
+import { useChatPreferences } from "../../../lib/preferences/chat-preferences";
 import {
   agentDockPreference,
   pinBotToDock,
@@ -56,16 +52,19 @@ import {
   subscribeAgentDockExpanded,
   unpinBotFromDock,
 } from "../../../lib/preferences/loom-personal-preferences";
-import { followStream } from "../../../lib/query/follow-stream";
 import { useSpaceQueries } from "../../../lib/query/query";
 import { useSpaceRpc } from "../../../lib/query/space-rpc";
 import { errorText } from "../../../lib/query/user-error";
+import { ChatComposerArea } from "../composer/chat-composer-area";
+import { useComposerActions } from "../composer/use-composer-actions";
+import { FileDropZoneContext } from "../composer/use-composer-file-drop";
+import { useComposerMentions } from "../composer/use-composer-mentions";
+import { useShellStatus } from "../use-shell-status";
 
-export type PendingDockImage = {
-  id: string;
-  file: File;
-  previewUrl: string;
-};
+const EMPTY_GROUPS: Group[] = [];
+const DOCK_THREAD_FETCH_TIMEOUT_MS = 10_000;
+const DOCK_POLL_WORKING_MS = 1_200;
+const DOCK_POLL_IDLE_MS = 4_500;
 
 type LightboxImage = {
   src: string;
@@ -102,7 +101,10 @@ function messageVisibleInDock(message: ThreadMessage): boolean {
       block.kind === "text" ||
       block.kind === "image" ||
       block.kind === "file" ||
-      block.kind === "ask",
+      block.kind === "ask" ||
+      block.kind === "card" ||
+      block.kind === "steps" ||
+      block.kind === "progress",
   );
 }
 
@@ -154,18 +156,31 @@ function DockMessageBubble({
   botId,
   message,
   onZoomImage,
+  onOpenInMain,
 }: {
   botId: string;
   message: ThreadMessage;
   onZoomImage: (img: LightboxImage) => void;
+  onOpenInMain: (botId: string) => void;
 }) {
-  const openCanvasCard = useOpenCanvasCard();
+  const contextOpenCanvasCard = useOpenCanvasCard();
+  const handleOpenCanvasCard = useCallback(
+    (ref: CanvasCardRef) => {
+      if (contextOpenCanvasCard) {
+        contextOpenCanvasCard(ref);
+      } else {
+        onOpenInMain(botId);
+      }
+    },
+    [botId, contextOpenCanvasCard, onOpenInMain],
+  );
+  const artifactTarget = useMemo(() => ({ botId }), [botId]);
   const isUser = message.role === "user";
   const [copied, setCopied] = useState(false);
 
   const plainText = message.blocks
     .filter((b): b is Extract<MessageBlock, { kind: "text" }> => b.kind === "text")
-    .map((b) => b.text)
+    .map((b) => (isUser ? parseUserMessageDisplay(b.text).body : b.text))
     .join("\n")
     .trim();
 
@@ -180,45 +195,58 @@ function DockMessageBubble({
     }
   }
 
+  const blocks = message.blocks;
+
   return (
     <div
       data-testid={`dock-msg-${message.role}`}
-      className={`group flex flex-col gap-1 ${isUser ? "items-end" : "items-start"}`}
+      className={`group flex flex-col gap-1.5 ${isUser ? "items-end" : "items-start"}`}
     >
       <div
-        className={`relative max-w-[88%] px-3.5 py-2.5 text-body-sm ${
+        className={`relative max-w-[92%] px-3.5 py-2.5 text-body-sm ${
           isUser
             ? "rounded-[18px] rounded-ee-[6px] bg-primary text-primary-foreground shadow-[0_2px_10px_rgba(20,21,24,0.12)] dark:shadow-none"
             : "rounded-[18px] rounded-es-[6px] border border-border/50 bg-secondary/55 text-foreground"
         }`}
       >
         <div className="space-y-2 break-words">
-          {message.blocks.map((block, idx) => {
+          {blocks.map((block, idx) => {
             if (block.kind === "text") {
               if (!block.text.trim()) return null;
               if (isUser) {
+                const parsed = parseUserMessageDisplay(block.text);
                 return (
-                  <p key={idx} className="whitespace-pre-wrap leading-relaxed">
-                    {block.text}
-                  </p>
+                  <div key={idx} className="space-y-1">
+                    {parsed.tags.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {parsed.tags.map((tag, tagIdx) => (
+                          <span
+                            key={`${tag.kind}:${tag.label}:${tagIdx}`}
+                            className="inline-flex max-w-[220px] items-center truncate rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-medium text-primary-foreground/90"
+                          >
+                            {tag.label}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {parsed.body ? (
+                      <p className="whitespace-pre-wrap leading-relaxed">{parsed.body}</p>
+                    ) : null}
+                  </div>
                 );
               }
               return (
                 <div key={idx} className="prose prose-sm max-w-none dark:prose-invert">
                   <ChatMarkdown
                     streaming={message.id.startsWith("streaming:")}
-                    onOpenCanvasCard={openCanvasCard}
-                    renderCanvasCard={
-                      openCanvasCard
-                        ? (cardRef: CanvasCardRef, label: ReactNode) => (
-                            <LoomCanvasCardInlinePreview
-                              cardRef={cardRef}
-                              label={label}
-                              agentIdOverride={botId}
-                            />
-                          )
-                        : undefined
-                    }
+                    onOpenCanvasCard={handleOpenCanvasCard}
+                    renderCanvasCard={(cardRef: CanvasCardRef, label: ReactNode) => (
+                      <LoomCanvasCardInlinePreview
+                        cardRef={cardRef}
+                        label={label}
+                        agentIdOverride={botId}
+                      />
+                    )}
                   >
                     {block.text}
                   </ChatMarkdown>
@@ -226,14 +254,31 @@ function DockMessageBubble({
               );
             }
             if (block.kind === "image") {
+              const run = consecutiveImageRun(blocks, idx);
+              if (!run) return null;
+              if (run.length === 1) {
+                return (
+                  <LoomDockImageTile
+                    key={block.artifactId || idx}
+                    botId={botId}
+                    artifactId={block.artifactId}
+                    name={block.name}
+                    onZoom={onZoomImage}
+                  />
+                );
+              }
               return (
-                <LoomDockImageTile
-                  key={block.artifactId || idx}
-                  botId={botId}
-                  artifactId={block.artifactId}
-                  name={block.name}
-                  onZoom={onZoomImage}
-                />
+                <div key={block.artifactId || idx} className="grid grid-cols-2 gap-1.5">
+                  {run.map((img, imgIdx) => (
+                    <LoomDockImageTile
+                      key={img.artifactId || imgIdx}
+                      botId={botId}
+                      artifactId={img.artifactId}
+                      name={img.name}
+                      onZoom={onZoomImage}
+                    />
+                  ))}
+                </div>
               );
             }
             if (block.kind === "file") {
@@ -249,17 +294,54 @@ function DockMessageBubble({
                 );
               }
               return (
-                <div
-                  key={block.artifactId || idx}
-                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-caption ${
-                    isUser
-                      ? "border-primary-foreground/20 bg-primary-foreground/10 text-primary-foreground"
-                      : "border-border/60 bg-background/80 text-foreground"
-                  }`}
-                >
-                  <FileText className="size-3.5 shrink-0" />
-                  <span className="truncate">{block.name}</span>
+                <div key={block.artifactId || idx} className="max-w-full">
+                  <ArtifactFileCard
+                    target={artifactTarget}
+                    artifactId={block.artifactId}
+                    name={block.name}
+                    mimeType={block.mimeType}
+                    size={block.size}
+                    zone={isUser ? "moodboard" : "creation"}
+                  />
                 </div>
+              );
+            }
+            if (block.kind === "card") {
+              return (
+                <div
+                  key={idx}
+                  className="space-y-1 rounded-xl border border-border/60 bg-card/85 px-3 py-2 text-caption"
+                >
+                  {block.lines.map((line, lineIdx) => (
+                    <div key={lineIdx} className="flex items-baseline gap-2">
+                      <span className="shrink-0 font-medium text-muted-foreground">{line.k}</span>
+                      <span className="min-w-0 break-words text-foreground">{line.v}</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            }
+            if (block.kind === "steps") {
+              const stepCount = block.steps.length;
+              if (stepCount === 0) return null;
+              const lastStep = block.steps[stepCount - 1];
+              return (
+                <div
+                  key={idx}
+                  className="flex items-center gap-1.5 rounded-xl bg-background/60 px-2.5 py-1.5 text-[11px] text-muted-foreground"
+                >
+                  <span className="truncate">
+                    已调用 {stepCount} 个步骤
+                    {lastStep?.label ? ` · ${lastStep.label}` : ""}
+                  </span>
+                </div>
+              );
+            }
+            if (block.kind === "progress" && block.text.trim()) {
+              return (
+                <p key={idx} className="text-caption text-muted-foreground">
+                  {block.text}
+                </p>
               );
             }
             if (block.kind === "ask") {
@@ -295,15 +377,10 @@ function DockMessageBubble({
   );
 }
 
-/** Floating chat popover bound to one BOT; multi-bot switching lives on the adjacent vertical rail. */
+/** Floating chat popover bound to one BOT; reuses the exact canvas ChatComposerArea. */
 export function LoomDockChatPopover({
   bot,
-  draft,
-  onDraftChange,
-  pendingImages,
-  onAddImages,
-  onRemovePendingImage,
-  onClearPendingImages,
+  bots,
   onClose,
   onOpenInMain,
   onUnpinBot,
@@ -311,12 +388,7 @@ export function LoomDockChatPopover({
   onZoomImage,
 }: {
   bot: Bot;
-  draft: string;
-  onDraftChange: (next: string) => void;
-  pendingImages: readonly PendingDockImage[];
-  onAddImages: (files: FileList | File[]) => string | null;
-  onRemovePendingImage: (id: string) => void;
-  onClearPendingImages: () => void;
+  bots: readonly Bot[];
   onClose: () => void;
   onOpenInMain: (botId: string) => void;
   onUnpinBot?: (botId: string) => void;
@@ -324,27 +396,58 @@ export function LoomDockChatPopover({
   onZoomImage: (img: LightboxImage) => void;
 }) {
   const spaceRpc = useSpaceRpc();
+  const queries = useSpaceQueries();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const botId = bot.id;
 
-  const [snapshot, setSnapshot] = useState<ThreadSnapshot | null>(null);
-  const snapshotRef = useRef<ThreadSnapshot | null>(null);
+  const threadQueryKey = useMemo(
+    () => queries.threads.get.queryKey({ input: { botId } }),
+    [queries, botId],
+  );
+  const [snapshot, setSnapshot] = useState<ThreadSnapshot | null>(
+    () => queryClient.getQueryData<ThreadSnapshot>(threadQueryKey) ?? null,
+  );
+  const snapshotRef = useRef<ThreadSnapshot | null>(snapshot);
   snapshotRef.current = snapshot;
-  const [loading, setLoading] = useState(false);
+  const activeBotIdRef = useRef<string | undefined>(botId);
+  activeBotIdRef.current = botId;
+  const activeGroupIdRef = useRef<string | undefined>(undefined);
+  const mutableBots = useMemo(() => [...bots], [bots]);
+  const botsRef = useRef<Bot[]>(mutableBots);
+  botsRef.current = mutableBots;
+  const terminalRunReceiptsRef = useRef<Set<string>>(new Set());
+  const computerRef = useRef<ComputerStatus | null>(null);
+  const [pageSession] = useState(createPageSession);
+  const [panelEl, setPanelEl] = useState<HTMLElement | null>(null);
+
+  const [loading, setLoading] = useState(() => !snapshot);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState<string | null>(null);
-  const [dragActive, setDragActive] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const inFlightRefreshRef = useRef(false);
+
+  const meQuery = useQuery(queries.me.queryOptions());
+  const bootstrapMe = meQuery.data ?? null;
+  const chatPreferences = useChatPreferences(bootstrapMe?.chatPreferences);
+  const enterToSend = composerEnterToSendPreference.use();
+  const { agentSkills, refreshAgentSkills, voiceStatus } = useShellStatus(queries, true);
+  const { composerMentionTargets } = useComposerMentions({
+    rpc: spaceRpc,
+    queries,
+    bots: mutableBots,
+    groups: EMPTY_GROUPS,
+    inGroup: false,
+    groupId: undefined,
+    integrationsOpen: false,
+    initialBotsLoaded: bots.length > 0,
+    loomAgentId: botId,
+  });
 
   useEffect(() => {
-    setSendError(null);
     setHeaderMenuOpen(false);
-    requestAnimationFrame(() => {
-      textareaRef.current?.focus();
-    });
   }, [botId]);
 
   const scrollToBottom = useCallback(() => {
@@ -356,48 +459,112 @@ export function LoomDockChatPopover({
   }, []);
 
   const refreshThread = useCallback(
-    async (targetBotId: string, signal?: AbortSignal) => {
-      if (!targetBotId) return null;
-      const next = await spaceRpc.threads.get({ botId: targetBotId }, { signal });
-      snapshotRef.current = next;
-      setSnapshot(next);
-      return next;
+    async (targetBotId: string, externalSignal?: AbortSignal): Promise<ThreadSnapshot> => {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(
+        () => controller.abort(new Error("加载对话超时，请点击重试")),
+        DOCK_THREAD_FETCH_TIMEOUT_MS,
+      );
+      const onExternalAbort = () => controller.abort(externalSignal?.reason);
+      externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
+      if (externalSignal?.aborted) controller.abort(externalSignal.reason);
+
+      inFlightRefreshRef.current = true;
+      try {
+        const next = await spaceRpc.threads.get(
+          { botId: targetBotId },
+          { signal: controller.signal },
+        );
+        queryClient.setQueryData(
+          queries.threads.get.queryKey({ input: { botId: targetBotId } }),
+          next,
+        );
+        if (activeBotIdRef.current === targetBotId) {
+          const prevLen = snapshotRef.current?.messages.length ?? 0;
+          snapshotRef.current = next;
+          setSnapshot(next);
+          setLoadError(null);
+          if (next.messages.length > prevLen) scrollToBottom();
+        }
+        return next;
+      } finally {
+        inFlightRefreshRef.current = false;
+        window.clearTimeout(timeoutId);
+        externalSignal?.removeEventListener("abort", onExternalAbort);
+      }
     },
-    [spaceRpc],
+    [queries, queryClient, scrollToBottom, spaceRpc],
   );
 
+  const refreshThreadRef = useRef<(id: string) => Promise<ThreadSnapshot>>((id) =>
+    refreshThread(id),
+  );
+  refreshThreadRef.current = (id) => refreshThread(id);
+  const refreshGroupThreadRef = useRef<(id: string) => Promise<ThreadSnapshot>>(async () => {
+    throw new Error("Group threads are not supported in the side dock");
+  });
+
+  const refreshBots = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: queries.bots.list.queryKey() });
+  }, [queries, queryClient]);
+
+  const updateSnapshot = useCallback(
+    (update: (prev: ThreadSnapshot | null) => ThreadSnapshot | null) => {
+      setSnapshot((prev) => {
+        const next = update(prev);
+        snapshotRef.current = next;
+        if (next) {
+          queryClient.setQueryData(threadQueryKey, next);
+        }
+        return next;
+      });
+    },
+    [queryClient, threadQueryKey],
+  );
+
+  const composer = useComposerActions({
+    rpc: spaceRpc,
+    pageSession,
+    activeId: botId,
+    inGroup: false,
+    groupId: undefined,
+    activeBotId: activeBotIdRef,
+    activeGroupId: activeGroupIdRef,
+    botsRef,
+    bootstrapMe,
+    activeSnapshot: snapshot,
+    navigate,
+    refreshBots,
+    refreshThreadRef,
+    refreshGroupThreadRef,
+    updateSnapshot,
+    terminalRunReceipts: terminalRunReceiptsRef,
+    computerRef,
+    commitComputer: (next) => {
+      computerRef.current = next;
+    },
+    clearReadBoundary: () => undefined,
+    flushPendingBrowserNotifications: () => undefined,
+  });
+
+  // Load initial thread snapshot without pinning a persistent HTTP/1.1 SSE socket
+  // (avoids exhausting Chromium's 6-connection-per-origin pool shared with the main window).
   useEffect(() => {
     if (!botId) return;
     const abort = new AbortController();
-    setLoading(true);
+    const cached = queryClient.getQueryData<ThreadSnapshot>(threadQueryKey) ?? null;
+    snapshotRef.current = cached;
+    setSnapshot(cached);
+    setLoading(!cached);
     setLoadError(null);
-    setSnapshot(null);
-    snapshotRef.current = null;
-    let stopStream: () => void = () => undefined;
+    if (cached) scrollToBottom();
 
     void refreshThread(botId, abort.signal)
-      .then((initial) => {
-        if (abort.signal.aborted || !initial) return;
-        scrollToBottom();
-        stopStream = followStream<ProductEvent>(
-          (signal) => spaceRpc.threads.subscribe({ botId, cursor: initial.cursor }, { signal }),
-          (event) => {
-            if (isThreadSnapshotEvent(event)) {
-              const reduced = reduceThreadSnapshot(snapshotRef.current, event);
-              if (reduced) {
-                snapshotRef.current = reduced;
-                setSnapshot(reduced);
-                scrollToBottom();
-              }
-            }
-            if (isRunTerminalEvent(event)) {
-              void refreshThread(botId, abort.signal).catch(() => undefined);
-            }
-          },
-        );
+      .then(() => {
+        if (!abort.signal.aborted) scrollToBottom();
       })
       .catch((err) => {
-        if (!abort.signal.aborted) {
+        if (!abort.signal.aborted && !snapshotRef.current) {
           setLoadError(errorText(err, "加载对话失败"));
         }
       })
@@ -407,100 +574,59 @@ export function LoomDockChatPopover({
 
     return () => {
       abort.abort();
-      stopStream();
     };
-  }, [botId, refreshThread, scrollToBottom, spaceRpc]);
+  }, [botId, queryClient, refreshThread, reloadNonce, scrollToBottom, threadQueryKey]);
 
-  async function handleSend() {
-    if (!botId || sending) return;
-    const text = draft.trim();
-    if (!text && pendingImages.length === 0) return;
-
-    setSending(true);
-    setSendError(null);
-    const clientNonce = newClientId();
-    try {
-      const artifactIds: string[] = [];
-      for (const item of pendingImages) {
-        const prepared = await prepareImage(item.file);
-        const mimeType = inferAttachmentMimeType(prepared.name, prepared.type) || "image/png";
-        const contentBase64 = await readFileAsBase64(prepared);
-        if (!contentBase64) continue;
-        const artifact = await spaceRpc.artifacts.create({
-          botId,
-          name: item.file.name,
-          mimeType,
-          contentBase64,
-          clientNonce: `dock:${botId}:${item.id}`,
-        });
-        artifactIds.push(artifact.id);
-      }
-
-      const sent = await spaceRpc.threads.send({
-        botId,
-        clientNonce,
-        imageHandling: "confirm",
-        text: text || undefined,
-        artifactIds: artifactIds.length ? artifactIds : undefined,
-      });
-
-      if (sent && snapshotRef.current) {
-        const nextSnap = applyThreadSendReceipt(snapshotRef.current, {
-          botId,
-          runId: sent.runId,
-          taskId: sent.taskId,
-        });
-        snapshotRef.current = nextSnap;
-        setSnapshot(nextSnap);
-      }
-      void refreshThread(botId).catch(() => undefined);
-
-      onDraftChange("");
-      onClearPendingImages();
-      scrollToBottom();
-    } catch (err) {
-      setSendError(errorText(err, "发送失败，请重试"));
-    } finally {
-      setSending(false);
-    }
-  }
-
-  const visibleMessages = useMemo(
-    () => (snapshot?.messages ?? []).filter(messageVisibleInDock).slice(-40),
-    [snapshot],
-  );
   const runningRuns = snapshot ? activeThreadRuns(snapshot) : [];
   const isWorking = runningRuns.length > 0 || bot.status === "working";
+
+  // Lightweight short-lived polling while the popover is open; releases the HTTP socket immediately.
+  useEffect(() => {
+    if (!botId) return;
+    const intervalMs = isWorking ? DOCK_POLL_WORKING_MS : DOCK_POLL_IDLE_MS;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "hidden" || inFlightRefreshRef.current) return;
+      void refreshThread(botId).catch(() => undefined);
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [botId, isWorking, refreshThread]);
+
+  const transcriptMessages =
+    composer.transcriptProps.transcript?.messages ?? snapshot?.messages ?? [];
+  const visibleMessages = useMemo(
+    () => transcriptMessages.filter(messageVisibleInDock).slice(-40),
+    [transcriptMessages],
+  );
+  useEffect(() => {
+    if (visibleMessages.length > 0) scrollToBottom();
+  }, [scrollToBottom, visibleMessages.length]);
   const statusSubtitle = isWorking ? "正在思考…" : bot.unread ? "有新消息" : "随时待命";
+  const memberName = useCallback(
+    (id: string | undefined) => (id ? botsRef.current.find((b) => b.id === id)?.name : undefined),
+    [],
+  );
+  const handleBotSaved = useCallback(
+    (updated: Bot) => {
+      queryClient.setQueryData<Bot[]>(queries.bots.list.queryKey(), (prev) =>
+        prev ? prev.map((item) => (item.id === updated.id ? updated : item)) : prev,
+      );
+    },
+    [queries, queryClient],
+  );
 
   return (
-    <RemoteImagesContext.Provider value={true}>
+    <LoomCanvasNavigationProvider agentId={botId} onOpenCanvasCard={() => onOpenInMain(botId)}>
+      <RemoteImagesContext.Provider value={true}>
+      <FileDropZoneContext.Provider value={panelEl}>
       <section
+        ref={setPanelEl}
         data-testid="agent-dock-panel"
+        data-floating-chat-drop-zone="true"
         aria-label={`与 ${bot.name} 对话`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragActive(true);
-        }}
-        onDragLeave={() => setDragActive(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragActive(false);
-          if (e.dataTransfer.files.length > 0) {
-            const err = onAddImages(e.dataTransfer.files);
-            if (err) setSendError(err);
-          }
-        }}
-        className="relative flex h-full w-full flex-col overflow-hidden rounded-[24px] border border-border/70 bg-card/96 backdrop-blur-xl shadow-[0_20px_56px_rgba(20,21,24,0.14)] dark:shadow-[0_20px_56px_rgba(0,0,0,0.5)] animate-in fade-in-0 zoom-in-95 duration-200"
+        className="relative flex h-full w-full flex-col overflow-hidden rounded-[22px] border border-border/80 bg-card shadow-none"
       >
-        {/* Ambient Mist Header Glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -end-16 size-52 rounded-full bg-[#C7BEDB]/22 blur-3xl dark:bg-[#C7BEDB]/10"
-        />
-
         {/* Header */}
-        <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
+        <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <BotAvatar
               avatarSet={bot.avatarSet}
@@ -572,7 +698,7 @@ export function LoomDockChatPopover({
             {headerMenuOpen ? (
               <div
                 data-testid="agent-dock-header-menu"
-                className="absolute end-0 top-9 z-30 min-w-36 rounded-2xl border border-border/70 bg-card/98 p-1.5 shadow-[0_12px_32px_rgba(20,21,24,0.14)] backdrop-blur-xl dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+                className="absolute end-0 top-9 z-30 min-w-36 rounded-2xl border border-border/80 bg-card p-1.5 shadow-sm"
               >
                 {onUnpinBot ? (
                   <button
@@ -636,9 +762,18 @@ export function LoomDockChatPopover({
               <Spinner className="size-4" />
               <span>加载最近对话…</span>
             </div>
-          ) : loadError ? (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-body-sm text-destructive">
-              {loadError}
+          ) : loadError && !snapshot ? (
+            <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
+              <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-body-sm text-destructive">
+                {loadError}
+              </div>
+              <button
+                type="button"
+                onClick={() => setReloadNonce((n) => n + 1)}
+                className="rounded-full border border-border bg-card px-3.5 py-1.5 text-caption font-medium text-foreground transition-colors hover:bg-secondary"
+              >
+                重试加载
+              </button>
             </div>
           ) : visibleMessages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
@@ -654,111 +789,51 @@ export function LoomDockChatPopover({
                 botId={botId}
                 message={msg}
                 onZoomImage={onZoomImage}
+                onOpenInMain={onOpenInMain}
               />
             ))
           )}
         </div>
 
-        {/* Composer */}
-        <footer className="relative z-10 shrink-0 border-t border-border/60 bg-card/85 p-3">
-          {pendingImages.length > 0 ? (
-            <div className="mb-2 flex flex-wrap gap-2">
-              {pendingImages.map((img) => (
-                <div
-                  key={img.id}
-                  className="relative size-14 overflow-hidden rounded-xl border border-border/60 bg-muted"
-                >
-                  <img
-                    src={img.previewUrl}
-                    alt={img.file.name}
-                    className="size-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    aria-label={`移除 ${img.file.name}`}
-                    onClick={() => onRemovePendingImage(img.id)}
-                    className="absolute end-0.5 top-0.5 flex size-4 items-center justify-center rounded-full bg-background/90 text-foreground shadow-xs"
-                  >
-                    <X className="size-2.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          {sendError ? <p className="mb-2 text-caption text-destructive">{sendError}</p> : null}
-
-          <div className="flex items-end gap-2 rounded-2xl border border-border/60 bg-secondary/45 px-3 py-2 transition-all focus-within:border-foreground/25 focus-within:bg-background focus-within:shadow-[0_2px_12px_rgba(20,21,24,0.06)]">
-            <button
-              type="button"
-              aria-label="添加图片"
-              title="上传图片（也支持 Ctrl/Cmd+V 粘贴截图）"
-              onClick={() => {
-                const input = document.createElement("input");
-                input.type = "file";
-                input.accept = "image/*";
-                input.multiple = true;
-                input.addEventListener(
-                  "change",
-                  () => {
-                    if (input.files) {
-                      const err = onAddImages(input.files);
-                      if (err) setSendError(err);
-                    }
-                  },
-                  { once: true },
-                );
-                input.click();
-              }}
-              className="mb-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              <ImagePlus className="size-4" strokeWidth={1.8} />
-            </button>
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={draft}
-              data-testid="agent-dock-input"
-              placeholder={`给 ${bot.name} 发消息或粘贴截图…`}
-              onChange={(e) => onDraftChange(e.target.value)}
-              onPaste={(e) => {
-                const files = e.clipboardData?.files;
-                if (files && files.length > 0) {
-                  const err = onAddImages(files);
-                  if (err) setSendError(err);
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void handleSend();
-                }
-              }}
-              className="max-h-28 min-h-7 flex-1 resize-none bg-transparent py-1 text-body-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-            />
-            <button
-              type="button"
-              aria-label="发送消息"
-              data-testid="agent-dock-send"
-              disabled={sending || (!draft.trim() && pendingImages.length === 0)}
-              onClick={() => void handleSend()}
-              className="mb-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
-            >
-              {sending ? <Spinner className="size-3.5" /> : <ArrowUp className="size-4" />}
-            </button>
-          </div>
-        </footer>
-
-        {/* Drag overlay */}
-        {dragActive ? (
-          <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-[24px] border-2 border-dashed border-primary/60 bg-background/85 backdrop-blur-xs">
-            <span className="rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground">
-              松手添加图片到对话
-            </span>
-          </div>
-        ) : null}
+        {/* Shared Canvas Composer (exact same component, styling & capabilities) */}
+        <ChatComposerArea
+          embedded
+          composer={composer}
+          inGroup={false}
+          groupId={undefined}
+          active={bot}
+          activeGroup={undefined}
+          activeSnapshot={snapshot}
+          meId={bootstrapMe?.userId}
+          memberName={memberName}
+          recordingSkill={false}
+          running={isWorking}
+          enterToSend={enterToSend}
+          modelPicker={chatPreferences.composerModelPicker ? {} : null}
+          onBotSaved={handleBotSaved}
+          phoneCallsEnabled={bootstrapMe?.phoneCallsEnabled === true}
+          dictationTranscribe={voiceStatus ? Boolean(voiceStatus.transcribe) : undefined}
+          artifactTarget={{ botId }}
+          mentionTargets={composerMentionTargets}
+          agentSkills={agentSkills}
+          onSlashOpen={refreshAgentSkills}
+          openSettings={() => {
+            if (onOpenSettings) onOpenSettings();
+            else onOpenInMain(botId);
+          }}
+          openChatSettings={(_, targetId) => onOpenInMain(targetId)}
+          setPanel={() => undefined}
+          setModelFocusRequest={() => undefined}
+          loomAgentId={botId}
+          onOpenLibrary={() => onOpenInMain(botId)}
+          onOpenWorkflows={() => onOpenInMain(botId)}
+          onOpenSchedule={() => onOpenInMain(botId)}
+          onOpenInspiration={() => onOpenInMain(botId)}
+        />
       </section>
-    </RemoteImagesContext.Provider>
+      </FileDropZoneContext.Provider>
+      </RemoteImagesContext.Provider>
+    </LoomCanvasNavigationProvider>
   );
 }
 
@@ -774,7 +849,7 @@ function LoomMultiBotDock({
   bots: readonly Bot[];
   preferredBotId?: string;
   standalone?: boolean;
-  onExpandedChange?: (openBotId: string | null) => void;
+  onExpandedChange?: (expanded: boolean) => Promise<void> | void;
   onOpenInMain: (botId: string) => void;
   onOpenSettings?: () => void;
 }) {
@@ -782,6 +857,7 @@ function LoomMultiBotDock({
   const [openBotId, setOpenBotIdState] = useState<string | null>(null);
   const [lastBotId, setLastBotId] = useState<string | null>(null);
   const [railUntucked, setRailUntucked] = useState(false);
+  const [railHovered, setRailHovered] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [addQuery, setAddQuery] = useState("");
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
@@ -794,13 +870,6 @@ function LoomMultiBotDock({
   } | null>(null);
   const [dragYPercent, setDragYPercent] = useState<number | null>(null);
   const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
-
-  const [draftsByBot, setDraftsByBot] = useState<Record<string, string>>({});
-  const [pendingImagesByBot, setPendingImagesByBot] = useState<Record<string, PendingDockImage[]>>(
-    {},
-  );
-  const pendingImagesRef = useRef(pendingImagesByBot);
-  pendingImagesRef.current = pendingImagesByBot;
   const tuckTimerRef = useRef<number | null>(null);
 
   const allBotIds = useMemo(() => bots.map((b) => b.id), [bots]);
@@ -818,6 +887,28 @@ function LoomMultiBotDock({
     return bots.filter((b) => !pinnedSet.has(b.id));
   }, [bots, pinnedBotIds]);
 
+  const [windowExpandedReady, setWindowExpandedReady] = useState(!standalone);
+  const expandReqIdRef = useRef(0);
+
+  const syncDesktopExpanded = useCallback(
+    async (wantExpanded: boolean): Promise<void> => {
+      if (!standalone) return;
+      const reqId = ++expandReqIdRef.current;
+      if (!wantExpanded) {
+        setWindowExpandedReady(false);
+        await onExpandedChange?.(false);
+        return;
+      }
+      await onExpandedChange?.(true);
+      if (expandReqIdRef.current !== reqId) return;
+      // Wait one animation frame after OS window resize so Chromium finishes updating viewport bounds.
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      if (expandReqIdRef.current !== reqId) return;
+      setWindowExpandedReady(true);
+    },
+    [standalone, onExpandedChange],
+  );
+
   const setOpenBotId = useCallback(
     (next: string | null) => {
       setOpenBotIdState(next);
@@ -826,10 +917,34 @@ function LoomMultiBotDock({
         setAddMenuOpen(false);
         setContextMenu(null);
       }
-      onExpandedChange?.(next);
     },
-    [onExpandedChange],
+    [],
   );
+
+  const anyFloatingPanelOpen = Boolean(openBotId || addMenuOpen || contextMenu);
+
+  // Expand OS window before revealing panels; collapse immediately once all panels close.
+  useEffect(() => {
+    if (!standalone) return;
+    void syncDesktopExpanded(anyFloatingPanelOpen);
+  }, [standalone, anyFloatingPanelOpen, syncDesktopExpanded]);
+
+  // When Electron blurs & collapses the dock window, clear React popover state so no clipped menu remains.
+  useEffect(() => {
+    if (!standalone) return;
+    const onBlur = () => {
+      setRailHovered(false);
+      setHoveredSeat(null);
+      if (dockConfig.autoHideOnBlur) {
+        setAddMenuOpen(false);
+        setContextMenu(null);
+        setOpenBotIdState(null);
+        setWindowExpandedReady(false);
+      }
+    };
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, [standalone, dockConfig.autoHideOnBlur]);
 
   // Close popover cleanly if its bot disappears or gets removed.
   useEffect(() => {
@@ -841,9 +956,6 @@ function LoomMultiBotDock({
   useEffect(() => {
     return () => {
       if (tuckTimerRef.current !== null) window.clearTimeout(tuckTimerRef.current);
-      for (const list of Object.values(pendingImagesRef.current)) {
-        for (const item of list) URL.revokeObjectURL(item.previewUrl);
-      }
     };
   }, []);
 
@@ -937,47 +1049,6 @@ function LoomMultiBotDock({
     }, 700);
   }
 
-  function handleAddImages(targetBotId: string, files: FileList | File[]): string | null {
-    const nextItems: PendingDockImage[] = [];
-    for (const file of Array.from(files)) {
-      const mime = inferAttachmentMimeType(file.name, file.type);
-      if (!mime || !isAttachmentImageMimeType(mime)) continue;
-      nextItems.push({
-        id: newClientId(),
-        file,
-        previewUrl: URL.createObjectURL(file),
-      });
-    }
-    if (nextItems.length === 0) return "请选择或粘贴图片文件";
-    setPendingImagesByBot((prev) => ({
-      ...prev,
-      [targetBotId]: [...(prev[targetBotId] ?? []), ...nextItems].slice(0, 6),
-    }));
-    return null;
-  }
-
-  function handleRemovePendingImage(targetBotId: string, imageId: string) {
-    setPendingImagesByBot((prev) => {
-      const current = prev[targetBotId] ?? [];
-      const target = current.find((item) => item.id === imageId);
-      if (target) URL.revokeObjectURL(target.previewUrl);
-      return {
-        ...prev,
-        [targetBotId]: current.filter((item) => item.id !== imageId),
-      };
-    });
-  }
-
-  function handleClearPendingImages(targetBotId: string) {
-    setPendingImagesByBot((prev) => {
-      for (const item of prev[targetBotId] ?? []) URL.revokeObjectURL(item.previewUrl);
-      if (!(targetBotId in prev)) return prev;
-      const copy = { ...prev };
-      delete copy[targetBotId];
-      return copy;
-    });
-  }
-
   function handlePinBot(botId: string) {
     pinBotToDock(botId, allBotIds);
     setAddMenuOpen(false);
@@ -1033,18 +1104,44 @@ function LoomMultiBotDock({
     }
   }
 
-  function handleRailDragStart(event: ReactPointerEvent<HTMLButtonElement>) {
+  function handleRailDragStart(event: ReactPointerEvent<HTMLElement>) {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     clearTuckTimer();
     setHoveredSeat(null);
     const startY = event.clientY;
+    const startScreenY = event.screenY;
     const startPercent = dockConfig.offsetYPercent;
     let latestPercent = startPercent;
+    let lastSyncedPercent = Math.round(startPercent);
+    let rafId: number | null = null;
     setDragYPercent(startPercent);
 
+    const pushDesktopOffset = (pct: number) => {
+      const rounded = Math.min(86, Math.max(14, Math.round(pct)));
+      if (rounded === lastSyncedPercent) return;
+      lastSyncedPercent = rounded;
+      const bridge = desktopBridge()?.agentDock;
+      if (bridge) {
+        void bridge.set({ offsetYPercent: rounded }).catch(() => undefined);
+      }
+    };
+
     const onMove = (ev: PointerEvent) => {
+      if (standalone && desktopBridge()?.agentDock) {
+        const screenH = Math.max(window.screen?.availHeight || window.innerHeight || 800, 1);
+        const deltaPercent = ((ev.screenY - startScreenY) / screenH) * 100;
+        latestPercent = Math.min(86, Math.max(14, startPercent + deltaPercent));
+        setDragYPercent(latestPercent);
+        if (rafId === null) {
+          rafId = window.requestAnimationFrame(() => {
+            rafId = null;
+            pushDesktopOffset(latestPercent);
+          });
+        }
+        return;
+      }
       const viewportH = Math.max(window.innerHeight || 800, 1);
       const deltaPercent = ((ev.clientY - startY) / viewportH) * 100;
       latestPercent = Math.min(86, Math.max(14, startPercent + deltaPercent));
@@ -1052,6 +1149,7 @@ function LoomMultiBotDock({
     };
 
     const onEnd = () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onEnd);
       window.removeEventListener("pointercancel", onEnd);
@@ -1062,6 +1160,14 @@ function LoomMultiBotDock({
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onEnd);
     window.addEventListener("pointercancel", onEnd);
+  }
+
+  function handleRailSurfacePointerDown(event: ReactPointerEvent<HTMLElement>) {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("button, input, textarea, a, [data-testid='agent-dock-add-menu']")) {
+      return;
+    }
+    handleRailDragStart(event);
   }
 
   const filteredAddBots = useMemo(() => {
@@ -1077,7 +1183,7 @@ function LoomMultiBotDock({
   return (
     <>
       {/* Click-outside backdrop stays z-40 while both rail & popover are z-50 */}
-      {!standalone && (openBotId || addMenuOpen || contextMenu) && dockConfig.autoHideOnBlur ? (
+      {(addMenuOpen || contextMenu || (openBotId && dockConfig.autoHideOnBlur)) ? (
         <div
           aria-hidden="true"
           data-testid="agent-dock-backdrop"
@@ -1085,7 +1191,7 @@ function LoomMultiBotDock({
           onClick={() => {
             setAddMenuOpen(false);
             setContextMenu(null);
-            if (openBotId) setOpenBotId(null);
+            if (openBotId && dockConfig.autoHideOnBlur) setOpenBotId(null);
           }}
         />
       ) : null}
@@ -1115,26 +1221,60 @@ function LoomMultiBotDock({
           data-testid="agent-dock-rail"
           aria-label="智能体停靠栏"
           style={standalone ? undefined : { top: `${effectiveYPercent}%` }}
-          onMouseEnter={clearTuckTimer}
+          onPointerDown={handleRailSurfacePointerDown}
+          onMouseEnter={() => {
+            setRailHovered(true);
+            clearTuckTimer();
+          }}
           onMouseLeave={() => {
+            setRailHovered(false);
             setHoveredSeat(null);
             scheduleTuckIfIdle();
           }}
-          className={`fixed z-50 flex w-[62px] -translate-y-1/2 flex-col items-center border border-border/65 bg-card/96 px-[9px] py-2 backdrop-blur-xl ${
-            standalone ? "top-1/2" : ""
+          className={`fixed z-50 flex w-[60px] cursor-grab flex-col items-center border bg-card px-1 py-2 shadow-none active:cursor-grabbing ${
+            standalone
+              ? "top-[calc(50%-32px)] transition-none"
+              : "-translate-y-1/2"
           } ${
             dragYPercent !== null
-              ? "shadow-[0_18px_46px_rgba(20,21,24,0.16)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.58)] transition-none"
-              : "shadow-[0_12px_36px_rgba(20,21,24,0.09),0_2px_8px_rgba(20,21,24,0.04)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.48)] transition-[top,box-shadow] duration-150"
+              ? "border-primary/45 transition-none"
+              : standalone
+                ? "border-border/80 hover:border-foreground/30"
+                : "border-border/80 transition-[top,border-color] duration-150 hover:border-foreground/30"
           } ${
-            isLeft ? "start-0 rounded-e-[28px] border-s-0" : "end-0 rounded-s-[28px] border-e-0"
+            isLeft ? "start-0 rounded-e-[24px] border-s-0" : "end-0 rounded-s-[24px] border-e-0"
           }`}
         >
+          {/* Invisible edge-hover drag zones (top, bottom, outer rim) — no visible gray bar */}
+          <span
+            aria-hidden="true"
+            title="拖动边缘调整停靠栏位置，双击居中"
+            onPointerDown={handleRailDragStart}
+            onDoubleClick={() => commitOffsetYPercent(50)}
+            className="absolute inset-x-0 top-0 z-10 h-3 cursor-grab select-none active:cursor-grabbing"
+          />
+          <span
+            aria-hidden="true"
+            title="拖动边缘调整停靠栏位置，双击居中"
+            onPointerDown={handleRailDragStart}
+            onDoubleClick={() => commitOffsetYPercent(50)}
+            className={`absolute inset-y-2 z-10 w-2.5 cursor-grab select-none active:cursor-grabbing ${
+              isLeft ? "end-0" : "start-0"
+            }`}
+          />
+          <span
+            data-testid="agent-dock-drag-handle"
+            aria-label="上下拖动停靠栏位置"
+            title="拖动边缘调整停靠栏位置，双击居中"
+            onPointerDown={handleRailDragStart}
+            onDoubleClick={() => commitOffsetYPercent(50)}
+            className="absolute inset-x-0 bottom-0 z-10 h-3 cursor-grab select-none active:cursor-grabbing"
+          />
           {/* Multi-Bot Seat List */}
           <nav
             aria-label="停靠栏助手列表"
             onScroll={() => setHoveredSeat(null)}
-            className="flex max-h-[min(58vh,400px)] w-full flex-col items-center gap-1.5 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex max-h-[min(58vh,400px)] w-full flex-col items-center gap-1.5 overflow-y-auto overflow-x-visible py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {pinnedBots.length > 0 ? (
               pinnedBots.map((bot) => {
@@ -1147,6 +1287,7 @@ function LoomMultiBotDock({
                     draggable
                     data-testid={`agent-dock-seat-${bot.id}`}
                     aria-label={`与 ${bot.name} 对话`}
+                    title={standalone ? `${bot.name}${isWorking ? " · 处理中" : ""}` : undefined}
                     aria-pressed={selected}
                     onDragStart={() => {
                       setHoveredSeat(null);
@@ -1190,30 +1331,18 @@ function LoomMultiBotDock({
                         topPx: Math.max(8, Math.min(window.innerHeight - 160, e.clientY)),
                       });
                     }}
-                    className={`group relative flex size-[44px] shrink-0 items-center justify-center rounded-[16px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    className={`group relative flex size-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       selected
-                        ? "bg-foreground/[0.08] shadow-[inset_0_0_0_1.5px_rgba(20,21,24,0.14)] dark:bg-white/[0.12] dark:shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.22)]"
-                        : "bg-transparent hover:bg-foreground/[0.045] active:scale-[0.95]"
+                        ? "bg-foreground/[0.08] ring-1 ring-foreground/15 dark:bg-white/[0.12] dark:ring-white/25"
+                        : "bg-transparent hover:bg-foreground/[0.06]"
                     }`}
                   >
-                    {selected ? (
-                      <span
-                        aria-hidden="true"
-                        className={`absolute top-1/2 h-4.5 w-[3px] -translate-y-1/2 rounded-full bg-foreground ${
-                          isLeft ? "end-[2px]" : "start-[2px]"
-                        }`}
-                      />
-                    ) : null}
-                    <span
-                      className={`flex items-center justify-center transition-all duration-150 ${
-                        selected ? "scale-[1.06]" : "opacity-90 group-hover:opacity-100"
-                      }`}
-                    >
+                    <span className="flex items-center justify-center">
                       <BotAvatar
                         avatarSet={bot.avatarSet}
                         color={bot.color}
                         identity={bot.id}
-                        size={30}
+                        size={36}
                       />
                     </span>
                     {isWorking ? (
@@ -1237,9 +1366,21 @@ function LoomMultiBotDock({
             )}
           </nav>
 
-          {/* Divider + Add (+) Seat */}
-          <div className="my-1.5 h-px w-7 bg-border/70" />
-          <div className="relative flex items-center justify-center">
+          {/* Divider + Add (+) Seat — hidden at rest, expands downward on hover without shifting avatars */}
+          <div
+            data-testid="agent-dock-add-section"
+            data-expanded={
+              railHovered || addMenuOpen || Boolean(openBotId) || pinnedBots.length === 0
+                ? "true"
+                : "false"
+            }
+            className={`relative flex w-full flex-col items-center transition-all duration-150 ${
+              railHovered || addMenuOpen || Boolean(openBotId) || pinnedBots.length === 0
+                ? "mt-1 max-h-14 overflow-visible opacity-100"
+                : "pointer-events-none max-h-0 overflow-hidden opacity-0"
+            }`}
+          >
+            <div className="mb-1.5 h-px w-7 bg-border/70" />
             <button
               type="button"
               data-testid="agent-dock-add-btn"
@@ -1252,7 +1393,7 @@ function LoomMultiBotDock({
                 setAddQuery("");
                 setAddMenuOpen((prev) => !prev);
               }}
-              className={`flex size-9 items-center justify-center rounded-full transition-colors ${
+              className={`flex size-9 cursor-pointer items-center justify-center rounded-full transition-colors ${
                 addMenuOpen
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -1261,11 +1402,11 @@ function LoomMultiBotDock({
               <Plus className="size-4" />
             </button>
 
-            {addMenuOpen ? (
+            {addMenuOpen && windowExpandedReady ? (
               <div
                 data-testid="agent-dock-add-menu"
-                className={`absolute bottom-0 z-[60] w-56 rounded-2xl border border-border/70 bg-card/98 p-1.5 backdrop-blur-xl shadow-[0_16px_42px_rgba(20,21,24,0.16)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.5)] ${
-                  isLeft ? "start-[60px]" : "end-[60px]"
+                className={`absolute bottom-0 z-[60] w-56 rounded-2xl border border-border/80 bg-card p-1.5 shadow-none ${
+                  isLeft ? "start-[66px]" : "end-[66px]"
                 }`}
               >
                 <div className="px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
@@ -1331,29 +1472,19 @@ function LoomMultiBotDock({
               </div>
             ) : null}
           </div>
-
-          {/* Vertical Drag-to-Reposition Handle */}
-          <button
-            type="button"
-            data-testid="agent-dock-drag-handle"
-            aria-label="上下拖动停靠栏位置"
-            title="上下拖动调整停靠栏位置，双击居中"
-            onPointerDown={handleRailDragStart}
-            onDoubleClick={() => commitOffsetYPercent(50)}
-            className="group/drag mt-1 flex h-5 w-full cursor-grab items-center justify-center rounded-full select-none active:cursor-grabbing"
-          >
-            <span className="h-1 w-6 rounded-full bg-foreground/20 transition-all group-hover/drag:h-1.5 group-hover/drag:w-7 group-hover/drag:bg-foreground/45" />
-          </button>
         </aside>
       )}
 
-      {/* Unclipped Floating Hover Tooltip */}
-      {hoveredSeat && dragYPercent === null && hoveredSeat.id !== openBotId ? (
+      {/* Unclipped Floating Hover Tooltip — skipped when standalone window is narrow/collapsed so it never clips */}
+      {(!standalone || Boolean(openBotId)) &&
+      hoveredSeat &&
+      dragYPercent === null &&
+      hoveredSeat.id !== openBotId ? (
         <div
           aria-hidden="true"
           style={{ top: `${hoveredSeat.centerY}px` }}
-          className={`pointer-events-none fixed z-[60] -translate-y-1/2 rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-primary-foreground shadow-md ${
-            isLeft ? "start-[72px]" : "end-[72px]"
+          className={`pointer-events-none fixed z-[60] -translate-y-1/2 rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-primary-foreground shadow-none ${
+            isLeft ? "start-[70px]" : "end-[70px]"
           }`}
         >
           {hoveredSeat.name}
@@ -1362,12 +1493,12 @@ function LoomMultiBotDock({
       ) : null}
 
       {/* Right-click context menu for individual rail seats */}
-      {contextMenu && botMap.has(contextMenu.botId) ? (
+      {contextMenu && windowExpandedReady && botMap.has(contextMenu.botId) ? (
         <div
           data-testid="agent-dock-seat-menu"
           style={{ top: `${contextMenu.topPx}px` }}
-          className={`fixed z-[60] w-44 rounded-2xl border border-border/70 bg-card/98 p-1.5 backdrop-blur-xl shadow-[0_16px_42px_rgba(20,21,24,0.16)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.5)] ${
-            isLeft ? "start-[72px]" : "end-[72px]"
+          className={`fixed z-[60] w-44 rounded-2xl border border-border/80 bg-card p-1.5 shadow-none ${
+            isLeft ? "start-[68px]" : "end-[68px]"
           }`}
         >
           <button
@@ -1419,7 +1550,7 @@ function LoomMultiBotDock({
       ) : null}
 
       {/* Expanded Floating Chat Popover anchored beside the vertical rail */}
-      {activeChatBot ? (
+      {activeChatBot && windowExpandedReady ? (
         <div
           data-testid="agent-dock-drawer"
           style={
@@ -1429,20 +1560,17 @@ function LoomMultiBotDock({
                   top: `clamp(calc(min(38vh, 330px) + 16px), ${effectiveYPercent}%, calc(100vh - min(38vh, 330px) - 16px))`,
                 }
           }
-          className={`fixed z-50 h-[76vh] max-h-[660px] w-[388px] max-w-[calc(100vw-88px)] -translate-y-1/2 ${
-            standalone ? "top-1/2" : ""
-          } ${isLeft ? "start-[72px]" : "end-[72px]"}`}
+          className={
+            standalone
+              ? `fixed inset-y-3 z-50 ${isLeft ? "start-[68px] end-3" : "start-3 end-[68px]"}`
+              : `fixed z-50 h-[76vh] max-h-[660px] w-[388px] max-w-[calc(100vw-88px)] -translate-y-1/2 ${
+                  isLeft ? "start-[70px]" : "end-[70px]"
+                }`
+          }
         >
           <LoomDockChatPopover
             bot={activeChatBot}
-            draft={draftsByBot[activeChatBot.id] ?? ""}
-            onDraftChange={(next) =>
-              setDraftsByBot((prev) => ({ ...prev, [activeChatBot.id]: next }))
-            }
-            pendingImages={pendingImagesByBot[activeChatBot.id] ?? []}
-            onAddImages={(files) => handleAddImages(activeChatBot.id, files)}
-            onRemovePendingImage={(imgId) => handleRemovePendingImage(activeChatBot.id, imgId)}
-            onClearPendingImages={() => handleClearPendingImages(activeChatBot.id)}
+            bots={bots}
             onClose={() => setOpenBotId(null)}
             onOpenInMain={(id) => {
               setOpenBotId(null);
@@ -1541,6 +1669,14 @@ export function LoomAgentDockPage() {
   const botsQuery = useQuery(queries.bots.list.queryOptions());
   const bots = botsQuery.data ?? [];
 
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.loomDock = "true";
+    return () => {
+      delete root.dataset.loomDock;
+    };
+  }, []);
+
   useEffect(() => {
     const bridge = desktopBridge()?.agentDock;
     if (!bridge) return;
@@ -1550,10 +1686,10 @@ export function LoomAgentDockPage() {
       .catch(() => undefined);
   }, []);
 
-  function handleExpandedChange(openBotId: string | null) {
+  const handleExpandedChange = useCallback(async (expanded: boolean) => {
     const bridge = desktopBridge()?.agentDock;
-    if (bridge) void bridge.setExpanded(Boolean(openBotId));
-  }
+    if (bridge) await bridge.setExpanded(expanded);
+  }, []);
 
   function handleOpenInMain(botId: string) {
     const bridge = desktopBridge()?.agentDock;

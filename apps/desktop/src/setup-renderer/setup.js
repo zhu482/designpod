@@ -177,15 +177,15 @@
       showRecovery(
         stack.message || "尚未检测到 Docker 运行环境。",
         dockerDesktop
-          ? "安装并打开 Docker Desktop 后，Loom 会自动继续启动。"
-          : "安装并启动 Docker Engine 后，Loom 会自动继续启动。",
+          ? "安装并打开 Docker Desktop 后，Open DesignBot 会自动继续启动。"
+          : "安装并启动 Docker Engine 后，Open DesignBot 会自动继续启动。",
         dockerDesktop ? "下载 Docker Desktop" : "安装 Docker",
       );
       scheduleDockerRecheck();
     } else if (phase === "docker-not-running") {
       stackPhase.textContent = "正在等待本地运行环境就绪…";
       stackPhase.removeAttribute("data-tone");
-      showRecovery(stack.message || "请先启动 Docker，启动后 Loom 会自动进入工作室。", "", "");
+      showRecovery(stack.message || "请先启动 Docker，启动后 Open DesignBot 会自动进入工作室。", "", "");
       scheduleDockerRecheck();
     } else {
       stackPhase.textContent = PHASE_LABELS[phase] ?? PHASE_LABELS.starting;
@@ -316,7 +316,7 @@
 
   async function init() {
     if (bridge === undefined) {
-      showRecovery("启动桥接未就绪，请重新打开 Loom。", "", "");
+      showRecovery("启动桥接未就绪，请重新打开 Open DesignBot。", "", "");
       return;
     }
 
@@ -350,7 +350,7 @@
     } catch {
       stackPhase.textContent = "本地工作室初始化失败";
       stackPhase.setAttribute("data-tone", "error");
-      showRecovery("无法初始化本地工作室，请退出后重新打开 Loom。", "", "重试启动");
+      showRecovery("无法初始化本地工作室，请退出后重新打开 Open DesignBot。", "", "重试启动");
     }
   }
 

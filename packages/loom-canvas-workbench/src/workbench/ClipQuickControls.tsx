@@ -1,4 +1,5 @@
 import React from 'react';
+import { Gauge, Maximize, Play, Volume2 } from 'lucide-react';
 import { cq } from '../locales/clip-quick-controls';
 import { Button } from '@loom/components';
 import { CLIP_MIN_DURATION, type CanvasTimelineClip } from './clip-timeline';
@@ -50,7 +51,7 @@ export function ClipQuickControls({ clip, patch, onImageDuration, onPictureInPic
   const maximumSpeed = Math.min(2, clip.duration * rate / CLIP_MIN_DURATION);
   return <section className={styles.quickControls} data-active={Boolean(tool) || undefined} aria-label={cq().commonTools} onKeyDownCapture={event => { if(event.key==='Escape' && tool) {event.preventDefault();event.stopPropagation();back();} }}>
     {tool ? <div className={styles.toolHeading}><Button variant="ghost" onClick={back}>{cq().backToTools}</Button><strong>{tools.find(item=>item.id===tool)?.label}</strong><Button variant="subtle" onClick={back}>{cq().done}</Button></div> : <p className={styles.selectedMedia} title={clip.name}>{clip.name}<span>{Number(clip.duration.toFixed(2))} {cq().pickTool}</span></p>}
-    <div className={styles.mobileTools} role="group" aria-label={cq().clipTools} hidden={Boolean(tool)}>{actions}{tools.map(item => <Button key={item.id} variant="ghost" onClick={event => {trigger.current=event.currentTarget;choose(item.id);}}><svg aria-hidden viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6"><path d={item.id==='speed'?'M4 17a9 9 0 1 1 16 0M12 13l5-6M7 17h10':item.id==='sound'?'M4 9h4l5-4v14l-5-4H4zM17 8q5 4 0 8':item.id==='motion'?'M7 5l12 7-12 7zM3 8v8':'M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 7h10v10H7z'} /></svg>{item.label}</Button>)}</div>
+    <div className={styles.mobileTools} role="group" aria-label={cq().clipTools} hidden={Boolean(tool)}>{actions}{tools.map(item => <Button key={item.id} variant="ghost" onClick={event => {trigger.current=event.currentTarget;choose(item.id);}}>{item.id === 'speed' ? <Gauge size={20} strokeWidth={1.75} aria-hidden="true" /> : item.id === 'sound' ? <Volume2 size={20} strokeWidth={1.75} aria-hidden="true" /> : item.id === 'motion' ? <Play size={20} strokeWidth={1.75} aria-hidden="true" /> : <Maximize size={20} strokeWidth={1.75} aria-hidden="true" />}{item.label}</Button>)}</div>
     <div className={styles.toolBody} hidden={!tool}>
     {tool === 'picture' ? <>
       <h3>{cq().howShow}</h3>

@@ -35,7 +35,7 @@ import {
   Sparkles,
   Store,
   UserPlus,
-  UserRound,
+  User as UserRound,
   Waypoints,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -643,7 +643,6 @@ function ModelUsageRingButton({
         </svg>
         <Cpu
           className={`size-3.5 ${active ? "text-primary-foreground" : "text-current"}`}
-          strokeWidth={1.9}
           aria-hidden="true"
         />
       </PopoverTrigger>
@@ -658,7 +657,7 @@ function ModelUsageRingButton({
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Cpu className="size-4 text-foreground" strokeWidth={1.8} aria-hidden="true" />
+              <Cpu className="size-4 text-foreground" aria-hidden="true" />
               <span className="text-[14px] font-semibold text-foreground">模型与用量</span>
             </div>
             <div className="flex items-center gap-1">
@@ -1332,11 +1331,9 @@ export function WorkspacePageRail({
     !overlay;
   const onUsage = settingsSection === "usage";
   const onProviders = settingsSection === "models";
-  const onSettings = Boolean(settingsSection && !onProviders && !onUsage);
   const onMarketplace =
     (marketplaceOpen && !overlay) ||
     overlay?.kind === "integrations" ||
-    overlay?.kind === "skills" ||
     overlay?.kind === "templates" ||
     overlay?.kind === "mcp";
 
@@ -1363,7 +1360,7 @@ export function WorkspacePageRail({
               if (activityMode) toggleActivityMode();
             }}
           >
-            <BotIcon className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+            <BotIcon className={ICON_SIZE} aria-hidden="true" />
           </RailIconButton>
 
           <RailIconButton
@@ -1380,7 +1377,7 @@ export function WorkspacePageRail({
               onToggleInspiration?.();
             }}
           >
-            <Sparkles className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+            <Sparkles className={ICON_SIZE} aria-hidden="true" />
           </RailIconButton>
 
           <RailIconButton
@@ -1397,7 +1394,7 @@ export function WorkspacePageRail({
               else navigate("/app/artifacts");
             }}
           >
-            <FolderOpen className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+            <FolderOpen className={ICON_SIZE} aria-hidden="true" />
           </RailIconButton>
 
           {!onToggleInspiration ? (
@@ -1415,7 +1412,7 @@ export function WorkspacePageRail({
                 else openIntegrations();
               }}
             >
-              <Store className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+              <Store className={ICON_SIZE} aria-hidden="true" />
             </RailIconButton>
           ) : null}
 
@@ -1432,7 +1429,7 @@ export function WorkspacePageRail({
               onToggleSchedule?.();
             }}
           >
-            <CalendarClock className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+            <CalendarClock className={ICON_SIZE} aria-hidden="true" />
           </RailIconButton>
 
           <RailIconButton
@@ -1460,12 +1457,12 @@ export function WorkspacePageRail({
               }
             }}
           >
-            <Waypoints className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
+            <Waypoints className={ICON_SIZE} aria-hidden="true" />
           </RailIconButton>
         </div>
 
         {/* Bottom utility group */}
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-4">
           <ModelUsageRingButton
             active={onProviders || onUsage}
             targetBot={targetBot}
@@ -1473,24 +1470,6 @@ export function WorkspacePageRail({
             onOpenModels={() => openSettings("models")}
             onOpenUsage={() => openSettings("usage")}
           />
-
-          <RailIconButton
-            testId="rail-settings"
-            label={t`Settings`}
-            active={onSettings}
-            onPreload={preloadSettingsOverlay}
-            onClick={() => {
-              onCloseInspiration?.();
-              onCloseLibrary?.();
-              onCloseSchedule?.();
-              onCloseMarketplace?.();
-              onCloseWorkflows?.();
-              if (onSettings) setOverlay(null);
-              else openSettings("general");
-            }}
-          >
-            <Settings className={ICON_SIZE} strokeWidth={STROKE} aria-hidden="true" />
-          </RailIconButton>
 
           {/* Bottom workspace / account avatar */}
           <Popover
@@ -1551,24 +1530,13 @@ export function WorkspacePageRail({
                   variant="ghost"
                   size="default"
                   className="w-full justify-start gap-2.5 font-normal"
-                  onClick={() => {
-                    setAccountOpen(false);
-                    openSettings("organization");
-                  }}
-                >
-                  <Building2 className="size-4 text-muted-foreground" strokeWidth={STROKE} />
-                  <Trans>Organization settings</Trans>
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="default"
-                  className="w-full justify-start gap-2.5 font-normal"
+                  onPointerEnter={preloadSettingsOverlay}
                   onClick={() => {
                     setAccountOpen(false);
                     openSettings("general");
                   }}
                 >
-                  <Settings className="size-4 text-muted-foreground" strokeWidth={STROKE} />
+                  <Settings className="size-4 text-muted-foreground" />
                   <Trans>Settings</Trans>
                 </Button>
                 {referral ? (
@@ -1581,7 +1549,7 @@ export function WorkspacePageRail({
                       setInviteOpen(true);
                     }}
                   >
-                    <UserPlus className="size-4 text-muted-foreground" strokeWidth={STROKE} />
+                    <UserPlus className="size-4 text-muted-foreground" />
                     <Trans>Invite friends</Trans>
                   </Button>
                 ) : null}
@@ -1596,7 +1564,7 @@ export function WorkspacePageRail({
                     void logOut();
                   }}
                 >
-                  <LogOut className="size-4 text-muted-foreground" strokeWidth={STROKE} />
+                  <LogOut className="size-4 text-muted-foreground" />
                   <Trans>Log out</Trans>
                 </Button>
                 {logOutError ? (
@@ -1649,9 +1617,9 @@ function RailOrganizationRow({
             />
           }
         >
-          <Building2 className="size-4 text-muted-foreground" strokeWidth={STROKE} />
+          <Building2 className="size-4 text-muted-foreground" />
           <span className="min-w-0 truncate">{active.name}</span>
-          <ChevronRight className="ms-auto size-4 text-muted-foreground" strokeWidth={STROKE} />
+          <ChevronRight className="ms-auto size-4 text-muted-foreground" />
         </PopoverTrigger>
         <PopoverContent
           side="right"
@@ -1672,7 +1640,7 @@ function RailOrganizationRow({
               >
                 <span className="min-w-0 truncate">{organization.name}</span>
                 {current ? (
-                  <Check className="size-4" aria-hidden="true" strokeWidth={STROKE} />
+                  <Check className="size-4" aria-hidden="true" />
                 ) : null}
               </Button>
             );
@@ -1686,7 +1654,7 @@ function RailOrganizationRow({
                 className="w-full justify-start gap-2.5 font-normal"
                 onClick={onCreate}
               >
-                <Plus className="size-4 text-muted-foreground" strokeWidth={STROKE} />
+                <Plus className="size-4 text-muted-foreground" />
                 <Trans>New organization</Trans>
               </Button>
             </>

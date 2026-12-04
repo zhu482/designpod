@@ -6,14 +6,14 @@ import { Button } from "@rakazo/ui-web";
 import {
   ArrowUp,
   AudioLines,
-  BookmarkPlus,
-  Clapperboard,
+  Bookmark as BookmarkPlus,
+  Film as Clapperboard,
   Clock,
   FileText,
   Film,
   FolderOpen,
   Globe,
-  ImageIcon,
+  Image as ImageIcon,
   Lightbulb,
   LocateFixed,
   Palette,
@@ -107,7 +107,7 @@ export function PendingAttachmentChips({
                       className="size-full object-cover"
                     />
                     <span className="pointer-events-none absolute bottom-1 end-1 grid size-4 place-items-center rounded-full bg-background/85 text-foreground opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100">
-                      <LocateFixed size={10} strokeWidth={2} />
+                      <LocateFixed size={10} />
                     </span>
                   </button>
                 </IconTooltip>
@@ -129,7 +129,7 @@ export function PendingAttachmentChips({
                 }}
                 className="absolute end-0.5 top-0.5 grid size-4 place-items-center rounded-full bg-foreground/80 text-background shadow-2xs transition-colors hover:bg-foreground"
               >
-                <X size={10} strokeWidth={2.5} />
+                <X size={10} />
               </button>
             </div>
           );
@@ -157,13 +157,13 @@ export function PendingAttachmentChips({
               }`}
             >
               {isAudio ? (
-                <AudioLines size={14} strokeWidth={1.9} />
+                <AudioLines size={14} />
               ) : isVideo ? (
-                <Film size={14} strokeWidth={1.85} />
+                <Film size={14} />
               ) : isDoc ? (
-                <FileText size={14} strokeWidth={1.85} />
+                <FileText size={14} />
               ) : (
-                <Paperclip size={14} strokeWidth={1.85} />
+                <Paperclip size={14} />
               )}
             </span>
             <span className="min-w-0 flex-1 text-start">
@@ -180,7 +180,6 @@ export function PendingAttachmentChips({
             {syncKind && locatePendingAttachment ? (
               <LocateFixed
                 size={12}
-                strokeWidth={1.85}
                 className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
               />
             ) : null}
@@ -215,7 +214,7 @@ export function PendingAttachmentChips({
               }}
               className="grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
             >
-              <X size={12} strokeWidth={2.2} />
+              <X size={12} />
             </button>
           </div>
         );
@@ -228,7 +227,7 @@ export function PendingAttachmentChips({
             onClick={onAddMore}
             className="grid size-12 shrink-0 place-items-center rounded-[10px] border border-dashed border-border/90 text-muted-foreground transition-colors hover:border-foreground/50 hover:bg-muted/40 hover:text-foreground"
           >
-            <Plus size={16} strokeWidth={1.9} />
+            <Plus size={16} />
           </button>
         </IconTooltip>
       ) : null}
@@ -256,27 +255,27 @@ const SLASH_CATEGORY_LABELS: Record<SlashPickerCategory, string> = {
 function LoomSlashIcon({ icon }: { icon: ComposerLoomCommandIcon }) {
   switch (icon) {
     case "image":
-      return <ImageIcon size={14} strokeWidth={1.85} />;
+      return <ImageIcon size={14} />;
     case "video":
-      return <Video size={14} strokeWidth={1.85} />;
+      return <Video size={14} />;
     case "webpage":
-      return <Globe size={14} strokeWidth={1.85} />;
+      return <Globe size={14} />;
     case "presentation":
-      return <Presentation size={14} strokeWidth={1.85} />;
+      return <Presentation size={14} />;
     case "storyboard":
-      return <Clapperboard size={14} strokeWidth={1.85} />;
+      return <Clapperboard size={14} />;
     case "design-system":
-      return <Palette size={14} strokeWidth={1.85} />;
+      return <Palette size={14} />;
     case "save-library":
-      return <BookmarkPlus size={14} strokeWidth={1.85} />;
+      return <BookmarkPlus size={14} />;
     case "workflow":
-      return <Workflow size={14} strokeWidth={1.85} />;
+      return <Workflow size={14} />;
     case "schedule":
-      return <Clock size={14} strokeWidth={1.85} />;
+      return <Clock size={14} />;
     case "inspiration":
-      return <Lightbulb size={14} strokeWidth={1.85} />;
+      return <Lightbulb size={14} />;
     case "library":
-      return <FolderOpen size={14} strokeWidth={1.85} />;
+      return <FolderOpen size={14} />;
   }
 }
 
@@ -557,7 +556,7 @@ export function SlashPicker({
                     : "bg-muted/85 text-muted-foreground"
                 }`}
               >
-                <Sparkles size={14} strokeWidth={1.85} />
+                <Sparkles size={14} />
               </span>
               <span className="min-w-0 flex-1">
                 <span
@@ -604,7 +603,7 @@ export function SlashPicker({
                     : "bg-muted/85 text-muted-foreground"
                 }`}
               >
-                <Settings size={14} strokeWidth={1.8} />
+                <Settings size={14} />
               </span>
               <span className="min-w-0 flex-1 truncate text-body-sm font-semibold text-foreground">
                 {label}
@@ -683,7 +682,7 @@ export function ComposerActions({
                   style={sendStyle}
                   className={`h-8 gap-1 rounded-full px-3 text-[12.5px] font-medium ${sendClassName}`}
                 >
-                  <ArrowUp size={13} strokeWidth={2.3} />
+                  <ArrowUp size={13} />
                   <span>排队</span>
                 </Button>
               ) : null}
@@ -694,7 +693,7 @@ export function ComposerActions({
                 onClick={onStop}
                 className="shrink-0 rounded-full bg-primary text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.18)] transition-all hover:bg-primary-hover active:scale-95"
               >
-                <Square size={11} strokeWidth={0} fill="currentColor" />
+                <Square size={11} fill="currentColor" />
               </Button>
             </>
           ) : (
@@ -706,7 +705,7 @@ export function ComposerActions({
               style={sendStyle}
               className={sendClassName}
             >
-              <ArrowUp size={16} strokeWidth={2.2} />
+              <ArrowUp size={16} />
             </Button>
           )}
         </>

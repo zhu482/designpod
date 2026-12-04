@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { LucideIcon as LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 export interface ExploreChannelOption<T extends string = string> {
@@ -81,8 +81,7 @@ export function ExploreChannelGroup<T extends string>({
             >
               <span className="flex min-w-0 items-center gap-2.5">
                 <Icon
-                  className={`size-[17px] shrink-0 ${active ? "text-primary" : ""}`}
-                  strokeWidth={1.8}
+                  className={`size-4 shrink-0 ${active ? "text-primary" : ""}`}
                   aria-hidden="true"
                 />
                 <span
@@ -143,29 +142,68 @@ export function ExploreFilterSection({
 }
 
 /**
- * Fluid borderless mist pill; switches to solid obsidian when active.
+ * Uniform 2-column grid for equal-width filter pills so left/right edges align cleanly.
+ */
+export function ExploreFilterGrid({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-2 gap-1.5">{children}</div>;
+}
+
+/**
+ * Equal-width borderless mist pill inside ExploreFilterGrid; switches to solid obsidian when active.
  */
 export function ExploreFilterPill({
   active,
   onClick,
   children,
-  className = "",
+  title,
 }: {
   active: boolean;
   onClick: () => void;
   children: ReactNode;
-  className?: string;
+  title?: string;
 }) {
   return (
     <button
       type="button"
+      title={title}
       aria-pressed={active}
       onClick={onClick}
-      className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         active
           ? "bg-primary text-primary-foreground shadow-xs"
           : "bg-background text-muted-foreground hover:bg-secondary hover:text-foreground dark:bg-secondary/75 dark:hover:bg-secondary"
-      } ${className}`}
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * Full-width borderless mist row for longer labeled filter items (e.g., news sources with emblems).
+ */
+export function ExploreFilterRow({
+  active,
+  onClick,
+  children,
+  title,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  title?: string;
+}) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-pressed={active}
+      onClick={onClick}
+      className={`flex w-full min-w-0 items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        active
+          ? "bg-primary text-primary-foreground shadow-xs"
+          : "bg-background text-muted-foreground hover:bg-secondary hover:text-foreground dark:bg-secondary/75 dark:hover:bg-secondary"
+      }`}
     >
       {children}
     </button>

@@ -185,12 +185,12 @@ export function SidebarRoster({
                     >
                       {/* People from outside the organization are marked even in a lone Space. */}
                       {group.hasGuests ? (
-                        <Globe size={11} strokeWidth={2} aria-hidden="true" />
+                        <Globe size={11} aria-hidden="true" />
                       ) : group.showLock ? (
                         group.shared ? (
-                          <Users size={11} strokeWidth={2} aria-hidden="true" />
+                          <Users size={11} aria-hidden="true" />
                         ) : (
-                          <Lock size={11} strokeWidth={2} aria-hidden="true" />
+                          <Lock size={11} aria-hidden="true" />
                         )
                       ) : null}
                       <span className="truncate">{group.title}</span>
@@ -209,7 +209,6 @@ export function SidebarRoster({
                         ) : null}
                         <ChevronDown
                           size={14}
-                          strokeWidth={1.8}
                           className={`col-start-1 row-start-1 group-hover/header:visible group-has-focus-visible/header:visible motion-safe:transition-transform [@media(hover:hover)_and_(pointer:fine)]:invisible ${collapsed ? "-rotate-90 rtl:rotate-90" : ""}`}
                         />
                       </span>
@@ -245,7 +244,7 @@ export function SidebarRoster({
                       aria-label={settingsLabel}
                       onClick={() => openSpaceSettings(group.spaceId)}
                     >
-                      <Settings className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+                      <Settings className="size-3.5" aria-hidden="true" />
                     </Button>
                   </IconTooltip>
                 ) : null}

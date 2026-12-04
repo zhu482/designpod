@@ -738,9 +738,9 @@ export async function exportPresentationToPptxBase64(deck: LoomPresentationDeck)
 
   files["ppt/theme/theme1.xml"] = strToU8(
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Loom Theme">
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Open DesignBot Theme">
   <a:themeElements>
-    <a:clrScheme name="Loom">
+    <a:clrScheme name="Open DesignBot">
       <a:dk1><a:srgbClr val="0F172A"/></a:dk1>
       <a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
       <a:dk2><a:srgbClr val="334155"/></a:dk2>
@@ -754,11 +754,11 @@ export async function exportPresentationToPptxBase64(deck: LoomPresentationDeck)
       <a:hlink><a:srgbClr val="2563EB"/></a:hlink>
       <a:folHlink><a:srgbClr val="7C3AED"/></a:folHlink>
     </a:clrScheme>
-    <a:fontScheme name="Loom">
+    <a:fontScheme name="Open DesignBot">
       <a:majorFont><a:latin typeface="Inter"/><a:ea typeface="PingFang SC"/><a:cs typeface=""/></a:majorFont>
       <a:minorFont><a:latin typeface="Inter"/><a:ea typeface="PingFang SC"/><a:cs typeface=""/></a:minorFont>
     </a:fontScheme>
-    <a:fmtScheme name="Loom">
+    <a:fmtScheme name="Open DesignBot">
       <a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>
       <a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>
       <a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>

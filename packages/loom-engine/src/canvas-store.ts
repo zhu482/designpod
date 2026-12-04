@@ -1750,6 +1750,57 @@ function omitRecordKey(record: LoomCanvasRecord, key: string): LoomCanvasRecord 
   return copy;
 }
 
+const STALE_AI_GENERATING_MS = 6 * 60 * 1000;
+
+function expireStaleAiGeneratingCards(
+  state: LoomCanvasRecord,
+  nowMs: number,
+): LoomCanvasRecord | null {
+  const basicNodes = Array.isArray(state.workbenchBasicNodes)
+    ? (state.workbenchBasicNodes as LoomCanvasRecord[])
+    : null;
+  if (!basicNodes || basicNodes.length === 0) return null;
+
+  const lastAiEdit = isDynamicRecord(state.loomLastAiEdit) ? state.loomLastAiEdit : null;
+  const fallbackAt =
+    lastAiEdit && typeof lastAiEdit.at === "number" && Number.isFinite(lastAiEdit.at)
+      ? lastAiEdit.at
+      : 0;
+
+  let changed = false;
+  const nextNodes = basicNodes.map((node) => {
+    if (!isDynamicRecord(node)) return node;
+    const gen = isDynamicRecord(node.generation) ? node.generation : null;
+    if (!gen || gen.status !== "running") return node;
+    const requestId = typeof gen.requestId === "string" ? gen.requestId : "";
+    if (!requestId.startsWith("ai-")) return node;
+
+    const startedAt =
+      typeof gen.startedAt === "number" && Number.isFinite(gen.startedAt)
+        ? gen.startedAt
+        : fallbackAt;
+    if (startedAt > 0 && nowMs - startedAt < STALE_AI_GENERATING_MS) {
+      return node;
+    }
+
+    changed = true;
+    return {
+      ...node,
+      generation: {
+        requestId,
+        status: "failed",
+        error: "后台生成已中断或超时，请重新生成",
+      },
+    };
+  });
+
+  if (!changed) return null;
+  return {
+    ...state,
+    workbenchBasicNodes: nextNodes,
+  };
+}
+
 function buildGenerationRecord(
   id: string,
   status: "generating" | "failed",
@@ -1764,6 +1815,7 @@ function buildGenerationRecord(
     return {
       requestId: `ai-${id}`,
       status: "running",
+      startedAt: Date.now(),
       ...(options.baseText !== undefined ? { baseText: options.baseText } : {}),
       ...(options.previewPath ? { previewPath: options.previewPath } : {}),
       ...(options.statusText ? { detail: options.statusText } : {}),
@@ -1867,7 +1919,9 @@ function parseDelimitedTextToTableData(raw: string): LoomCanvasRecord {
   const colCount = Math.min(maxCols, Math.max(1, ...parsedRows.map((r) => r.length)));
   const header = parsedRows[0]!;
   const columns = Array.from({ length: colCount }, (_, idx) => header[idx] || `列 ${idx + 1}`);
-  const rows = parsedRows.slice(1).map((r) => Array.from({ length: colCount }, (_, idx) => r[idx] ?? ""));
+  const rows = parsedRows
+    .slice(1)
+    .map((r) => Array.from({ length: colCount }, (_, idx) => r[idx] ?? ""));
   return {
     columns,
     rows: rows.length > 0 ? rows : [Array.from({ length: colCount }, () => "")],
@@ -2146,6 +2200,21 @@ export function applyQueuedOp(
         const plan = normalizeStoryboardPlan(rawOp.plan);
         updated.storyboardEntryMode = "edit";
         updated.storyboard = plan;
+        const hasPopulatedShots = Array.isArray(rawOp.plan.shots) && rawOp.plan.shots.length > 0;
+        const wasCompactPlaceholder =
+          typeof item.width === "number" &&
+          item.width <= 520 &&
+          typeof item.height === "number" &&
+          item.height <= 400;
+        if (
+          hasPopulatedShots &&
+          wasCompactPlaceholder &&
+          typeof rawOp.width !== "number" &&
+          typeof rawOp.height !== "number"
+        ) {
+          updated.width = 980;
+          updated.height = 460;
+        }
       } else if (item.kind === "clip") {
         const parsedClip = isDynamicRecord(rawOp.clipTimeline)
           ? toCanvasRecord(rawOp.clipTimeline)
@@ -2872,7 +2941,9 @@ export function applyQueuedOp(
       kind: "table",
       chatSyncZone: "creation",
       title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "数据表格",
-      ...(file ? { projectFilePath: file, sourceMime: inferMimeType(file) } : { sourceMime: "text/csv" }),
+      ...(file
+        ? { projectFilePath: file, sourceMime: inferMimeType(file) }
+        : { sourceMime: "text/csv" }),
       tableData: parsedTable,
       ...(status === "generating"
         ? { generation: buildGenerationRecord(id, "generating", { previewPath: file, statusText }) }
@@ -2922,7 +2993,9 @@ export function applyQueuedOp(
       kind: "audio",
       chatSyncZone: "creation",
       title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "音频素材",
-      ...(file ? { projectFilePath: file, sourceMime: inferMimeType(file) } : { sourceMime: "audio/mpeg" }),
+      ...(file
+        ? { projectFilePath: file, sourceMime: inferMimeType(file) }
+        : { sourceMime: "audio/mpeg" }),
       ...(status === "generating"
         ? { generation: buildGenerationRecord(id, "generating", { previewPath: file, statusText }) }
         : status === "failed"
@@ -3650,11 +3723,7 @@ export class LoomCanvasStore {
         }
         if (!hasPendingOps) {
           const info = await stat(stateFile).catch(() => null);
-          if (
-            info &&
-            info.mtimeMs === cached.mtimeMs &&
-            info.size === cached.size
-          ) {
+          if (info && info.mtimeMs === cached.mtimeMs && info.size === cached.size) {
             return cached.revision;
           }
           if (!info && cached.mtimeMs === 0 && cached.size === 0) {
@@ -4351,6 +4420,18 @@ export class LoomCanvasStore {
     }
 
     if (opFiles.length === 0) {
+      const healed = expireStaleAiGeneratingCards(doc.state, Date.now());
+      if (healed) {
+        doc = {
+          version: 1,
+          projectId,
+          updatedAt: new Date().toISOString(),
+          revision: doc.revision + 1,
+          state: healed,
+        };
+        await this.writeCanvasFileLocked(root, projectId, doc);
+        return doc;
+      }
       const info = await stat(stateFile).catch(() => null);
       this.revisionCache.set(`${root}::${projectId}`, {
         revision: doc.revision,

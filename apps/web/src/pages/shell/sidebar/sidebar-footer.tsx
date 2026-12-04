@@ -1,10 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { NavLink } from "@rakazo/contracts";
-import { ANDROID_APP_STORE_URL, IOS_APP_STORE_URL } from "@rakazo/contracts";
 import {
   AppMarkStack,
   Button,
-  buttonVariants,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -17,16 +15,15 @@ import {
   Download,
   FolderOpen,
   Gauge,
-  Link2,
+  Link as Link2,
   LogOut,
   Plug,
   Plus,
-  ScrollText,
+  FileText as ScrollText,
   Settings,
-  Smartphone,
   SquareKanban,
   UserPlus,
-  UserRound,
+  User as UserRound,
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useSidebarUpdate } from "../../../components/DesktopUpdates";
@@ -175,7 +172,7 @@ export function SidebarFooter({
                 className="w-full justify-start gap-2.5 font-normal"
                 onClick={onIntegrations}
               >
-                <Plug className="text-muted-foreground" strokeWidth={1.75} />
+                <Plug className="text-muted-foreground" />
                 <Trans>Connect apps</Trans>
               </Button>
             ) : null}
@@ -186,7 +183,7 @@ export function SidebarFooter({
                 className="w-full justify-start gap-2.5 font-normal"
                 onClick={onUsage}
               >
-                <Gauge className="text-muted-foreground" strokeWidth={1.75} />
+                <Gauge className="text-muted-foreground" />
                 <Trans>Usage</Trans>
                 <span className="ms-auto text-body-sm tabular-nums text-muted-foreground">
                   {usage}
@@ -200,7 +197,7 @@ export function SidebarFooter({
               aria-label={t`Settings`}
               onClick={onSettings}
             >
-              <Settings className="text-muted-foreground" strokeWidth={1.75} />
+              <Settings className="text-muted-foreground" />
               <Trans>Settings</Trans>
             </Button>
             <Button
@@ -209,7 +206,7 @@ export function SidebarFooter({
               className="w-full justify-start gap-2.5 font-normal"
               onClick={onSkills}
             >
-              <ScrollText className="text-muted-foreground" strokeWidth={1.75} />
+              <ScrollText className="text-muted-foreground" />
               <Trans>Skills</Trans>
             </Button>
             <Button
@@ -218,7 +215,7 @@ export function SidebarFooter({
               className="w-full justify-start gap-2.5 font-normal"
               onClick={onArtifacts}
             >
-              <FolderOpen className="text-muted-foreground" strokeWidth={1.75} />
+              <FolderOpen className="text-muted-foreground" />
               <Trans>Artifacts</Trans>
             </Button>
             {onSharedPages ? (
@@ -228,7 +225,7 @@ export function SidebarFooter({
                 className="w-full justify-start gap-2.5 font-normal"
                 onClick={onSharedPages}
               >
-                <BookOpen className="text-muted-foreground" strokeWidth={1.75} />
+                <BookOpen className="text-muted-foreground" />
                 <Trans>Pages shared with you</Trans>
               </Button>
             ) : null}
@@ -240,7 +237,7 @@ export function SidebarFooter({
                 className="w-full justify-start gap-2.5 font-normal md:hidden"
                 onClick={onBoard}
               >
-                <SquareKanban className="text-muted-foreground" strokeWidth={1.75} />
+                <SquareKanban className="text-muted-foreground" />
                 <Trans>Board</Trans>
               </Button>
             ) : null}
@@ -252,42 +249,24 @@ export function SidebarFooter({
                 className="w-full justify-start gap-2.5 font-normal"
                 onClick={() => onLink?.(link)}
               >
-                <Link2 className="text-muted-foreground" strokeWidth={1.75} />
+                <Link2 className="text-muted-foreground" />
                 {link.label}
               </Button>
             ))}
-            <div className="my-1 border-t border-border" />
-            <a
-              className={`${buttonVariants({ variant: "ghost", size: "lg" })} w-full justify-start gap-2.5 font-normal`}
-              href={
-                /Android/i.test(navigator.userAgent) ? ANDROID_APP_STORE_URL : IOS_APP_STORE_URL
-              }
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Smartphone className="text-muted-foreground" strokeWidth={1.75} />
-              <Trans>Get the mobile app</Trans>
-            </a>
             {onInvite ? (
-              <Button
-                variant="ghost"
-                size="lg"
-                className="w-full justify-start gap-2.5 font-normal"
-                onClick={onInvite}
-              >
-                <UserPlus className="text-muted-foreground" strokeWidth={1.75} />
-                <Trans>Invite friends</Trans>
-              </Button>
+              <>
+                <div className="my-1 border-t border-border" />
+                <Button
+                  variant="ghost"
+                  size="lg"
+                  className="w-full justify-start gap-2.5 font-normal"
+                  onClick={onInvite}
+                >
+                  <UserPlus className="text-muted-foreground" />
+                  <Trans>Invite friends</Trans>
+                </Button>
+              </>
             ) : null}
-            <a
-              className={`${buttonVariants({ variant: "ghost", size: "lg" })} w-full justify-start gap-2.5 font-normal`}
-              href="https://github.com/elie222/rakazo/blob/main/docs/self-host.md"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <BookOpen className="text-muted-foreground" strokeWidth={1.75} />
-              <Trans>Docs</Trans>
-            </a>
             <div className="my-1 border-t border-border" />
             <Button
               variant="ghost"
@@ -296,7 +275,7 @@ export function SidebarFooter({
               disabled={signingOut}
               onClick={onLogOut}
             >
-              <LogOut className="text-muted-foreground" strokeWidth={1.75} />
+              <LogOut className="text-muted-foreground" />
               <Trans>Log out</Trans>
             </Button>
             {logOutError ? (
@@ -316,7 +295,7 @@ export function SidebarFooter({
           className="min-w-0 flex-1 justify-between"
         >
           <span ref={labelRef} className="flex min-w-0 items-center gap-2">
-            <Plug className="text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+            <Plug className="text-muted-foreground" aria-hidden="true" />
             <span className="truncate">
               <Trans>Connect apps</Trans>
             </span>
@@ -374,9 +353,9 @@ function OrganizationRow({
             />
           }
         >
-          <Building2 className="text-muted-foreground" strokeWidth={1.75} />
+          <Building2 className="text-muted-foreground" />
           <span className="min-w-0 truncate">{active.name}</span>
-          <ChevronRight className="ms-auto text-muted-foreground" strokeWidth={1.75} />
+          <ChevronRight className="ms-auto text-muted-foreground" />
         </PopoverTrigger>
         <PopoverContent
           side="right"
@@ -396,7 +375,7 @@ function OrganizationRow({
                 onClick={() => onSwitch?.(organization)}
               >
                 <span className="min-w-0 truncate">{organization.name}</span>
-                {current ? <Check aria-hidden="true" strokeWidth={1.75} /> : null}
+                {current ? <Check aria-hidden="true" /> : null}
               </Button>
             );
           })}
@@ -409,7 +388,7 @@ function OrganizationRow({
                 className="w-full justify-start gap-2.5 font-normal"
                 onClick={onCreate}
               >
-                <Plus className="text-muted-foreground" strokeWidth={1.75} />
+                <Plus className="text-muted-foreground" />
                 <Trans>New organization</Trans>
               </Button>
             </>

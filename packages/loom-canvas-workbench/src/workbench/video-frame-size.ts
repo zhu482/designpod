@@ -1,11 +1,11 @@
-export const VIDEO_FRAME_HEIGHT = 360;
+export const VIDEO_FRAME_HEIGHT = 300;
 
 export const VIDEO_FRAME_SIZES: Record<string, { width: number; height: number }> = {
-  '1:1': { width: 360, height: VIDEO_FRAME_HEIGHT },
-  '3:4': { width: 270, height: VIDEO_FRAME_HEIGHT },
-  '4:3': { width: 480, height: VIDEO_FRAME_HEIGHT },
-  '9:16': { width: 203, height: VIDEO_FRAME_HEIGHT },
-  '16:9': { width: 640, height: VIDEO_FRAME_HEIGHT },
+  '1:1': { width: 300, height: VIDEO_FRAME_HEIGHT },
+  '3:4': { width: 225, height: VIDEO_FRAME_HEIGHT },
+  '4:3': { width: 400, height: VIDEO_FRAME_HEIGHT },
+  '9:16': { width: 169, height: VIDEO_FRAME_HEIGHT },
+  '16:9': { width: 534, height: VIDEO_FRAME_HEIGHT },
 };
 
 function greatestCommonDivisor(left: number, right: number): number {
@@ -29,6 +29,7 @@ const LEGACY_VIDEO_FRAME_SIZES = [
   { width: 460, height: 560 },
   { width: 440, height: 520 },
   { width: 420, height: 440 },
+  { width: 640, height: 360 },
 ];
 
 export function getVideoFrameSize(aspect = '16:9') {

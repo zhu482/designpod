@@ -10,7 +10,15 @@ import {
   RadioGroup,
   RadioGroupItem,
 } from "@rakazo/ui-web";
-import { ArrowUpRight, Check, Globe, Lock, Share, Users } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  Copy,
+  Globe,
+  Lock,
+  Share,
+  Users,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useCopyText } from "../../lib/copy-text";
 
@@ -18,21 +26,9 @@ const TILE = "grid size-8 shrink-0 place-items-center rounded-sm bg-foreground/[
 const LINK_PILL =
   "flex h-8 min-w-0 flex-1 items-center justify-center gap-2 rounded-full ring-[0.5px] ring-border px-3 text-body font-normal text-foreground outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring";
 
-/** Two overlapping rounded squares: the Copy link glyph. */
+/** Copy link glyph (unified Phosphor Copy). */
 function CopyGlyph() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 14 14"
-      className="size-[14px]"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1"
-    >
-      <rect x="3.5" y="1" width="9.5" height="9.5" rx="1.5" />
-      <path d="M1 4.5v6.75A1.25 1.25 0 0 0 2.25 12.5H9" strokeLinecap="round" />
-    </svg>
-  );
+  return <Copy aria-hidden="true" className="size-[14px]" />;
 }
 
 function OwnerImage({ initial, image }: { initial: string | null; image: string | null }) {
@@ -87,13 +83,13 @@ export function SharePopover({
           : visibility === "people"
             ? t`Removes everyone you added`
             : undefined,
-      icon: <Lock className="size-4 text-foreground/70!" strokeWidth={1.5} />,
+      icon: <Lock className="size-4 text-foreground/70!" />,
     },
     {
       value: "people",
       title: t`Specific people`,
       detail: visibility === "link" ? t`The shared link stops working` : undefined,
-      icon: <Users className="size-4 text-foreground/70!" strokeWidth={1.5} />,
+      icon: <Users className="size-4 text-foreground/70!" />,
     },
     {
       value: "link",
@@ -102,7 +98,7 @@ export function SharePopover({
         visibility === "people"
           ? t`Anyone can view. Removes people you added.`
           : t`Can view without signing in`,
-      icon: <Globe className="size-4 text-foreground/70!" strokeWidth={1.5} />,
+      icon: <Globe className="size-4 text-foreground/70!" />,
     },
   ];
   return (
@@ -120,16 +116,16 @@ export function SharePopover({
       >
         {compact ? (
           <>
-            <Share className="size-5" strokeWidth={1.8} />
+            <Share className="size-5" />
             {shared ? (
               <span className="absolute -top-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-card">
-                <Globe className="size-3" strokeWidth={2} />
+                <Globe className="size-3" />
               </span>
             ) : null}
           </>
         ) : (
           <>
-            {shared ? <Globe className="size-4 text-primary" strokeWidth={1.6} /> : null}
+            {shared ? <Globe className="size-4 text-primary" /> : null}
             <Trans>Share</Trans>
           </>
         )}
@@ -189,13 +185,13 @@ export function SharePopover({
                 className={`${LINK_PILL} ${copied ? "text-success" : ""}`}
                 onClick={() => copy(shareUrl)}
               >
-                {copied ? <Check className="size-[14px]" strokeWidth={1.8} /> : <CopyGlyph />}
+                {copied ? <Check className="size-[14px]" /> : <CopyGlyph />}
                 <span className="truncate">
                   {copied ? <Trans>Copied</Trans> : <Trans>Copy link</Trans>}
                 </span>
               </Button>
               <a href={shareUrl} target="_blank" rel="noopener noreferrer" className={LINK_PILL}>
-                <ArrowUpRight className="size-4" strokeWidth={1.6} />
+                <ArrowUpRight className="size-4" />
                 <span className="truncate">
                   <Trans>Open link</Trans>
                 </span>

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Workflow } from 'lucide-react';
 import {
   useCanvasWorkflowBridge,
   type CanvasWorkflowSummary,
@@ -9,14 +10,7 @@ import { useCanvasLocale } from '../platform/canvas-locale';
 import styles from './CanvasWorkflowPicker.module.css';
 
 export function WorkflowDockIcon({ size = 17 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <rect x="2.5" y="3.5" width="5.5" height="5" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-      <rect x="12" y="3.5" width="5.5" height="5" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-      <rect x="12" y="11.5" width="5.5" height="5" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M8 6h4M5.25 8.5v3.5a2 2 0 0 0 2 2H12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  return <Workflow size={size} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export function CanvasWorkflowPicker({

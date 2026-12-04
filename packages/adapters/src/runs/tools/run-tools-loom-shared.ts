@@ -11,11 +11,11 @@ import {
   LoomCanvasStore,
 } from "@loom/engine/canvas-store";
 import { LoomCliRuntimeManager } from "@loom/engine/cli-runtime-manager";
+import { LoomDesignSystemStore } from "@loom/engine/design-system";
 import { imageSizeOfBytes } from "@loom/engine/image-size";
 import type { LoomMediaSecretCipher } from "@loom/engine/media/config-store";
 import { createLocalCliMediaAdapter } from "@loom/engine/media/local-cli-adapter";
 import { LoomMediaService } from "@loom/engine/media/media-service";
-import { LoomDesignSystemStore } from "@loom/engine/design-system";
 import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
 import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
 import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
@@ -213,6 +213,32 @@ function diffCanvasChanges(before: LoomCanvasRecord, after: LoomCanvasRecord): L
   return changes;
 }
 
+const canvasProjectLocks = new Map<string, Promise<unknown>>();
+
+export async function withCanvasProjectLock<T>(
+  key: string,
+  projectId: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const lockKey = `${key}::${projectId}`;
+  const prev = canvasProjectLocks.get(lockKey) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = prev.then(() => gate);
+  canvasProjectLocks.set(lockKey, tail);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (canvasProjectLocks.get(lockKey) === tail) {
+      canvasProjectLocks.delete(lockKey);
+    }
+  }
+}
+
 export async function applyCanvasOpOnProject(
   canvasStore: LoomCanvasStore,
   key: string,
@@ -224,31 +250,33 @@ export async function applyCanvasOpOnProject(
   touchedNodeIds: string[];
 }> {
   const projectId = await resolveTargetProjectId(canvasStore, key, requestedProjectId);
-  const snapshot = await canvasStore.getCanvasState(key, projectId);
-  const state = (snapshot.state ?? {}) as LoomCanvasRecord;
-  const nextState = applyQueuedOp(state, op);
-  if (!nextState) {
-    throw new Error(`Canvas operation "${String(op.type)}" could not be applied.`);
-  }
-  const changes = diffCanvasChanges(state, nextState);
-  const patched = await canvasStore.patchCanvasState({
-    agentId: key,
-    projectId,
-    changes,
-    base: state,
-    expectedRevision: snapshot.revision,
+  return withCanvasProjectLock(key, projectId, async () => {
+    const snapshot = await canvasStore.getCanvasState(key, projectId);
+    const state = (snapshot.state ?? {}) as LoomCanvasRecord;
+    const nextState = applyQueuedOp(state, op);
+    if (!nextState) {
+      throw new Error(`Canvas operation "${String(op.type)}" could not be applied.`);
+    }
+    const changes = diffCanvasChanges(state, nextState);
+    const patched = await canvasStore.patchCanvasState({
+      agentId: key,
+      projectId,
+      changes,
+      base: state,
+      expectedRevision: snapshot.revision,
+    });
+    const lastAiEdit = nextState.loomLastAiEdit as { nodeIds?: unknown } | undefined;
+    const touchedNodeIds = Array.isArray(lastAiEdit?.nodeIds)
+      ? lastAiEdit.nodeIds.filter(
+          (item): item is string => typeof item === "string" && item.length > 0,
+        )
+      : [];
+    return {
+      projectId,
+      revision: patched.revision,
+      touchedNodeIds,
+    };
   });
-  const lastAiEdit = nextState.loomLastAiEdit as { nodeIds?: unknown } | undefined;
-  const touchedNodeIds = Array.isArray(lastAiEdit?.nodeIds)
-    ? lastAiEdit.nodeIds.filter(
-        (item): item is string => typeof item === "string" && item.length > 0,
-      )
-    : [];
-  return {
-    projectId,
-    revision: patched.revision,
-    touchedNodeIds,
-  };
 }
 
 export type LoomCanvasTouchPhase = "creating" | "updated" | "failed" | "streaming";
@@ -264,6 +292,11 @@ export interface LoomCanvasStreamPatch {
   readonly cardId: string;
   readonly statusText?: string;
   readonly text?: string;
+  readonly html?: string;
+  readonly imageSlot?: {
+    readonly slot: string;
+    readonly url: string;
+  };
   readonly tableData?: {
     readonly columns: readonly string[];
     readonly rows: readonly (readonly string[])[];
@@ -272,7 +305,9 @@ export interface LoomCanvasStreamPatch {
 
 const MAX_SSE_DELTA_BYTES = 48 * 1024;
 
-function trimDeltaForSse(delta: LoomCanvasDeltaPayload | undefined): LoomCanvasDeltaPayload | undefined {
+function trimDeltaForSse(
+  delta: LoomCanvasDeltaPayload | undefined,
+): LoomCanvasDeltaPayload | undefined {
   if (!delta) return undefined;
   try {
     const raw = JSON.stringify(delta);
@@ -615,6 +650,18 @@ function buildUpsertCanvasOp(
   };
 }
 
+const CONTENT_HYDRATED_CARD_KINDS = new Set([
+  "document",
+  "note",
+  "text",
+  "table",
+  "storyboard",
+  "clip",
+]);
+const BINARY_NON_HYDRATABLE_EXT_RE =
+  /\.(?:pdf|docx?|rtf|xlsx?|xlsm|zip|png|jpe?g|webp|gif|mp4|mov|webm|mp3|wav|m4a)$/i;
+const MAX_HYDRATED_CARD_BYTES = 2 * 1024 * 1024;
+
 export async function upsertNodeOnCanvas(
   canvasStore: LoomCanvasStore,
   key: string,
@@ -642,6 +689,29 @@ export async function upsertNodeOnCanvas(
 ) {
   let effectiveOptions = options;
   if (
+    CONTENT_HYDRATED_CARD_KINDS.has(options.kind) &&
+    options.status !== "generating" &&
+    !options.content?.trim() &&
+    options.filePath &&
+    !BINARY_NON_HYDRATABLE_EXT_RE.test(options.filePath)
+  ) {
+    try {
+      const absPath = await canvasStore.resolveSafeFilePath(key, options.filePath);
+      const bytes = await readFile(absPath);
+      if (bytes.length > 0 && bytes.length <= MAX_HYDRATED_CARD_BYTES && !bytes.includes(0)) {
+        const hydrated = bytes.toString("utf8");
+        if (hydrated.trim()) {
+          effectiveOptions = {
+            ...effectiveOptions,
+            content: hydrated,
+          };
+        }
+      }
+    } catch {
+      // Best-effort disk hydration; keep card creation non-blocking if file does not exist yet.
+    }
+  }
+  if (
     options.kind === "image" &&
     options.filePath &&
     (options.naturalWidth === undefined || options.naturalHeight === undefined)
@@ -652,7 +722,7 @@ export async function upsertNodeOnCanvas(
       const dims = imageSizeOfBytes(bytes);
       if (dims) {
         effectiveOptions = {
-          ...options,
+          ...effectiveOptions,
           naturalWidth: options.naturalWidth ?? dims.width,
           naturalHeight: options.naturalHeight ?? dims.height,
         };
@@ -666,59 +736,70 @@ export async function upsertNodeOnCanvas(
     key,
     effectiveOptions.projectId,
   );
-  const snapshot = await canvasStore.getCanvasState(key, resolvedProjectId);
-  const state = (snapshot.state ?? {}) as LoomCanvasRecord;
-  const explicitId = effectiveOptions.cardId?.trim();
-  const existedBefore = Boolean(explicitId && hasCanvasCard(state, explicitId));
-  const op = buildUpsertCanvasOp(state, effectiveOptions);
-  const nextState = applyQueuedOp(state, op);
-  if (!nextState) {
-    throw new Error(`Unable to apply canvas card operation "${String(op.type)}".`);
-  }
+  return withCanvasProjectLock(key, resolvedProjectId, async () => {
+    const snapshot = await canvasStore.getCanvasState(key, resolvedProjectId);
+    const state = (snapshot.state ?? {}) as LoomCanvasRecord;
+    const explicitId = effectiveOptions.cardId?.trim();
+    const existedBefore = Boolean(explicitId && hasCanvasCard(state, explicitId));
+    const finalOptions =
+      !existedBefore && effectiveOptions.phase === "updated"
+        ? {
+            ...effectiveOptions,
+            phase: (effectiveOptions.status === "failed"
+              ? "failed"
+              : "creating") as LoomCanvasTouchPhase,
+          }
+        : effectiveOptions;
+    const op = buildUpsertCanvasOp(state, finalOptions);
+    const nextState = applyQueuedOp(state, op);
+    if (!nextState) {
+      throw new Error(`Unable to apply canvas card operation "${String(op.type)}".`);
+    }
 
-  const changes = diffCanvasChanges(state, nextState);
-  const patched = await canvasStore.patchCanvasState({
-    agentId: key,
-    projectId: resolvedProjectId,
-    changes,
-    base: state,
-    expectedRevision: snapshot.revision,
-  });
+    const changes = diffCanvasChanges(state, nextState);
+    const patched = await canvasStore.patchCanvasState({
+      agentId: key,
+      projectId: resolvedProjectId,
+      changes,
+      base: state,
+      expectedRevision: snapshot.revision,
+    });
 
-  const lastAiEdit = nextState.loomLastAiEdit as LoomCanvasRecord | undefined;
-  const touchedId =
-    Array.isArray(lastAiEdit?.nodeIds) && typeof lastAiEdit.nodeIds[0] === "string"
-      ? lastAiEdit.nodeIds[0]
-      : (explicitId ?? "");
+    const lastAiEdit = nextState.loomLastAiEdit as LoomCanvasRecord | undefined;
+    const touchedId =
+      Array.isArray(lastAiEdit?.nodeIds) && typeof lastAiEdit.nodeIds[0] === "string"
+        ? lastAiEdit.nodeIds[0]
+        : (explicitId ?? "");
 
-  const patchedBasicNodes = Array.isArray(nextState.workbenchBasicNodes)
-    ? (nextState.workbenchBasicNodes as LoomCanvasRecord[])
-    : [];
-  const patchedImages = Array.isArray(nextState.workbenchImages)
-    ? (nextState.workbenchImages as LoomCanvasRecord[])
-    : [];
-  const touchedBasic = touchedId
-    ? patchedBasicNodes.find((item) => item && typeof item === "object" && item.id === touchedId)
-    : undefined;
-  const touchedImage = touchedId
-    ? patchedImages.find((item) => item && typeof item === "object" && item.id === touchedId)
-    : undefined;
-  const delta: LoomCanvasDeltaPayload | undefined =
-    touchedBasic || touchedImage
-      ? {
-          ...(touchedBasic ? { basicNodes: [touchedBasic] } : {}),
-          ...(touchedImage ? { images: [touchedImage] } : {}),
-          ...(lastAiEdit ? { loomLastAiEdit: lastAiEdit } : {}),
-        }
+    const patchedBasicNodes = Array.isArray(nextState.workbenchBasicNodes)
+      ? (nextState.workbenchBasicNodes as LoomCanvasRecord[])
+      : [];
+    const patchedImages = Array.isArray(nextState.workbenchImages)
+      ? (nextState.workbenchImages as LoomCanvasRecord[])
+      : [];
+    const touchedBasic = touchedId
+      ? patchedBasicNodes.find((item) => item && typeof item === "object" && item.id === touchedId)
       : undefined;
+    const touchedImage = touchedId
+      ? patchedImages.find((item) => item && typeof item === "object" && item.id === touchedId)
+      : undefined;
+    const delta: LoomCanvasDeltaPayload | undefined =
+      touchedBasic || touchedImage
+        ? {
+            ...(touchedBasic ? { basicNodes: [touchedBasic] } : {}),
+            ...(touchedImage ? { images: [touchedImage] } : {}),
+            ...(lastAiEdit ? { loomLastAiEdit: lastAiEdit } : {}),
+          }
+        : undefined;
 
-  return {
-    nodeId: touchedId,
-    revision: patched.revision,
-    projectId: resolvedProjectId,
-    existedBefore,
-    ...(delta ? { delta } : {}),
-  };
+    return {
+      nodeId: touchedId,
+      revision: patched.revision,
+      projectId: resolvedProjectId,
+      existedBefore,
+      ...(delta ? { delta } : {}),
+    };
+  });
 }
 
 function asPreviewPayload(args: Record<string, unknown>): StreamableLoomCardPreview | null {

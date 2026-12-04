@@ -2,6 +2,28 @@
 
 import React from 'react';
 import { Button } from '@loom/components';
+import {
+  ArrowUp,
+  ArrowUpRight,
+  Brush,
+  Check,
+  ChevronDown,
+  Circle,
+  Droplet,
+  Grid2x2,
+  Hand,
+  MousePointer2,
+  Redo2,
+  Slash,
+  Sparkles,
+  Square,
+  SquareDashed,
+  Tag,
+  Trash2,
+  Type,
+  Undo2,
+  X,
+} from 'lucide-react';
 import { useReactFlow, useStore } from '@xyflow/react';
 import { requireCanvasMenuRenderer, useCanvasUiHost } from '../platform/ui-host';
 import { CanvasSelectionItem } from './CanvasSelectionItem';
@@ -253,29 +275,29 @@ function drawShape(context: CanvasRenderingContext2D, shape: Shape, processed: (
 }
 
 function Icon({ name }: { name: Tool | 'undo' | 'redo' | 'clear' | 'close' | 'save' | 'regenerate' }) {
-  const p = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
-  if (name === 'select') return <svg {...p}><path d="m5 3 12 9-6 1.5L8 19z" /></svg>;
-  if (name === 'rectangle') return <svg {...p}><rect x="4" y="4" width="16" height="16" rx="1.5" /></svg>;
-  if (name === 'ellipse') return <svg {...p}><circle cx="12" cy="12" r="8" /></svg>;
-  if (name === 'arrow') return <svg {...p}><path d="M5 19 19 5m-7 0h7v7" /></svg>;
-  if (name === 'line') return <svg {...p}><path d="m5 19 14-14" /></svg>;
-  if (name === 'brush') return <svg {...p}><path d="m5 19 4-1 9-9-3-3-9 9zM14 7l3 3" /></svg>;
-  if (name === 'text') return <svg {...p}><path d="M5 5h14M12 5v14M8 19h8" /></svg>;
-  if (name === 'tag') return <svg {...p}><path d="M4 6v9l5 4 11-11-4-4H7z" /><circle cx="8" cy="8" r="1" /></svg>;
-  if (name === 'mosaic') return <svg {...p}><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z" /></svg>;
-  if (name === 'undo') return <svg {...p}><path d="m9 7-4 4 4 4M5 11h8a6 6 0 0 1 6 6" /></svg>;
-  if (name === 'redo') return <svg {...p}><path d="m15 7 4 4-4 4M19 11h-8a6 6 0 0 0-6 6" /></svg>;
-  if (name === 'clear') return <svg {...p}><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13" /></svg>;
-  if (name === 'close') return <svg {...p}><path d="m6 6 12 12M18 6 6 18" /></svg>;
-  if (name === 'regenerate') return <svg {...p}><path d="M12 3.5 13.2 7l3.3 1.2-3.3 1.2L12 13l-1.2-3.6-3.3-1.2L10.8 7 12 3.5ZM18 13l.7 2.1 2 .7-2 .7L18 19l-.7-2.5-2-.7 2-.7L18 13ZM6 14l.6 1.7 1.7.6-1.7.6L6 19l-.6-2.1-1.7-.6 1.7-.6L6 14Z" /></svg>;
-  return <svg {...p}><path d="M12 19V5m0 0-5 5m5-5 5 5" /></svg>;
+  const p = { size: 16, strokeWidth: 1.75, 'aria-hidden': true as const };
+  if (name === 'select') return <MousePointer2 {...p} />;
+  if (name === 'rectangle') return <Square {...p} />;
+  if (name === 'ellipse') return <Circle {...p} />;
+  if (name === 'arrow') return <ArrowUpRight {...p} />;
+  if (name === 'line') return <Slash {...p} />;
+  if (name === 'brush') return <Brush {...p} />;
+  if (name === 'text') return <Type {...p} />;
+  if (name === 'tag') return <Tag {...p} />;
+  if (name === 'mosaic') return <Grid2x2 {...p} />;
+  if (name === 'undo') return <Undo2 {...p} />;
+  if (name === 'redo') return <Redo2 {...p} />;
+  if (name === 'clear') return <Trash2 {...p} />;
+  if (name === 'close') return <X {...p} />;
+  if (name === 'regenerate') return <Sparkles {...p} />;
+  return <ArrowUp {...p} />;
 }
 
-function CheckIcon() { return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.2 2.8 2.8 6.2-6.2" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>; }
-function ChevronIcon() { return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6 3.5 3.5L11.5 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>; }
-function DropletIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s5 5.3 5 9.3a5 5 0 0 1-10 0C7 8.3 12 3 12 3Z" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>; }
-function HandIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.8 11.5V7.2a1.3 1.3 0 0 1 2.6 0v3.1-5a1.3 1.3 0 0 1 2.6 0v5-3.7a1.3 1.3 0 0 1 2.6 0v4-2a1.3 1.3 0 0 1 2.6 0v5.1c0 4.4-2.7 7.3-6.7 7.3-3.2 0-5-1.8-6.2-4l-1.7-3a1.4 1.4 0 0 1 2.2-1.7l2 1.8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>; }
-function DashedRectIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray="3 2" /></svg>; }
+function CheckIcon() { return <Check size={14} strokeWidth={2} aria-hidden="true" />; }
+function ChevronIcon() { return <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />; }
+function DropletIcon() { return <Droplet size={16} strokeWidth={1.75} aria-hidden="true" />; }
+function HandIcon() { return <Hand size={16} strokeWidth={1.75} aria-hidden="true" />; }
+function DashedRectIcon() { return <SquareDashed size={16} strokeWidth={1.75} aria-hidden="true" />; }
 function TextVariantIcon({ variant }: { variant: TextVariant }) {
   if (variant === 'filled') return <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M4.5 4.6h7v1.6h-.85v-.7H8.65V11h.95v.9H6.4V11h.95V5.5h-2v.7H4.5z" fill="currentColor" /></svg>;
   if (variant === 'outlined') return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10v2.2h-1V4.1H8.7V12h1.2v1.1H6.1V12h1.2V4.1H4v1.1H3z" fill="none" stroke="currentColor" strokeWidth=".7" /></svg>;

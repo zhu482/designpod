@@ -123,7 +123,7 @@ export function LoomMediaConfigSection({
       setModels(m);
       setConfig(c);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载 Loom 媒体模型配置失败");
+      setError(err instanceof Error ? err.message : "加载媒体模型配置失败");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -161,7 +161,7 @@ export function LoomMediaConfigSection({
       <section className={compactTop ? "mb-8" : "mt-8 border-t border-border pt-6"}>
         <div className="flex items-center gap-2 text-body-sm text-muted-foreground">
           <Spinner className="size-4" />
-          <span>正在加载 Loom 画布生图与生视频模型配置…</span>
+          <span>正在加载画布生图与生视频模型配置…</span>
         </div>
       </section>
     );

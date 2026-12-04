@@ -40,12 +40,25 @@ import {
   useUpdateNodeInternals,
   ViewportPortal,
 } from "@xyflow/react";
-import { ArrowUp, Download, ImagePlus, RotateCw, Sparkles, Upload } from "lucide-react";
+import {
+  ArrowUp,
+  Clock,
+  Download,
+  Image as ImageIcon,
+  ImagePlus,
+  Lock,
+  Paperclip,
+  RotateCw,
+  Send,
+  Sparkles,
+  Upload,
+} from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
 import { cr } from "../locales/canvas-remainder";
 import { xy } from "../locales/xyflow-canvas";
 import { getCanvasHostContext } from "../platform/api-base";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "../platform/canvas-event-bus";
 import { useCanvasMediaCatalog } from "../platform/media-catalog";
 import { AdaptiveCanvasBackground } from "./AdaptiveCanvasBackground";
 import { CanvasAddNodeMenu } from "./CanvasAddNodeMenu";
@@ -74,6 +87,24 @@ import {
   planDownstreamCascade,
   useRegisterCascadeRunner,
 } from "./canvas-cascade-refresh";
+import {
+  CANVAS_CLIPBOARD_MARKER,
+  type CanvasClipboardSnapshot,
+  captureCanvasClipboardSnapshot,
+} from "./canvas-clipboard";
+import { buildCanvasContextMenuItems } from "./canvas-context-menu-items";
+import {
+  executeCanvasNodeDeletion,
+  executeCanvasNodeDuplication,
+  executeCanvasNodeUngroup,
+  isCanvasDeletableNode,
+  isCanvasGroupNode,
+  isCanvasTimelineMergeableNode,
+  isCanvasUserGroupNode,
+  isCanvasWorkflowSaveableNode,
+  resolveCanvasNodeSummary,
+} from "./canvas-node-operations";
+import type { TaskDraft } from "./model/canvas-domain";
 import { canvasEdgeNodeStates } from "./canvas-edge-geometry";
 import {
   canvasConnectionError,
@@ -86,6 +117,7 @@ import {
   CANVAS_OVERLAY_SELECTOR,
   releaseCanvasInputFocus,
 } from "./canvas-interaction";
+import { canInnerCanvasElementScroll } from "./canvas-scroll-policy";
 import { linkedAttachmentsFingerprint, reorderAttachmentPaths } from "./canvas-linked-attachments";
 import type { CanvasNodeCreationKind } from "./canvas-node-catalog";
 import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
@@ -100,7 +132,6 @@ import { countSourceCardImageTasks } from "./image-generation-lineage";
 import { didParentRebase, fitStoryboardDragBounds } from "./storyboard-drag";
 import { createStoryboardStackSignature } from "./storyboard-stack-state";
 import { resolveVisualModelSelection } from "./visual-model-routing";
-import type { WorkflowRunGroupData } from "./WorkflowRunGroupNode";
 import { WorkflowQuestionNode, WorkflowRunGroupNode } from "./WorkflowRunGroupNode";
 import "@xyflow/react/dist/style.css";
 import { canvasSelectionChrome } from "../locales/chrome";
@@ -116,14 +147,13 @@ import {
   CanvasComposerShell,
 } from "./CanvasComposerChrome";
 import { CanvasFailedState } from "./CanvasFailedState";
-import type { CanvasFormCardData } from "./CanvasFormCard";
+import { CanvasEmptyCardSurface } from "./CanvasNodeStarter";
 import { CanvasFormCard } from "./CanvasFormCard";
 import { CanvasNodeActions } from "./CanvasNodeActions";
 import { CanvasNodeSourceHandle, CanvasSourceMenuRequest } from "./CanvasNodeSourceHandle";
 import { CanvasRenderPolicyProvider } from "./CanvasRenderPolicy";
 import { CanvasSelectionToolbar } from "./CanvasSelectionToolbar";
 import { CanvasShortcutsOverlay } from "./CanvasShortcutsOverlay";
-import type { CanvasWorkflowFlowFrameData } from "./CanvasWorkflowFlowFrame";
 import { CanvasWorkflowFlowFrame } from "./CanvasWorkflowFlowFrame";
 import { CompositionSafeTextarea } from "./CompositionSafeField";
 import type { GroupMemberGeometry } from "./canvas-group-operations";
@@ -134,7 +164,6 @@ import {
 } from "./canvas-shortcuts";
 import CropEditor from "./crop/CropEditor";
 import ImageAdjustOverlay from "./ImageAdjustOverlay";
-import type { ImageAssetData } from "./ImageAssetNode";
 import {
   AdjustIcon,
   AnnotateIcon,
@@ -146,7 +175,6 @@ import {
 } from "./ImageAssetNode";
 import ImageEditorView from "./ImageEditorView";
 import { ImageGenerationOptionControls } from "./ImageGenerationOptionControls";
-import type { ImageGroupData } from "./ImageGroupNode";
 import { ImageGroupNode } from "./ImageGroupNode";
 import type { ReferenceImageAsset } from "./ImageReferenceResourcePicker";
 import { ImageReferenceResourcePicker } from "./ImageReferenceResourcePicker";
@@ -276,59 +304,15 @@ import {
 } from "./visual-node-size";
 
 function AttachIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path
-        d="m7.3 10.8 4.8-4.8a2.7 2.7 0 0 1 3.8 3.8l-6.5 6.5a4 4 0 0 1-5.7-5.7l6.1-6.1"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <Paperclip size={15} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 function SendIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path
-        d="m3.5 3.7 12.6 5.5a.9.9 0 0 1 0 1.6l-12.6 5.5 2.3-5.2h5.1M3.5 3.7l2.3 5.2"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <Send size={15} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 function MiniMaxImagePlaceholderIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect
-        x="3"
-        y="4"
-        width="18"
-        height="16"
-        rx="3"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="m6 17 4.2-4.2 3 3 2.2-2.2L19 17"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="16.5" cy="8.5" r="1.5" fill="currentColor" />
-    </svg>
-  );
+  return <ImageIcon size={22} strokeWidth={1.5} aria-hidden="true" />;
 }
 
 function MiniMaxImageGeneratorNode({
@@ -345,7 +329,6 @@ function MiniMaxImageGeneratorNode({
     isSending,
     canvasResources,
     primaryImage,
-    primaryImageToast,
     primaryImageCropSaving,
     primaryImageActions,
     onDraftChange,
@@ -360,15 +343,13 @@ function MiniMaxImageGeneratorNode({
   const { setNodes } = useReactFlow();
   const updateNodeInternals = useUpdateNodeInternals();
   const [expanded, setExpanded] = React.useState(false);
-  const [resourcePickerMode, setResourcePickerMode] = React.useState<
-    "reference" | "template" | null
-  >(null);
+  const [resourcePickerOpen, setResourcePickerOpen] = React.useState(false);
   const [cropping, setCropping] = React.useState(false);
   const [adjusting, setAdjusting] = React.useState(false);
   const [annotating, setAnnotating] = React.useState(false);
   const [rotating, setRotating] = React.useState(false);
   const [initialRotateDrag, setInitialRotateDrag] = React.useState<InitialRotateDrag | null>(null);
-  const closeResourcePicker = React.useCallback(() => setResourcePickerMode(null), []);
+  const closeResourcePicker = React.useCallback(() => setResourcePickerOpen(false), []);
   const selectedPromptImageRef = React.useRef<string | null>(null);
   const mediaCatalog = useCanvasMediaCatalog();
   const selectedModel = resolveVisualModelSelection(draft.models?.[0], mediaCatalog);
@@ -439,7 +420,7 @@ function MiniMaxImageGeneratorNode({
 
   React.useEffect(() => {
     if (!selected) {
-      setResourcePickerMode(null);
+      setResourcePickerOpen(false);
       setCropping(false);
       setAdjusting(false);
       setAnnotating(false);
@@ -649,7 +630,9 @@ function MiniMaxImageGeneratorNode({
               kind="image"
               error={primaryImage?.error || feedback}
               onRetry={
-                primaryImage
+                primaryImage &&
+                ((primaryImage.assetKind === "cutout" && primaryImage.cutoutSourceImageId) ||
+                  (primaryImage.taskId && primaryImage.slotId))
                   ? () => primaryImageActions.onRetry?.(primaryImage.id)
                   : canSubmit
                     ? () => submit()
@@ -657,16 +640,12 @@ function MiniMaxImageGeneratorNode({
               }
             />
           ) : (
-            <div className="minimax-image-empty minimax-image-dropzone">
-              <span className="minimax-image-empty-badge" aria-hidden="true">
-                <ImagePlus size={22} strokeWidth={1.7} />
-              </span>
-              {feedback ? (
-                <span className="minimax-image-empty-sub">{feedback}</span>
-              ) : (
-                <span className="minimax-image-empty-sub">点击输入提示词生成图片</span>
-              )}
-            </div>
+            <CanvasEmptyCardSurface
+              className="minimax-image-empty"
+              frameClassName="minimax-image-dropzone"
+              icon={<ImagePlus size={22} strokeWidth={1.7} />}
+              hint={feedback || "拖入图片，或点击输入提示词生成"}
+            />
           )}
 
           {selected &&
@@ -843,25 +822,23 @@ function MiniMaxImageGeneratorNode({
             />
           )}
 
-          {!cropping &&
-            !adjusting &&
-            !annotating &&
-            !rotating &&
-            (primaryImageToast || (displayPrimaryImage && failed)) && (
-              <span className="image-asset-toast nodrag nopan" role="status">
-                {primaryImageToast || xy().thisGenFailedKept}
-              </span>
-            )}
+          {displayPrimaryImage && (primaryImage?.error || failed) ? (
+            <CanvasFailedState
+              compact
+              kind="image"
+              error={primaryImage?.error || feedback || xy().thisGenFailedKept}
+              onRetry={
+                primaryImage &&
+                ((primaryImage.assetKind === "cutout" && primaryImage.cutoutSourceImageId) ||
+                  (primaryImage.taskId && primaryImage.slotId))
+                  ? () => primaryImageActions.onRetry?.(primaryImage.id)
+                  : canSubmit
+                    ? () => submit()
+                    : undefined
+              }
+            />
+          ) : null}
         </div>
-
-        {displayPrimaryImage && primaryImage?.error ? (
-          <CanvasFailedState
-            compact
-            kind="image"
-            error={primaryImage.error}
-            onRetry={() => primaryImageActions.onRetry?.(primaryImage.id)}
-          />
-        ) : null}
         {selected && !cropping && !adjusting && !annotating && !rotating && (
           <CanvasComposerShell
             ownerId={instance.id}
@@ -878,7 +855,7 @@ function MiniMaxImageGeneratorNode({
               addDisabled={generating}
               expanded={expanded}
               onExpand={() => setExpanded((value) => !value)}
-              onAdd={() => setResourcePickerMode("reference")}
+              onAdd={() => setResourcePickerOpen(true)}
             >
               {draft.attachments.map((attachment, idx) => (
                 <CanvasComposerAttachment
@@ -987,7 +964,6 @@ function MiniMaxImageGeneratorNode({
                   }
                   count={imageCount}
                   onCountChange={(imageCount) => onDraftPatch(instance.id, { imageCount })}
-                  onTemplateClick={() => setResourcePickerMode("template")}
                 />
               </div>
 
@@ -1038,8 +1014,8 @@ function MiniMaxImageGeneratorNode({
         )}
       </article>
       <ImageReferenceResourcePicker
-        open={resourcePickerMode !== null}
-        libraryOnly={resourcePickerMode === "template"}
+        open={resourcePickerOpen}
+        libraryOnly={false}
         resources={canvasResources}
         includeLibraryTab={false}
         onClose={closeResourcePicker}
@@ -1103,25 +1079,7 @@ function OtherWorkbenchCardNode({ data, selected }: NodeProps<Node<WorkbenchCard
         {isBoundToCase ? (
           <div className="task-actionbar nodrag nopan">
             <span className="task-locked">
-              <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-                <rect
-                  x="3"
-                  y="7"
-                  width="10"
-                  height="7"
-                  rx="1.4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.3"
-                />
-                <path
-                  d="M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.3"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <Lock size={13} strokeWidth={1.75} aria-hidden="true" />
               {isGeneratingCreative ? xy().filedGenerating : xy().filedLocked}
             </span>
             {feedback && <span className="task-feedback">{feedback}</span>}
@@ -1189,16 +1147,7 @@ function OtherWorkbenchCardNode({ data, selected }: NodeProps<Node<WorkbenchCard
 
         <div className="node-footline node-drag-surface">
           <span className="node-updated">
-            <svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true">
-              <circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" strokeWidth="1.2" />
-              <path
-                d="M6 3.5v2.5l1.8 1"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                strokeLinecap="round"
-              />
-            </svg>
+            <Clock size={10} strokeWidth={1.75} aria-hidden="true" />
             {formatNodeTimestamp(state.updatedAt)}
           </span>
           {state.contributors && state.contributors.length > 0 && (
@@ -1503,9 +1452,7 @@ function WorkflowPendingNode({ data }: NodeProps<Node<WorkflowPendingData>>) {
            */}
         </div>
         {failed ? (
-          <p className="workflow-pending-error" role="alert">
-            {data.hint}
-          </p>
+          <CanvasFailedState kind="generic" error={data.hint} />
         ) : (
           <div className="canvas-result-loading-wave-shell">
             <CanvasGeneratingWave variant="create" label={data.hint} />
@@ -1620,6 +1567,11 @@ type CanvasSurfaceProps = {
   onViewportPersist: (viewport: CanvasViewport) => void;
   onFilesDrop?: (files: File[], flowPosition: { x: number; y: number }) => void;
   onPasteText?: (text: string, flowPosition: { x: number; y: number }) => void;
+  getTaskDraft?: (instanceId: string) => TaskDraft | undefined;
+  onPasteClipboard?: (
+    snapshot: CanvasClipboardSnapshot,
+    options?: { anchor?: { x: number; y: number } },
+  ) => { createdIds: string[]; nextSnapshot: CanvasClipboardSnapshot } | null;
   onProjectFileDrop?: (
     file: ProjectFileDragPayload,
     flowPosition: { x: number; y: number },
@@ -1648,11 +1600,6 @@ type CanvasSurfaceProps = {
   empty?: boolean;
 };
 
-type LocateProjectFileEvent = {
-  projectId?: string;
-  fileName?: string;
-};
-
 function CanvasSurface({
   nodes: desiredNodes,
   edges: desiredEdges,
@@ -1668,6 +1615,8 @@ function CanvasSurface({
   onViewportPersist,
   onFilesDrop,
   onPasteText,
+  getTaskDraft,
+  onPasteClipboard,
   onProjectFileDrop,
   onAddNode,
   onGroupSelectedImages,
@@ -1704,7 +1653,7 @@ function CanvasSurface({
   }>({ open: false, x: 0, y: 0, flow: { x: 0, y: 0 }, nodeId: null });
   const altKeyDownRef = React.useRef(false);
   const lastPointerScreenRef = React.useRef<{ x: number; y: number } | null>(null);
-  const copiedNodeIdsRef = React.useRef<string[]>([]);
+  const clipboardSnapshotRef = React.useRef<CanvasClipboardSnapshot | null>(null);
   const lockedStorageKey = `loom:canvas-locked-nodes:${getCanvasHostContext().projectId || "default"}`;
   const [persistedLockedIds, setPersistedLockedIds] = useCanvasState<string[]>(
     "workbenchLockedNodeIds",
@@ -1958,26 +1907,19 @@ function CanvasSurface({
     // File references depend on business data, never live drag positions.
     const references = projectFileReferences(desiredNodes);
     const publish = () =>
-      window.dispatchEvent(
-        new CustomEvent("loom:project-file-references", {
-          detail: { projectId, references },
-        }),
-      );
-    const request = (event: Event) => {
-      if ((event as CustomEvent).detail?.projectId === projectId) publish();
-    };
+      emitLoomCanvasEvent("loom:project-file-references", { projectId, references });
     const signature = JSON.stringify([projectId, references]);
     if (signature !== lastFileReferencesSignature.current) {
       lastFileReferencesSignature.current = signature;
       publish();
     }
-    window.addEventListener("loom:request-project-file-references", request);
-    return () => window.removeEventListener("loom:request-project-file-references", request);
+    return onLoomCanvasEvent("loom:request-project-file-references", (detail) => {
+      if (detail?.projectId === projectId) publish();
+    });
   }, [desiredNodes]);
 
   React.useEffect(() => {
-    const locateProjectFile = (event: Event) => {
-      const detail = (event as CustomEvent<LocateProjectFileEvent>).detail;
+    return onLoomCanvasEvent("loom:locate-project-file", (detail) => {
       if (detail?.projectId && detail.projectId !== getCanvasHostContext().projectId) return;
       const fileName = normalizedProjectFilePath(detail?.fileName);
       if (!fileName) return;
@@ -1987,11 +1929,10 @@ function CanvasSurface({
       );
       const targetId = ids[(currentIndex + 1) % ids.length];
       const target = targetId ? nodes.find((node) => node.id === targetId) : undefined;
-      window.dispatchEvent(
-        new CustomEvent("loom:project-file-location-result", {
-          detail: { fileName: detail.fileName, found: Boolean(target) },
-        }),
-      );
+      emitLoomCanvasEvent("loom:project-file-location-result", {
+        fileName: detail.fileName,
+        found: Boolean(target),
+      });
       if (!target) return;
       setNodes((current) => current.map((node) => ({ ...node, selected: node.id === target.id })));
       window.requestAnimationFrame(() => {
@@ -2003,9 +1944,7 @@ function CanvasSurface({
           duration: 260,
         });
       });
-    };
-    window.addEventListener("loom:locate-project-file", locateProjectFile);
-    return () => window.removeEventListener("loom:locate-project-file", locateProjectFile);
+    });
   }, [fitView, nodes, setNodes]);
 
   const [aiHighlightIds, setAiHighlightIds] = React.useState<readonly string[]>([]);
@@ -2032,72 +1971,19 @@ function CanvasSurface({
     [],
   );
 
-  const resolveNodeSummary = React.useCallback((node: Node) => {
-    const data = node.data as {
-      node?: {
-        title?: string;
-        kind?: string;
-        format?: string;
-        artifactFormat?: string;
-        browserUrl?: string;
-        browserTitle?: string;
-        projectFilePath?: string;
-        text?: string;
-      };
-      image?: { name?: string; path?: string; prompt?: string };
-      artifact?: { title?: string; format?: string; path?: string };
-      title?: string;
-      label?: string;
-      caption?: string;
-    };
-    const title = (
-      data.node?.browserTitle ||
-      data.node?.title ||
-      data.image?.name ||
-      data.artifact?.title ||
-      data.title ||
-      data.label ||
-      data.caption ||
-      (node.type === "imageAsset" ? xy().image : xy().card)
-    ).trim();
-    const kind =
-      data.node?.artifactFormat === "presentation" ||
-      data.node?.format === "presentation" ||
-      data.artifact?.format === "presentation"
-        ? "presentation"
-        : data.node?.kind || (node.type === "imageAsset" ? "image" : node.type || "card");
-    const browserUrl =
-      typeof data.node?.browserUrl === "string" && data.node.browserUrl.trim()
-        ? data.node.browserUrl.trim()
-        : undefined;
-    const browserSessionId =
-      kind === "browser"
-        ? `node-${node.id.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 48)}`
-        : undefined;
-    const filePath =
-      data.node?.projectFilePath || data.image?.path || data.artifact?.path || undefined;
-    const rawExcerpt = data.node?.text || data.image?.prompt || "";
-    const textExcerpt = rawExcerpt.replace(/\s+/g, " ").trim().slice(0, 220) || undefined;
-    return {
-      id: node.id,
-      title,
-      kind,
-      ...(browserUrl ? { browserUrl } : {}),
-      ...(browserSessionId ? { browserSessionId } : {}),
-      ...(filePath ? { filePath } : {}),
-      ...(textExcerpt ? { textExcerpt } : {}),
-    };
-  }, []);
+  const resolveNodeSummary = React.useCallback(
+    (node: Node) => resolveCanvasNodeSummary(node, { image: xy().image, card: xy().card }),
+    [],
+  );
 
   React.useEffect(() => {
     const selectedIds: string[] = JSON.parse(committedSelectedIdsKey);
     const idSet = new Set(selectedIds);
     const selectedMeta = desiredNodes.filter((node) => idSet.has(node.id)).map(resolveNodeSummary);
-    window.dispatchEvent(
-      new CustomEvent("loom:canvas-selection-changed", {
-        detail: { selectedIds, selectedNodes: selectedMeta },
-      }),
-    );
+    emitLoomCanvasEvent("loom:canvas-selection-changed", {
+      selectedIds,
+      selectedNodes: selectedMeta,
+    });
   }, [desiredNodes, resolveNodeSummary, committedSelectedIdsKey]);
 
   React.useEffect(() => {
@@ -2135,31 +2021,60 @@ function CanvasSurface({
   }, [history]);
 
   const pendingLocateRef = React.useRef<{ ids: string[]; expiresAt: number } | null>(null);
-  const pendingAutoFollowRef = React.useRef<{ ids: string[]; expiresAt: number } | null>(null);
+  const pendingAutoFollowRef = React.useRef<{
+    ids: string[];
+    expiresAt: number;
+    requestedAt: number;
+  } | null>(null);
+  const seenCanvasNodeIdsRef = React.useRef<Set<string>>(new Set());
+  const hasSettledInitialNodesRef = React.useRef(false);
+  const autoFollowedAtRef = React.useRef<Map<string, number>>(new Map());
+  const scheduleFitToNodeIds = React.useCallback(
+    (nodeIds: readonly string[], options: { padding: number; minZoom: number; maxZoom: number; duration: number }) => {
+      const targetRefs = nodeIds.map((id) => ({ id }));
+      // Wait two animation frames so React Flow commits the new nodes and ResizeObserver measures them.
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          if (interactionActiveRef.current) return;
+          void fitView({
+            nodes: targetRefs,
+            padding: options.padding,
+            minZoom: options.minZoom,
+            maxZoom: options.maxZoom,
+            duration: options.duration,
+          });
+        });
+      });
+    },
+    [fitView],
+  );
 
   React.useEffect(() => {
+    for (const node of nodes) {
+      seenCanvasNodeIdsRef.current.add(node.id);
+    }
+    hasSettledInitialNodesRef.current = true;
     const pendingFollow = pendingAutoFollowRef.current;
     if (pendingFollow) {
-      if (Date.now() > pendingFollow.expiresAt || interactionActiveRef.current) {
+      const now = Date.now();
+      if (now > pendingFollow.expiresAt || interactionActiveRef.current) {
         pendingAutoFollowRef.current = null;
       } else {
         const idSet = new Set(pendingFollow.ids);
         const targets = nodes.filter((node) => idSet.has(node.id));
-        if (targets.length > 0) {
+        const hasDimensions = targets.some(
+          (node) => (node.measured?.width ?? node.width ?? 0) > 0,
+        );
+        if (targets.length > 0 && (hasDimensions || now - pendingFollow.requestedAt >= 350)) {
           pendingAutoFollowRef.current = null;
-          flashAiHighlight(
-            targets.map((item) => item.id),
-            3400,
-          );
-          window.requestAnimationFrame(() => {
-            if (interactionActiveRef.current) return;
-            void fitView({
-              nodes: targets,
-              padding: 0.48,
-              minZoom: 0.45,
-              maxZoom: 1.05,
-              duration: 340,
-            });
+          const targetIds = targets.map((item) => item.id);
+          for (const id of targetIds) autoFollowedAtRef.current.set(id, now);
+          flashAiHighlight(targetIds, 3400);
+          scheduleFitToNodeIds(targetIds, {
+            padding: 0.48,
+            minZoom: 0.45,
+            maxZoom: 1.05,
+            duration: 340,
           });
         }
       }
@@ -2188,11 +2103,10 @@ function CanvasSurface({
         duration: 280,
       });
     });
-  }, [fitView, flashAiHighlight, nodes, setNodes]);
+  }, [fitView, flashAiHighlight, nodes, scheduleFitToNodeIds, setNodes]);
 
   React.useEffect(() => {
-    const onLocateNode = (event: Event) => {
-      const detail = (event as CustomEvent<{ nodeId?: string; nodeIds?: string[] }>).detail;
+    const offLocateNode = onLoomCanvasEvent("loom:locate-canvas-node", (detail) => {
       const ids =
         Array.isArray(detail?.nodeIds) && detail.nodeIds.length > 0
           ? detail.nodeIds.filter(
@@ -2223,15 +2137,8 @@ function CanvasSurface({
           duration: 280,
         });
       });
-    };
-    const onAiTouched = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{
-          nodeIds?: string[];
-          at?: number;
-          phase?: "creating" | "updated" | "failed";
-        }>
-      ).detail;
+    });
+    const offAiTouched = onLoomCanvasEvent("loom:ai-touched-nodes", (detail) => {
       if (Array.isArray(detail?.nodeIds) && detail.nodeIds.length > 0) {
         flashAiHighlight(detail.nodeIds, 3400);
         const idSet = new Set(detail.nodeIds);
@@ -2250,60 +2157,70 @@ function CanvasSurface({
           });
           offscreen = !anyVisible;
         }
-        if (detail.phase === "creating" && !interactionActiveRef.current) {
-          if (touchedNodes.length > 0) {
-            pendingAutoFollowRef.current = null;
-            window.requestAnimationFrame(() => {
-              if (interactionActiveRef.current) return;
-              void fitView({
-                nodes: touchedNodes,
+        const now = Date.now();
+        const brandNewIds = hasSettledInitialNodesRef.current
+          ? detail.nodeIds.filter((id) => !seenCanvasNodeIdsRef.current.has(id))
+          : [];
+        const shouldAutoFollow =
+          !interactionActiveRef.current &&
+          (detail.phase === "creating" || brandNewIds.length > 0);
+        if (shouldAutoFollow) {
+          const candidateIds = detail.phase === "creating" ? detail.nodeIds : brandNewIds;
+          const followIds = candidateIds.filter((id) => {
+            const prevAt = autoFollowedAtRef.current.get(id);
+            return prevAt === undefined || now - prevAt > 2500;
+          });
+          if (followIds.length > 0) {
+            const followIdSet = new Set(followIds);
+            const presentTargets = touchedNodes.filter((node) => followIdSet.has(node.id));
+            const allPresentHaveSize =
+              presentTargets.length === followIds.length &&
+              presentTargets.every((node) => (node.measured?.width ?? node.width ?? 0) > 0);
+            if (allPresentHaveSize) {
+              pendingAutoFollowRef.current = null;
+              for (const id of followIds) autoFollowedAtRef.current.set(id, now);
+              scheduleFitToNodeIds(followIds, {
                 padding: 0.48,
                 minZoom: 0.45,
                 maxZoom: 1.05,
                 duration: 340,
               });
-            });
-          } else {
-            pendingAutoFollowRef.current = { ids: detail.nodeIds, expiresAt: Date.now() + 4000 };
+            } else {
+              pendingAutoFollowRef.current = {
+                ids: followIds,
+                requestedAt: now,
+                expiresAt: now + 5000,
+              };
+            }
           }
         }
-        window.dispatchEvent(
-          new CustomEvent("loom:ai-touched-summary", {
-            detail: {
-              nodeIds: detail.nodeIds,
-              titles: touchedNodes.map((node) => resolveNodeSummary(node).title),
-              offscreen,
-              phase: detail.phase,
-              at: detail.at ?? Date.now(),
-            },
-          }),
-        );
+        emitLoomCanvasEvent("loom:ai-touched-summary", {
+          nodeIds: detail.nodeIds,
+          titles: touchedNodes.map((node) => resolveNodeSummary(node).title),
+          offscreen,
+          phase: detail.phase,
+          at: detail.at ?? Date.now(),
+        });
       }
-    };
-    window.addEventListener("loom:locate-canvas-node", onLocateNode);
-    window.addEventListener("loom:ai-touched-nodes", onAiTouched);
+    });
     return () => {
-      window.removeEventListener("loom:locate-canvas-node", onLocateNode);
-      window.removeEventListener("loom:ai-touched-nodes", onAiTouched);
+      offLocateNode();
+      offAiTouched();
     };
-  }, [fitView, flashAiHighlight, getViewport, nodes, resolveNodeSummary, setNodes]);
+  }, [fitView, flashAiHighlight, getViewport, nodes, resolveNodeSummary, scheduleFitToNodeIds, setNodes]);
 
   const [deliverableNodeIds, setDeliverableNodeIds] = React.useState<Set<string>>(() => new Set());
 
   React.useEffect(() => {
-    const onDeliverablesChanged = (event: Event) => {
-      const detail = (event as CustomEvent<{ projectId?: string; cardIds?: unknown }>).detail;
+    const offDeliverables = onLoomCanvasEvent("loom:project-deliverables-changed", (detail) => {
       if (!detail || !Array.isArray(detail.cardIds)) return;
       const next = new Set(
         detail.cardIds.filter((id): id is string => typeof id === "string" && id.length > 0),
       );
       setDeliverableNodeIds(next);
-    };
-    window.addEventListener("loom:project-deliverables-changed", onDeliverablesChanged);
-    window.dispatchEvent(new CustomEvent("loom:request-project-deliverables"));
-    return () => {
-      window.removeEventListener("loom:project-deliverables-changed", onDeliverablesChanged);
-    };
+    });
+    emitLoomCanvasEvent("loom:request-project-deliverables");
+    return offDeliverables;
   }, []);
 
   const visibleNodes = React.useMemo(() => {
@@ -3144,47 +3061,7 @@ function CanvasSurface({
     (deletedNodes: Node[]) => {
       canvasRootRef.current?.focus({ preventScroll: true });
       history.run(() => {
-        const removedRunGroups = new Set(
-          deletedNodes.filter((node) => node.type === "workflowRunGroup").map((node) => node.id),
-        );
-        for (const node of deletedNodes) {
-          if (node.parentId && removedRunGroups.has(node.parentId)) continue;
-          if (node.deletable === false || node.type === "storyboardAssetGroup") continue;
-          if (node.type === "workbenchCard") {
-            const data = node.data as WorkbenchCardData;
-            data.onRemove(data.instance);
-            continue;
-          }
-          if (node.type === "basicCanvas") {
-            const data = node.data as BasicCanvasNodeData;
-            data.onRemove(data.node.id);
-            continue;
-          }
-          if (node.type === "imageAsset") {
-            const data = node.data as ImageAssetData;
-            data.onRemove(data.image.id);
-            continue;
-          }
-          if (node.type === "imageGroup") {
-            const data = node.data as ImageGroupData;
-            data.onUngroup(data.group.id);
-          }
-          if (node.type === "workflowRunGroup") {
-            (node.data as WorkflowRunGroupData).onRemove();
-          }
-          if (node.type === "canvasForm") {
-            const data = node.data as CanvasFormCardData;
-            data.onRemove(data.node.id);
-            continue;
-          }
-          if (node.type === "workflowFlowFrame") {
-            (node.data as CanvasWorkflowFlowFrameData).onRemove();
-            continue;
-          }
-          if (node.type === "organizationGroup") {
-            (node.data as OrganizationGroupData).onDissolve();
-          }
-        }
+        executeCanvasNodeDeletion(deletedNodes);
       });
     },
     [history],
@@ -3232,15 +3109,7 @@ function CanvasSurface({
         }
         return;
       }
-      const deletableNodes = selectedList.filter(
-        (node) =>
-          node.type === "workbenchCard" ||
-          node.type === "basicCanvas" ||
-          node.type === "imageAsset" ||
-          node.type === "imageGroup" ||
-          node.type === "organizationGroup" ||
-          node.type === "workflowRunGroup",
-      );
+      const deletableNodes = selectedList.filter(isCanvasDeletableNode);
       if (!deletableNodes.length) return;
       event.preventDefault();
       persistNodeDeletion(deletableNodes);
@@ -3440,48 +3309,13 @@ function CanvasSurface({
     [onViewportPersist, syncInteractionActivity, idleWork],
   );
 
-  // 统一在捕获阶段接管触控板双指平移与捏合/⌘+滚轮缩放：经过普通卡片不中断平移，仅当内层编辑器/长列表真有剩余滚动空间时才让行
+  // 统一在捕获阶段接管触控板双指平移与捏合/⌘+滚轮缩放：
+  // 默认未选中卡片绝不截胡画布平移；选中/聚焦卡片内有真实溢出滚动容器时自动放行原生滚动。
   React.useEffect(() => {
     const root = canvasRootRef.current;
     if (!root) return;
-    const SCROLLABLE_INNER_SELECTOR =
-      'textarea, [contenteditable]:not([contenteditable="false"]), .basic-text-inline-editor, .basic-text-inline-body, .storyboard-board-section, .storyboard-inspector-body, .storyboard-shot-section, .storyboard-shot-list, .basic-output-preview-nav, .storyboard-stack-pages, .prompt-card-editor';
-    const SCROLL_LOCK_PANEL_SELECTOR =
-      ".storyboard-board-section.is-scrollable, .storyboard-shot-section.is-scrollable, .storyboard-inspector-body";
-    const canInnerScroll = (target: Element, dx: number, dy: number): boolean => {
-      if (root.classList.contains("is-space-panning")) return false;
-      let cursor: Element | null = target;
-      while (cursor && cursor !== root) {
-        if (cursor.matches(SCROLLABLE_INNER_SELECTOR)) {
-          const style = window.getComputedStyle(cursor);
-          const allowY = style.overflowY === "auto" || style.overflowY === "scroll";
-          const allowX = style.overflowX === "auto" || style.overflowX === "scroll";
-          // Dedicated scrollable card panels trap vertical wheel even at top/bottom bounds
-          // so hitting the end of a storyboard card never flings the canvas screen away.
-          if (
-            cursor.matches(SCROLL_LOCK_PANEL_SELECTOR) &&
-            allowY &&
-            cursor.scrollHeight > cursor.clientHeight + 1 &&
-            Math.abs(dy) >= Math.abs(dx)
-          ) {
-            return true;
-          }
-          const canScrollY =
-            allowY &&
-            cursor.scrollHeight > cursor.clientHeight + 1 &&
-            ((dy < 0 && cursor.scrollTop > 0) ||
-              (dy > 0 && cursor.scrollTop + cursor.clientHeight < cursor.scrollHeight - 1));
-          const canScrollX =
-            allowX &&
-            cursor.scrollWidth > cursor.clientWidth + 1 &&
-            ((dx < 0 && cursor.scrollLeft > 0) ||
-              (dx > 0 && cursor.scrollLeft + cursor.clientWidth < cursor.scrollWidth - 1));
-          if (canScrollY || canScrollX) return true;
-        }
-        cursor = cursor.parentElement;
-      }
-      return false;
-    };
+    const canInnerScroll = (target: Element, dx: number, dy: number): boolean =>
+      canInnerCanvasElementScroll(root, target, dx, dy);
 
     let wheelEndTimer: ReturnType<typeof setTimeout> | undefined;
     let wheelRafId: number | null = null;
@@ -3615,7 +3449,7 @@ function CanvasSurface({
 
     const handleWheelCapture = (event: WheelEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      if (!target || target.closest(CANVAS_OVERLAY_SELECTOR)) return;
+      if (!target || target.closest(`${CANVAS_OVERLAY_SELECTOR}, [data-loom-portal-layer]`)) return;
 
       const unit =
         event.deltaMode === WheelEvent.DOM_DELTA_LINE
@@ -3895,13 +3729,7 @@ function CanvasSurface({
   }, []);
 
   React.useEffect(() => {
-    const onHistoryApplied = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{
-          kind?: "undo" | "redo";
-          status?: "applied" | "skipped-conflict";
-        }>
-      ).detail;
+    return onLoomCanvasEvent("loom:canvas-history-applied", (detail) => {
       if (!detail) return;
       if (detail.status === "skipped-conflict") {
         showQuickNotice(
@@ -3916,9 +3744,7 @@ function CanvasSurface({
       } else if (detail.kind === "undo") {
         showQuickNotice(isChineseLocale ? "已撤回" : "Undone");
       }
-    };
-    window.addEventListener("loom:canvas-history-applied", onHistoryApplied);
-    return () => window.removeEventListener("loom:canvas-history-applied", onHistoryApplied);
+    });
   }, [isChineseLocale, showQuickNotice]);
 
   // Topological cascade refresh engine (顺藤摸瓜一键刷新下游)
@@ -4104,29 +3930,20 @@ function CanvasSurface({
 
   React.useEffect(() => {
     const timers: number[] = [];
-    const onAiCanvasAction = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{
-          id?: string;
-          type?: "refresh-downstream" | "run-node";
-          nodeId?: string;
-          onlyStale?: boolean;
-        }>
-      ).detail;
+    const offAiAction = onLoomCanvasEvent("loom:ai-canvas-action", (detail) => {
       if (!detail?.nodeId || !detail.type) return;
       // Wait briefly so React commits the synced state (updated prompt/edges) before running.
       const timer = window.setTimeout(() => {
         if (detail.type === "refresh-downstream") {
-          refreshDownstream(detail.nodeId!, { onlyStale: detail.onlyStale !== false });
+          refreshDownstream(detail.nodeId, { onlyStale: detail.onlyStale !== false });
         } else if (detail.type === "run-node") {
-          refreshSingleNode(detail.nodeId!);
+          refreshSingleNode(detail.nodeId);
         }
       }, 160);
       timers.push(timer);
-    };
-    window.addEventListener("loom:ai-canvas-action", onAiCanvasAction);
+    });
     return () => {
-      window.removeEventListener("loom:ai-canvas-action", onAiCanvasAction);
+      offAiAction();
       for (const timer of timers) window.clearTimeout(timer);
     };
   }, [refreshDownstream, refreshSingleNode]);
@@ -4188,25 +4005,7 @@ function CanvasSurface({
       if (targetNodes.length === 0) return;
       let duplicated = 0;
       history.run(() => {
-        for (const node of targetNodes) {
-          if (node.type === "workbenchCard") {
-            const data = node.data as WorkbenchCardData;
-            data.onDuplicate(data.instance);
-            duplicated += 1;
-          } else if (node.type === "basicCanvas") {
-            const data = node.data as BasicCanvasNodeData;
-            void data.onDuplicate(data.node.id);
-            duplicated += 1;
-          } else if (node.type === "imageAsset") {
-            const data = node.data as ImageAssetData;
-            data.onDuplicate(data.image.id);
-            duplicated += 1;
-          } else if (node.type === "imageGroup") {
-            const data = node.data as ImageGroupData;
-            data.onDuplicate?.(data.group.id);
-            duplicated += 1;
-          }
-        }
+        duplicated = executeCanvasNodeDuplication(targetNodes);
       });
       if (duplicated > 0) {
         showQuickNotice(
@@ -4220,19 +4019,24 @@ function CanvasSurface({
   const copySelectedNodes = React.useCallback(
     (targetNodes: Node[]) => {
       if (targetNodes.length === 0) return;
-      copiedNodeIdsRef.current = targetNodes.map((node) => node.id);
+      const snapshot = captureCanvasClipboardSnapshot(targetNodes, "copy", {
+        allNodes: nodes,
+        getTaskDraft,
+      });
+      if (!snapshot) return;
+      clipboardSnapshotRef.current = snapshot;
       try {
-        void navigator.clipboard?.writeText("__LOOM_CANVAS_COPY__").catch(() => undefined);
+        void navigator.clipboard?.writeText(CANVAS_CLIPBOARD_MARKER).catch(() => undefined);
       } catch {
         // Clipboard write may require secure context
       }
       showQuickNotice(
         isChineseLocale
-          ? `已复制 ${targetNodes.length} 张卡片，按 ⌘V 粘贴`
-          : `Copied ${targetNodes.length} cards`,
+          ? `已复制 ${snapshot.entries.length} 张卡片，按 ⌘V 粘贴`
+          : `Copied ${snapshot.entries.length} cards`,
       );
     },
-    [isChineseLocale, showQuickNotice],
+    [getTaskDraft, isChineseLocale, nodes, showQuickNotice],
   );
 
   const alignSelectedNodes = React.useCallback(
@@ -4316,44 +4120,74 @@ function CanvasSurface({
   const cutSelectedNodes = React.useCallback(
     (targetNodes: Node[]) => {
       if (targetNodes.length === 0) return;
-      copiedNodeIdsRef.current = targetNodes.map((node) => node.id);
-      try {
-        void navigator.clipboard?.writeText("__LOOM_CANVAS_COPY__").catch(() => undefined);
-      } catch {
-        // Ignore clipboard permission errors
-      }
-      const deletable = targetNodes.filter(
-        (node) =>
-          node.type === "workbenchCard" ||
-          node.type === "basicCanvas" ||
-          node.type === "imageAsset" ||
-          node.type === "imageGroup" ||
-          node.type === "organizationGroup" ||
-          node.type === "workflowRunGroup",
-      );
-      if (deletable.length > 0) {
-        persistNodeDeletion(deletable);
+      const unlocked = targetNodes.filter((node) => !lockedNodeIdsRef.current.has(node.id));
+      if (unlocked.length === 0) {
         showQuickNotice(
-          isChineseLocale ? `已剪切 ${deletable.length} 张卡片` : `Cut ${deletable.length} cards`,
+          isChineseLocale
+            ? "所选卡片已锁定，请先解锁再剪切"
+            : "Selected cards are locked — unlock first",
         );
+        return;
       }
+      const deletable = unlocked.filter(isCanvasDeletableNode);
+      if (deletable.length === 0) return;
+      const snapshot = captureCanvasClipboardSnapshot(deletable, "cut", {
+        allNodes: nodes,
+        getTaskDraft,
+      });
+      if (snapshot) {
+        clipboardSnapshotRef.current = snapshot;
+        try {
+          void navigator.clipboard?.writeText(CANVAS_CLIPBOARD_MARKER).catch(() => undefined);
+        } catch {
+          // Ignore clipboard permission errors
+        }
+      }
+      persistNodeDeletion(deletable);
+      const count = snapshot ? snapshot.entries.length : deletable.length;
+      showQuickNotice(
+        isChineseLocale
+          ? `已剪切 ${count} 张卡片，按 ⌘V 粘贴`
+          : `Cut ${count} cards`,
+      );
     },
-    [isChineseLocale, persistNodeDeletion, showQuickNotice],
+    [getTaskDraft, isChineseLocale, nodes, persistNodeDeletion, showQuickNotice],
+  );
+
+  const pasteClipboardSnapshot = React.useCallback(
+    (anchor?: { x: number; y: number }): boolean => {
+      const snapshot = clipboardSnapshotRef.current;
+      if (!snapshot || snapshot.entries.length === 0) return false;
+      if (onPasteClipboard) {
+        const result = onPasteClipboard(snapshot, anchor ? { anchor } : undefined);
+        if (result && result.createdIds.length > 0) {
+          clipboardSnapshotRef.current = result.nextSnapshot;
+          showQuickNotice(
+            isChineseLocale
+              ? `已粘贴 ${result.createdIds.length} 张卡片`
+              : `Pasted ${result.createdIds.length} cards`,
+          );
+          return true;
+        }
+        return false;
+      }
+      // Fallback for standalone mounts without Workbench snapshot paste handler
+      const copiedSet = new Set(snapshot.sourceIds);
+      const toDuplicate = nodes.filter((node) => copiedSet.has(node.id));
+      if (toDuplicate.length > 0) {
+        duplicateNodes(toDuplicate);
+        return true;
+      }
+      return false;
+    },
+    [duplicateNodes, isChineseLocale, nodes, onPasteClipboard, showQuickNotice],
   );
 
   const ungroupSelection = React.useCallback(() => {
-    const groupNodes = selectedNodes.filter(
-      (node) => node.type === "imageGroup" || node.type === "organizationGroup",
-    );
+    const groupNodes = selectedNodes.filter(isCanvasUserGroupNode);
     if (groupNodes.length > 0) {
       history.run(() => {
-        for (const node of groupNodes) {
-          if (node.type === "imageGroup") {
-            (node.data as ImageGroupData).onUngroup((node.data as ImageGroupData).group.id);
-          } else if (node.type === "organizationGroup") {
-            (node.data as OrganizationGroupData).onDissolve();
-          }
-        }
+        executeCanvasNodeUngroup(groupNodes);
       });
       showQuickNotice(isChineseLocale ? "已取消成组" : "Ungrouped");
       return;
@@ -4363,11 +4197,7 @@ function CanvasSurface({
         .filter(
           (node) =>
             node.parentId &&
-            nodes.some(
-              (p) =>
-                p.id === node.parentId &&
-                (p.type === "organizationGroup" || p.type === "imageGroup"),
-            ),
+            nodes.some((p) => p.id === node.parentId && isCanvasUserGroupNode(p)),
         )
         .map((node) => node.id);
       if (groupedMemberIds.length > 0) {
@@ -4384,10 +4214,7 @@ function CanvasSurface({
       const layerInput = nodes.map((node) => ({
         id: node.id,
         zIndex: nodeZIndices[node.id] ?? node.zIndex,
-        isGroup:
-          node.type === "imageGroup" ||
-          node.type === "organizationGroup" ||
-          node.type === "workflowRunGroup",
+        isGroup: isCanvasGroupNode(node),
       }));
       const nextMap = computeLayeredZIndices(layerInput, selectedSet, direction);
       history.run(() => setNodeZIndices(nextMap));
@@ -4504,13 +4331,15 @@ function CanvasSurface({
         return;
       }
 
-      // 2. Internal canvas copy marker or plain text paste
+      // 2. Internal canvas copy/cut snapshot or plain text paste
       const text = clipboard.getData("text/plain") || "";
-      if (text === "__LOOM_CANVAS_COPY__" && copiedNodeIdsRef.current.length > 0) {
+      if (
+        (text === CANVAS_CLIPBOARD_MARKER || !text.trim()) &&
+        clipboardSnapshotRef.current &&
+        clipboardSnapshotRef.current.entries.length > 0
+      ) {
         event.preventDefault();
-        const copiedSet = new Set(copiedNodeIdsRef.current);
-        const toDuplicate = nodes.filter((node) => copiedSet.has(node.id));
-        if (toDuplicate.length > 0) duplicateNodes(toDuplicate);
+        pasteClipboardSnapshot();
         return;
       }
       if (text.trim() && onPasteText) {
@@ -4522,11 +4351,10 @@ function CanvasSurface({
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
   }, [
-    duplicateNodes,
     isChineseLocale,
-    nodes,
     onFilesDrop,
     onPasteText,
+    pasteClipboardSnapshot,
     resolvePasteFlowPoint,
     showQuickNotice,
   ]);
@@ -4789,238 +4617,78 @@ function CanvasSurface({
   const contextMenuItems = React.useMemo<CanvasContextMenuItem[]>(() => {
     if (!contextMenu.open) return [];
     const targetNode = contextMenu.nodeId
-      ? nodes.find((node) => node.id === contextMenu.nodeId)
+      ? (nodes.find((node) => node.id === contextMenu.nodeId) ?? null)
       : null;
-    if (!targetNode) {
-      const items: CanvasContextMenuItem[] = [];
-      if (onAddNode) {
-        const quickKinds: Array<{ kind: CanvasNodeCreationKind; label: string }> = [
-          { kind: "text", label: isChineseLocale ? "新建文本卡" : "New text card" },
-          { kind: "image", label: isChineseLocale ? "新建生图卡" : "New image card" },
-          { kind: "video", label: isChineseLocale ? "新建视频卡" : "New video card" },
-          { kind: "page", label: isChineseLocale ? "新建网页卡" : "New webpage card" },
-          { kind: "presentation", label: isChineseLocale ? "新建 PPT 卡" : "New slides card" },
-          { kind: "sketch", label: isChineseLocale ? "新建推演白板" : "New whiteboard" },
-        ];
-        for (const entry of quickKinds) {
-          items.push({
-            kind: "action",
-            id: `add-${entry.kind}`,
-            label: entry.label,
-            onSelect: () => {
-              initialFitCheckedRef.current = true;
-              onAddNode(entry.kind, contextMenu.flow);
-            },
-          });
-        }
-        items.push({ kind: "separator", id: "sep-pane-1" });
-      }
-      items.push(
-        {
-          kind: "action",
-          id: "pane-select-all",
-          label: isChineseLocale ? "全选卡片" : "Select all",
-          shortcut: "⌘A",
-          disabled: nodes.length === 0,
-          onSelect: selectAllVisibleNodes,
-        },
-        {
-          kind: "action",
-          id: "pane-fit",
-          label: isChineseLocale ? "适配全览" : "Fit view",
-          shortcut: "⇧1",
-          disabled: nodes.length === 0,
-          onSelect: () => {
-            void fitView({ padding: 0.2, minZoom: 0.1, maxZoom: 1, duration: 220 });
-          },
-        },
-        {
-          kind: "action",
-          id: "pane-zoom-100",
-          label: isChineseLocale ? "重置缩放到 100%" : "Reset zoom 100%",
-          shortcut: "⌘0",
-          onSelect: () => {
-            const vp = getViewport();
-            void setViewport({ x: vp.x, y: vp.y, zoom: 1 }, { duration: 160 });
-          },
-        },
-      );
-      if (copiedNodeIdsRef.current.length > 0) {
-        items.push({ kind: "separator", id: "sep-pane-2" });
-        items.push({
-          kind: "action",
-          id: "pane-paste-copied",
-          label: isChineseLocale
-            ? `粘贴已复制的 ${copiedNodeIdsRef.current.length} 张卡片`
-            : "Paste copied cards",
-          shortcut: "⌘V",
-          onSelect: () => {
-            const copiedSet = new Set(copiedNodeIdsRef.current);
-            duplicateNodes(nodes.filter((node) => copiedSet.has(node.id)));
-          },
-        });
-      }
-      return items;
-    }
-
-    const targets = selectedNodes.some((node) => node.id === targetNode.id)
-      ? selectedNodes
-      : [targetNode];
-    const targetIds = targets.map((node) => node.id);
-    const allLocked = targetIds.every((id) => lockedNodeIds.has(id));
-    const items: CanvasContextMenuItem[] = [
-      {
-        kind: "action",
-        id: "node-send-ai",
-        label: isChineseLocale ? "发给 AI 对话" : "Ask AI",
-        onSelect: () => {
-          const payload = targets.map(resolveNodeSummary);
-          if (payload.length > 0) {
-            window.dispatchEvent(
-              new CustomEvent("loom:canvas-send-selection-to-chat", { detail: { nodes: payload } }),
-            );
+    return buildCanvasContextMenuItems({
+      isChineseLocale,
+      flowPosition: contextMenu.flow,
+      nodes,
+      selectedNodes,
+      targetNode,
+      lockedNodeIds,
+      deliverableNodeIds,
+      clipboardSnapshot: clipboardSnapshotRef.current,
+      onAddNode: onAddNode
+        ? (kind, flow) => {
+            initialFitCheckedRef.current = true;
+            onAddNode(kind, flow);
           }
-        },
+        : undefined,
+      onSelectAll: selectAllVisibleNodes,
+      onFitView: () => {
+        void fitView({ padding: 0.2, minZoom: 0.1, maxZoom: 1, duration: 220 });
       },
-      {
-        kind: "action",
-        id: "node-focus",
-        label: isChineseLocale ? "聚焦到视图中央" : "Focus selection",
-        shortcut: "⇧2",
-        onSelect: () => {
-          focusNodesById(targetIds);
-        },
+      onResetZoom100: () => {
+        const vp = getViewport();
+        void setViewport({ x: vp.x, y: vp.y, zoom: 1 }, { duration: 160 });
       },
-      { kind: "separator", id: "sep-node-1" },
-      {
-        kind: "action",
-        id: "node-copy",
-        label: isChineseLocale ? "复制" : "Copy",
-        shortcut: "⌘C",
-        onSelect: () => copySelectedNodes(targets),
+      onPasteClipboard: (anchor) => {
+        pasteClipboardSnapshot(anchor);
       },
-      {
-        kind: "action",
-        id: "node-duplicate",
-        label: isChineseLocale ? "创建副本" : "Duplicate",
-        shortcut: "⌘D",
-        onSelect: () => duplicateNodes(targets),
+      onSendToAi: (targets) => {
+        const payload = targets.map(resolveNodeSummary);
+        if (payload.length > 0) {
+          emitLoomCanvasEvent("loom:canvas-send-selection-to-chat", { nodes: payload });
+        }
       },
-      {
-        kind: "action",
-        id: "node-lock",
-        label: allLocked
-          ? isChineseLocale
-            ? "解锁位置"
-            : "Unlock"
-          : isChineseLocale
-            ? "锁定位置"
-            : "Lock position",
-        shortcut: "⌘⇧L",
-        onSelect: () => toggleLockNodes(targetIds),
-      },
-    ];
-    if (targets.length === 1) {
-      const downstream = getDownstreamStatus(targetNode.id);
-      if (downstream.total > 0) {
-        items.push({
-          kind: "action",
-          id: "node-cascade-refresh",
-          label:
-            downstream.stale > 0
-              ? isChineseLocale
-                ? `一键刷新下游 (${downstream.stale} 张已过期)`
-                : `Refresh stale downstream (${downstream.stale})`
-              : isChineseLocale
-                ? `一键刷新下游 (${downstream.total} 张)`
-                : `Refresh downstream (${downstream.total})`,
-          onSelect: () => refreshDownstream(targetNode.id, { onlyStale: downstream.stale > 0 }),
+      onFocusNodes: focusNodesById,
+      onCopyNodes: copySelectedNodes,
+      onCutNodes: cutSelectedNodes,
+      onDuplicateNodes: duplicateNodes,
+      onToggleLock: toggleLockNodes,
+      getDownstreamStatus,
+      onRefreshDownstream: refreshDownstream,
+      onToggleDeliverable: (node, isDeliverable) => {
+        const summary = resolveNodeSummary(node);
+        emitLoomCanvasEvent("loom:toggle-project-deliverable", {
+          nodeId: node.id,
+          title: summary.title,
+          kind: summary.kind,
+          isDeliverable,
         });
-      }
-      const isDeliverable = deliverableNodeIds.has(targetNode.id);
-      items.push({
-        kind: "action",
-        id: "node-toggle-deliverable",
-        label: isDeliverable
-          ? isChineseLocale
-            ? "取消正式产出标记"
-            : "Unmark deliverable"
-          : isChineseLocale
-            ? "★ 标为正式产出"
-            : "Mark as deliverable",
-        onSelect: () => {
-          const summary = resolveNodeSummary(targetNode);
-          window.dispatchEvent(
-            new CustomEvent("loom:toggle-project-deliverable", {
-              detail: {
-                nodeId: targetNode.id,
-                title: summary.title,
-                kind: summary.kind,
-                isDeliverable,
-              },
-            }),
-          );
-        },
-      });
-      items.push({
-        kind: "action",
-        id: "node-save-asset",
-        label: isChineseLocale ? "保存到资料库" : "Save to library",
-        onSelect: () => {
-          const host = canvasRootRef.current?.closest(".flow-canvas-host") ?? canvasRootRef.current;
-          host?.dispatchEvent(
-            new CustomEvent("canvas:save-resource", {
-              bubbles: true,
-              detail: {
-                nodeId: targetNode.id,
-                resolve: () => undefined,
-                reject: () => undefined,
-              },
-            }),
-          );
-        },
-      });
-    }
-    if (targets.length >= 2) {
-      items.push(
-        { kind: "separator", id: "sep-node-align" },
-        {
-          kind: "action",
-          id: "node-align-left",
-          label: isChineseLocale ? "左对齐" : "Align left",
-          onSelect: () => alignSelectedNodes("left"),
-        },
-        {
-          kind: "action",
-          id: "node-align-top",
-          label: isChineseLocale ? "顶对齐" : "Align top",
-          onSelect: () => alignSelectedNodes("top"),
-        },
-        {
-          kind: "action",
-          id: "node-group",
-          label: isChineseLocale ? "成组" : "Group",
-          shortcut: "⌘G",
-          onSelect: groupSelection,
-        },
-      );
-    }
-    items.push(
-      { kind: "separator", id: "sep-node-del" },
-      {
-        kind: "action",
-        id: "node-delete",
-        label: isChineseLocale ? "删除" : "Delete",
-        shortcut: "⌫",
-        danger: true,
-        onSelect: () => persistNodeDeletion(targets),
       },
-    );
-    return items;
+      onSaveAsset: (nodeId) => {
+        const host = canvasRootRef.current?.closest(".flow-canvas-host") ?? canvasRootRef.current;
+        host?.dispatchEvent(
+          new CustomEvent("canvas:save-resource", {
+            bubbles: true,
+            detail: {
+              nodeId,
+              resolve: () => undefined,
+              reject: () => undefined,
+            },
+          }),
+        );
+      },
+      onAlignNodes: alignSelectedNodes,
+      onGroupSelection: groupSelection,
+      onDeleteNodes: persistNodeDeletion,
+    });
   }, [
     alignSelectedNodes,
     contextMenu,
     copySelectedNodes,
+    cutSelectedNodes,
     deliverableNodeIds,
     duplicateNodes,
     fitView,
@@ -5032,6 +4700,7 @@ function CanvasSurface({
     lockedNodeIds,
     nodes,
     onAddNode,
+    pasteClipboardSnapshot,
     persistNodeDeletion,
     refreshDownstream,
     resolveNodeSummary,
@@ -5332,22 +5001,11 @@ function CanvasSurface({
         onSendToAi={() => {
           const payload = selectedNodes.map(resolveNodeSummary);
           if (payload.length === 0) return;
-          window.dispatchEvent(
-            new CustomEvent("loom:canvas-send-selection-to-chat", {
-              detail: { nodes: payload },
-            }),
-          );
+          emitLoomCanvasEvent("loom:canvas-send-selection-to-chat", { nodes: payload });
         }}
         onSaveAsWorkflow={
           onSaveAsWorkflow &&
-          selectedNodes.filter(
-            (node) =>
-              node.type === "basicCanvas" ||
-              node.type === "imageAsset" ||
-              node.type === "promptCard" ||
-              node.type === "workbenchCard" ||
-              node.type === "canvasForm",
-          ).length >= 1
+          selectedNodes.filter(isCanvasWorkflowSaveableNode).length >= 1
             ? () => onSaveAsWorkflow(selectedNodes)
             : undefined
         }
@@ -5361,21 +5019,12 @@ function CanvasSurface({
         onMergeToTimeline={
           onMergeToTimeline &&
           selectedNodes.length >= 2 &&
-          selectedNodes.every(
-            (node) =>
-              node.type === "imageAsset" ||
-              (node.type === "basicNode" &&
-                ["video", "image"].includes(
-                  (node.data as BasicCanvasNodeData | undefined)?.node?.kind || "",
-                )),
-          )
+          selectedNodes.every(isCanvasTimelineMergeableNode)
             ? () => onMergeToTimeline(selectedNodes)
             : undefined
         }
         groupLabel={
-          selectedNodes.some(
-            (node) => node.type === "organizationGroup" || node.type === "imageGroup",
-          )
+          selectedNodes.some(isCanvasUserGroupNode)
             ? selectionChrome.moveIntoGroup
             : selectionChrome.group
         }
@@ -5385,11 +5034,7 @@ function CanvasSurface({
           selectedNodes.every(
             (node) =>
               node.parentId &&
-              nodes.some(
-                (parent) =>
-                  parent.id === node.parentId &&
-                  (parent.type === "organizationGroup" || parent.type === "imageGroup"),
-              ),
+              nodes.some((parent) => parent.id === node.parentId && isCanvasUserGroupNode(parent)),
           )
             ? () => onRemoveGroupMembers(selectedNodes.map((node) => node.id))
             : undefined

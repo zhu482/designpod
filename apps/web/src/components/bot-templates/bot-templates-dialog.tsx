@@ -15,7 +15,7 @@ import {
   Spinner,
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import type { LucideIcon } from "lucide-react";
+import type { LucideIcon as LucideIcon } from "lucide-react";
 import {
   Bot as BotIcon,
   Check,
@@ -25,7 +25,7 @@ import {
   GitPullRequest,
   Inbox,
   LayoutTemplate,
-  ScrollText,
+  FileText as ScrollText,
   Sun,
   Telescope,
   X,

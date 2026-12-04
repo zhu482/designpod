@@ -1,0 +1,356 @@
+import { execFile } from "node:child_process";
+import { access, mkdir, mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import { describe, expect, it } from "vitest";
+import {
+  LOOM_FONT_CATALOG,
+  LOOM_ICON_FAMILIES,
+  LOOM_MOTION_RECIPES,
+  auditAiSlopSignals,
+  buildArtDirectedVideoPrompt,
+  detectMediaCapabilityTier,
+  extractVideoPosterAndFrames,
+  hydrateLoomIconsInHtml,
+  injectResolvedVideoSlotsIntoHtml,
+  injectWebFontsIntoHtml,
+  pickFontPairing,
+  postProcessGeneratedWebpageHtml,
+  resolveEffectiveMediaTier,
+  resolveFfmpegBinary,
+  resolveMotionRecipe,
+  searchFontCatalog,
+} from "./index.js";
+
+const execFileAsync = promisify(execFile);
+
+describe("web-design asset foundation (fonts & 6-family icons)", () => {
+  it("exposes curated Chinese/Latin/Mono fonts and 6 distinct icon families", () => {
+    expect(LOOM_FONT_CATALOG.length).toBeGreaterThanOrEqual(8);
+    expect(LOOM_ICON_FAMILIES.map((f) => f.id)).toEqual([
+      "lucide",
+      "phosphor",
+      "tabler",
+      "remix",
+      "heroicons",
+      "solar",
+    ]);
+    const editorialFonts = searchFontCatalog({ mood: "editorial-serif" });
+    expect(editorialFonts.some((f) => f.language === "zh-CN")).toBe(true);
+    expect(pickFontPairing({ designSystemText: "Instrument Serif architectural studio" }).id).toBe(
+      "editorial-magazine",
+    );
+  });
+
+  it("injects online webfont stylesheets & typography craft CSS idempotently", () => {
+    const raw = "<!doctype html><html><head><title>Demo</title></head><body><h1>Title</h1></body></html>";
+    const res1 = injectWebFontsIntoHtml(raw, { fontFamilyHint: "Inter" });
+    expect(res1.injectedLinks).toBeGreaterThanOrEqual(2);
+    expect(res1.html).toContain('data-loom-webfont-bundle="true"');
+    expect(res1.html).toContain("text-wrap: balance");
+    expect(res1.html).toContain("tabular-nums");
+
+    const res2 = injectWebFontsIntoHtml(res1.html, { fontFamilyHint: "Inter" });
+    expect(res2.injectedLinks).toBe(0);
+    expect(res2.html).toBe(res1.html);
+  });
+
+  it("preserves author-defined --loom-font-* tokens and auto-matches serif webfonts without clobbering cascade", () => {
+    const raw = `<!doctype html><html><head><title>柯基简史</title><style>:root { --loom-font-display: "Fraunces", "Noto Serif SC", Georgia, serif; --loom-font-body: "Source Serif 4", "Noto Serif SC", Georgia, serif; } body { font-family: var(--loom-font-body); }</style></head><body><h1>威尔士柯基简史</h1></body></html>`;
+    const res = injectWebFontsIntoHtml(raw);
+    expect(res.pairingId).toBe("editorial-magazine");
+    expect(res.injectedLinks).toBeGreaterThanOrEqual(2);
+    // Bundle is inserted BEFORE the author's <style>
+    expect(res.html.indexOf('data-loom-webfont-bundle="true"')).toBeLessThan(
+      res.html.indexOf('--loom-font-display: "Fraunces"'),
+    );
+    // Author-defined --loom-font-display & --loom-font-body are NOT duplicated/clobbered inside the bundle
+    const bundleMatch = res.html.match(/<style data-loom-webfont-bundle="true">([\s\S]*?)<\/style>/);
+    expect(bundleMatch?.[1]).not.toContain("--loom-font-display:");
+    expect(bundleMatch?.[1]).not.toContain("--loom-font-body:");
+    // Missing --loom-font-mono still receives a clean fallback
+    expect(bundleMatch?.[1]).toContain("--loom-font-mono:");
+  });
+
+  it("hydrates semantic data-loom-icon placeholders offline into crisp inline SVGs", async () => {
+    const raw = `<!doctype html><html><head></head><body>
+      <button><i data-loom-icon="lucide:cpu" data-size="18" data-stroke="1.5"></i> Compute</button>
+      <span><span data-icon="phosphor:sparkle-duotone" class="ico"></span> AI</span>
+    </body></html>`;
+    const res = await hydrateLoomIconsInHtml(raw, { allowNetwork: false });
+    expect(res.replacedCount).toBe(2);
+    expect(res.familiesUsed).toEqual(["lucide", "ph"]);
+    expect(res.html).not.toContain("data-loom-icon=");
+    expect(res.html).toContain('data-loom-icon-resolved="lucide:cpu"');
+    expect(res.html).toContain('data-loom-icon-resolved="ph:sparkle-duotone"');
+    expect(res.html).toContain("<svg ");
+  });
+
+  it("post-processes complete HTML combining icon hydration and webfont injection", async () => {
+    const raw = `<!doctype html><html><head><title>Test</title></head><body><i data-loom-icon="tabler:shield-check"></i></body></html>`;
+    const out = await postProcessGeneratedWebpageHtml(raw, {
+      allowOnlineIcons: false,
+      designSystemText: "Linear dark developer console",
+    });
+    expect(out.icons.replacedCount).toBe(1);
+    expect(out.injectedFontLinks).toBeGreaterThanOrEqual(2);
+    expect(out.html).toContain('data-loom-icon-resolved="tabler:shield-check"');
+    expect(out.html).toContain("--loom-font-display");
+  });
+
+  it("hydrates art-directed image slots with safe-zone & ground color harmonization", async () => {
+    const raw = `<!doctype html><html><head></head><body><img data-loom-image-prompt="Warm minimalist ceramics studio" data-loom-aspect="16:9" data-loom-safe-zone="left-50" class="hero-img" /></body></html>`;
+    const capturedPrompts: string[] = [];
+    const out = await postProcessGeneratedWebpageHtml(raw, {
+      allowOnlineIcons: false,
+      allowOnlineFonts: false,
+      designSystemText: "light:\n  background: \"#F7F5F0\"",
+      generateImage: async (req) => {
+        capturedPrompts.push(req.prompt);
+        return { url: "outputs/images/hero-01.png" };
+      },
+    });
+    expect(out.images.hydratedCount).toBe(1);
+    expect(out.html).toContain('src="outputs/images/hero-01.png"');
+    expect(out.html).not.toContain("data-loom-image-prompt");
+    expect(capturedPrompts[0]).toContain("left 50% clean, quiet");
+    expect(capturedPrompts[0]).toContain("#F7F5F0");
+    expect(capturedPrompts[0]).toContain("strictly NO text");
+  });
+
+  it("supports pure atmospheric light backdrop role for Z-axis layered UI stages", async () => {
+    const raw = `<!doctype html><html><head></head><body><img data-loom-image-prompt="Diagonal volumetric crimson studio light beams" data-loom-aspect="16:9" data-loom-image-role="atmosphere" class="hero-bg" /></body></html>`;
+    const capturedPrompts: string[] = [];
+    const out = await postProcessGeneratedWebpageHtml(raw, {
+      allowOnlineIcons: false,
+      allowOnlineFonts: false,
+      designSystemText: "dark:\n  background: \"#060709\"",
+      generateImage: async (req) => {
+        capturedPrompts.push(req.prompt);
+        return { url: "outputs/images/atmo-01.jpg" };
+      },
+    });
+    expect(out.images.hydratedCount).toBe(1);
+    expect(capturedPrompts[0]).toContain("atmospheric backdrop");
+    expect(capturedPrompts[0]).toContain("#060709");
+    expect(capturedPrompts[0]).toContain("strictly NO text");
+  });
+
+  it("routes signature motion recipes across capability tiers and webpage/presentation surfaces", () => {
+    expect(LOOM_MOTION_RECIPES.length).toBeGreaterThanOrEqual(5);
+    expect(detectMediaCapabilityTier({ hasImage: false, hasVideo: false })).toBe("code-only");
+    expect(detectMediaCapabilityTier({ hasImage: true, hasVideo: false })).toBe("image-only");
+    expect(detectMediaCapabilityTier({ hasImage: true, hasVideo: true })).toBe("full-media");
+
+    // Pure code-only webpage defaults to WebGL2 real-time shader (never dull static boxes)
+    const codeOnlyWeb = resolveMotionRecipe({
+      format: "webpage",
+      prompt: "做一个现代 AI 工具官网",
+      capabilities: { hasImage: false, hasVideo: false },
+    });
+    expect(codeOnlyWeb.tier).toBe("code-only");
+    expect(codeOnlyWeb.recipe.id).toBe("webgl-fluid-shader");
+    expect(codeOnlyWeb.promptBlock).toContain("纯代码档");
+
+    // Creative studio / tear prompt routes to cursor-paper-tear
+    const tearWeb = resolveMotionRecipe({
+      format: "webpage",
+      prompt: "做一个独立设计实验室官网，带光标撕纸和弹簧卡片交互",
+      capabilities: { hasImage: false, hasVideo: false },
+    });
+    expect(tearWeb.recipe.id).toBe("cursor-paper-tear");
+
+    // Hardware colorway showcase routes to 5-layer curtain parallax
+    const hardwareWeb = resolveMotionRecipe({
+      format: "webpage",
+      prompt: "做一个旗舰级声学耳机多配色产品展台",
+      capabilities: { hasImage: false, hasVideo: false },
+    });
+    expect(hardwareWeb.recipe.id).toBe("layered-curtain-parallax");
+
+    // Presentation surface receives 16:9 discrete-slide adaptation (Magic Move / shared canvas)
+    const ppt = resolveMotionRecipe({
+      format: "presentation",
+      prompt: "做一个产品年度发布会演示文稿",
+      capabilities: { hasImage: false, hasVideo: false },
+    });
+    expect(ppt.surface).toBe("presentation");
+    expect(ppt.promptBlock).toContain("16:9");
+
+    // Industry gating: non-tech cafe/bookstore must NOT get dark WebGL shaders
+    const cafeWeb = resolveMotionRecipe({
+      format: "webpage",
+      prompt: "做一个社区精品手冲咖啡馆与烘焙坊官网",
+      designSystemText: 'light:\n  background: "#F5F2EB"\n  accent: "#C85A32"',
+      capabilities: { hasImage: false, hasVideo: false },
+    });
+    expect(cafeWeb.recipe.id).not.toBe("webgl-fluid-shader");
+    expect(cafeWeb.promptBlock).toContain("#F5F2EB");
+    expect(cafeWeb.promptBlock).toContain("#C85A32");
+  });
+
+  it("detects AI-slop visual & copy anti-patterns deterministically and passes clean HTML", () => {
+    const sloppyHtml = `<!doctype html><html><head><style>
+      .hero { background: linear-gradient(135deg, #8b5cf6, #3b82f6); }
+      h1 { background-clip: text; -webkit-text-fill-color: transparent; }
+      .card { box-shadow: 0 0 28px rgba(139, 92, 246, 0.55); }
+    </style></head><body>
+      <span class="animate-pulse">01 / SPATIAL ENGINE</span>
+      <span>02 / SYSTEM ACTIVE</span>
+      <h1>🚀 Supercharge 10x faster for 10,000+ teams</h1>
+    </body></html>`;
+    const hits = auditAiSlopSignals(sloppyHtml).map((i) => i.code);
+    expect(hits).toContain("slop-purple-blue-gradient");
+    expect(hits).toContain("slop-gradient-text");
+    expect(hits).toContain("slop-colored-neon-glow");
+    expect(hits).toContain("slop-uppercase-eyebrow-spam");
+    expect(hits).toContain("slop-fake-pulse-dot");
+    expect(hits).toContain("slop-invented-metrics");
+    expect(hits).toContain("slop-emoji-chrome");
+
+    const cleanHtml = `<!doctype html><html><head><style>
+      body { background: #F4F2ED; color: #141413; }
+      h1 { font-weight: 400; color: #141413; }
+      .panel { background: #FFFFFF; border: 1px solid rgba(20,20,19,0.08); }
+    </style></head><body><h1>默衡桌案机械计时器</h1></body></html>`;
+    expect(auditAiSlopSignals(cleanHtml)).toEqual([]);
+  });
+
+  it("honors explicit preferredTier overrides (code-only / image-only / full-media) against probed capabilities", () => {
+    const allReady = { hasImage: true, hasCutout: true, hasVideo: true };
+    expect(resolveEffectiveMediaTier(allReady, "auto")).toBe("full-media");
+    expect(resolveEffectiveMediaTier(allReady, "code-only")).toBe("code-only");
+    expect(resolveEffectiveMediaTier(allReady, "image-only")).toBe("image-only");
+    expect(resolveEffectiveMediaTier({ hasImage: true, hasVideo: false }, "full-media")).toBe(
+      "image-only",
+    );
+    expect(resolveEffectiveMediaTier({ hasImage: false, hasVideo: false }, "image-only")).toBe(
+      "code-only",
+    );
+
+    const forcedCode = resolveMotionRecipe({
+      format: "webpage",
+      prompt: "做一个旗舰产品发布会官网",
+      capabilities: allReady,
+      preferredTier: "code-only",
+    });
+    expect(forcedCode.tier).toBe("code-only");
+    expect(forcedCode.promptBlock).toContain("纯代码档");
+  });
+
+  it("art-directs video prompts and splices video URLs, posters, scroll-scrub frames, and manifest cleanly", () => {
+    const scrubPrompt = buildArtDirectedVideoPrompt({
+      rawPrompt: "Macro dolly of brushed titanium mechanical watch tourbillon",
+      role: "scroll-scrub",
+      designSystemText: 'dark:\n  background: "#0B0B0C"\n  accent: "#C89B54"',
+    });
+    expect(scrubPrompt).toContain("scroll-scrubbed stage");
+    expect(scrubPrompt).toContain("#0B0B0C");
+    expect(scrubPrompt).toContain("NO purple/blue/cyan neon glow");
+
+    const rawHtml = `<!doctype html><html><body>
+      <video data-loom-video-slot="hero" autoplay muted loop playsinline></video>
+      <div data-loom-video-slot="ambient" style="aspect-ratio:16/9;"></div>
+      <script>
+        const HERO_URL = "{{LOOM_VIDEO_URL:hero}}";
+        const HERO_POSTER = "{{LOOM_VIDEO_POSTER:hero}}";
+        const HERO_FRAMES = {{LOOM_VIDEO_FRAMES:hero}};
+      </script>
+    </body></html>`;
+
+    const resolved = new Map([
+      [
+        "hero",
+        {
+          slot: "hero",
+          url: "/api/loom/files/agent/a/outputs/videos/watch.mp4",
+          posterUrl: "/api/loom/files/agent/a/outputs/videos/watch-frames/poster.jpg",
+          frameUrls: [
+            "/api/loom/files/agent/a/outputs/videos/watch-frames/f001.jpg",
+            "/api/loom/files/agent/a/outputs/videos/watch-frames/f002.jpg",
+          ],
+          role: "scroll-scrub" as const,
+          prompt: "Tourbillon macro",
+        },
+      ],
+      [
+        "ambient",
+        {
+          slot: "ambient",
+          url: "/api/loom/files/agent/a/outputs/videos/pavilion.mp4",
+          posterUrl: "/api/loom/files/agent/a/outputs/videos/pavilion-frames/poster.jpg",
+          role: "ambient-loop" as const,
+          prompt: "Sunlit concrete pavilion",
+        },
+      ],
+    ]);
+
+    const injected = injectResolvedVideoSlotsIntoHtml(rawHtml, resolved);
+    expect(injected).toContain('src="/api/loom/files/agent/a/outputs/videos/watch.mp4"');
+    expect(injected).toContain(
+      'poster="/api/loom/files/agent/a/outputs/videos/watch-frames/poster.jpg"',
+    );
+    expect(injected).toContain('data-loom-video-hydrated="true"');
+    expect(injected).toContain('src="/api/loom/files/agent/a/outputs/videos/pavilion.mp4"');
+    expect(injected).toContain('const HERO_URL = "/api/loom/files/agent/a/outputs/videos/watch.mp4"');
+    expect(injected).toContain('id="loom-video-manifest"');
+    expect(injected).toContain("f002.jpg");
+
+    // Idempotent second call updates manifest without duplicating it
+    const reInjected = injectResolvedVideoSlotsIntoHtml(injected, resolved);
+    expect(reInjected.match(/id="loom-video-manifest"/g)?.length).toBe(1);
+  });
+
+  it("extracts real poster JPEG and scroll-scrub frames via ffmpeg when installed", async () => {
+    const ffmpeg = await resolveFfmpegBinary();
+    if (!ffmpeg) return;
+
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), "loom-video-hydrator-"));
+    try {
+      const videoRel = "outputs/videos/sample-demo.mp4";
+      const videoAbs = path.join(tmpRoot, videoRel);
+      await mkdir(path.dirname(videoAbs), { recursive: true });
+      await execFileAsync(ffmpeg, [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=0x1c1c1e:s=320x180:d=1.2:r=12",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        videoAbs,
+      ]);
+
+      const ambientRes = await extractVideoPosterAndFrames({
+        videoAbsPath: videoAbs,
+        workspaceRootAbs: tmpRoot,
+        videoRelPath: videoRel,
+        role: "ambient-loop",
+        ffmpegBin: ffmpeg,
+      });
+      expect(ambientRes.ffmpegAvailable).toBe(true);
+      expect(ambientRes.posterRelPath).toBe("outputs/videos/sample-demo-frames/poster.jpg");
+      expect(ambientRes.frameRelPaths).toEqual([]);
+      await expect(access(path.join(tmpRoot, ambientRes.posterRelPath!))).resolves.toBeUndefined();
+
+      const scrubRes = await extractVideoPosterAndFrames({
+        videoAbsPath: videoAbs,
+        workspaceRootAbs: tmpRoot,
+        videoRelPath: videoRel,
+        role: "scroll-scrub",
+        maxFrames: 12,
+        ffmpegBin: ffmpeg,
+      });
+      expect(scrubRes.ffmpegAvailable).toBe(true);
+      expect(scrubRes.posterRelPath).toBe("outputs/videos/sample-demo-frames/poster.jpg");
+      expect(scrubRes.frameRelPaths.length).toBeGreaterThanOrEqual(8);
+      expect(scrubRes.frameRelPaths.length).toBeLessThanOrEqual(12);
+      await expect(access(path.join(tmpRoot, scrubRes.frameRelPaths[0]!))).resolves.toBeUndefined();
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+});

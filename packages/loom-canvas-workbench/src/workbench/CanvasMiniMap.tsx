@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import { Map as MapIcon, Maximize2, Minus } from 'lucide-react';
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from '../platform/canvas-event-bus';
 import { useReactFlow, useStore, type Node } from '@xyflow/react';
 import { useCanvasLocale } from '../platform/canvas-locale';
 import {
@@ -140,9 +142,7 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
             aria-label={isChinese ? '适配全览' : 'Fit view'}
             onClick={onFitView}
           >
-            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-              <path d="M2.5 5.5V3a.5.5 0 0 1 .5-.5h2.5M10.5 2.5H13a.5.5 0 0 1 .5.5v2.5M13.5 10.5V13a.5.5 0 0 1-.5.5h-2.5M5.5 13.5H3a.5.5 0 0 1-.5-.5v-2.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-            </svg>
+            <Maximize2 size={12} strokeWidth={1.75} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -151,9 +151,7 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
             aria-label={isChinese ? '收起小地图' : 'Hide minimap'}
             onClick={onCollapse}
           >
-            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-              <path d="M4 8h8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
+            <Minus size={12} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -253,12 +251,12 @@ export const CanvasMiniMap = React.memo(function CanvasMiniMap({
 
   React.useEffect(() => {
     if (isControlled) return;
-    window.dispatchEvent(new CustomEvent('loom:canvas-minimap-state', { detail: { open } }));
+    emitLoomCanvasEvent('loom:canvas-minimap-state', { open });
   }, [isControlled, open]);
 
   React.useEffect(() => {
     if (isControlled) return;
-    const onToggle = () => {
+    return onLoomCanvasEvent('loom:canvas-toggle-minimap', () => {
       setOpen(prev => {
         const next = !prev;
         try {
@@ -268,9 +266,7 @@ export const CanvasMiniMap = React.memo(function CanvasMiniMap({
         }
         return next;
       });
-    };
-    window.addEventListener('loom:canvas-toggle-minimap', onToggle);
-    return () => window.removeEventListener('loom:canvas-toggle-minimap', onToggle);
+    });
   }, [isControlled]);
 
   if (!isOpen) {
@@ -283,11 +279,7 @@ export const CanvasMiniMap = React.memo(function CanvasMiniMap({
           aria-label={isChinese ? '展开小地图' : 'Show minimap'}
           onClick={() => toggleOpen(true)}
         >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <rect x="2" y="2.5" width="12" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-            <rect x="4.2" y="4.8" width="3.6" height="2.8" rx="0.7" fill="currentColor" opacity="0.65" />
-            <rect x="8.8" y="8.2" width="3.2" height="2.8" rx="0.7" fill="currentColor" opacity="0.45" />
-          </svg>
+          <MapIcon size={14} strokeWidth={1.75} aria-hidden="true" />
           <span>{isChinese ? '小地图' : 'Map'}</span>
         </button>
       </div>

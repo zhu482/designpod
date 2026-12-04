@@ -31,6 +31,9 @@ export function CanvasGeneratingWave({ variant, label, className = '' }: CanvasG
         <>
           <span className="canvas-wave-create-ribbon" aria-hidden="true" />
           <span className="canvas-wave-create-sheen" aria-hidden="true" />
+          <span className="canvas-wave-revise-rim" aria-hidden="true">
+            <span className="canvas-wave-revise-rim-rotor" />
+          </span>
         </>
       ) : (
         <>

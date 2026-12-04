@@ -4,7 +4,7 @@ import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
 
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Download, Eye, EyeOff, Gauge, Maximize2, Minus, Pause, Play, Plus, Redo2, Scissors, Shrink, Undo2, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, Download, Eye, EyeOff, Gauge, Maximize2, Minus, Music, Pause, Play, Plus, Redo2, Scissors, Shrink, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { Button } from '@loom/components';
 import { Handle, NodeResizer, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { ProjectFileResponse } from '@loom/contracts';
@@ -12,6 +12,9 @@ import { compareClipPaintOrder } from '@loom/contracts';
 import { Icon } from '../ui/Icon';
 import { getCanvasHostContext, projectFetch, projectFileUrl } from '../platform/api-base';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
+import { CanvasEditableTitle } from './CanvasCardPrimitives';
+import { CanvasFailedState } from './CanvasFailedState';
+import { CanvasGeneratingWave } from './CanvasGeneratingWave';
 import { CanvasSendToChatButton, type BasicCanvasNodeData } from './BasicCanvasNode';
 import type { CanvasLinkedAttachment } from './canvas-linked-attachments';
 import {
@@ -152,8 +155,6 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
   const [zoom, setZoom] = React.useState(1);
   const [previewOpen, setPreviewOpen] = React.useState(true);
   const [previewMuted, setPreviewMuted] = React.useState(false);
-  const [renamingTitle, setRenamingTitle] = React.useState(false);
-  const [titleDraft, setTitleDraft] = React.useState('');
   const [assetSearch, setAssetSearch] = React.useState('');
   const [exportOpen, setExportOpen] = React.useState(false);
   const [detailedTimelineHeight, setDetailedTimelineHeight] = React.useState(CLIP_DETAILED_TIMELINE_HEIGHT);
@@ -504,7 +505,7 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
     ? selectedClip.start + (gesture.mode === 'trim-end' ? selectedClip.duration : 0) : undefined;
   const preview = (
     <div
-      className={`clip-node-preview nodrag nopan nowheel${detailed ? ` ${styles.preview}` : ''}`}
+      className={`clip-node-preview nodrag nopan${detailed || selected ? ' nowheel' : ''}${detailed ? ` ${styles.preview}` : ''}`}
       style={detailed ? { aspectRatio: `${visibleTimeline.width || 1280} / ${visibleTimeline.height || 720}`, '--clip-preview-ratio': (visibleTimeline.width || 1280) / (visibleTimeline.height || 720) } as React.CSSProperties : undefined}
       onClick={!detailed ? (event) => { event.stopPropagation(); togglePlayback(); } : undefined}
       onPointerDown={!detailed ? (event) => event.stopPropagation() : undefined}
@@ -622,8 +623,9 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
             <ClipMediaStrip clip={clip} url={projectFileUrl(clip.path)} enabled />
             <span className="clip-trim-handle" data-trim="start" title={cn().actions.trimStart} onPointerDown={event => { if (!trackState?.locked) begin(event, 'trim-start', clip.id); }} />
             <span className="clip-item-name">
-              {clip.kind === 'audio' ? '♪ ' : ''}{clip.name}
-              {clip.muted ? ' · 🔇' : ''}
+              {clip.kind === 'audio' ? <Music size={12} strokeWidth={1.75} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} aria-hidden="true" /> : null}
+              {clip.name}
+              {clip.muted ? <VolumeX size={12} strokeWidth={1.75} style={{ display: 'inline', verticalAlign: '-1px', marginLeft: 5 }} aria-hidden="true" /> : null}
               {clip.playbackRate && clip.playbackRate !== 1 ? ` · ${clip.playbackRate}×` : ''}
             </span>
             <span className="clip-trim-handle is-end" data-trim="end" title={cn().actions.trimEnd} onPointerDown={event => { if (!trackState?.locked) begin(event, 'trim-end', clip.id); }} />
@@ -668,9 +670,12 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
     </div>
   );
 
+  const running = item.generation?.status === 'running';
+
   return (
     <article
       data-canvas-node-surface
+      data-generating={running ? 'true' : undefined}
       data-compact={!detailed || undefined}
       data-preview-visible={Boolean(!detailed && selected && total > 0 && previewOpen) || undefined}
       ref={detailed ? detailedNodeRef : undefined}
@@ -724,48 +729,13 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
       <header className="clip-node-header node-drag-surface">
         {item.projectFilePath && item.clipExportKey === compositionKey ? <CanvasSaveAssetButton nodeId={item.id} draft={{ name: item.title || cn().actions.editVideo, filename: item.projectFilePath.split('/').pop()!, sourcePath: item.projectFilePath, mime: 'video/mp4', url: projectFileUrl(item.projectFilePath) }} /> : null}
         {!detailed ? (
-          renamingTitle ? (
-            <input
-              type="text"
-              className="clip-node-title-input nodrag nopan"
-              autoFocus
-              value={titleDraft}
-              onPointerDown={event => event.stopPropagation()}
-              onChange={event => setTitleDraft(event.target.value)}
-              onBlur={() => {
-                const next = titleDraft.trim();
-                setRenamingTitle(false);
-                if (next && next !== (item.title || cn().labels.timeline)) {
-                  data.onPatch(item.id, { title: next });
-                }
-              }}
-              onKeyDown={event => {
-                event.stopPropagation();
-                if (event.key === 'Enter') {
-                  const next = titleDraft.trim();
-                  setRenamingTitle(false);
-                  if (next && next !== (item.title || cn().labels.timeline)) {
-                    data.onPatch(item.id, { title: next });
-                  }
-                } else if (event.key === 'Escape') {
-                  setRenamingTitle(false);
-                }
-              }}
-            />
-          ) : (
-            <span
-              className="clip-node-title"
-              title={cn().ui.renameHint}
-              onDoubleClick={event => {
-                event.stopPropagation();
-                setTitleDraft(item.title || cn().labels.timeline);
-                setRenamingTitle(true);
-              }}
-            >
-              <ScissorsGlyph />
-              {item.title || cn().labels.timeline}
-            </span>
-          )
+          <CanvasEditableTitle
+            className="clip-node-title"
+            inputClassName="clip-node-title-input"
+            title={item.title || cn().labels.timeline}
+            prefix={<ScissorsGlyph />}
+            onRename={next => data.onPatch(item.id, { title: next })}
+          />
         ) : null}
         {detailed ? <Button variant="subtle" className={styles.backButton} onClick={() => { stopPlayback(); editorHost.onBack?.(); }}><ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />{cn().actions.backToCanvas}</Button> : null}
         {selected ? (
@@ -884,7 +854,7 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
           <div className={styles.libraryActions}><input className={styles.search} aria-label={cn().ui.searchMedia} placeholder={cn().ui.searchPlaceholder} value={assetSearch} onChange={event => setAssetSearch(event.target.value)} /><Button variant="subtle" size="icon" className="loom-tooltip" data-tooltip={cn().ui.addFromSpace} data-tooltip-placement="bottom" aria-label={cn().actions.addMedia} title={cn().ui.addFromSpace} aria-haspopup="dialog" aria-expanded={resourcePickerOpen} onClick={() => setResourcePickerOpen(true)} disabled={busy}><Icon name="plus" size={16} /></Button></div>
           <p className={styles.hint}>{cn().ui.clickOrDrop}</p>
           {(data.canvasMediaResources || []).filter(resource => resource.name.toLowerCase().includes(assetSearch.toLowerCase())).map(resource => { const kind = resource.kind || mediaKind(resource.mimeType || '') || 'image'; return <Button key={resource.id} variant="ghost" className={styles.asset} disabled={busy} draggable={!busy} title={cn().ui.dragOrClick(resource.name)} onDragStart={event => beginLibraryDrag(event, {source:'canvas',key:resource.id,kind})} onDragEnd={()=>{setDraggingAsset(null);setLibraryDropTarget('');}} onClick={() => addCanvasResources([resource.id])}>
-            <span className={styles.assetPreview}>{resource.path ? <ClipMediaStrip clip={{ id: resource.id, name: resource.name, path: resource.path, mimeType: resource.mimeType || '', kind: resource.kind || mediaKind(resource.mimeType || '') || 'image', start: 0, sourceIn: 0, duration: 5 }} url={projectFileUrl(resource.path)} enabled /> : resource.kind === 'audio' ? '♪' : '▶'}</span><span className={styles.assetCaption}><span>{resource.name}</span><small>{resource.kind === 'audio' ? cn().labels.audio : resource.kind === 'video' ? cn().labels.video : cn().labels.image} {cn().ui.clickToAdd}</small></span>
+            <span className={styles.assetPreview}>{resource.path ? <ClipMediaStrip clip={{ id: resource.id, name: resource.name, path: resource.path, mimeType: resource.mimeType || '', kind: resource.kind || mediaKind(resource.mimeType || '') || 'image', start: 0, sourceIn: 0, duration: 5 }} url={projectFileUrl(resource.path)} enabled /> : resource.kind === 'audio' ? <Music size={14} strokeWidth={1.75} aria-hidden="true" /> : <Play size={14} strokeWidth={1.75} aria-hidden="true" />}</span><span className={styles.assetCaption}><span>{resource.name}</span><small>{resource.kind === 'audio' ? cn().labels.audio : resource.kind === 'video' ? cn().labels.video : cn().labels.image} {cn().ui.clickToAdd}</small></span>
           </Button>})}
           {timeline.clips.some(clip => !(data.canvasMediaResources || []).some(resource => resource.path === clip.path)) ? <h3>{cn().ui.imported}</h3> : null}{Array.from(new Map(timeline.clips.map(clip => [clip.path, clip])).values()).filter(clip => !(data.canvasMediaResources || []).some(resource => resource.path === clip.path) && clip.name.toLowerCase().includes(assetSearch.toLowerCase())).map(clip => <Button key={clip.path} variant="ghost" className={styles.asset} draggable title={cn().ui.dragOrClick(clip.name)} onDragStart={event => beginLibraryDrag(event,{source:'timeline',key:clip.path,kind:clip.kind})} onDragEnd={()=>{setDraggingAsset(null);setLibraryDropTarget('');}} onClick={() => edit(appendClip(visibleTimeline, { ...clip, id: uid() }))}><span className={styles.assetPreview}><ClipMediaStrip clip={clip} url={projectFileUrl(clip.path)} enabled /></span><span className={styles.assetCaption}><span>{clip.name}</span><small>{clip.kind === 'audio' ? cn().labels.audio : clip.kind === 'image' ? cn().labels.image : cn().labels.video} {cn().ui.addAgain}</small></span></Button>)}
           {assetSearch && !(data.canvasMediaResources || []).some(resource => resource.name.toLowerCase().includes(assetSearch.toLowerCase())) && !timeline.clips.some(clip => clip.name.toLowerCase().includes(assetSearch.toLowerCase())) ? <p className={styles.hint} role="status">{cn().ui.noMediaFound}</p> : null}
@@ -942,7 +912,7 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
           </div>
         </div>
       </> : null}
-      <div className={detailed ? styles.timelineScroll : 'clip-timeline nodrag nopan nowheel'} ref={detailed ? undefined : timelineElement}>
+      <div className={detailed ? styles.timelineScroll : `clip-timeline nodrag nopan${selected ? ' nowheel' : ''}`} ref={detailed ? undefined : timelineElement}>
       <div className={detailed ? undefined : 'clip-compact-scroll'}>
       <div style={{ minWidth: `${zoom * 100}%` }}>
       <div ref={detailed ? timelineElement : undefined} className={detailed ? 'clip-timeline nodrag nopan nowheel' : undefined}>
@@ -1045,6 +1015,18 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
         onUpload={files => addFiles(Array.from(files || []))}
       />
       {exportOpen ? createPortal(<div className="clip-detailed-scope nodrag nopan"><ClipExportPanel timeline={visibleTimeline} title={item.title || cn().labels.timeline} controller={exportController} onClose={() => setExportOpen(false)} /></div>, document.fullscreenElement || document.body) : null}
+      {running && !detailed ? (
+        <CanvasGeneratingWave
+          variant={visibleTimeline.clips.length > 0 ? 'revise' : 'create'}
+          label={(item.generation as { detail?: string } | undefined)?.detail || '正在整理剪辑工程…'}
+        />
+      ) : !running && !detailed && item.generation?.status === 'failed' ? (
+        <CanvasFailedState
+          compact={visibleTimeline.clips.length > 0}
+          kind="generic"
+          error={item.generation?.error}
+        />
+      ) : null}
       {!detailed ? <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" /> : null}
     </article>
   );

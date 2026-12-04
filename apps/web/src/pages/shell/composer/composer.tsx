@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { onLoomCanvasEvent } from "@loom/canvas-workbench";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { AgentSkillCatalogEntry, ThreadMessage } from "@rakazo/contracts";
 import type { ComposerMention, ComposerMentionRange, SlashActionId } from "@rakazo/core";
@@ -72,7 +73,6 @@ import {
   PendingAttachmentChips,
   SlashPicker,
 } from "./composer-parts";
-import { recordMessageSent } from "./github-star-prompt";
 import { HoldToTalkStrip, useHoldToTalk } from "./hold-to-talk";
 import type { ComposerLoomCommand } from "./loom-composer-ecosystem";
 import { useComposerFileDrop } from "./use-composer-file-drop";
@@ -124,6 +124,7 @@ const ComposerBody = memo(function Composer({
   sendColors,
   modelPicker,
   docked = false,
+  embedded = false,
   onPickDesignSystem,
   onImportFigma,
   onTeachTask,
@@ -187,6 +188,8 @@ const ComposerBody = memo(function Composer({
   modelPicker?: ReactNode;
   /** Floating over an open page instead of sitting under the chat. */
   docked?: boolean;
+  /** Compact mode when rendered inside a narrow floating card (e.g. side Agent Dock). */
+  embedded?: boolean;
   onPickDesignSystem?: () => void;
   onImportFigma?: () => void;
   onTeachTask?: () => void;
@@ -314,6 +317,31 @@ const ComposerBody = memo(function Composer({
     onSlashAction,
     onLoomCommandAction,
   });
+  const agentSkillsRef = useRef(agentSkills);
+  agentSkillsRef.current = agentSkills;
+  useEffect(
+    () =>
+      onLoomCanvasEvent("loom:select-composer-skill", (detail) => {
+        const targetName = detail?.skillName?.trim();
+        if (!targetName) return;
+        const matched = (agentSkillsRef.current ?? []).find(
+          (skill) => skill.name.trim().toLowerCase() === targetName.toLowerCase(),
+        );
+        const entry: AgentSkillCatalogEntry = matched ?? {
+          id: `builtin:${targetName}`,
+          name: targetName,
+          description: detail.description ?? "",
+          source: "builtin",
+          readOnly: true,
+        };
+        setSelectedLoomCommand(null);
+        setSlashQuery(null);
+        setSelectedSkill(entry);
+        window.setTimeout(() => textareaRef.current?.focus(), 40);
+      }),
+    [setSelectedLoomCommand, setSelectedSkill, setSlashQuery],
+  );
+
   const onCall = useCallSession() !== null;
   const talk = useHoldToTalk({
     transcribe: dictationTranscribe,
@@ -601,7 +629,6 @@ const ComposerBody = memo(function Composer({
           : onSend(text, mentions, clientNonce))) !== false;
       settleComposerDraftSubmission(draftKey, submission, accepted);
       if (accepted) {
-        recordMessageSent();
         return;
       }
     } catch {
@@ -767,7 +794,13 @@ const ComposerBody = memo(function Composer({
     <fieldset
       ref={setFieldset}
       aria-label={t`Message composer`}
-      className={`relative z-30 m-0 min-w-0 border-0 ${docked ? "p-0" : `pb-4 pt-0 md:pb-6 ${TRANSCRIPT_CONTENT_PADDING}`} [&>*]:pointer-events-auto ${fileDragActive ? "pointer-events-auto" : "pointer-events-none"}`}
+      className={`relative z-30 m-0 min-w-0 border-0 ${
+        docked
+          ? "p-0"
+          : embedded
+            ? "px-3 pb-3 pt-1.5"
+            : `pb-4 pt-0 md:pb-6 ${TRANSCRIPT_CONTENT_PADDING}`
+      } [&>*]:pointer-events-auto ${fileDragActive ? "pointer-events-auto" : "pointer-events-none"}`}
     >
       {fileDropOverlay}
       <div role="status" data-testid="composer-announcement" className="sr-only">
@@ -892,10 +925,12 @@ const ComposerBody = memo(function Composer({
             event.preventDefault();
             textareaRef.current?.focus({ preventScroll: true });
           }}
-          className={`flex flex-col gap-2.5 rounded-[24px] border border-black/[0.08] px-4 pb-3 pt-3.5 transition-all focus-within:border-black/[0.16] [&_button:disabled]:pointer-events-auto dark:border-border dark:focus-within:border-input ${
+          className={`flex flex-col gap-2.5 rounded-[24px] border border-black/[0.08] transition-all focus-within:border-black/[0.16] [&_button:disabled]:pointer-events-auto dark:border-border dark:focus-within:border-input ${
             docked
-              ? "bg-card"
-              : "bg-white/95 shadow-[0_14px_36px_rgba(20,21,24,0.08),0_1px_3px_rgba(20,21,24,0.04)] backdrop-blur-md dark:bg-card"
+              ? "bg-card px-4 pb-3 pt-3.5"
+              : embedded
+                ? "bg-card px-3.5 pb-2.5 pt-3 shadow-none"
+                : "bg-white/95 px-4 pb-3 pt-3.5 shadow-[0_14px_36px_rgba(20,21,24,0.08),0_1px_3px_rgba(20,21,24,0.04)] backdrop-blur-md dark:bg-card"
           }`}
         >
           {hasTopTray ? (
@@ -957,7 +992,6 @@ const ComposerBody = memo(function Composer({
                       icon={
                         <MessageCircleQuestion
                           size={12}
-                          strokeWidth={1.85}
                           className="shrink-0 text-foreground/75"
                         />
                       }
@@ -973,7 +1007,6 @@ const ComposerBody = memo(function Composer({
                       icon={
                         <Sparkles
                           size={12}
-                          strokeWidth={1.85}
                           className="shrink-0 text-foreground/75"
                         />
                       }
@@ -989,7 +1022,6 @@ const ComposerBody = memo(function Composer({
                       icon={
                         <Sparkles
                           size={12}
-                          strokeWidth={1.85}
                           className="shrink-0 text-foreground/75"
                         />
                       }
@@ -1223,7 +1255,6 @@ const ComposerBody = memo(function Composer({
                 >
                   <Plus
                     size={16}
-                    strokeWidth={2}
                     className={`transition-transform duration-150 ${plusMenuOpen ? "rotate-45" : ""}`}
                   />
                 </PopoverTrigger>
@@ -1244,7 +1275,6 @@ const ComposerBody = memo(function Composer({
                     >
                       <FileText
                         className="size-4 shrink-0 text-muted-foreground"
-                        strokeWidth={1.8}
                       />
                       <span>附加文件</span>
                     </button>
@@ -1256,7 +1286,7 @@ const ComposerBody = memo(function Composer({
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
                     >
-                      <Puzzle className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.8} />
+                      <Puzzle className="size-4 shrink-0 text-muted-foreground" />
                       <span>使用技能</span>
                     </button>
                     {onPickDesignSystem ? (
@@ -1270,7 +1300,6 @@ const ComposerBody = memo(function Composer({
                       >
                         <Palette
                           className="size-4 shrink-0 text-muted-foreground"
-                          strokeWidth={1.8}
                         />
                         <span>选择设计规范</span>
                       </button>
@@ -1286,7 +1315,6 @@ const ComposerBody = memo(function Composer({
                       >
                         <Layers
                           className="size-4 shrink-0 text-muted-foreground"
-                          strokeWidth={1.8}
                         />
                         <span>导入 Figma</span>
                       </button>
@@ -1300,7 +1328,7 @@ const ComposerBody = memo(function Composer({
                         }}
                         className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
                       >
-                        <CircleDot className="size-4 shrink-0 text-destructive" strokeWidth={1.9} />
+                        <CircleDot className="size-4 shrink-0 text-destructive" />
                         <span>教一项任务</span>
                       </button>
                     ) : null}
@@ -1320,11 +1348,10 @@ const ComposerBody = memo(function Composer({
                         >
                           <MessageCircleQuestion
                             className="size-4 shrink-0 text-muted-foreground"
-                            strokeWidth={1.8}
                           />
                           <span className="flex-1">旁问</span>
                           {sideQuestionMode ? (
-                            <Check className="size-3.5 shrink-0 text-foreground" strokeWidth={2} />
+                            <Check className="size-3.5 shrink-0 text-foreground" />
                           ) : null}
                         </button>
                       </>
@@ -1332,7 +1359,7 @@ const ComposerBody = memo(function Composer({
                   </PopoverContent>
                 ) : null}
               </Popover>
-              {!docked && !talk.recording && !running && draft.length === 0 ? (
+              {!docked && !embedded && !talk.recording && !running && draft.length === 0 ? (
                 <span className="hidden truncate text-label text-muted-foreground/80 md:inline">
                   键入 @ 提及或 / 指令
                 </span>

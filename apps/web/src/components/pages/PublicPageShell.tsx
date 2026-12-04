@@ -28,7 +28,7 @@ export function PublicPageShell({ title, document }: { title: string; document: 
           className="inline-flex min-w-0 items-center gap-1.5 rounded-full py-1 pr-2 text-body-sm text-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <img src="/favicon-32x32.png" alt="" className="size-4 rounded-full" />
-          <Trans>Open Rakazo</Trans>
+          <Trans>Open DesignBot</Trans>
         </a>
         <h1 className="sr-only">{title}</h1>
         <nav aria-label={t`Page actions`} className="flex shrink-0 items-center gap-1.5">
@@ -38,9 +38,9 @@ export function PublicPageShell({ title, document }: { title: string; document: 
             onClick={() => copy(window.location.href)}
           >
             {copied ? (
-              <Check className="size-4" strokeWidth={1.5} />
+              <Check className="size-4" />
             ) : (
-              <Link className="size-4" strokeWidth={1.5} />
+              <Link className="size-4" />
             )}
             <span className="max-[560px]:sr-only">
               {copied ? <Trans>Copied</Trans> : <Trans>Copy link</Trans>}

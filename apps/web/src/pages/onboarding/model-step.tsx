@@ -24,7 +24,15 @@ import {
   SelectValue,
   Spinner,
 } from "@rakazo/ui-web";
-import { ArrowLeft, Copy, Download, ExternalLink, RefreshCw, Search, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Copy,
+  Download,
+  ExternalLink,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FoundModelPicker } from "../../components/models/FoundModelPicker";
 import { ModelHeadersEditor } from "../../components/models/ModelHeadersEditor";
@@ -652,7 +660,6 @@ export function ModelStep({
               <div className="relative flex-1">
                 <Search
                   className="pointer-events-none absolute top-1/2 start-3 size-3.5 -translate-y-1/2 text-faint-foreground"
-                  strokeWidth={1.8}
                   aria-hidden="true"
                 />
                 <input

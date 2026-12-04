@@ -354,7 +354,7 @@ export function LoomNewsDetailModal({
             </p>
           ) : (
             <div className="flex items-center gap-2 rounded-xl bg-muted/50 px-4 py-3 text-[13px] text-muted-foreground">
-              <Newspaper className="size-4 shrink-0" strokeWidth={1.7} />
+              <Newspaper className="size-4 shrink-0" />
               <span>该来源仅提供标题与链接，点击右侧「发给 AI 深聊解读」或打开原文阅读全文。</span>
             </div>
           )}
@@ -393,7 +393,7 @@ export function LoomNewsDetailModal({
               className="inline-flex items-center gap-1.5 rounded-full bg-muted/80 px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted"
             >
               <span>阅读原文</span>
-              <ExternalLink className="size-3.5" strokeWidth={1.8} />
+              <ExternalLink className="size-3.5" />
             </a>
           </div>
         ) : null}
@@ -427,7 +427,7 @@ export function LoomNewsDetailModal({
             onClose();
           }}
         >
-          <Sparkles className="size-4" strokeWidth={1.8} />
+          <Sparkles className="size-4" />
           <span>发给 AI 深聊解读</span>
         </AssetPrimaryButton>
       }
@@ -441,9 +441,9 @@ export function LoomNewsDetailModal({
             {addingCanvas ? (
               <Loader2 className="size-3.5 animate-spin" />
             ) : addedCanvas ? (
-              <Check className="size-3.5 text-[#2E9E5B]" strokeWidth={2.2} />
+              <Check className="size-3.5 text-[#2E9E5B]" />
             ) : (
-              <Layers className="size-3.5" strokeWidth={1.8} />
+              <Layers className="size-3.5" />
             )}
             <span>{addedCanvas ? "已加入画布" : "加入画布"}</span>
           </AssetSecondaryButton>
@@ -455,9 +455,9 @@ export function LoomNewsDetailModal({
             {savingLibrary ? (
               <Loader2 className="size-3.5 animate-spin" />
             ) : savedLibrary ? (
-              <Check className="size-3.5 text-[#2E9E5B]" strokeWidth={2.2} />
+              <Check className="size-3.5 text-[#2E9E5B]" />
             ) : (
-              <Bookmark className="size-3.5" strokeWidth={1.8} />
+              <Bookmark className="size-3.5" />
             )}
             <span>{savedLibrary ? "已存资料库" : "存入资料库"}</span>
           </AssetSecondaryButton>
@@ -473,7 +473,7 @@ export function LoomNewsDetailModal({
             className="inline-flex items-center gap-1 font-medium text-foreground transition-colors hover:text-foreground/75"
           >
             <span>在原站点阅读</span>
-            <ExternalLink className="size-3" strokeWidth={1.8} />
+            <ExternalLink className="size-3" />
           </a>
         ) : null
       }
@@ -488,12 +488,12 @@ export function LoomNewsDetailModal({
           >
             {copiedSummary ? (
               <>
-                <Check className="size-3 text-[#2E9E5B]" strokeWidth={2.2} />
+                <Check className="size-3 text-[#2E9E5B]" />
                 <span className="text-[#2E9E5B]">已复制</span>
               </>
             ) : (
               <>
-                <Copy className="size-3" strokeWidth={1.8} />
+                <Copy className="size-3" />
                 <span>{isLongReport ? "复制全文" : "复制摘要"}</span>
               </>
             )}

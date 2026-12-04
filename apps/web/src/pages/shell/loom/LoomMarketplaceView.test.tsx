@@ -40,14 +40,17 @@ const { api, connectMcpOauthMock, getLoomBotSkillsMock, assignLoomSkillToBotsMoc
     agentSkills: {
       list: vi.fn(),
       create: vi.fn(),
+      remove: vi.fn(),
     },
     organizations: {
       list: vi.fn(),
     },
   },
   connectMcpOauthMock: vi.fn(),
-  getLoomBotSkillsMock: vi.fn(async () => ({})),
-  assignLoomSkillToBotsMock: vi.fn(async () => ({ "bot-2": ["competitor-audit"] })),
+  getLoomBotSkillsMock: vi.fn(async (): Promise<Record<string, string[]>> => ({})),
+  assignLoomSkillToBotsMock: vi.fn(
+    async (): Promise<Record<string, string[]>> => ({ "bot-2": ["hallmark"] }),
+  ),
 }));
 
 vi.mock("../../../lib/query/rpc", () => ({
@@ -91,6 +94,11 @@ vi.mock("@rakazo/ui-web", () => ({
   BotAvatar: ({ identity }: { identity?: string }) => (
     <span data-testid={`bot-avatar-${identity ?? "unknown"}`} />
   ),
+  FailureStateCard: ({ title }: { title?: string }) => <div>{title}</div>,
+  InlineFieldError: ({ message }: { message?: string | null }) =>
+    message ? <div role="alert">{message}</div> : null,
+  humanizeUiError: (error: unknown, fallback?: string) =>
+    typeof error === "string" ? error : (fallback ?? "Error"),
   Button: ({
     variant: _variant,
     size: _size,
@@ -158,7 +166,7 @@ async function renderMarketplace(
   overrides: Partial<{
     bots: Bot[];
     onOpenCustomMcp: () => void;
-    onOpenSkillsOverlay: () => void;
+    onCreateSkillWithAi: () => void;
     onOpenBot: (bot: Bot) => void;
   }> = {},
 ) {
@@ -182,8 +190,17 @@ async function renderMarketplace(
   api.bots.createFromTemplate.mockResolvedValue({
     bot: { id: "bot-created", name: "Morning briefing" } as Bot,
   });
-  api.agentSkills.list.mockResolvedValue([]);
-  api.agentSkills.create.mockResolvedValue({ id: "skill-1", name: "competitor-audit" });
+  api.agentSkills.list.mockResolvedValue([
+    {
+      id: "builtin-canvas",
+      name: "Loom Canvas",
+      description: "System built-in canvas skill",
+      source: "builtin",
+      readOnly: true,
+    },
+  ]);
+  api.agentSkills.create.mockResolvedValue({ id: "skill-1", name: "hallmark" });
+  api.agentSkills.remove.mockResolvedValue({ ok: true });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -191,8 +208,11 @@ async function renderMarketplace(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   const onOpenCustomMcp = overrides.onOpenCustomMcp ?? vi.fn();
-  const onOpenSkillsOverlay = overrides.onOpenSkillsOverlay ?? vi.fn();
+  const onCreateSkillWithAi = overrides.onCreateSkillWithAi ?? vi.fn();
+  const onEditSkillWithAi = vi.fn();
+  const onCreateBot = vi.fn();
   const onOpenBot = overrides.onOpenBot ?? vi.fn();
+  const onUseSkill = vi.fn();
 
   await act(async () => {
     root.render(
@@ -200,8 +220,11 @@ async function renderMarketplace(
         <LoomMarketplaceView
           bots={overrides.bots}
           onOpenCustomMcp={onOpenCustomMcp}
-          onOpenSkillsOverlay={onOpenSkillsOverlay}
+          onCreateSkillWithAi={onCreateSkillWithAi}
+          onEditSkillWithAi={onEditSkillWithAi}
+          onCreateBot={onCreateBot}
           onOpenBot={onOpenBot}
+          onUseSkill={onUseSkill}
         />
       </QueryClientProvider>,
     );
@@ -211,7 +234,11 @@ async function renderMarketplace(
 
   return {
     container,
+    onCreateBot,
+    onCreateSkillWithAi,
+    onEditSkillWithAi,
     onOpenBot,
+    onUseSkill,
     unmount: async () => {
       await act(async () => root.unmount());
       container.remove();
@@ -276,6 +303,15 @@ describe("LoomMarketplaceView", () => {
       });
       await act(flush);
 
+      const createBotBtn = view.container.querySelector<HTMLButtonElement>(
+        '[data-testid="marketplace-create-bot"]',
+      )!;
+      expect(createBotBtn.textContent).toContain("新建员工");
+      await act(async () => {
+        createBotBtn.click();
+      });
+      expect(view.onCreateBot).toHaveBeenCalledTimes(1);
+
       const chiefCard = view.container.querySelector('[data-testid="curated-assistant-chief"]')!;
       expect(chiefCard.textContent).toContain("Chief · 总控策划");
       const addButton = chiefCard.querySelector("button")!;
@@ -287,6 +323,7 @@ describe("LoomMarketplaceView", () => {
       expect(api.bots.create).toHaveBeenCalledWith(
         expect.objectContaining({
           name: "Chief · 总控策划",
+          color: expect.stringMatching(/^#[0-9a-fA-F]{6}::shape_\d+$/),
           notifyOnFinish: true,
         }),
       );
@@ -307,18 +344,81 @@ describe("LoomMarketplaceView", () => {
       });
       await act(flush);
 
-      expect(view.container.querySelector('[data-testid="skills-empty-banner"]')).toBeTruthy();
-      const skillCard = view.container.querySelector('[data-testid="curated-skill-competitor-audit"]')!;
-      expect(skillCard.textContent).toContain("深度竞品拆解");
-      const addButton = skillCard.querySelector("button")!;
+      // Built-in system skills are hidden by default and no separate edit list exists
+      expect(view.container.textContent).not.toContain("Loom Canvas");
+      expect(view.container.textContent).not.toContain("已装配的技能");
+      expect(view.container.textContent).not.toContain("管理全部技能");
+
+      const skillCard = view.container.querySelector('[data-testid="curated-skill-hallmark"]')!;
+      expect(skillCard.textContent).toContain("Hallmark 反 AI 味网页设计");
+      const addButton = skillCard.querySelector<HTMLButtonElement>(
+        '[data-testid="skill-enable-btn"]',
+      )!;
       await act(async () => {
         addButton.click();
       });
       await act(flush);
 
       expect(api.agentSkills.create).toHaveBeenCalledWith({
-        content: expect.stringContaining("name: competitor-audit"),
+        content: expect.stringContaining("name: hallmark"),
       });
+
+      // AI skill creation routes straight to AI workbench (no edit modal)
+      const aiCreateBtn = view.container.querySelector<HTMLButtonElement>(
+        '[data-testid="marketplace-create-skill"]',
+      )!;
+      await act(async () => {
+        aiCreateBtn.click();
+      });
+      expect(view.onCreateSkillWithAi).toHaveBeenCalledTimes(1);
+
+      // Card "去使用" triggers direct use without force-installing
+      const pitchCard = view.container.querySelector('[data-testid="curated-skill-taxue-creative-style"]')!;
+      const cardUseBtn = pitchCard.querySelector<HTMLButtonElement>('[data-testid="skill-use-btn"]')!;
+      expect(cardUseBtn.textContent).toContain("去使用");
+      await act(async () => {
+        cardUseBtn.click();
+      });
+      expect(view.onUseSkill).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "taxue-creative-style",
+          installed: false,
+        }),
+      );
+
+      // Clicking cover opens preview modal with preset switcher and "去使用"
+      const previewCover = pitchCard.querySelector<HTMLButtonElement>(
+        'button[aria-label="预览 踏雪影像风格引擎 效果"]',
+      )!;
+      await act(async () => {
+        previewCover.click();
+      });
+      await act(flush);
+
+      const modal = document.body.querySelector('[data-testid="skill-preview-modal"]')!;
+      expect(modal).toBeTruthy();
+      expect(modal.textContent).toContain("踏雪影像风格引擎");
+
+      const preset1 = modal.querySelector<HTMLButtonElement>('[data-testid="skill-preset-1"]')!;
+      await act(async () => {
+        preset1.click();
+      });
+      await act(flush);
+      expect(modal.querySelector('[data-testid="skill-preview-prompt"]')?.textContent).toContain(
+        "笔意水墨与宣纸留白语法",
+      );
+
+      const tryBtn = modal.querySelector<HTMLButtonElement>('[data-testid="skill-modal-try-btn"]')!;
+      await act(async () => {
+        tryBtn.click();
+      });
+      await act(flush);
+      expect(view.onUseSkill).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "taxue-creative-style",
+          prompt: expect.stringContaining("笔意水墨与宣纸留白语法"),
+        }),
+      );
     } finally {
       await view.unmount();
     }
@@ -340,8 +440,10 @@ describe("LoomMarketplaceView", () => {
       });
       await act(flush);
 
-      const skillCard = view.container.querySelector('[data-testid="curated-skill-competitor-audit"]')!;
-      const addButton = skillCard.querySelector("button")!;
+      const skillCard = view.container.querySelector('[data-testid="curated-skill-hallmark"]')!;
+      const addButton = skillCard.querySelector<HTMLButtonElement>(
+        '[data-testid="skill-enable-btn"]',
+      )!;
       await act(async () => {
         addButton.click();
       });
@@ -363,17 +465,194 @@ describe("LoomMarketplaceView", () => {
       const confirmBtn = [...dialog.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
         b.textContent?.includes("确认安装"),
       )!;
+      api.agentSkills.list.mockResolvedValue([
+        {
+          id: "skill-1",
+          name: "hallmark",
+          description: "Hallmark 反 AI 味网页设计",
+          source: "user",
+          readOnly: false,
+        },
+      ]);
+      getLoomBotSkillsMock.mockResolvedValue({ "bot-2": ["hallmark"] });
       await act(async () => {
         confirmBtn.click();
       });
       await act(flush);
+      await act(flush);
 
       expect(api.agentSkills.create).toHaveBeenCalledWith({
-        content: expect.stringContaining("name: competitor-audit"),
+        content: expect.stringContaining("name: hallmark"),
       });
       expect(assignLoomSkillToBotsMock).toHaveBeenCalledWith({
-        skillName: "competitor-audit",
+        skillName: "hallmark",
         enabledBotIds: ["bot-1"],
+        allBotIds: ["bot-1", "bot-2"],
+      });
+
+      // Now card shows "已装"; clicking it and unchecking all bots flips card back to "安装"
+      const enabledBtn = skillCard.querySelector<HTMLButtonElement>(
+        '[data-testid="skill-enable-btn"]',
+      )!;
+      expect(enabledBtn.textContent).toContain("已装");
+      await act(async () => {
+        enabledBtn.click();
+      });
+      await act(flush);
+
+      const assignDialog = view.container.querySelector('[data-testid="skill-assign-dialog"]')!;
+      const assignBoxes = [
+        ...assignDialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+      ];
+      // Uncheck bot-1 so 0 bots are selected
+      await act(async () => {
+        assignBoxes[1]?.click();
+      });
+      await act(flush);
+
+      const disableBtn = [...assignDialog.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
+        b.textContent?.includes("移除安装"),
+      )!;
+      expect(disableBtn).toBeTruthy();
+      assignLoomSkillToBotsMock.mockResolvedValue({
+        "bot-1": ["hallmark"],
+        "bot-2": ["hallmark"],
+      });
+      getLoomBotSkillsMock.mockResolvedValue({
+        "bot-1": ["hallmark"],
+        "bot-2": ["hallmark"],
+      });
+      await act(async () => {
+        disableBtn.click();
+      });
+      await act(flush);
+      await act(flush);
+
+      expect(
+        skillCard.querySelector<HTMLButtonElement>('[data-testid="skill-enable-btn"]')
+          ?.textContent,
+      ).toContain("安装");
+      expect(
+        skillCard.querySelector<HTMLButtonElement>('[data-testid="skill-enable-btn"]')
+          ?.textContent,
+      ).not.toContain("已装");
+    } finally {
+      await view.unmount();
+    }
+  });
+
+  it("separates Official and Mine (Created vs Installed) skills with distinct delete vs uninstall behavior", async () => {
+    const view = await renderMarketplace({
+      bots: [
+        { id: "bot-1", name: "Chief", title: "总控策划" } as Bot,
+        { id: "bot-2", name: "Nova", title: "主视觉" } as Bot,
+      ],
+    });
+    try {
+      api.agentSkills.list.mockResolvedValue([
+        {
+          id: "builtin-canvas",
+          name: "Loom Canvas",
+          description: "System built-in",
+          source: "builtin",
+          readOnly: true,
+        },
+        {
+          id: "personal-1",
+          name: "poster-grid",
+          description: "我的海报网格工作流",
+          source: "user",
+          readOnly: false,
+        },
+        {
+          id: "official-installed-1",
+          name: "taxue-creative-style",
+          description: "踏雪影像风格引擎",
+          source: "user",
+          readOnly: false,
+        },
+      ]);
+      getLoomBotSkillsMock.mockResolvedValue({});
+
+      const skillsTab = view.container.querySelector<HTMLButtonElement>(
+        '[data-testid="marketplace-tab-skills"]',
+      )!;
+      await act(async () => {
+        skillsTab.click();
+      });
+      await act(flush);
+      await act(flush);
+
+      // Default is 官方 (Official); no "全部" scope tab
+      expect(
+        view.container.querySelector('[data-testid="skills-scope-official"]')?.getAttribute(
+          "aria-selected",
+        ),
+      ).toBe("true");
+      expect(view.container.querySelector('[data-testid="curated-skill-taxue-creative-style"]')).toBeTruthy();
+
+      // Switch to 我的 -> defaults to 我创建的 (Created)
+      const mineTab = view.container.querySelector<HTMLButtonElement>(
+        '[data-testid="skills-scope-mine"]',
+      )!;
+      await act(async () => {
+        mineTab.click();
+      });
+      await act(flush);
+
+      const personalCard = view.container.querySelector('[data-testid="user-skill-poster-grid"]')!;
+      expect(personalCard).toBeTruthy();
+      expect(personalCard.textContent).toContain("我的海报网格工作流");
+
+      // AI edit button routes to Loom Skill Creator
+      await act(async () => {
+        personalCard.querySelector<HTMLButtonElement>('[data-testid="skill-ai-edit-btn"]')?.click();
+      });
+      expect(view.onEditSkillWithAi).toHaveBeenCalledWith({
+        name: "poster-grid",
+        description: "我的海报网格工作流",
+      });
+
+      // Personal skill delete permanently deletes via rpc.agentSkills.remove
+      await act(async () => {
+        personalCard.querySelector<HTMLButtonElement>('[data-testid="skill-delete-btn"]')?.click();
+      });
+      await act(async () => {
+        personalCard
+          .querySelector<HTMLButtonElement>('[data-testid="skill-confirm-delete-btn"]')
+          ?.click();
+      });
+      await act(flush);
+      expect(api.agentSkills.remove).toHaveBeenCalledWith({ skillId: "personal-1" });
+
+      // Switch to 我的 -> 已装 (Installed official skills)
+      const installedSubTab = view.container.querySelector<HTMLButtonElement>(
+        '[data-testid="mine-skills-tab-installed"]',
+      )!;
+      await act(async () => {
+        installedSubTab.click();
+      });
+      await act(flush);
+
+      const installedOfficialCard = view.container.querySelector(
+        '[data-testid="installed-official-skill-taxue-creative-style"]',
+      )!;
+      expect(installedOfficialCard).toBeTruthy();
+
+      // Removing an installed official skill unassigns all bots WITHOUT deleting the official catalog entry
+      assignLoomSkillToBotsMock.mockResolvedValue({
+        "bot-1": ["taxue-creative-style"],
+        "bot-2": ["taxue-creative-style"],
+      });
+      await act(async () => {
+        installedOfficialCard
+          .querySelector<HTMLButtonElement>('[data-testid="skill-uninstall-btn"]')
+          ?.click();
+      });
+      await act(flush);
+      expect(assignLoomSkillToBotsMock).toHaveBeenCalledWith({
+        skillName: "taxue-creative-style",
+        enabledBotIds: [],
         allBotIds: ["bot-1", "bot-2"],
       });
     } finally {

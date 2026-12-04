@@ -1,7 +1,10 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { CANVAS_GAP_X, CANVAS_GAP_Y } from "@loom/contracts/canvas-layout";
 import type { LoomCanvasRecord } from "@loom/contracts/ipc";
 import { describe, expect, it } from "vitest";
-import { applyQueuedOp } from "./canvas-store.js";
+import { LoomCanvasStore, applyQueuedOp } from "./canvas-store.js";
 
 describe("applyQueuedOp add-image layout", () => {
   it("sizes consecutive tall portrait images using natural dimensions and preserves non-overlapping gaps", () => {
@@ -59,6 +62,44 @@ describe("applyQueuedOp add-image layout", () => {
         const separated = horizontalGap >= CANVAS_GAP_X || verticalGap >= CANVAS_GAP_Y;
         expect(separated).toBe(true);
       }
+    }
+  });
+
+  it("auto-heals stale orphaned ai-* generating cards on read while keeping fresh ones running", async () => {
+    const root = mkdtempSync(join(tmpdir(), "loom-canvas-heal-"));
+    try {
+      const store = new LoomCanvasStore(() => root);
+      const staleAt = Date.now() - 10 * 60 * 1000;
+      const freshAt = Date.now() - 5_000;
+      await store.patchCanvasState({
+        agentId: "space::bot",
+        projectId: "default",
+        changes: {
+          workbenchBasicNodes: [
+            {
+              id: "basic-page-stale",
+              kind: "page",
+              title: "旧中断网页",
+              generation: { requestId: "ai-basic-page-stale", status: "running", startedAt: staleAt },
+            },
+            {
+              id: "basic-page-fresh",
+              kind: "page",
+              title: "正在生成的网页",
+              generation: { requestId: "ai-basic-page-fresh", status: "running", startedAt: freshAt },
+            },
+          ],
+        },
+        base: {},
+        expectedRevision: 0,
+      });
+
+      const snap = await store.getCanvasState("space::bot", "default");
+      const nodes = snap.state.workbenchBasicNodes as Array<Record<string, unknown>>;
+      expect((nodes.find((n) => n.id === "basic-page-stale")?.generation as { status?: string })?.status).toBe("failed");
+      expect((nodes.find((n) => n.id === "basic-page-fresh")?.generation as { status?: string })?.status).toBe("running");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

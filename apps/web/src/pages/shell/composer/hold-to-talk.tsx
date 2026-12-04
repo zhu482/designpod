@@ -1,7 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { useNow, useTimeout } from "@rakazo/chat-ui/hooks";
 import { Button, cn } from "@rakazo/ui-web";
-import { ArrowUp, ChevronUp, Lock, Mic, Trash2 } from "lucide-react";
+import {
+  ArrowUp,
+  ChevronUp,
+  Lock,
+  Mic,
+  Trash2,
+} from "lucide-react";
 import type { PointerEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconTooltip } from "../../../components/IconTooltip";
@@ -202,7 +208,7 @@ export function HoldToTalkStrip({ talk }: { talk: ReturnType<typeof useHoldToTal
         aria-hidden="true"
         className="grid size-8 shrink-0 place-items-center rounded-full bg-[#F4F2F7] text-foreground dark:bg-[#C7BEDB]/16"
       >
-        <Mic size={15} strokeWidth={1.9} />
+        <Mic size={15} />
       </span>
       <span aria-hidden="true" className="flex shrink-0 items-center gap-0.5">
         {waveHeights.map((height, idx) => (
@@ -250,7 +256,7 @@ export function HoldToTalkControls({
           onClick={talk.cancel}
           className="shrink-0 rounded-full bg-muted/75 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
-          <Trash2 size={15} strokeWidth={1.85} />
+          <Trash2 size={15} />
         </Button>
         <Button
           size="icon"
@@ -259,7 +265,7 @@ export function HoldToTalkControls({
           onClick={talk.submit}
           className="shrink-0 rounded-full bg-primary text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.18)] hover:bg-primary-hover"
         >
-          <ArrowUp size={16} strokeWidth={2.2} />
+          <ArrowUp size={16} />
         </Button>
       </>
     );
@@ -272,8 +278,8 @@ export function HoldToTalkControls({
           className="pointer-events-none absolute bottom-full start-1/2 mb-3 flex flex-col items-center gap-0.5 rounded-full border border-border bg-card px-2 py-2 text-muted-foreground shadow-md transition-transform"
           style={{ transform: `translate(-50%, ${-talk.lift}px)` }}
         >
-          <Lock size={14} strokeWidth={1.8} />
-          <ChevronUp size={14} strokeWidth={1.8} className="animate-bounce" />
+          <Lock size={14} />
+          <ChevronUp size={14} className="animate-bounce" />
         </span>
       ) : null}
       {talk.notice && !recording ? (
@@ -299,7 +305,7 @@ export function HoldToTalkControls({
               "scale-125 border-destructive-fill bg-destructive-fill text-destructive-foreground hover:bg-destructive-fill hover:text-destructive-foreground dark:hover:bg-destructive-fill",
           )}
         >
-          <Mic size={16} strokeWidth={1.8} />
+          <Mic size={16} />
         </Button>
       </IconTooltip>
     </span>

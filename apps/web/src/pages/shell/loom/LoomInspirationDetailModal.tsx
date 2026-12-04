@@ -7,8 +7,8 @@ import type { LoomPersonalAssetSpace } from "@loom/contracts/ipc";
 import { humanizeUiError, InlineFieldError } from "@rakazo/ui-web";
 import {
   ArrowLeft,
-  BookmarkCheck,
-  BookmarkPlus,
+  Bookmark as BookmarkCheck,
+  Bookmark as BookmarkPlus,
   Check,
   Copy,
   ExternalLink,
@@ -73,6 +73,8 @@ export interface InspirationActionPayload {
   readonly imageUrl: string;
   readonly originalUrl: string;
   readonly thumbnailRawUrl?: string | undefined;
+  readonly cardKind?: "image" | "browser" | undefined;
+  readonly browserUrl?: string | undefined;
   readonly itemId?: string | undefined;
   readonly itemType?: number | undefined;
 }
@@ -335,11 +337,11 @@ export function LoomInspirationDetailModal({
       topRightActions={
         isSaveMode ? (
           <AssetIconButton label="返回灵感详情" onClick={() => setPanelMode("detail")}>
-            <ArrowLeft className="size-[18px]" strokeWidth={1.8} />
+            <ArrowLeft className="size-[18px]" />
           </AssetIconButton>
         ) : (
           <AssetIconButton label="不感兴趣 / 隐藏" onClick={() => onHide(item)}>
-            <EyeOff className="size-[18px]" strokeWidth={1.8} />
+            <EyeOff className="size-[18px]" />
           </AssetIconButton>
         )
       }
@@ -359,9 +361,9 @@ export function LoomInspirationDetailModal({
             {remixing ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
-              <Sparkles className="size-4" strokeWidth={1.8} />
+              <Sparkles className="size-4" />
             )}
-            <span>{remixing ? "正在带入画布与对话…" : "做同款 · 带入画布创作"}</span>
+            <span>{remixing ? "正在做同款…" : "做同款"}</span>
           </AssetPrimaryButton>
         )
       }
@@ -387,9 +389,9 @@ export function LoomInspirationDetailModal({
               {addingCanvas ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : addedCanvas ? (
-                <Check className="size-3.5 text-[#2E9E5B]" strokeWidth={2} />
+                <Check className="size-3.5 text-[#2E9E5B]" />
               ) : (
-                <PlusSquare className="size-3.5" strokeWidth={1.8} />
+                <PlusSquare className="size-3.5" />
               )}
               <span>{addingCanvas ? "正在加入画布…" : addedCanvas ? "已加入画布" : "加入画布"}</span>
             </AssetSecondaryButton>
@@ -399,9 +401,9 @@ export function LoomInspirationDetailModal({
               onClick={openSaveForm}
             >
               {savedLibrary ? (
-                <BookmarkCheck className="size-3.5 text-[#2E9E5B]" strokeWidth={1.8} />
+                <BookmarkCheck className="size-3.5 text-[#2E9E5B]" />
               ) : (
-                <BookmarkPlus className="size-3.5" strokeWidth={1.8} />
+                <BookmarkPlus className="size-3.5" />
               )}
               <span>{savedLibrary ? "已保存到素材库" : "保存到素材库"}</span>
             </AssetSecondaryButton>
@@ -416,7 +418,7 @@ export function LoomInspirationDetailModal({
             onClick={() => setPanelMode("detail")}
             className="inline-flex items-center gap-1 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="size-3.5" strokeWidth={1.8} />
+            <ArrowLeft className="size-3.5" />
             <span>返回详情</span>
           </button>
         ) : externalUrl ? (
@@ -427,7 +429,7 @@ export function LoomInspirationDetailModal({
             className="inline-flex items-center gap-1 text-[12px] font-medium text-foreground transition-colors hover:underline"
           >
             <span>在原站点查看</span>
-            <ExternalLink className="size-3.5" strokeWidth={1.8} />
+            <ExternalLink className="size-3.5" />
           </a>
         ) : null
       }
@@ -562,7 +564,7 @@ export function LoomInspirationDetailModal({
               {savingLibrary ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
-                <BookmarkPlus className="size-4" strokeWidth={1.8} />
+                <BookmarkPlus className="size-4" />
               )}
               <span>{savingLibrary ? "正在保存原图与档案…" : "确认保存到素材库"}</span>
             </AssetPrimaryButton>
@@ -592,9 +594,9 @@ export function LoomInspirationDetailModal({
                 className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[12px] font-medium text-foreground shadow-[0_1px_4px_rgba(20,21,24,0.06)] transition-colors hover:bg-muted disabled:opacity-40"
               >
                 {copied ? (
-                  <Check className="size-3.5 text-[#2E9E5B]" strokeWidth={2} />
+                  <Check className="size-3.5 text-[#2E9E5B]" />
                 ) : (
-                  <Copy className="size-3.5" strokeWidth={1.8} />
+                  <Copy className="size-3.5" />
                 )}
                 <span>{copied ? "已复制" : "复制"}</span>
               </button>

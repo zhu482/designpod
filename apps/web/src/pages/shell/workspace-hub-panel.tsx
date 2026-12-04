@@ -21,6 +21,7 @@ import {
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { IconTooltip } from "../../components/IconTooltip";
+import { LoomBotHabitsCard } from "./loom/LoomBotHabitsCard";
 import type { Panel } from "./right-panel-state";
 
 const PROJECTS_VIEW_STORAGE_KEY = "loom:hub-projects-view";
@@ -59,6 +60,7 @@ export function WorkspaceHubPanel({
   activeLoomProjectId,
   loadingLoomProjects = false,
   onOpenSettings,
+  onOpenHabits,
   onOpenRoutines,
   onOpenLibrary,
   onCreateProject,
@@ -75,6 +77,7 @@ export function WorkspaceHubPanel({
   activeLoomProjectId?: string;
   loadingLoomProjects?: boolean;
   onOpenSettings: () => void;
+  onOpenHabits?: () => void;
   onOpenRoutines: () => void;
   onOpenLibrary: () => void;
   onCreateProject: () => void;
@@ -147,7 +150,7 @@ export function WorkspaceHubPanel({
               onClick={onClose}
               className="flex size-8 items-center justify-center rounded-full bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <X className="size-4" strokeWidth={1.8} />
+              <X className="size-4" />
             </button>
           </IconTooltip>
         </div>
@@ -189,7 +192,7 @@ export function WorkspaceHubPanel({
             onClick={onOpenLibrary}
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-3 text-body-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
-            <FolderOpen className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
+            <FolderOpen className="size-3.5 text-muted-foreground" />
             <span>资料库</span>
           </button>
           <button
@@ -197,7 +200,7 @@ export function WorkspaceHubPanel({
             onClick={onOpenSettings}
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-3 text-body-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
-            <Settings className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
+            <Settings className="size-3.5 text-muted-foreground" />
             <span>助手设置</span>
           </button>
         </div>
@@ -224,7 +227,7 @@ export function WorkspaceHubPanel({
             className="rounded-2xl bg-muted/50 p-3 text-start transition-colors hover:bg-muted"
           >
             <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
-              <CalendarClock className="size-3" strokeWidth={1.8} aria-hidden="true" />
+              <CalendarClock className="size-3" aria-hidden="true" />
               <span>定时</span>
             </div>
             <div className="mt-1 text-lg font-semibold tabular-nums text-foreground">
@@ -232,6 +235,11 @@ export function WorkspaceHubPanel({
             </div>
           </button>
         </div>
+
+        {/* Compact Creative Habits Entry Card (never pushes projects off-screen) */}
+        {active && !activeGroup && onOpenHabits ? (
+          <LoomBotHabitsCard botId={active.id} onOpen={onOpenHabits} />
+        ) : null}
 
         {/* Projects Section Header + View Switcher + Pill Search Bar */}
         <div className="mt-5 flex items-center justify-between gap-2">
@@ -257,7 +265,7 @@ export function WorkspaceHubPanel({
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <LayoutGrid className="size-3.5" strokeWidth={1.8} />
+              <LayoutGrid className="size-3.5" />
             </button>
             <button
               type="button"
@@ -271,7 +279,7 @@ export function WorkspaceHubPanel({
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <List className="size-3.5" strokeWidth={1.8} />
+              <List className="size-3.5" />
             </button>
           </fieldset>
         </div>
@@ -515,7 +523,7 @@ export function WorkspaceHubPanel({
           onClick={onCreateProject}
           className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-body-sm font-medium text-primary-foreground shadow-[0_4px_16px_rgba(20,21,24,0.14)] transition-all hover:bg-primary-hover active:scale-[0.99]"
         >
-          <Plus className="size-4" strokeWidth={2} />
+          <Plus className="size-4" />
           <span>新建项目</span>
         </button>
       </div>
@@ -546,7 +554,7 @@ export function RightPanelSubHeader({
           onClick={onBack}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-body-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
-          <Home className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+          <Home className="size-3.5" aria-hidden="true" />
           <span>助手主页</span>
         </button>
         <span className="shrink-0 text-faint-foreground">/</span>
@@ -573,7 +581,7 @@ export function RightPanelSubHeader({
           onClick={onClose}
           className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
-          <X className="size-4" strokeWidth={1.8} />
+          <X className="size-4" />
         </button>
       </IconTooltip>
     </div>
@@ -632,7 +640,7 @@ function ProjectCardCover({
       <div className="relative flex h-28 items-center justify-center overflow-hidden bg-muted/40 p-3">
         <div className="flex h-full w-full flex-col justify-between rounded-xl border border-border/60 bg-card p-2.5 shadow-xs transition-transform duration-200 group-hover:scale-[1.02]">
           <div className="flex items-center gap-1.5 text-muted-foreground">
-            <Icon className="size-3.5 shrink-0" strokeWidth={1.8} />
+            <Icon className="size-3.5 shrink-0" />
             <span className="truncate text-[12px] font-medium text-foreground">
               {cover.title || title}
             </span>
@@ -701,10 +709,10 @@ function ProjectListThumb({
     );
   }
   if (cover?.kind === "html") {
-    return <Globe className="size-4 text-muted-foreground" strokeWidth={1.8} />;
+    return <Globe className="size-4 text-muted-foreground" />;
   }
   if (cover?.kind === "doc") {
-    return <FileText className="size-4 text-muted-foreground" strokeWidth={1.8} />;
+    return <FileText className="size-4 text-muted-foreground" />;
   }
   return (
     <div className="flex items-center gap-1 opacity-80">

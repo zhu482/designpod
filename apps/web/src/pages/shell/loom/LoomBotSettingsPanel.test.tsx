@@ -112,6 +112,26 @@ vi.mock("@rakazo/ui-web", async (importOriginal) => ({
   ListSearchInput: () => null,
 }));
 
+vi.mock("./LoomBotHabitsPanel", () => ({
+  LoomBotHabitsPanel: () => <div>LoomBotHabitsPanelMock</div>,
+}));
+vi.mock("../../../lib/loom/loom-habits-client", () => ({
+  getLoomBotHabits: vi.fn(async () => ({
+    summary: {
+      pendingCount: 2,
+      confirmedBoardsCount: 1,
+      confirmedRulesCount: 1,
+      topSkillsCount: 1,
+      topTemplatesCount: 0,
+      certifiedImageCount: 2,
+      newCertifiedImagesSinceSync: 0,
+      newMessagesSinceSync: 0,
+      refreshSuggested: false,
+      lastSynthesizedAt: null,
+      previewThumbnails: [],
+    },
+  })),
+}));
 vi.mock("../../space/ScratchpadSection", () => ({ ScratchpadSection: () => <div>Scratchpad</div> }));
 vi.mock("../../space/KnowledgeSection", () => ({
   KnowledgeSection: () => <div>KnowledgeSectionMock</div>,
@@ -171,7 +191,6 @@ async function renderPanel() {
   const onExport = vi.fn(async () => undefined);
   const onClear = vi.fn();
   const onOpenMarketplace = vi.fn();
-  const onOpenSkillsOverlay = vi.fn();
 
   await act(async () => {
     root.render(
@@ -183,7 +202,6 @@ async function renderPanel() {
           onExport={onExport}
           onClear={onClear}
           onOpenMarketplace={onOpenMarketplace}
-          onOpenSkillsOverlay={onOpenSkillsOverlay}
         />
       </QueryClientProvider>,
     );
@@ -195,7 +213,6 @@ async function renderPanel() {
     container,
     onSave,
     onOpenMarketplace,
-    onOpenSkillsOverlay,
     unmount: async () => {
       await act(async () => root.unmount());
       container.remove();
@@ -231,6 +248,16 @@ describe("LoomBotSettingsPanel", () => {
         view.container.querySelector<HTMLButtonElement>('[data-testid="bot-nav-memory"]')?.click();
       });
       expect(view.container.textContent).toContain("KnowledgeSectionMock");
+
+      await act(async () => {
+        view.container.querySelector<HTMLButtonElement>('button[aria-label="返回"]')?.click();
+      });
+
+      expect(view.container.textContent).toContain("2 条待确认");
+      await act(async () => {
+        view.container.querySelector<HTMLButtonElement>('[data-testid="bot-nav-habits"]')?.click();
+      });
+      expect(view.container.textContent).toContain("LoomBotHabitsPanelMock");
     } finally {
       await view.unmount();
     }
@@ -286,15 +313,7 @@ describe("LoomBotSettingsPanel", () => {
         addBtn?.click();
       });
       expect(view.onOpenMarketplace).toHaveBeenCalledWith("skills");
-
-      const manageBtn = [...view.container.querySelectorAll<HTMLButtonElement>("button")].find(
-        (btn) => btn.textContent?.includes("管理与新建自定义技能"),
-      );
-      expect(manageBtn).toBeDefined();
-      await act(async () => {
-        manageBtn?.click();
-      });
-      expect(view.onOpenSkillsOverlay).toHaveBeenCalledTimes(1);
+      expect(view.container.textContent).not.toContain("管理与新建自定义技能");
 
       const removeBtn = view.container.querySelector<HTMLButtonElement>(
         'button[aria-label="移除 competitor-audit"]',

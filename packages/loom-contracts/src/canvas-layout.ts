@@ -75,6 +75,52 @@ export interface CanvasPlacementInput {
 export const IMAGE_MAX_W = 462;
 export const IMAGE_MAX_H = 360;
 
+/**
+ * Single authoritative default card dimensions shared by canvas creation,
+ * obstacle avoidance, chat-to-canvas sync, and backend placement.
+ */
+export const CANVAS_CARD_DEFAULT_SIZES = {
+  text: { width: 460, height: 340 },
+  sketch: { width: 460, height: 300 },
+  storyboard: { width: 460, height: 296 },
+  page: { width: 534, height: 300 },
+  presentation: { width: 534, height: 300 },
+  browser: { width: 640, height: 460 },
+  "design-system": { width: 860, height: 980 },
+  video: { width: 534, height: 300 },
+  clip: { width: 760, height: 156 },
+  table: { width: 460, height: 300 },
+  chart: { width: 460, height: 300 },
+  audio: { width: 340, height: 168 },
+  image: { width: 460, height: 300 },
+  instance: { width: 340, height: 340 },
+} as const;
+
+export type CanvasSizedCardKind = keyof typeof CANVAS_CARD_DEFAULT_SIZES;
+
+export function resolveCanvasCardDefaultSize(
+  kind: unknown,
+  options?: { videoSize?: { width: number; height: number } },
+): { width: number; height: number } {
+  const normalized = typeof kind === "string" ? kind.trim().toLowerCase() : "";
+  if (normalized === "video" && options?.videoSize) {
+    return { width: options.videoSize.width, height: options.videoSize.height };
+  }
+  if (normalized === "webpage" || normalized === "html") {
+    return { ...CANVAS_CARD_DEFAULT_SIZES.page };
+  }
+  if (normalized === "reasoning") {
+    return { ...CANVAS_CARD_DEFAULT_SIZES.sketch };
+  }
+  if (normalized === "document" || normalized === "note") {
+    return { ...CANVAS_CARD_DEFAULT_SIZES.text };
+  }
+  if (normalized in CANVAS_CARD_DEFAULT_SIZES) {
+    return { ...CANVAS_CARD_DEFAULT_SIZES[normalized as CanvasSizedCardKind] };
+  }
+  return { ...CANVAS_CARD_DEFAULT_SIZES.image };
+}
+
 export const CANVAS_GAP_X = 32;
 export const CANVAS_GAP_Y = 64;
 export const CREATION_ORIGIN_X = 80;
@@ -181,12 +227,13 @@ export function extractCanvasObstacleBoxes(input: CanvasPlacementInput): CanvasL
 
   for (const node of input.basicNodes ?? []) {
     if (typeof node.id !== "string" || !node.id) continue;
+    const fallbackSize = resolveCanvasCardDefaultSize(node.kind);
     boxes.push({
       id: node.id,
       x: asFiniteNumber(node.x, 0),
       y: asFiniteNumber(node.y, 0),
-      width: Math.max(120, asFiniteNumber(node.width, 384)),
-      height: Math.max(80, asFiniteNumber(node.height, 260)),
+      width: Math.max(120, asFiniteNumber(node.width, fallbackSize.width)),
+      height: Math.max(80, asFiniteNumber(node.height, fallbackSize.height)),
       chatSyncZone: normalizeZone(node.chatSyncZone),
       artifactGroup: inferArtifactGroupFromNodeKind(node.kind),
     });

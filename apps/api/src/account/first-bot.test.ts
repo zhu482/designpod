@@ -2,7 +2,11 @@ import type { Actor, Bot } from "@rakazo/contracts";
 import { FIRST_BOT_SPAWN_KEY } from "@rakazo/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { FirstBotDeps } from "./first-bot.js";
-import { ensureFirstBot } from "./first-bot.js";
+import {
+  ensureFirstBot,
+  FIRST_BOT_DESCRIPTION,
+  FIRST_BOT_INSTRUCTIONS,
+} from "./first-bot.js";
 
 const actor: Actor = {
   userId: "user-1",
@@ -51,7 +55,12 @@ describe("ensureFirstBot", () => {
     await expect(run()).resolves.toEqual({ botId: "chief-new" });
     expect(deps.createBot).toHaveBeenCalledWith(
       actor,
-      expect.objectContaining({ name: "Chief", spawnKey: FIRST_BOT_SPAWN_KEY }),
+      expect.objectContaining({
+        name: "Chief",
+        description: FIRST_BOT_DESCRIPTION,
+        instructions: FIRST_BOT_INSTRUCTIONS,
+        spawnKey: FIRST_BOT_SPAWN_KEY,
+      }),
     );
     expect(deps.introduce).toHaveBeenCalledWith(actor, { id: "chief-new" });
     expect(deps.promptFocus).toHaveBeenCalledWith(actor, "chief-new");

@@ -47,6 +47,31 @@
   --border-strong:  var(--openbot-border-grouped, rgba(20, 20, 20, 0.14));
   --border-subtle:  var(--openbot-border, rgba(20, 20, 20, 0.07));
   --border-selected: var(--openbot-text-primary, #141414);
+  /* Unified Canvas Card Surface & Selection Contract (Ethereal Mist & Obsidian) */
+  --canvas-card-radius: var(--openbot-radius-card, 16px);
+  --canvas-card-ring-color: var(--openbot-text-primary, #141518);
+  --canvas-card-ring-width: max(2px, calc(2px / var(--canvas-zoom, 1)));
+  --canvas-card-selected-shadow:
+    0 0 0 2px var(--canvas-card-ring-color),
+    0 14px 36px rgba(20, 21, 24, 0.08);
+
+  /* Unified Floating Glass Surface (capsules, popovers, HUDs, context menus) */
+  --canvas-glass-bg: color-mix(in srgb, var(--bg-panel, #ffffff) 92%, transparent);
+  --canvas-glass-border: var(--border-default, rgba(20, 21, 24, 0.08));
+  --canvas-glass-blur: blur(14px);
+  --canvas-glass-shadow:
+    0 8px 24px rgba(20, 21, 24, 0.08),
+    0 1px 2px rgba(20, 21, 24, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
+
+  /* Unified Canvas Z-Index Scale */
+  --canvas-z-card-overlay: 10;
+  --canvas-z-toolbar: 25;
+  --canvas-z-hud: 40;
+  --canvas-z-popover: 80;
+  --canvas-z-editor-node: 1000;
+  --canvas-z-modal: 5000;
+  --canvas-z-context-menu: 10020;
   --text-soft:      var(--openbot-text-dim, #8e8e93);
   --glass-clear:    rgba(255, 255, 255, 0.36);
   --glass-clear-dim: rgba(0, 0, 0, 0.45);

@@ -190,37 +190,7 @@ affine-slash-menu .slash-menu-group-name {
   background: transparent;
 }
 
-.loom-reasoning-card-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 20px;
-  text-align: center;
-  width: 100%;
-  height: 100%;
-  background: radial-gradient(
-      circle at 1px 1px,
-      color-mix(in srgb, var(--openbot-text-muted, #8e8e93) 22%, transparent) 1px,
-      transparent 0
-    )
-    0 0 / 16px 16px;
-}
-
-.loom-reasoning-card-empty-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--openbot-text-primary, var(--text-primary, #171717));
-}
-
-.loom-reasoning-card-empty-sub {
-  font-size: 11.5px;
-  line-height: 1.45;
-  max-width: 240px;
-  color: var(--openbot-text-muted, var(--text-secondary, #71717a));
-}
-
+/* Empty whiteboard card styles are unified in canvas-card-states.css. */
 .loom-reasoning-card-footer {
   position: absolute;
   left: 10px;

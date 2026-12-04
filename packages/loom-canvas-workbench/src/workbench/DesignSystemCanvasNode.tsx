@@ -1,6 +1,5 @@
 "use client";
 
-import { dispatchLoomToast } from "@loom/contracts";
 import type { DesignSystemAsset } from "@loom/contracts/design-system";
 import { Button } from "@loom/components";
 import {
@@ -15,6 +14,8 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { BasicCanvasNodeData } from "./BasicCanvasNode";
 import { CanvasSendToChatButton } from "./BasicCanvasNode";
 import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
+import { CanvasSaveAssetButton } from "./CanvasSaveAssetButton";
+import { notifyCanvasToast } from "../platform/canvas-toast";
 import { CanvasOutputNode } from "./CanvasOutputNode";
 import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
 
@@ -114,10 +115,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
   });
 
   const flashNotice = (msg: string) => {
-    dispatchLoomToast({
-      tone: /失败|错误/.test(msg) ? "error" : "success",
-      message: msg,
-    });
+    notifyCanvasToast(msg);
   };
 
   useEffect(() => {
@@ -382,6 +380,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
       onRemove={() => data.onRemove(item.id)}
       onDuplicate={() => data.onDuplicate(item.id)}
       onResizeEnd={(width, height) => data.onPatch(item.id, { width, height })}
+      onRenameTitle={(nextTitle) => data.onPatch(item.id, { title: nextTitle })}
       sourceOrigin={{
         x: item.x,
         y: item.y,
@@ -422,6 +421,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
           </Button>
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasSendToChatButton node={item} />
+          <CanvasSaveAssetButton nodeId={item.id} />
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasCardMoreMenu
             extraItems={[
@@ -450,21 +450,11 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
           minHeight: 0,
           height: "100%",
           width: "100%",
-          borderRadius: 22,
+          borderRadius: "var(--canvas-card-radius, 16px)",
           backgroundColor: model.shellBg,
           color: model.shellInk,
           overflow: "hidden",
           fontFamily: `"${model.bodyFont}", -apple-system, BlinkMacSystemFont, sans-serif`,
-        }}
-        onWheelCapture={(e) => {
-          if (selected && !e.ctrlKey && !e.metaKey) {
-            e.stopPropagation();
-          }
-        }}
-        onWheel={(e) => {
-          if (selected && !e.ctrlKey && !e.metaKey) {
-            e.stopPropagation();
-          }
         }}
       >
         {/* Sticky Top Header with Quick-Jump Anchor Pills (Stitch Signature!) */}
@@ -603,16 +593,6 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
         <div
           ref={scrollBodyRef}
           onScroll={handleBodyScroll}
-          onWheelCapture={(e) => {
-            if (selected && !e.ctrlKey && !e.metaKey) {
-              e.stopPropagation();
-            }
-          }}
-          onWheel={(e) => {
-            if (selected && !e.ctrlKey && !e.metaKey) {
-              e.stopPropagation();
-            }
-          }}
           className={selected ? "rk-scroll nowheel nopan" : "rk-scroll"}
           style={{
             position: "relative",

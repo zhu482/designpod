@@ -1,0 +1,113 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import { emitLoomCanvasEvent } from '../platform/canvas-event-bus';
+import {
+  PROGRESSIVE_IFRAME_SHELL_HTML,
+  morphProgressiveDocument,
+  progressiveHtmlStreamStore,
+} from './progressive-html-morph';
+
+function createLiveIframeDoc(): Document {
+  const parser = new DOMParser();
+  return parser.parseFromString(PROGRESSIVE_IFRAME_SHELL_HTML, 'text/html');
+}
+
+describe('Idiomorph Progressive Webpage Preview', () => {
+  it('morphs streamed HTML sections incrementally while preserving existing DOM node identity (zero flicker)', () => {
+    const doc = createLiveIframeDoc();
+
+    // Chunk 1: <style> + Hero header
+    const chunk1 = `<!DOCTYPE html><html lang="zh-CN"><head><style>body{background:#faf8f5;color:#1c1917;}</style></head><body>
+      <header id="hero"><h1>威尔士柯基简史</h1><div data-loom-img-slot="hero" style="aspect-ratio:16/9;"></div></header>
+    `;
+    const r1 = morphProgressiveDocument(doc, chunk1);
+    expect(r1.addedElements).toBeGreaterThan(0);
+
+    const heroNode = doc.getElementById('hero');
+    expect(heroNode).not.toBeNull();
+    expect(heroNode?.getAttribute('data-loom-grow')).toBe('1');
+    expect(doc.head.querySelector('style[data-loom-stream-style="1"]')?.textContent).toContain('#faf8f5');
+
+    // Parallel image finishes while HTML is still streaming -> fades into hero slot
+    const rImg = morphProgressiveDocument(doc, chunk1, {
+      hero: '/api/loom/files/agent/bot-1/outputs/images/corgi-hero.png',
+    });
+    expect(rImg.appliedImages).toBe(1);
+    const slotEl = doc.querySelector('[data-loom-img-slot="hero"]');
+    expect(slotEl?.getAttribute('data-loom-img-loaded')).toBe('true');
+    const loadedImg = slotEl?.querySelector('img[data-loom-slot-img="1"]') as HTMLImageElement | null;
+    expect(loadedImg?.getAttribute('src')).toBe('/api/loom/files/agent/bot-1/outputs/images/corgi-hero.png');
+
+    // Chunk 2: Timeline section streams in + partial unclosed script at tail
+    const chunk2 = `${chunk1}
+      <section id="timeline"><h2>历史时间线</h2><p>1107 年弗拉芒织工将矮腿牧牛犬带入威尔士。</p></section>
+      <script>console.log("partial unclosed`;
+    morphProgressiveDocument(doc, chunk2, {
+      hero: '/api/loom/files/agent/bot-1/outputs/images/corgi-hero.png',
+    });
+
+    // CRITICAL: Original hero DOM node & loaded <img> are strictly the SAME live objects (zero reload/flicker!)
+    expect(doc.getElementById('hero')).toBe(heroNode);
+    expect(doc.querySelector('[data-loom-img-slot="hero"] img[data-loom-slot-img="1"]')).toBe(loadedImg);
+    // New section grew in smoothly and scripts were stripped cleanly
+    const timelineNode = doc.getElementById('timeline');
+    expect(timelineNode).not.toBeNull();
+    expect(timelineNode?.getAttribute('data-loom-grow')).toBe('1');
+    expect(doc.querySelectorAll('script')).toHaveLength(0);
+
+    // Chunk 3: Footer arrives -> both hero and timeline keep exact node identity
+    const chunk3 = `${chunk1}
+      <section id="timeline"><h2>历史时间线</h2><p>1107 年弗拉芒织工将矮腿牧牛犬带入威尔士。</p></section>
+      <footer id="foot">Canine Folio · 2026</footer>
+    </body></html>`;
+    morphProgressiveDocument(doc, chunk3, {
+      hero: '/api/loom/files/agent/bot-1/outputs/images/corgi-hero.png',
+    });
+    expect(doc.getElementById('hero')).toBe(heroNode);
+    expect(doc.getElementById('timeline')).toBe(timelineNode);
+    expect(doc.getElementById('foot')?.textContent).toContain('Canine Folio');
+  });
+
+  it('routes loom:canvas-refresh-now streaming patches per cardId and auto-clears on terminal update', () => {
+    const cardA = 'basic-page-stream-a';
+    const cardB = 'basic-page-stream-b';
+    const listenerA = vi.fn();
+    const listenerB = vi.fn();
+    const unsubA = progressiveHtmlStreamStore.subscribe(cardA, listenerA);
+    const unsubB = progressiveHtmlStreamStore.subscribe(cardB, listenerB);
+
+    try {
+      emitLoomCanvasEvent('loom:canvas-refresh-now', {
+        phase: 'streaming',
+        nodeIds: [cardA],
+        streamPatch: {
+          cardId: cardA,
+          html: '<!DOCTYPE html><html><head><style>body{margin:0}</style></head><body><h1>Stream A</h1></body></html>',
+        },
+      });
+      expect(listenerA).toHaveBeenCalledTimes(1);
+      expect(listenerB).toHaveBeenCalledTimes(0);
+      expect(progressiveHtmlStreamStore.get(cardA)?.html).toContain('Stream A');
+
+      emitLoomCanvasEvent('loom:canvas-refresh-now', {
+        phase: 'streaming',
+        nodeIds: [cardA],
+        streamPatch: {
+          cardId: cardA,
+          imageSlot: { slot: 'hero', url: '/api/loom/files/agent/bot/hero.png' },
+        },
+      });
+      expect(progressiveHtmlStreamStore.get(cardA)?.imageSlots.hero).toBe('/api/loom/files/agent/bot/hero.png');
+
+      // Terminal commit clears ephemeral streaming state automatically
+      emitLoomCanvasEvent('loom:canvas-refresh-now', {
+        phase: 'updated',
+        nodeIds: [cardA],
+      });
+      expect(progressiveHtmlStreamStore.get(cardA)).toBeUndefined();
+    } finally {
+      unsubA();
+      unsubB();
+    }
+  });
+});

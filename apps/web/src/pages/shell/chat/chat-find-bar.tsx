@@ -180,7 +180,7 @@ export function ChatFindBar({
         disabled={ranges.length === 0}
         onClick={() => step(-1)}
       >
-        <ChevronUp size={16} strokeWidth={1.8} />
+        <ChevronUp size={16} />
       </Button>
       <Button
         variant="ghost"
@@ -189,10 +189,10 @@ export function ChatFindBar({
         disabled={ranges.length === 0}
         onClick={() => step(1)}
       >
-        <ChevronDown size={16} strokeWidth={1.8} />
+        <ChevronDown size={16} />
       </Button>
       <Button variant="ghost" size="icon-sm" aria-label={t`Close`} onClick={onClose}>
-        <X size={16} strokeWidth={1.8} />
+        <X size={16} />
       </Button>
     </search>
   );

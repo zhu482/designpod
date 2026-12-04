@@ -5,6 +5,7 @@ import { Copy } from 'lucide-react';
 import { Button } from '@loom/components';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { CompositionSafeTextarea } from './CompositionSafeField';
+import { handleCanvasCardKeyDown } from './CanvasCardPrimitives';
 import { cr } from '../locales/canvas-remainder';
 
 export type WorkbenchPromptCard = {
@@ -28,7 +29,7 @@ export type PromptCardData = {
   onGenerate: (id: string) => void;
 };
 
-export const PromptCardNode = React.memo(function PromptCardNode({ data }: NodeProps<Node<PromptCardData>>) {
+export const PromptCardNode = React.memo(function PromptCardNode({ data, selected }: NodeProps<Node<PromptCardData>>) {
   const { card, busy, onChange, onClose, onGenerate } = data;
   const [copied, setCopied] = React.useState(false);
 
@@ -39,7 +40,12 @@ export const PromptCardNode = React.memo(function PromptCardNode({ data }: NodeP
   }
 
   return (
-    <article className="prompt-card-node">
+    <article
+      data-canvas-node-surface
+      className={`prompt-card-node${selected ? ' is-selected' : ''}`}
+      tabIndex={0}
+      onKeyDown={event => handleCanvasCardKeyDown(event, { onRemove: () => onClose(card.id) })}
+    >
       <Handle type="target" position={Position.Left} className="node-handle" />
       <header className="prompt-card-head prompt-card-drag">
         <div>
@@ -49,10 +55,9 @@ export const PromptCardNode = React.memo(function PromptCardNode({ data }: NodeP
         <Button variant="ghost" size="icon" className="nodrag nopan" aria-label={cr().closePrompt} onClick={() => onClose(card.id)}>×</Button>
       </header>
       <CompositionSafeTextarea
-        className="prompt-card-editor nodrag nopan nowheel"
+        className={`prompt-card-editor nodrag nopan${selected ? ' nowheel' : ''}`}
         value={card.text}
         onValueChange={text => onChange(card.id, text)}
-        onWheel={event => event.stopPropagation()}
         spellCheck={false}
         aria-label={cr().imagePrompt}
       />

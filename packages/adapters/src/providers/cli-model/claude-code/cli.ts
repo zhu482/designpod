@@ -11,7 +11,7 @@ import { cliEnv, stopProcessTree } from "../../../cli-models/cli-process.js";
 export const CLAUDE_CODE_COMMAND = "claude";
 
 /** The oldest CLI whose stream-json history replay and tool switches this bridge relies on. */
-export const CLAUDE_CODE_MIN_VERSION = "2.1.280";
+export const CLAUDE_CODE_MIN_VERSION = "2.1.200";
 
 /**
  * The CLI's own headless sign-in. Passed through, unread, only when the operator sets

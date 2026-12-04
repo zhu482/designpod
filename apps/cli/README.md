@@ -1,19 +1,15 @@
-# Rakazo CLI
+# Open DesignBot CLI
 
-Chat with your [Rakazo](https://rakazo.com) bots and delegate tasks from a terminal or script.
+Chat with your Open DesignBot agents and delegate tasks from a terminal or script.
 
 ## Install
 
 Requires Node.js 24 or later.
 
-```sh
-npm install --global @rakazo/cli
-```
+## Connect to Open DesignBot
 
-## Connect to Rakazo
-
-In Rakazo, open **Settings → API keys** and create a key. Run `rakazo login`
-and enter your Rakazo server URL and API key when prompted.
+In Open DesignBot, open **Settings → API keys** and create a key. Run `rakazo login`
+and enter your Open DesignBot server URL and API key when prompted.
 
 ```sh
 rakazo login
@@ -38,6 +34,4 @@ Replace `TASK_ID` with the ID printed by `rakazo task create`. Add `--wait` to
 chat, or task commands for machine-readable output. For scripts, set
 `RAKAZO_URL` and `RAKAZO_API_KEY` to override the saved login.
 
-Run `rakazo --help` for command options. See the
-[Rakazo API documentation](https://github.com/elie222/rakazo/blob/main/docs/bot-api.md)
-for more on authentication, tasks, and callbacks.
+Run `rakazo --help` for command options.

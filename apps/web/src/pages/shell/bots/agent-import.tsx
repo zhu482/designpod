@@ -1,7 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot } from "@rakazo/contracts";
 import {
-  BOT_COLOR_LIST,
   BOT_DESCRIPTION_MAX_LENGTH,
   GROK_BOT_EXPORT_PATH,
   RAKAZO_BOT_EXPORT_PATH,
@@ -15,7 +14,14 @@ import {
   grokBotExportJson,
 } from "@rakazo/core";
 import { Button, CopyTextFallback, Spinner, Textarea, useCopyText } from "@rakazo/ui-web";
-import { ArrowLeft, Check, Copy, MessagesSquare, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  Copy,
+  Sparkles,
+  X,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useId, useMemo, useState } from "react";
 import { useSpaceRpc } from "../../../lib/query/space-rpc";
@@ -30,38 +36,112 @@ import { useAgentImportSource } from "./use-agent-import-source";
  */
 type Origin = AgentImportAssistant["id"] | "rakazo" | "another";
 
-/** One of the bot colours per card, so each origin is told apart at a glance. */
-const ORIGIN_COLORS = ["orange", "violet", "cyan", "green", "blue"].map(
-  (id) => BOT_COLOR_LIST.find((color) => color.id === id)!.hex,
-);
+/** Official brand icons for each supported agent import origin. */
+function AgentOriginIcon({ origin }: { origin: Origin }) {
+  switch (origin) {
+    case "grok_bot":
+      return (
+        <span
+          aria-hidden
+          className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#141518] text-white shadow-xs dark:bg-white dark:text-[#141518]"
+        >
+          {/* Official xAI Grok mark (@lobehub/icons-static-svg) */}
+          <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" fillRule="evenodd">
+            <path d="M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815" />
+          </svg>
+        </span>
+      );
+    case "hermes":
+      return (
+        <span
+          aria-hidden
+          className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-border/70 dark:bg-white/95"
+        >
+          <img
+            src="/agent-import-icons/hermes.svg"
+            alt=""
+            className="size-7 object-contain"
+            draggable={false}
+          />
+        </span>
+      );
+    case "openclaw":
+      return (
+        <span
+          aria-hidden
+          className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#FFF5F5] ring-1 ring-[#E5484D]/20 dark:bg-[#2A1517]"
+        >
+          <img
+            src="/agent-import-icons/openclaw.svg"
+            alt=""
+            className="size-7 object-contain"
+            draggable={false}
+          />
+        </span>
+      );
+    case "rakazo":
+      return (
+        <img
+          src="/agent-import-icons/loom.svg"
+          alt=""
+          aria-hidden
+          className="size-10 shrink-0 rounded-xl shadow-xs"
+          draggable={false}
+        />
+      );
+    case "another":
+      return (
+        <span
+          aria-hidden
+          className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-foreground ring-1 ring-border/80"
+        >
+          <Sparkles size={18} strokeWidth={1.8} />
+        </span>
+      );
+  }
+}
+
+function originSubtitle(origin: Origin): string {
+  switch (origin) {
+    case "grok_bot":
+      return "复制提示词迁移 Grok 助手";
+    case "hermes":
+      return "导入 ~/.hermes 目录或备份";
+    case "openclaw":
+      return "导入 ~/.openclaw 目录或备份";
+    case "rakazo":
+      return "导入 Loom 导出的助手文件";
+    case "another":
+      return "ChatGPT、Claude 等任意助手";
+  }
+}
 
 function OriginCard({
+  origin,
   name,
-  color,
-  icon,
   onClick,
 }: {
+  origin: Origin;
   name: string;
-  color: string;
-  icon?: ReactNode;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex min-w-0 items-center gap-3 rounded-xl border border-border/70 p-3 text-start outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="group flex min-w-0 items-center gap-3.5 rounded-2xl border border-border/70 bg-card px-4 py-3.5 text-start transition-all duration-150 outline-none hover:border-foreground/20 hover:bg-secondary/50 focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <span
-        aria-hidden
-        style={{
-          backgroundImage: `linear-gradient(135deg, color-mix(in oklab, ${color} 65%, white), ${color})`,
-        }}
-        className="grid size-9 shrink-0 place-items-center rounded-lg text-body font-semibold text-white"
-      >
-        {icon ?? name.charAt(0)}
+      <AgentOriginIcon origin={origin} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[14px] font-semibold text-foreground">{name}</span>
+        <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">
+          {originSubtitle(origin)}
+        </span>
       </span>
-      <span className="truncate text-body text-foreground">{name}</span>
+      <ChevronRight
+        size={15}
+        className="shrink-0 text-muted-foreground/50 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+      />
     </button>
   );
 }
@@ -129,9 +209,9 @@ function PromptReplySteps({
               onClick={() => copy(prompt)}
             >
               {copied ? (
-                <Check size={16} strokeWidth={1.8} />
+                <Check size={16} />
               ) : (
-                <Copy size={16} strokeWidth={1.8} />
+                <Copy size={16} />
               )}
             </Button>
           </div>
@@ -336,24 +416,19 @@ export function AgentImportForm({
     if (plan) return <AgentImportPlanReview ids={ids} plan={plan} source={source} />;
     if (!origin)
       return (
-        <div data-testid="agent-import-choose" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {AGENT_IMPORT_ASSISTANTS.map((item, index) => (
+        <div data-testid="agent-import-choose" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {AGENT_IMPORT_ASSISTANTS.map((item) => (
             <OriginCard
               key={item.id}
+              origin={item.id}
               name={item.name}
-              color={ORIGIN_COLORS[index % ORIGIN_COLORS.length]!}
               onClick={() => setOrigin(item.id)}
             />
           ))}
+          <OriginCard origin="rakazo" name="Loom" onClick={() => setOrigin("rakazo")} />
           <OriginCard
-            name={t`Rakazo`}
-            color={ORIGIN_COLORS[AGENT_IMPORT_ASSISTANTS.length]!}
-            onClick={() => setOrigin("rakazo")}
-          />
-          <OriginCard
+            origin="another"
             name={t`Another assistant`}
-            color={ORIGIN_COLORS.at(-1)!}
-            icon={<MessagesSquare size={16} strokeWidth={1.8} />}
             onClick={() => setOrigin("another")}
           />
         </div>
@@ -500,31 +575,39 @@ export function AgentImportForm({
 
   return (
     <div data-testid="agent-import" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-1 px-6 pt-5 pb-4">
+      <div className="flex items-start gap-2 px-6 pt-6 pb-4">
         {origin ? (
           <Button
             variant="ghost"
             size="icon-sm"
-            className="-ms-2"
+            className="-ms-2 mt-0.5 rounded-full"
             aria-label={t`Back`}
             disabled={creating}
             onClick={back}
           >
-            <ArrowLeft size={16} strokeWidth={1.8} />
+            <ArrowLeft size={16} />
           </Button>
         ) : null}
-        <h2 className="min-w-0 flex-1 truncate text-body-lg font-medium text-foreground">
-          {origin === "another" ? (
-            <Trans>Another assistant</Trans>
-          ) : origin === "rakazo" ? (
-            <Trans>Rakazo</Trans>
-          ) : (
-            (assistantName ?? <Trans>Import an agent</Trans>)
-          )}
-        </h2>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-[17px] leading-6 font-semibold tracking-[-0.015em] text-foreground">
+            {origin === "another" ? (
+              <Trans>Another assistant</Trans>
+            ) : origin === "rakazo" ? (
+              "Loom"
+            ) : (
+              (assistantName ?? <Trans>Import an agent</Trans>)
+            )}
+          </h2>
+          {!origin ? (
+            <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
+              选择来源工具，自动迁移智能体的人设、指令与记忆。
+            </p>
+          ) : null}
+        </div>
         <Button
           variant="ghost"
           size="icon-sm"
+          className="-me-1.5 rounded-full"
           aria-label={t`Close`}
           disabled={creating}
           onClick={() => {
@@ -532,7 +615,7 @@ export function AgentImportForm({
             onClose();
           }}
         >
-          <X size={16} strokeWidth={1.8} />
+          <X size={16} />
         </Button>
       </div>
       <div className="rk-scroll min-h-0 flex-1 overflow-y-auto px-6 pb-6">

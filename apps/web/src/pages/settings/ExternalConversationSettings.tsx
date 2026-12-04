@@ -154,7 +154,7 @@ export function ExternalConversationSettings({
               }}
               className="shrink-0 text-muted-foreground"
             >
-              <RotateCcw size={14} strokeWidth={1.8} />
+              <RotateCcw size={14} />
               <Trans>Reset</Trans>
             </Button>
           ) : null}

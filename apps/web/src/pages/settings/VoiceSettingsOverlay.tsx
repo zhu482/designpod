@@ -34,7 +34,7 @@ import {
   Switch,
 } from "@rakazo/ui-web";
 import { useQueryClient } from "@tanstack/react-query";
-import { Play, XIcon } from "lucide-react";
+import { Play, X as XIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Notice } from "../../components/Notice";
 import { SettingsGroup, SettingsRow } from "../../components/settings/SettingsRows";

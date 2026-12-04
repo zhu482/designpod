@@ -17,8 +17,8 @@ import {
 import {
   Check,
   Copy,
-  MessageSquareDot,
-  MoreHorizontal,
+  MessageCircleQuestion as MessageSquareDot,
+  Ellipsis as MoreHorizontal,
   Reply,
   Smile,
   Square,
@@ -101,7 +101,7 @@ export function MessageHoverActions({
         {canReactToThreadMessage(message) ? (
           <Popover open={reactionsOpen} onOpenChange={setReactionsOpen}>
             <PopoverTrigger aria-label={t`React`} className={iconButtonClass}>
-              <Smile size={15} strokeWidth={1.7} />
+              <Smile size={15} />
             </PopoverTrigger>
             <PopoverContent
               align={side === "end" ? "start" : "end"}
@@ -132,7 +132,7 @@ export function MessageHoverActions({
             onClick={speech.onSpeak}
             className={iconButtonClass}
           >
-            <Square size={13} strokeWidth={1.7} />
+            <Square size={13} />
           </button>
         ) : null}
         <button
@@ -141,14 +141,14 @@ export function MessageHoverActions({
           onClick={() => onReply(message)}
           className={iconButtonClass}
         >
-          <Reply size={15} strokeWidth={1.7} />
+          <Reply size={15} />
         </button>
         <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
           <DropdownMenuTrigger aria-label={t`More`} className={iconButtonClass}>
             {copied ? (
-              <Check size={15} strokeWidth={1.7} />
+              <Check size={15} />
             ) : (
-              <MoreHorizontal size={15} strokeWidth={1.7} />
+              <MoreHorizontal size={15} />
             )}
           </DropdownMenuTrigger>
           <DropdownMenuContent align={side === "end" ? "start" : "end"} className="w-auto">
@@ -158,7 +158,7 @@ export function MessageHoverActions({
                 onReply(message);
               }}
             >
-              <Reply size={14} strokeWidth={1.7} />
+              <Reply size={14} />
               <Trans>Reply</Trans>
             </DropdownMenuItem>
             {canMarkMessageUnread(message) && !markedUnread ? (
@@ -168,12 +168,12 @@ export function MessageHoverActions({
                   onMarkUnread(message);
                 }}
               >
-                <MessageSquareDot size={14} strokeWidth={1.7} />
+                <MessageSquareDot size={14} />
                 <Trans>Mark as unread</Trans>
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuItem onClick={copyMessage}>
-              <Copy size={14} strokeWidth={1.7} />
+              <Copy size={14} />
               <Trans>Copy</Trans>
             </DropdownMenuItem>
             {speech && !speech.speaking ? (
@@ -184,7 +184,7 @@ export function MessageHoverActions({
                   speech.onSpeak();
                 }}
               >
-                <Volume2 size={14} strokeWidth={1.7} />
+                <Volume2 size={14} />
                 <Trans>Read aloud</Trans>
               </DropdownMenuItem>
             ) : null}

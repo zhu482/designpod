@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import fsPromises from "node:fs/promises";
 import path from "node:path";
 import type {
   PromptGalleryFacetValue,
@@ -9,6 +10,40 @@ import type {
   WebInspirationScope,
   WebInspirationSourceStat,
 } from "@loom/contracts/inspiration";
+import { resolveWebInspirationMirrorBase } from "../cloud-mirror.js";
+
+const WEB_IMAGE_FILE_RE = /^[a-f0-9]{10,64}\.(?:webp|png|jpe?g|avif|gif)$/i;
+const WEB_IMAGE_MAX_BYTES = 6 * 1024 * 1024;
+const WEB_IMAGE_MEM_MAX_ENTRIES = 300;
+const WEB_IMAGE_MEM_MAX_BYTES = 64 * 1024 * 1024;
+
+function mimeFromImageFilename(filename: string): string {
+  const lower = filename.toLowerCase();
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".avif")) return "image/avif";
+  if (lower.endsWith(".gif")) return "image/gif";
+  return "image/jpeg";
+}
+
+function extractMirrorImageFilename(imagePath: string | undefined): string | null {
+  if (!imagePath) return null;
+  const trimmed = imagePath.trim().replace(/^\/+/, "");
+  const name = trimmed.startsWith("images/") ? trimmed.slice("images/".length) : trimmed;
+  return WEB_IMAGE_FILE_RE.test(name) ? name : null;
+}
+
+export interface CloudWebInspirationManifest {
+  readonly schemaVersion: 1;
+  readonly updatedAt: string;
+  readonly facets?: {
+    readonly fullSiteCategories: readonly string[];
+    readonly moduleCategories: readonly string[];
+    readonly styles: readonly string[];
+  };
+  readonly items: WebInspirationItem[];
+  readonly sourceStatus?: Record<string, { ok: boolean; error?: string }>;
+}
 
 interface WebSourceDef {
   readonly id: string;
@@ -19,6 +54,7 @@ interface WebSourceDef {
 }
 
 interface StoredWebInspirationFile {
+  readonly schemaVersion?: number;
   readonly updatedAt: string;
   readonly items: WebInspirationItem[];
   readonly sourceStatus: Record<string, { ok: boolean; error?: string }>;
@@ -30,29 +66,61 @@ const FETCH_TIMEOUT_MS = 12_000;
 const STALE_MS = 6 * 60 * 60_000;
 
 export const WEB_FULL_SITE_CATEGORIES = [
-  "官网品牌",
-  "产品落地页",
-  "SaaS 应用",
   "AI 产品",
-  "作品集",
+  "SaaS 工具",
+  "开发与科技",
+  "金融与 Web3",
+  "电商与消费",
   "创意机构",
+  "个人作品集",
+  "建站模板",
+  "健康与生活",
+  "教育与内容",
+  "建筑与空间",
+  "产品落地页",
 ] as const;
 
 export const WEB_MODULE_CATEGORIES = [
-  "404 / 空状态",
   "Hero 首屏",
-  "定价页",
   "导航栏",
+  "Bento 网格",
+  "特性展示",
+  "定价页",
+  "CTA 行动召唤",
   "页脚",
+  "用户评价与信任",
+  "FAQ 与表单联系",
+  "登录与注册",
+  "关于与团队",
+  "404 与空状态",
+  "动态 Shader",
+  "背景纹理",
+  "OG 社交卡片",
+  "品牌社媒视觉",
+  "3D 与动效",
+  "UI 交互组件",
+  "移动端界面",
+  "图标字体与品牌",
+] as const;
+
+export const BRAND_INSPIRATION_CATEGORIES = [
+  "新品与功能发布",
+  "品牌与活动海报",
+  "数据与融资里程碑",
+  "OG 社交分享卡",
+  "封面与社媒头图",
+  "Logo 与字体",
 ] as const;
 
 export const WEB_STYLE_BUCKETS = [
   "极简留白",
   "暗黑科技",
   "创意动效",
+  "3D 立体",
   "编辑杂志",
   "毛玻璃",
   "色彩鲜明",
+  "复古排版",
 ] as const;
 
 function sha1Short(input: string): string {
@@ -169,8 +237,6 @@ function parseDarkDesign(html: string, fetchedAt: number): WebInspirationItem[] 
       sourceName: "Dark.Design",
       fetchedAt,
     });
-    // Keep 1 clean full-site item as a layout showcase sample
-    if (items.length >= 1) break;
   }
   return items;
 }
@@ -453,13 +519,157 @@ async function fetchHtml(url: string): Promise<string> {
   }
 }
 
+export interface WebInspirationServiceOptions {
+  readonly fileName?: string;
+  readonly imageApiPrefix?: string;
+  readonly mirrorBaseResolver?: () => string | null;
+  readonly canonicalFullSiteCategories?: readonly string[];
+  readonly canonicalModuleCategories?: readonly string[];
+  readonly disableInlineFallback?: boolean;
+}
+
 export class WebInspirationService {
   private readonly filePath: string;
+  private readonly thumbsDir: string;
+  private readonly imageApiPrefix: string;
+  private readonly mirrorBaseResolver: () => string | null;
+  private readonly canonicalFullSiteCategories: readonly string[];
+  private readonly canonicalModuleCategories: readonly string[];
+  private readonly disableInlineFallback: boolean;
   private inflight: Promise<void> | null = null;
   private fileCache: { mtimeMs: number; size: number; data: StoredWebInspirationFile } | null = null;
+  private imageMem = new Map<string, { contentType: string; body: Buffer }>();
+  private imageMemBytes = 0;
+  private imageInflight = new Map<string, Promise<{ contentType: string; body: Buffer } | null>>();
 
-  constructor(private readonly dataDir: string) {
-    this.filePath = path.join(this.dataDir, "web-inspiration.json");
+  constructor(private readonly dataDir: string, options: WebInspirationServiceOptions = {}) {
+    this.filePath = path.join(this.dataDir, options.fileName ?? "web-inspiration.json");
+    this.thumbsDir = path.join(this.dataDir, "thumbs");
+    this.imageApiPrefix = (options.imageApiPrefix ?? "/api/loom/inspiration/web/image").replace(/\/+$/, "");
+    this.mirrorBaseResolver = options.mirrorBaseResolver ?? resolveWebInspirationMirrorBase;
+    this.canonicalFullSiteCategories = options.canonicalFullSiteCategories ?? WEB_FULL_SITE_CATEGORIES;
+    this.canonicalModuleCategories = options.canonicalModuleCategories ?? WEB_MODULE_CATEGORIES;
+    this.disableInlineFallback = options.disableInlineFallback === true;
+  }
+
+  private rememberImage(filename: string, val: { contentType: string; body: Buffer }): void {
+    const prev = this.imageMem.get(filename);
+    if (prev) {
+      this.imageMemBytes -= prev.body.byteLength;
+      this.imageMem.delete(filename);
+    }
+    this.imageMem.set(filename, val);
+    this.imageMemBytes += val.body.byteLength;
+    while (
+      this.imageMem.size > WEB_IMAGE_MEM_MAX_ENTRIES ||
+      this.imageMemBytes > WEB_IMAGE_MEM_MAX_BYTES
+    ) {
+      const oldest = this.imageMem.keys().next().value as string | undefined;
+      if (oldest === undefined) break;
+      this.imageMemBytes -= this.imageMem.get(oldest)!.body.byteLength;
+      this.imageMem.delete(oldest);
+    }
+  }
+
+  private async fetchCloudManifest(): Promise<StoredWebInspirationFile | null> {
+    const mirrorBase = this.mirrorBaseResolver();
+    if (!mirrorBase) return null;
+    try {
+      const res = await fetch(`${mirrorBase}/index.json`, {
+        signal: AbortSignal.timeout(10_000),
+        headers: { accept: "application/json" },
+      });
+      if (!res.ok) return null;
+      const parsed = (await res.json()) as Partial<CloudWebInspirationManifest>;
+      if (!parsed || !Array.isArray(parsed.items) || parsed.items.length === 0) return null;
+      return {
+        schemaVersion: 1,
+        updatedAt: typeof parsed.updatedAt === "string" && parsed.updatedAt ? parsed.updatedAt : new Date().toISOString(),
+        items: parsed.items,
+        sourceStatus: parsed.sourceStatus ?? {},
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * On-demand read-through image cache for web inspiration thumbnails:
+   * 1. In-memory LRU
+   * 2. Local disk cache (populated lazily only for thumbnails the user previews)
+   * 3. Shared cloud mirror (`${mirrorBase}/images/${filename}`), written through to disk
+   * 4. Original upstream `thumbnailUrl` fallback if cloud mirror misses
+   */
+  async getImage(filename: string): Promise<{ contentType: string; body: Buffer } | null> {
+    if (!WEB_IMAGE_FILE_RE.test(filename)) return null;
+    const hit = this.imageMem.get(filename);
+    if (hit) {
+      this.rememberImage(filename, hit);
+      return hit;
+    }
+    const existing = this.imageInflight.get(filename);
+    if (existing) return existing;
+
+    const task = this.loadImage(filename).finally(() => {
+      this.imageInflight.delete(filename);
+    });
+    this.imageInflight.set(filename, task);
+    return task;
+  }
+
+  private async loadImage(filename: string): Promise<{ contentType: string; body: Buffer } | null> {
+    const diskPath = path.join(this.thumbsDir, filename);
+    try {
+      const body = await fsPromises.readFile(diskPath);
+      if (body.byteLength > 0 && body.byteLength <= WEB_IMAGE_MAX_BYTES) {
+        const val = { contentType: mimeFromImageFilename(filename), body };
+        this.rememberImage(filename, val);
+        return val;
+      }
+    } catch {
+      // disk miss — fetch online on demand
+    }
+
+    const mirrorBase = this.mirrorBaseResolver();
+    const candidates: string[] = [];
+    if (mirrorBase) {
+      candidates.push(`${mirrorBase}/images/${encodeURIComponent(filename)}`);
+    }
+    const stored = this.readFile();
+    const matched = stored?.items.find((it) => extractMirrorImageFilename(it.imagePath) === filename);
+    if (matched?.thumbnailUrl && /^https?:\/\//i.test(matched.thumbnailUrl)) {
+      candidates.push(matched.thumbnailUrl);
+    }
+
+    for (const url of candidates) {
+      try {
+        const res = await fetch(url, {
+          signal: AbortSignal.timeout(10_000),
+          referrerPolicy: "no-referrer",
+          headers: {
+            Accept: "image/avif,image/webp,image/*;q=0.8",
+            "User-Agent": USER_AGENT,
+          },
+        });
+        if (!res.ok) continue;
+        const ct = (res.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+        if (ct && (!ct.startsWith("image/") || ct === "image/svg+xml")) continue;
+        const body = Buffer.from(await res.arrayBuffer());
+        if (body.byteLength === 0 || body.byteLength > WEB_IMAGE_MAX_BYTES) continue;
+        const val = { contentType: ct.startsWith("image/") ? ct : mimeFromImageFilename(filename), body };
+        this.rememberImage(filename, val);
+        try {
+          await fsPromises.mkdir(this.thumbsDir, { recursive: true });
+          await fsPromises.writeFile(diskPath, body);
+        } catch {
+          // best-effort disk write-through
+        }
+        return val;
+      } catch {
+        // try next candidate
+      }
+    }
+    return null;
   }
 
   private readFile(): StoredWebInspirationFile | null {
@@ -496,8 +706,22 @@ export class WebInspirationService {
   }
 
   private async runRefresh(): Promise<void> {
-    const now = Date.now();
+    // Cloud-first bootstrap/sync: load curated catalog directly from the shared cloud mirror
+    // so fresh desktop installs get instant results without crawling overseas sites directly.
+    const cloud = await this.fetchCloudManifest();
+    if (cloud && cloud.items.length > 0) {
+      this.writeFile(cloud);
+      return;
+    }
+
     const existing = this.readFile();
+    // Never overwrite a populated local curated catalog when the cloud mirror is unreachable,
+    // and never fall back to legacy web scrapers for dedicated non-web catalogs (e.g. brand).
+    if (this.disableInlineFallback || (existing && existing.items.length > 0)) {
+      return;
+    }
+
+    const now = Date.now();
     const prevBySource = new Map<string, WebInspirationItem[]>();
     for (const item of existing?.items ?? []) {
       const arr = prevBySource.get(item.sourceId) ?? [];
@@ -530,11 +754,12 @@ export class WebInspirationService {
       }),
     );
 
-    // Deduplicate across sources by thumbnail or liveUrl+scope
+    // Deduplicate across sources by thumbnail or liveUrl+scope/module-category
     const seen = new Set<string>();
     const deduped: WebInspirationItem[] = [];
     for (const item of collected) {
-      const key = `${item.scope}:${normalizeUrlKey(item.liveUrl || item.thumbnailUrl)}`;
+      const ns = item.scope === "module" ? `module:${item.category}` : "full-site";
+      const key = `${ns}:${normalizeUrlKey(item.liveUrl || item.thumbnailUrl)}`;
       if (seen.has(key)) continue;
       seen.add(key);
       deduped.push(item);
@@ -606,31 +831,51 @@ export class WebInspirationService {
       }
     }
 
-    const fullSiteCategories: PromptGalleryFacetValue[] = WEB_FULL_SITE_CATEGORIES.map((value) => ({
-      value,
-      count: fullCatMap.get(value) ?? 0,
-    })).filter((f) => f.count > 0);
+    const buildOrderedFacets = (
+      canonical: readonly string[],
+      counts: ReadonlyMap<string, number>,
+    ): PromptGalleryFacetValue[] => {
+      const seen = new Set<string>();
+      const ordered: PromptGalleryFacetValue[] = [];
+      for (const value of canonical) {
+        const count = counts.get(value) ?? 0;
+        if (count > 0) {
+          ordered.push({ value, count });
+          seen.add(value);
+        }
+      }
+      const extras: PromptGalleryFacetValue[] = [];
+      for (const [value, count] of counts.entries()) {
+        if (!seen.has(value) && count > 0) {
+          extras.push({ value, count });
+        }
+      }
+      extras.sort((a, b) => b.count - a.count);
+      return [...ordered, ...extras];
+    };
 
-    const moduleCategories: PromptGalleryFacetValue[] = WEB_MODULE_CATEGORIES.map((value) => ({
-      value,
-      count: modCatMap.get(value) ?? 0,
-    })).filter((f) => f.count > 0);
+    const fullSiteCategories = buildOrderedFacets(this.canonicalFullSiteCategories, fullCatMap);
+    const moduleCategories = buildOrderedFacets(this.canonicalModuleCategories, modCatMap);
+    const styles = buildOrderedFacets(WEB_STYLE_BUCKETS, styleCountMap);
 
-    const styles: PromptGalleryFacetValue[] = WEB_STYLE_BUCKETS.map((value) => ({
-      value,
-      count: styleCountMap.get(value) ?? 0,
-    })).filter((f) => f.count > 0);
-
-    const sources: WebInspirationSourceStat[] = WEB_INSPIRATION_SOURCES.map((s) => {
-      const st = stored?.sourceStatus?.[s.id];
-      return {
-        id: s.id,
-        name: s.name,
-        scope: s.scope,
-        count: sourceCountMap.get(s.id) ?? 0,
-        ...(st ? { ok: st.ok, ...(st.error ? { error: st.error } : {}) } : {}),
-      };
-    });
+    const sourceMeta = new Map<string, { name: string; scope: WebInspirationScope }>();
+    for (const it of allItems) {
+      if (!sourceMeta.has(it.sourceId)) {
+        sourceMeta.set(it.sourceId, { name: it.sourceName || it.sourceId, scope: it.scope });
+      }
+    }
+    const sources: WebInspirationSourceStat[] = [...sourceMeta.entries()]
+      .map(([id, meta]) => {
+        const st = stored?.sourceStatus?.[id];
+        return {
+          id,
+          name: meta.name,
+          scope: meta.scope,
+          count: sourceCountMap.get(id) ?? 0,
+          ...(st ? { ok: st.ok, ...(st.error ? { error: st.error } : {}) } : {}),
+        };
+      })
+      .sort((a, b) => b.count - a.count);
 
     // Apply filters
     let filtered = allItems;
@@ -676,10 +921,19 @@ export class WebInspirationService {
         ? seededShuffle(filtered, query.seed ?? Date.now())
         : filtered;
 
+    const offset = Math.max(0, Math.floor(query.offset ?? 0));
     const limit = Math.min(300, Math.max(1, Math.floor(query.limit ?? 120)));
+    const resolvedItems = ordered.slice(offset, offset + limit).map((item) => {
+      const filename = extractMirrorImageFilename(item.imagePath);
+      if (!filename) return item;
+      return {
+        ...item,
+        thumbnailUrl: `${this.imageApiPrefix}/${encodeURIComponent(filename)}`,
+      };
+    });
 
     return {
-      items: ordered.slice(0, limit),
+      items: resolvedItems,
       total: ordered.length,
       scopeCounts: {
         all: allItems.length,

@@ -1059,7 +1059,7 @@ export function PersonalAssetsTab({
                 <ol className="loom-bridge-steps">
                   <li>打开 Chrome / Edge 扩展管理页，开启右上角「开发者模式」</li>
                   <li>点击「加载已解压的扩展程序」，选择下方打开的插件目录</li>
-                  <li>回到任意网站选中文字或悬停图片，点「保存到 Loom」即可自动同步到这里</li>
+                  <li>回到任意网站选中文字或悬停图片，点「保存到 Open DesignBot」即可自动同步到这里</li>
                 </ol>
                 <div className="loom-assets-modal-actions">
                   <button

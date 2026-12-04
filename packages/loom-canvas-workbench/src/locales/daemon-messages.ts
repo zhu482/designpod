@@ -31,7 +31,7 @@ const EN: Record<string, string> = {
   '缺少可验证的原文版本，不能自动采用': 'There is no verifiable original version, so it cannot be applied automatically.',
   '候选保存失败；已有回复仍保留，可再次重试保存': 'Saving the candidate failed. The existing reply is still there. You can try saving again.',
   '导出已取消': 'Export was cancelled.',
-  '未找到 FFmpeg。请安装 FFmpeg，或设置 BEZIER_FFMPEG_PATH。': 'FFmpeg was not found. Install FFmpeg, or set BEZIER_FFMPEG_PATH.',
+  '未找到 FFmpeg。请安装 FFmpeg，或设置 FFMPEG_PATH。': 'FFmpeg was not found. Install FFmpeg, or set FFMPEG_PATH.',
   '媒体并发上限必须为 1–32': 'The media concurrency limit must be from 1 to 32.',
   '服务已停止，尚未向供应商提交': 'The service stopped before anything was sent to the provider.',
   '当前 Agent 未登录': 'Sign in to the current agent and try again.',

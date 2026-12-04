@@ -16,11 +16,12 @@ function tags(svg: string, name: string): Attributes[] {
   );
 }
 
-it.each<[string, { color: string; avatarSet?: "rakazo" }]>([
-  ["organic", { color: "#14b8a6" }],
-  ["shipped shape", { color: "#8B5CF6::shape_3" }],
-  ["rakazo", { color: "#14b8a6", avatarSet: "rakazo" }],
-])("draws the %s notification portrait from the chat avatar's geometry", (_, avatar) => {
+it.each<[string, { color: string; avatarSet?: "organic" | "rakazo" | "croodles" }]>([
+  ["croodles explicit", { color: "#0FA958::croodles_f05_t18_e02_m05_n02_b00_u00" }],
+  ["legacy hex", { color: "#14b8a6" }],
+  ["legacy shipped shape", { color: "#8B5CF6::shape_3" }],
+  ["legacy rakazo", { color: "#14b8a6", avatarSet: "rakazo" }],
+])("draws the %s notification portrait matching the unified Croodles chat avatar", (_, avatar) => {
   const bot = { id: "agent-1", ...avatar };
   const source = notificationAvatarSource(bot);
   const portrait = decodeURIComponent(source.slice(source.indexOf(",") + 1));
@@ -29,16 +30,9 @@ it.each<[string, { color: string; avatarSet?: "rakazo" }]>([
   );
 
   const [svg] = tags(portrait, "svg");
-  expect(tags(chat, "svg")).toContainEqual(expect.objectContaining({ viewBox: svg!.viewBox }));
+  expect(svg?.viewBox).toBe("0 0 256 256");
+  expect(tags(chat, "svg")).toContainEqual(expect.objectContaining({ viewBox: "0 0 256 256" }));
   const [body] = tags(portrait, "path");
-  const bodyGeometry = bot.avatarSet === "rakazo" ? { d: body!.d } : body!;
-  expect(tags(chat, "path")).toContainEqual(expect.objectContaining(bodyGeometry));
-  if (bot.avatarSet === "rakazo") expect(chat).toContain(`data-color="${body!.fill}"`);
-  for (const transform of tags(portrait, "g").flatMap((group) => group.transform ?? [])) {
-    expect(chat).toContain(`transform="${transform}"`);
-  }
-  const eyes = [...tags(portrait, "rect"), ...tags(portrait, "ellipse")];
-  expect(eyes).toHaveLength(2);
-  const chatEyes = [...tags(chat, "rect"), ...tags(chat, "ellipse")];
-  for (const eye of eyes) expect(chatEyes).toContainEqual(expect.objectContaining(eye));
+  expect(body?.d).toBeTruthy();
+  expect(tags(chat, "path")).toContainEqual(expect.objectContaining({ d: body!.d }));
 });

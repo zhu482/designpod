@@ -19,6 +19,7 @@ import { cliEnv, privateFolder } from "../../cli-models/cli-process.js";
 import type { PersonalCliAccessCheck } from "../../cli-models/personal-access.js";
 import { deliverFinishedShells } from "../../computers/sandbox/shell-command-stream.js";
 import { agentCliModelSeesImages } from "../../models/model-vision.js";
+import { extractStreamableLoomCardPreview } from "../../runs/tools/loom-card-stream-preview.js";
 import { sanitizeSensitiveText } from "../pi/pi-runtime-errors.js";
 import { modelStreamIdleTimeoutMs } from "../pi/pi-runtime-limits.js";
 import { createRuntimeModels } from "../pi/pi-runtime-models.js";
@@ -283,6 +284,56 @@ class OwnToolUseError extends Error {}
 
 class TurnAborted extends Error {}
 
+const ACP_LOOM_DIRECTIVE = [
+  "## Loom Canvas ACP Execution Rules (Mandatory)",
+  "- Your working directory is an empty isolated sandbox. NEVER run built-in local coding/filesystem tools (`grep`, `glob`, `find`, `ls`, `bash`, `read_file`, `write_file`) to search skills, specs, or Loom canvas files — all canvas cards and workspace files live ONLY in the `rakazo` MCP tools (`loom_generate_artifact`, `loom_generate_media`, `loom_upsert_canvas_card`, `loom_write_file`, `loom_edit_canvas`, `loom_design_system`, `loom_read_canvas`, `loom_read_file`, `loom_search_library_assets`, `loom_use_library_asset`, `loom_browser`).",
+  "- FAST TURN-1 DISPATCH: Do NOT call `read_file`, `skill_read`, `loom_read_canvas`, `loom_search_library_assets`, or `loom_web_design_kit` before creating a webpage, PPT, story, storyboard, or image unless the user explicitly asks to search saved assets or inspect a file! If MCP tools are behind a tool-search gate, query ONLY the exact target tool name(s) in ONE single search call and invoke them immediately.",
+  "- For webpages, 16:9 presentations, and stories/long docs, call `loom_generate_artifact` DIRECTLY—if the webpage/presentation needs 1–3 bespoke photos or illustrations, pass them inside `loom_generate_artifact`'s `images` array instead of calling `loom_generate_media` beforehand. For official/extracted Design Systems (`DESIGN.md` / 官方预设风格), call `loom_design_system` directly (NOT `loom_search_library_assets`).",
+  "- When `loom_generate_artifact` or `loom_generate_media` returns `pending: true`, the card is STILL LOADING in the background. NEVER claim the deliverable is already finished—tell the user honestly that the loading card is live on the canvas and generating in the background (it will flip in-place automatically when done), then share your design direction / copy / outline and link `[卡片标题](canvas:<projectId>/<cardId>)` in parallel. Never call it twice or wait.",
+  "- For CSV tables or custom JSON files via `loom_write_file`, emit `path` and `card_title` before `text`. For surgical webpage/slide edits, storyboards, or layout, call `loom_edit_canvas` directly. For multiple independent deliverables requested together, invoke all their tool calls in parallel in the same turn.",
+  "- Do NOT first paste the full story/webpage/document as chat prose before creating the card.",
+].join("\n");
+
+function resolveCanonicalLoomToolName(
+  reported: string | undefined,
+  ownToolByAlias: ReadonlyMap<string, string>,
+): string | undefined {
+  if (!reported) return undefined;
+  const direct = ownToolByAlias.get(reported);
+  if (direct) return direct;
+  const trimmed = reported.trim();
+  const stripped = trimmed
+    .replace(new RegExp(`^(?:mcp__)?${ACP_TOOL_SERVER}(?:__|_|[:/])`, "i"), "")
+    .trim();
+  if (stripped.startsWith("loom_")) return stripped;
+  return undefined;
+}
+
+function parseAcpToolRawInput(rawInput: unknown): {
+  args: Record<string, unknown>;
+  rawJson: string;
+} | null {
+  if (rawInput && typeof rawInput === "object" && !Array.isArray(rawInput)) {
+    const obj = rawInput as Record<string, unknown>;
+    try {
+      return { args: obj, rawJson: JSON.stringify(obj) };
+    } catch {
+      return null;
+    }
+  }
+  if (typeof rawInput === "string" && rawInput.trim()) {
+    try {
+      const parsed = JSON.parse(rawInput) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return { args: parsed as Record<string, unknown>, rawJson: rawInput };
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 async function runAcpTurn(
   descriptor: AcpAgentDescriptor,
   request: AgentRunRequest,
@@ -309,7 +360,13 @@ async function runAcpTurn(
     createHash("sha256").update(`${descriptor.id}\0${request.botId}`).digest("hex").slice(0, 24),
   );
   await mkdir(cwd, { recursive: true, mode: 0o700 });
-  const instructionsText = request.instructions || fallbackSystemPrompt(false);
+  const hasLoomTools = request.tools.some(
+    (tool) => tool.name === "loom_write_file" || tool.name === "loom_upsert_canvas_card",
+  );
+  const baseInstructions = request.instructions || fallbackSystemPrompt(false);
+  const instructionsText = hasLoomTools
+    ? `${baseInstructions}\n\n${ACP_LOOM_DIRECTIVE}`
+    : baseInstructions;
   const instructionsHash = contentHash(instructionsText);
   const keepAliveMs = options.keepAliveMs ?? 0;
 
@@ -356,6 +413,35 @@ async function runAcpTurn(
   // The model the CLI runs must see images too: a separate computer-use model, which a run may also
   // have, is not one this runtime switches to.
   const seesImages = agentCliModelSeesImages(descriptor, request.model.id);
+  if (
+    oneShot &&
+    request.tools.length === 0 &&
+    descriptor.runZeroToolOneShot &&
+    (!request.currentTurnImages || request.currentTurnImages.length === 0)
+  ) {
+    let streamedAny = false;
+    const text = (
+      await descriptor.runZeroToolOneShot({
+        prompt: request.prompt,
+        instructions: instructionsText,
+        modelId: request.model.id,
+        ...(request.model.thinkingLevel ? { thinkingLevel: request.model.thinkingLevel } : {}),
+        cwd,
+        env: cliEnv(process.env),
+        signal,
+        onDelta: (delta) => {
+          if (!delta) return;
+          streamedAny = true;
+          push({ type: "text", text: delta });
+        },
+      })
+    ).trim();
+    if (text && !streamedAny) {
+      push({ type: "text", text });
+    }
+    push(text ? { type: "done", text } : { type: "done" });
+    return;
+  }
   try {
     const host = toolHost(request, context, signal, push, cancelTurn, toolBudget);
     const agentTools = toAgentTools(
@@ -368,6 +454,14 @@ async function runAcpTurn(
     const ownToolCalls = new Set(
       agentTools.map((tool) => descriptor.toolCallName(ACP_TOOL_SERVER, tool.name)),
     );
+    const ownToolByAlias = new Map<string, string>();
+    for (const tool of agentTools) {
+      ownToolByAlias.set(tool.name, tool.name);
+      ownToolByAlias.set(descriptor.toolCallName(ACP_TOOL_SERVER, tool.name), tool.name);
+      ownToolByAlias.set(`mcp__${ACP_TOOL_SERVER}__${tool.name}`, tool.name);
+    }
+    const emittedAcpPreviews = new Set<string>();
+    const pendingPreviewIdsByTool = new Map<string, string[]>();
     let toolsRunning = 0;
     let quietSince = Date.now();
     let afterTool = false;
@@ -391,7 +485,7 @@ async function runAcpTurn(
       toolsRunning += 1;
       afterTool = true;
       try {
-        const id = randomUUID();
+        const id = pendingPreviewIdsByTool.get(name)?.shift() ?? randomUUID();
         const prepared = tool.prepareArguments ? tool.prepareArguments(args) : args;
         const validated = validateToolArguments(tool as never, {
           type: "toolCall",
@@ -469,6 +563,40 @@ async function runAcpTurn(
             : typeof update.name === "string"
               ? update.name
               : undefined;
+          const canonicalLoomTool = resolveCanonicalLoomToolName(name, ownToolByAlias);
+          if (canonicalLoomTool && canonicalLoomTool.startsWith("loom_")) {
+            const acpCallId =
+              typeof update.toolCallId === "string" && update.toolCallId
+                ? update.toolCallId
+                : `${canonicalLoomTool}:${emittedAcpPreviews.size}`;
+            if (!emittedAcpPreviews.has(acpCallId)) {
+              const parsedInput = parseAcpToolRawInput(update.rawInput);
+              if (parsedInput) {
+                const preview = extractStreamableLoomCardPreview(
+                  canonicalLoomTool,
+                  parsedInput.args,
+                  parsedInput.rawJson,
+                );
+                if (preview) {
+                  emittedAcpPreviews.add(acpCallId);
+                  const rawId = randomUUID();
+                  const list = pendingPreviewIdsByTool.get(canonicalLoomTool) ?? [];
+                  list.push(rawId);
+                  pendingPreviewIdsByTool.set(canonicalLoomTool, list);
+                  push({
+                    type: "tool_preview",
+                    name: canonicalLoomTool,
+                    args: { ...preview },
+                    executionId: JSON.stringify([
+                      "pi-tool",
+                      host.agentNamespace ?? "main",
+                      rawId,
+                    ]),
+                  });
+                }
+              }
+            }
+          }
           if (descriptor.allowOwnTools) {
             quietSince = Date.now();
             const label =
@@ -598,6 +726,7 @@ async function runAcpTurn(
         instructions: instructionsText,
         toolServer: ACP_TOOL_SERVER,
         env: cliEnv(process.env),
+        ...(request.model.thinkingLevel ? { thinkingLevel: request.model.thinkingLevel } : {}),
       });
       signal.throwIfAborted();
       const agent = startAcpAgent(
@@ -712,6 +841,16 @@ async function runAcpTurn(
       seesImages && takesImages,
       initialSteering,
     );
+    if (
+      descriptor.injectInstructionsInPrompt &&
+      (fresh || current.instructionsHash !== instructionsHash)
+    ) {
+      turn.blocks.unshift({
+        type: "text",
+        text: `<system_instructions>\n${instructionsText}\n</system_instructions>`,
+      });
+      current.instructionsHash = instructionsHash;
+    }
     if (turn.leftOut) {
       getLogger().warn("The agent CLI does not take images; the message's images were left out", {
         agent: descriptor.id,

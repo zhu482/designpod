@@ -5,14 +5,18 @@ import {
   openLibraryAsset,
   searchLibraryAssets,
 } from "@loom/engine/agent-tools/library-assets";
+import { readConfirmedLoomBotHabitDefaults } from "@loom/engine/bot-habits";
 import type { LoomCanvasStore } from "@loom/engine/canvas-store";
 import { getLoomMediaModelsCatalog } from "@loom/engine/media/models";
+import { hydrateLoomIconsInHtml } from "@loom/engine/web-design";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
+import { loomArtifactToolHandlers } from "./run-tools-loom-artifact.js";
 import { loomBrowserToolHandlers } from "./run-tools-loom-browser.js";
 import { loomEditToolHandlers } from "./run-tools-loom-edit.js";
 import { loomDesignSystemToolHandlers } from "./run-tools-loom-design-systems.js";
 import { loomLibraryToolHandlers } from "./run-tools-loom-library.js";
+import { loomWebDesignToolHandlers } from "./run-tools-loom-web-design.js";
 import {
   applyCanvasOpOnProject,
   claimPrecreatedCanvasCard,
@@ -137,10 +141,15 @@ async function loomWriteFile(ctx: RunContext, call: ToolCall) {
 
   const { canvasStore } = getLoomServices(ctx.deps.dataDir);
   try {
+    let finalText = text;
+    if (/\.html?$/i.test(relPath) && /data-(?:loom-)?icon=/i.test(text)) {
+      const hydrated = await hydrateLoomIconsInHtml(text);
+      finalText = hydrated.html;
+    }
     const saved = await canvasStore.writeFile({
       agentId: scoped.key,
       path: relPath,
-      text,
+      text: finalText,
     });
     let canvasCard:
       | {
@@ -153,7 +162,13 @@ async function loomWriteFile(ctx: RunContext, call: ToolCall) {
       | undefined;
     if (addToCanvas) {
       const passContentToCanvas =
-        kind === "table" || kind === "storyboard" || kind === "clip";
+        kind === "document" ||
+        kind === "note" ||
+        kind === "text" ||
+        kind === "table" ||
+        kind === "storyboard" ||
+        kind === "clip";
+      const resolvedPhase = pre || cardId ? "updated" : "creating";
       canvasCard = await upsertNodeOnCanvas(canvasStore, scoped.key, {
         projectId,
         cardId,
@@ -162,13 +177,13 @@ async function loomWriteFile(ctx: RunContext, call: ToolCall) {
         ...(passContentToCanvas ? { content: text } : {}),
         filePath: relPath,
         status: "done",
-        phase: pre ? "updated" : "creating",
+        phase: resolvedPhase,
       });
       await notifyLoomCanvasUpdated(ctx, {
         projectId: canvasCard.projectId,
         revision: canvasCard.revision,
         nodeIds: [canvasCard.nodeId],
-        phase: pre ? "updated" : "creating",
+        phase: resolvedPhase,
         kind,
         title: cardTitle,
         ...(canvasCard.delta ? { delta: canvasCard.delta } : {}),
@@ -447,11 +462,16 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     return call.finish({ error: "prompt is required." });
   }
 
-  const { canvasStore, mediaService, mediaReady } = getLoomServices(ctx.deps.dataDir);
+  const { canvasStore, mediaService, mediaReady, getPersonalAssetStore } = getLoomServices(
+    ctx.deps.dataDir,
+  );
   await mediaReady;
 
   const placeOnCanvas = call.args.place_on_canvas !== false;
-  const shouldWait = typeof call.args.wait === "boolean" ? call.args.wait : kind === "image";
+  // Default to non-blocking parallel fire-and-track when placing on canvas so the loading card
+  // appears immediately while chat continues writing copy; wait only when explicitly requested
+  // or when not placing on canvas.
+  const shouldWait = typeof call.args.wait === "boolean" ? call.args.wait : !placeOnCanvas;
   const requestedProjectId =
     typeof call.args.project_id === "string" && call.args.project_id.trim()
       ? call.args.project_id.trim()
@@ -461,10 +481,15 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     prompt,
     kind,
   });
-  const aspectRatio =
+  const explicitAspectRatio =
     typeof call.args.aspect_ratio === "string" && call.args.aspect_ratio.trim()
       ? call.args.aspect_ratio.trim()
       : undefined;
+  const habitDefaults =
+    kind === "image" && !explicitAspectRatio
+      ? readConfirmedLoomBotHabitDefaults(ctx.deps.dataDir, ctx.run.spaceId, ctx.bot.id)
+      : null;
+  const aspectRatio = explicitAspectRatio ?? habitDefaults?.imageRatio ?? undefined;
   const videoModeRaw = typeof call.args.video_mode === "string" ? call.args.video_mode.trim() : "";
   const videoMode: LoomMediaVideoMode | undefined =
     videoModeRaw === "t2v" ||
@@ -508,6 +533,32 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       ? await resolveTargetProjectId(canvasStore, scoped.key, requestedProjectId)
       : requestedProjectId;
 
+    const resolvedReferenceImages: string[] = [];
+    if (Array.isArray(call.args.reference_images)) {
+      const personalAssetStore = getPersonalAssetStore(ctx.run.spaceId);
+      for (const rawItem of call.args.reference_images) {
+        if (typeof rawItem !== "string") continue;
+        const item = rawItem.trim();
+        if (!item) continue;
+        const assetMatch =
+          item.match(/^personal-asset:([a-zA-Z0-9._-]+)$/) ??
+          item.match(/^\/api\/loom\/files\/personal-asset\/([a-zA-Z0-9._-]+)$/);
+        if (assetMatch?.[1]) {
+          try {
+            const { file } = await personalAssetStore.useInWorkspace(canvasStore, {
+              assetId: assetMatch[1],
+              agentId: scoped.key,
+            });
+            resolvedReferenceImages.push(file.path);
+          } catch {
+            // Skip missing personal asset reference instead of failing the generation
+          }
+        } else {
+          resolvedReferenceImages.push(item);
+        }
+      }
+    }
+
     const input: LoomMediaGenerateInput = {
       agentId: scoped.key,
       surface: kind,
@@ -524,13 +575,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       ...(typeof call.args.model_id === "string" && call.args.model_id.trim()
         ? { model: call.args.model_id.trim() }
         : {}),
-      ...(Array.isArray(call.args.reference_images)
-        ? {
-            images: call.args.reference_images.filter(
-              (item): item is string => typeof item === "string" && item.trim().length > 0,
-            ),
-          }
-        : {}),
+      ...(resolvedReferenceImages.length > 0 ? { images: resolvedReferenceImages } : {}),
       ...(resolvedProjectId ? { projectId: resolvedProjectId } : {}),
     };
 
@@ -711,10 +756,13 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
 
     return call.finish({
       ok: true,
+      pending: true,
+      status: "generating",
       task: { ...task, agentId: scoped.agentId },
       ...(placeholderCardId && resolvedProjectId
         ? { canvasCard: { nodeId: placeholderCardId, projectId: resolvedProjectId } }
         : {}),
+      note: "状态为 pending（后台生成中）：加载中的卡片已经立刻出现在画布上，后台正在独立生成媒体，完成后会自动填入这张卡片。重要：严禁在回复中声称「已生成完成」，请如实告诉用户「已在画布上创建加载中的卡片，后台正在生成中，稍后会自动呈现」，然后同步写出配套说明和卡片链接，不要等待也不要重复调用。",
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -894,9 +942,11 @@ export const loomToolHandlers: ToolHandlers = {
   loom_search_library_assets: loomSearchLibraryAssets,
   loom_use_library_asset: loomUseLibraryAsset,
   loom_save_library_asset: loomSaveLibraryAsset,
+  ...loomArtifactToolHandlers,
   ...loomBrowserToolHandlers,
   ...loomEditToolHandlers,
   ...loomLibraryToolHandlers,
   ...loomDesignSystemToolHandlers,
+  ...loomWebDesignToolHandlers,
   ...loomWorkflowToolHandlers,
 };

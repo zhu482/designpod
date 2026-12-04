@@ -135,9 +135,10 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
       "outputs/pages/canvas-web-test.html",
     );
     expect(existsSync(writtenFile)).toBe(true);
-    expect(readFileSync(writtenFile, "utf8")).toBe(
-      "<!DOCTYPE html><html><body><h1>Portfolio</h1></body></html>",
-    );
+    const writtenContent = readFileSync(writtenFile, "utf8");
+    expect(writtenContent.startsWith("<!DOCTYPE html>")).toBe(true);
+    expect(writtenContent).toContain("<body><h1>Portfolio</h1></body></html>");
+    expect(writtenContent).toContain('data-loom-webfont-bundle="true"');
   });
 
   it("includes existing workspace HTML when updating an existing outputPath", async () => {

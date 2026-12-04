@@ -10,6 +10,31 @@ import { dispatchLoomToast, humanizeErrorMessage, PROJECT_LAYOUT, projectLayoutP
 import { storyboardStackStatus } from './workbench/storyboard-stack-state';
 
 import React from 'react';
+import {
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  CircleHelp,
+  Film,
+  Folder,
+  Grip,
+  Image as LucideImage,
+  LayoutGrid,
+  Map as LucideMap,
+  MessageCircle,
+  PanelsTopLeft,
+  Presentation,
+  RotateCcw,
+  Shapes,
+  Square,
+  Type,
+  Video,
+  Waypoints,
+  X,
+} from 'lucide-react';
 import { CanvasAddNodeMenu } from './workbench/CanvasAddNodeMenu';
 import { CanvasWorkflowPicker, WorkflowDockIcon } from './workbench/CanvasWorkflowPicker';
 import { type CanvasFormCardNode, type CanvasFormWiredInput } from './workbench/CanvasFormCard';
@@ -63,6 +88,7 @@ import {
   parseProjectFileDragPayload,
   workflowResultSupportsSurface,
 } from '@loom/contracts';
+import { resolveCanvasCardDefaultSize } from '@loom/contracts/canvas-layout';
 import {
   getCanvasHostContext,
   projectApiFetch,
@@ -78,6 +104,8 @@ import {
   type CanvasTextGenerationResult,
 } from './platform/agent-bridge';
 import { useCanvasHistory, useCanvasState, useCanvasFlush, useCanvasSnapshot } from './platform/canvas-compat';
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from './platform/canvas-event-bus';
+import { notifyCanvasToast } from './platform/canvas-toast';
 import { useCanvasMediaSubmission } from './platform/media-submission';
 import { getCanvasMediaSnapshot, useCanvasMediaCatalog } from './platform/media-catalog';
 import { resolveVisualModelSelection } from './workbench/visual-model-routing';
@@ -91,7 +119,6 @@ import {
 } from './workbench/canvas-file-import';
 import { HTML_PAGE_CARD_SIZE } from './workbench/visual-node-size';
 import {
-  BROWSER_CARD_DEFAULT_HEIGHT,
   BROWSER_CARD_DEFAULT_WIDTH,
 } from './workbench/BrowserCanvasNode';
 import {
@@ -103,6 +130,10 @@ import {
   requireCanvasPopoverRenderer,
   useCanvasUiHost,
 } from './platform/ui-host';
+import {
+  type CanvasClipboardSnapshot,
+  materializeCanvasClipboardPaste,
+} from './workbench/canvas-clipboard';
 import { applyCanvasTextGenerationResults } from './workbench/canvas-text-generation';
 import {
   applyCanvasTextDocumentChange,
@@ -331,91 +362,36 @@ function getInstanceState(isSending = false, locale?: string | null): InstanceSt
 
 
 function ToolIcon({ name }: { name: 'pointer' | 'hand' | 'minus' | 'plus' | 'tidy' | 'collapse' | 'expand' | 'chat' | 'chevronDown' | 'chevronUp' | 'chevronRight' | 'grid' | 'edges' | 'map' | 'dots' | 'blank' | 'shapes' | 'library' | 'revert' | 'close' | 'check' | 'folder' | 'help' | 'text' | 'storyboard' | 'page' | 'presentation' | 'image' | 'video' }) {
+  const p = { size: 16, strokeWidth: 1.75, 'aria-hidden': true as const };
   if (name === 'pointer') return <IpPointer />;
   if (name === 'hand') return <IpHand />;
   if (name === 'minus') return <IpMinus />;
   if (name === 'plus') return <IpPlus />;
   if (name === 'tidy') return <IpTidy />;
-  if (name === 'chevronDown') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6.5 8 3.5 3.5L13.5 8" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  );
-  if (name === 'chevronRight') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 6.5 3.5 3.5L8 13.5" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  );
-  if (name === 'chevronUp') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6.5 12 3.5-3.5 3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  );
-  if (name === 'grid') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5.5" height="5.5" rx=".7" fill="none" stroke="currentColor" strokeWidth="1.45" /><rect x="11.5" y="3" width="5.5" height="5.5" rx=".7" fill="none" stroke="currentColor" strokeWidth="1.45" /><rect x="3" y="11.5" width="5.5" height="5.5" rx=".7" fill="none" stroke="currentColor" strokeWidth="1.45" /><rect x="11.5" y="11.5" width="5.5" height="5.5" rx=".7" fill="none" stroke="currentColor" strokeWidth="1.45" /></svg>
-  );
-  if (name === 'edges') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="5" r="2" fill="none" stroke="currentColor" strokeWidth="1.45" /><circle cx="15" cy="10" r="2" fill="none" stroke="currentColor" strokeWidth="1.45" /><circle cx="5" cy="15" r="2" fill="none" stroke="currentColor" strokeWidth="1.45" /><path d="m6.7 6.1 6.6 2.8M6.7 13.9l6.6-2.8" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" /></svg>
-  );
-  if (name === 'map') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 5 4-2 6 2 4-2v12l-4 2-6-2-4 2V5Z" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" /><path d="M7 3v12m6-10v12" fill="none" stroke="currentColor" strokeWidth="1.45" /></svg>
-  );
-  if (name === 'dots') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="5" r="1" fill="currentColor" /><circle cx="10" cy="5" r="1" fill="currentColor" /><circle cx="15" cy="5" r="1" fill="currentColor" /><circle cx="5" cy="10" r="1" fill="currentColor" /><circle cx="10" cy="10" r="1" fill="currentColor" /><circle cx="15" cy="10" r="1" fill="currentColor" /><circle cx="5" cy="15" r="1" fill="currentColor" /><circle cx="10" cy="15" r="1" fill="currentColor" /><circle cx="15" cy="15" r="1" fill="currentColor" /></svg>
-  );
-  if (name === 'blank') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.45" /></svg>
-  );
-  if (name === 'shapes') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" strokeWidth="1.45" /><rect x="10.5" y="10.5" width="6" height="6" rx="1" fill="none" stroke="currentColor" strokeWidth="1.45" /><path d="M12 5h4m-2-2v4" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" /></svg>
-  );
-  if (name === 'library') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12v11H4zM7 4.5v11m3-8h3" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  );
-  if (name === 'revert') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.2 7.2H3.5V4.5m0 2.7A6.5 6.5 0 1 1 5.4 14" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  );
-  if (name === 'close') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" /></svg>
-  );
-  if (name === 'check') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10.1 3.1 3.1L15.2 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  );
-  if (name === 'folder') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.8 6.4h5l1.6 1.9h7.8v7.3a1.5 1.5 0 0 1-1.5 1.5H4.3a1.5 1.5 0 0 1-1.5-1.5V7.9a1.5 1.5 0 0 1 1.5-1.5Z" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  );
-  if (name === 'help') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="1.45" /><path d="M7.8 7.6a2.35 2.35 0 0 1 4.4 1.15c0 1.65-2.2 1.8-2.2 3.35M10 14.2v.1" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" /></svg>
-  );
-  if (name === 'text') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12M10 4v12M7 16h6" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  );
-  if (name === 'storyboard') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.8" y="4" width="14.4" height="12" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M7.5 4v12M12.5 4v12M2.8 8h14.4M2.8 12h14.4" fill="none" stroke="currentColor" strokeWidth="1.25" /></svg>
-  );
-  if (name === 'page') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.45" /><path d="M3 7.2h14" fill="none" stroke="currentColor" strokeWidth="1.35" /><circle cx="5.3" cy="5.1" r=".65" fill="currentColor" /><circle cx="7.5" cy="5.1" r=".65" fill="currentColor" /><circle cx="9.7" cy="5.1" r=".65" fill="currentColor" /></svg>
-  );
-  if (name === 'presentation') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="11" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.45" /><path d="M10 14v3M7.5 17h5M6.5 6.5h7M6.5 9h4" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" /></svg>
-  );
-  if (name === 'image') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="13" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.45" /><circle cx="7.2" cy="7.5" r="1.3" fill="none" stroke="currentColor" strokeWidth="1.45" /><path d="m4.5 14 3.6-3.4 2.7 2 2.1-2 2.6 3.4" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  );
-  if (name === 'video') return (
-    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="5" width="10.5" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.45" /><path d="m13.5 8 3.5-2v8l-3.5-2" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" /></svg>
-  );
-  const paths: Record<'collapse' | 'expand' | 'chat', React.ReactElement> = {
-    collapse: <path d="M12 5l-4 5 4 5" />,
-    expand: <path d="M8 5l4 5-4 5" />,
-    // 对话气泡：与 dock 内其他线性图标同一笔触重量，不引入填充图形。
-    chat: <path d="M4 5.5h12v8H8.5L5 16.5v-3H4z" />,
-  };
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      {React.cloneElement(paths[name] as React.ReactElement<React.SVGProps<SVGPathElement>>, {
-        fill: 'none',
-        stroke: 'currentColor',
-        strokeWidth: 1.45,
-        strokeLinecap: 'round',
-        strokeLinejoin: 'round',
-      })}
-    </svg>
-  );
+  if (name === 'chevronDown') return <ChevronDown {...p} />;
+  if (name === 'chevronRight') return <ChevronRight {...p} />;
+  if (name === 'chevronUp') return <ChevronUp {...p} />;
+  if (name === 'grid') return <LayoutGrid {...p} />;
+  if (name === 'edges') return <Waypoints {...p} />;
+  if (name === 'map') return <LucideMap {...p} />;
+  if (name === 'dots') return <Grip {...p} />;
+  if (name === 'blank') return <Square {...p} />;
+  if (name === 'shapes') return <Shapes {...p} />;
+  if (name === 'library') return <BookOpen {...p} />;
+  if (name === 'revert') return <RotateCcw {...p} />;
+  if (name === 'close') return <X {...p} />;
+  if (name === 'check') return <Check {...p} />;
+  if (name === 'folder') return <Folder {...p} />;
+  if (name === 'help') return <CircleHelp {...p} />;
+  if (name === 'text') return <Type {...p} />;
+  if (name === 'storyboard') return <Film {...p} />;
+  if (name === 'page') return <PanelsTopLeft {...p} />;
+  if (name === 'presentation') return <Presentation {...p} />;
+  if (name === 'image') return <LucideImage {...p} />;
+  if (name === 'video') return <Video {...p} />;
+  if (name === 'collapse') return <ChevronLeft {...p} />;
+  if (name === 'expand') return <ChevronRight {...p} />;
+  return <MessageCircle {...p} />;
 }
 
 const EMPTY_WORKFLOW_ARTIFACTS: WorkflowResultArtifact[] = [];
@@ -441,23 +417,15 @@ function ProductionCanvasViewToolbar({ apiRef, background, tone, onBackgroundCha
 }) {
   const [viewport] = useCanvasState('workbenchViewport', INITIAL_CANVAS_VIEWPORT);
   React.useEffect(() => {
-    window.dispatchEvent(
-      new CustomEvent('loom:canvas-view-state', {
-        detail: { zoom: viewport.scale, background, tone, connectionsVisible },
-      }),
-    );
+    emitLoomCanvasEvent('loom:canvas-view-state', {
+      zoom: viewport.scale,
+      background,
+      tone,
+      connectionsVisible,
+    });
   }, [viewport.scale, background, tone, connectionsVisible]);
   React.useEffect(() => {
-    const onViewAction = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{
-          action?: string;
-          zoom?: number;
-          background?: 'dots' | 'grid' | 'none';
-          tone?: 'default' | 'warm-gray' | 'cool-gray';
-          connectionsVisible?: boolean;
-        }>
-      ).detail;
+    return onLoomCanvasEvent('loom:canvas-view-action', (detail) => {
       if (!detail?.action) return;
       if (detail.action === 'zoom-in') apiRef.current?.zoomIn();
       else if (detail.action === 'zoom-out') apiRef.current?.zoomOut();
@@ -473,9 +441,7 @@ function ProductionCanvasViewToolbar({ apiRef, background, tone, onBackgroundCha
           typeof detail.connectionsVisible === 'boolean' ? detail.connectionsVisible : !connectionsVisible,
         );
       }
-    };
-    window.addEventListener('loom:canvas-view-action', onViewAction);
-    return () => window.removeEventListener('loom:canvas-view-action', onViewAction);
+    });
   }, [apiRef, connectionsVisible, onBackgroundChange, onConnectionsVisibleChange, onToneChange]);
   // Rendered by host's unified floating HUD capsule; keep this bridge headless to avoid duplicate overlapping toolbars.
   return null;
@@ -743,27 +709,17 @@ function FlowHome({
   const [imageEditorSaving, setImageEditorSaving] = React.useState(false);
   const [canvasTool, setCanvasTool] = React.useState<CanvasInteractionMode>('pointer');
   React.useEffect(() => {
-    window.dispatchEvent(new CustomEvent('loom:canvas-tool-state', { detail: { tool: canvasTool } }));
+    emitLoomCanvasEvent('loom:canvas-tool-state', { tool: canvasTool });
   }, [canvasTool]);
   React.useEffect(() => {
-    const onToolAction = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{
-          action?: string;
-          tool?: CanvasInteractionMode;
-          kind?: CanvasNodeCreationKind;
-          filePath?: string;
-          title?: string;
-          initialText?: string;
-        }>
-      ).detail;
+    return onLoomCanvasEvent('loom:canvas-tool-action', (detail) => {
       if (!detail?.action) return;
       if (detail.action === 'set-tool' && (detail.tool === 'pointer' || detail.tool === 'hand')) {
         setCanvasTool(detail.tool);
       } else if (detail.action === 'add-node' && detail.kind) {
-        addNodeFromCatalog(detail.kind);
+        addNodeFromCatalog(detail.kind as CanvasNodeCreationKind);
       } else if (detail.action === 'add-linked-file-node' && detail.kind && detail.filePath) {
-        const targetKind = detail.kind;
+        const targetKind = detail.kind as CanvasNodeCreationKind;
         const targetPath = detail.filePath;
         const targetTitle = detail.title;
         const targetText = detail.initialText;
@@ -799,17 +755,14 @@ function FlowHome({
           basicNodesRef.current = basicNodesRef.current.map(patchNode);
         }
       }
-    };
-    window.addEventListener('loom:canvas-tool-action', onToolAction);
-    return () => window.removeEventListener('loom:canvas-tool-action', onToolAction);
+    });
   }, []);
   // Listen to inline chat retry events for failed canvas image cards.
   const retryImageRef = React.useRef<((id: string) => Promise<void>) | null>(null);
   retryImageRef.current = retryImage;
   React.useEffect(() => {
-    const onRetryCard = (event: Event) => {
-      const custom = event as CustomEvent<{ cardId?: string; handled?: boolean }>;
-      const cardId = custom.detail?.cardId;
+    return onLoomCanvasEvent('loom:canvas-retry-card', (detail) => {
+      const cardId = detail?.cardId;
       if (!cardId) return;
       const targetImage = imagesRef.current.find(item => item.id === cardId);
       const canNativeRetry = Boolean(
@@ -818,11 +771,9 @@ function FlowHome({
           (targetImage.taskId && targetImage.slotId && (targetImage.status === 'failed' || targetImage.error))),
       );
       if (!canNativeRetry) return;
-      if (custom.detail) custom.detail.handled = true;
+      if (detail) detail.handled = true;
       void retryImageRef.current?.(cardId);
-    };
-    window.addEventListener('loom:canvas-retry-card', onRetryCard);
-    return () => window.removeEventListener('loom:canvas-retry-card', onRetryCard);
+    });
   }, []);
   // Listen to browser node promotion and browser capture/extract spawn events.
   React.useEffect(() => {
@@ -1012,23 +963,34 @@ function FlowHome({
       }
     };
 
-    window.addEventListener('loom:create-browser-node', onCreateBrowserNode);
-    window.addEventListener('loom:browser-spawn-image', onBrowserSpawnImage);
-    window.addEventListener('loom:browser-spawn-text', onBrowserSpawnText);
-    window.addEventListener('loom:browser-spawn-design-system', onBrowserSpawnDesignSystem);
-    window.addEventListener('loom:focus-design-system-card', onFocusDesignSystemCard);
+    const offCreateBrowser = onLoomCanvasEvent('loom:create-browser-node', (_detail, event) =>
+      onCreateBrowserNode(event),
+    );
+    const offSpawnImage = onLoomCanvasEvent('loom:browser-spawn-image', (_detail, event) =>
+      onBrowserSpawnImage(event),
+    );
+    const offSpawnText = onLoomCanvasEvent('loom:browser-spawn-text', (_detail, event) =>
+      onBrowserSpawnText(event),
+    );
+    const offSpawnDesignSystem = onLoomCanvasEvent(
+      'loom:browser-spawn-design-system',
+      (_detail, event) => onBrowserSpawnDesignSystem(event),
+    );
+    const offFocusDesignSystem = onLoomCanvasEvent(
+      'loom:focus-design-system-card',
+      (_detail, event) => onFocusDesignSystemCard(event),
+    );
     return () => {
-      window.removeEventListener('loom:create-browser-node', onCreateBrowserNode);
-      window.removeEventListener('loom:browser-spawn-image', onBrowserSpawnImage);
-      window.removeEventListener('loom:browser-spawn-text', onBrowserSpawnText);
-      window.removeEventListener('loom:browser-spawn-design-system', onBrowserSpawnDesignSystem);
-      window.removeEventListener('loom:focus-design-system-card', onFocusDesignSystemCard);
+      offCreateBrowser();
+      offSpawnImage();
+      offSpawnText();
+      offSpawnDesignSystem();
+      offFocusDesignSystem();
     };
   }, []);
   // Sync document detail-editor saves back onto any linked text card on the canvas in real time.
   React.useEffect(() => {
-    const onDocumentSaved = (event: Event) => {
-      const detail = (event as CustomEvent<{ path?: string; markdown?: string }>).detail;
+    return onLoomCanvasEvent('loom:document-saved', (detail) => {
       const savedPath = normalizeCanvasProjectFilePath(detail?.path);
       if (!savedPath || typeof detail?.markdown !== 'string') return;
       const markdown = detail.markdown;
@@ -1054,9 +1016,7 @@ function FlowHome({
       if (!changed) return;
       basicNodesRef.current = next;
       setBasicNodes(current => (Array.isArray(current) ? current : []).map(updateNode));
-    };
-    window.addEventListener('loom:document-saved', onDocumentSaved);
-    return () => window.removeEventListener('loom:document-saved', onDocumentSaved);
+    });
   }, [setBasicNodes]);
   // 这些是视图偏好，不碰画布业务数据；刷新后仍保留用户上次的观看方式。
   const [canvasEdgesVisible, setCanvasEdgesVisible] = useCanvasState<boolean>('workbenchCanvasEdgesVisible', true);
@@ -1076,15 +1036,12 @@ function FlowHome({
   const [projectAssetsOpen, setProjectAssetsOpen] = React.useState(false);
 
   React.useEffect(() => {
-    const syncProjectAssetsState = (event: Event) => {
-      const detail = (event as CustomEvent<{ open?: boolean }>).detail;
+    return onLoomCanvasEvent('loom:project-assets-state', (detail) => {
       setProjectAssetsOpen(Boolean(detail?.open));
-    };
-    window.addEventListener('loom:project-assets-state', syncProjectAssetsState);
-    return () => window.removeEventListener('loom:project-assets-state', syncProjectAssetsState);
+    });
   }, []);
 
-  const [imageToasts, setImageToasts] = React.useState<Record<string, string>>({});
+  // Transient image action feedback now routes exclusively through notifyCanvasToast (global toast).
   const instancesRef = React.useRef(instances);
   const basicNodesRef = React.useRef(basicNodes);
   const imagesRef = React.useRef(images);
@@ -1129,7 +1086,7 @@ function FlowHome({
   const articlePositionsRef = React.useRef<Record<string, { x: number; y: number }>>({});
   const evaluationPositionsRef = React.useRef<Record<string, { x: number; y: number }>>({});
   const workflowStagePositionsRef = React.useRef<Record<string, WorkflowResultPosition>>({});
-  const imageToastTimers = React.useRef<Record<string, number>>({});
+  // Legacy per-image toast timers removed; global toast owns dismissal.
   const finalizingImageTasksRef = React.useRef(new Set<string>());
   // 终态任务在 state 移除落盘前可能被下一次轮询再次看到。仅靠 finalizing 锁只能防并发，
   // 防不住前一次已经结束、下一拍又覆写同一成图 URL，后者正是卡片闪烁的来源。
@@ -1983,12 +1940,15 @@ function FlowHome({
     const bottomRight = toFlowPoint(rect.right - padding, rect.bottom - padding);
     const occupied: CanvasRect[] = [
       ...instancesRef.current.map(instance => ({ x: instance.x, y: instance.y, width: 360, height: 240 })),
-      ...basicNodesRef.current.map(existing => ({
-        x: existing.x,
-        y: existing.y,
-        width: existing.width || (existing.kind === 'text' ? TEXT_CARD_DEFAULT_WIDTH : existing.kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_WIDTH : existing.kind === 'page' ? HTML_PAGE_CARD_SIZE.width : existing.kind === 'video' ? defaultVideoFrame.width : existing.kind === 'clip' ? 760 : existing.kind === 'table' || existing.kind === 'chart' ? 460 : existing.kind === 'audio' ? 340 : 320),
-        height: existing.height || (existing.kind === 'text' ? TEXT_CARD_DEFAULT_HEIGHT : existing.kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_HEIGHT : existing.kind === 'page' ? HTML_PAGE_CARD_SIZE.height : existing.kind === 'video' ? defaultVideoFrame.height : existing.kind === 'clip' ? 156 : existing.kind === 'table' || existing.kind === 'chart' ? 320 : existing.kind === 'audio' ? 168 : 220),
-      })),
+      ...basicNodesRef.current.map(existing => {
+        const fallback = resolveCanvasCardDefaultSize(existing.kind, { videoSize: defaultVideoFrame });
+        return {
+          x: existing.x,
+          y: existing.y,
+          width: existing.width || fallback.width,
+          height: existing.height || fallback.height,
+        };
+      }),
     ];
     return placeCardInViewport({
       bounds: { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y },
@@ -2079,16 +2039,16 @@ function FlowHome({
     const id = `basic-${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     const title = canvasNodeDefaultTitle(canvasLocale, kind, artifactFormat);
     const defaultVideoFrame = getVideoFrameSize();
-    const width = kind === 'sketch' ? 420 : kind === 'clip' ? 760 : kind === 'video' ? defaultVideoFrame.width : kind === 'text' ? TEXT_CARD_DEFAULT_WIDTH : kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_WIDTH : kind === 'browser' ? BROWSER_CARD_DEFAULT_WIDTH : kind === 'design-system' ? DESIGN_SYSTEM_CARD_DEFAULT_WIDTH : kind === 'page' ? HTML_PAGE_CARD_SIZE.width : kind === 'table' || kind === 'chart' ? 460 : kind === 'audio' ? 340 : 320;
-    const height = kind === 'sketch' ? 300 : kind === 'clip' ? 156 : kind === 'video' ? defaultVideoFrame.height : kind === 'text' ? TEXT_CARD_DEFAULT_HEIGHT : kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_HEIGHT : kind === 'browser' ? BROWSER_CARD_DEFAULT_HEIGHT : kind === 'design-system' ? DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT : kind === 'page' ? HTML_PAGE_CARD_SIZE.height : kind === 'table' || kind === 'chart' ? 320 : kind === 'audio' ? 168 : 220;
+    const { width, height } = resolveCanvasCardDefaultSize(kind, { videoSize: defaultVideoFrame });
     const visiblePlacement = requestedPosition ? null : currentViewportPlacement(width, height);
     let x = requestedPosition?.x ?? visiblePlacement?.x ?? world.x - width / 2;
     let y = requestedPosition?.y ?? visiblePlacement?.y ?? world.y - height / 2;
     const getOccupiedCanvasRects = () => {
       const rects: Array<{ x: number; y: number; width: number; height: number }> = [];
       for (const existing of basicNodesRef.current) {
-        const w = existing.width || (existing.kind === 'text' ? TEXT_CARD_DEFAULT_WIDTH : existing.kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_WIDTH : existing.kind === 'browser' ? BROWSER_CARD_DEFAULT_WIDTH : existing.kind === 'design-system' ? DESIGN_SYSTEM_CARD_DEFAULT_WIDTH : existing.kind === 'page' ? HTML_PAGE_CARD_SIZE.width : existing.kind === 'video' ? defaultVideoFrame.width : existing.kind === 'clip' ? 760 : existing.kind === 'table' || existing.kind === 'chart' ? 460 : existing.kind === 'audio' ? 340 : 320);
-        const h = existing.height || (existing.kind === 'text' ? TEXT_CARD_DEFAULT_HEIGHT : existing.kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_HEIGHT : existing.kind === 'browser' ? BROWSER_CARD_DEFAULT_HEIGHT : existing.kind === 'design-system' ? DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT : existing.kind === 'page' ? HTML_PAGE_CARD_SIZE.height : existing.kind === 'video' ? defaultVideoFrame.height : existing.kind === 'clip' ? 156 : existing.kind === 'table' || existing.kind === 'chart' ? 320 : existing.kind === 'audio' ? 168 : 220);
+        const fallback = resolveCanvasCardDefaultSize(existing.kind, { videoSize: defaultVideoFrame });
+        const w = existing.width || fallback.width;
+        const h = existing.height || fallback.height;
         rects.push({ x: existing.x, y: existing.y, width: w, height: h });
       }
       for (const gallery of storyboardGalleriesRef.current) {
@@ -2826,7 +2786,7 @@ function FlowHome({
       basicNodesRef.current = next;
       setBasicNodes(next);
       if (editedDoc) {
-        window.dispatchEvent(new CustomEvent('loom:canvas-text-card-edited', { detail: editedDoc }));
+        emitLoomCanvasEvent('loom:canvas-text-card-edited', editedDoc);
       }
     };
     // Editor content and generation updates retain their own lifecycle, while
@@ -2916,6 +2876,61 @@ function FlowHome({
     ];
     setBasicNodes(basicNodesRef.current);
     flowApiRef.current?.activateNode(duplicate.id);
+  }
+
+  function pasteClipboardSnapshot(
+    snapshot: CanvasClipboardSnapshot,
+    options?: { anchor?: { x: number; y: number } },
+  ) {
+    const materialized = materializeCanvasClipboardPaste(snapshot, options);
+    if (materialized.createdIds.length === 0) return null;
+    history.run(() => {
+      if (materialized.basicNodes.length > 0) {
+        let nextBasic = [...basicNodesRef.current];
+        const sourceIdByNewId = new Map<string, string>();
+        let basicCursor = 0;
+        for (const entry of snapshot.entries) {
+          if (entry.kind === 'basic') {
+            const pasted = materialized.basicNodes[basicCursor++];
+            if (pasted) sourceIdByNewId.set(pasted.id, entry.sourceId);
+          }
+        }
+        const appended: CanvasBasicNode[] = [];
+        for (const pasted of materialized.basicNodes) {
+          if (pasted.kind === 'text') {
+            const sourceId = sourceIdByNewId.get(pasted.id);
+            const liveSource = sourceId ? nextBasic.find(item => item.id === sourceId) : undefined;
+            if (liveSource) {
+              const shared = shareCanvasTextForDuplicate(liveSource, pasted);
+              nextBasic = nextBasic.map(item => (item.id === liveSource.id ? shared.source : item));
+              appended.push(shared.duplicate);
+              continue;
+            }
+          }
+          appended.push(pasted);
+        }
+        basicNodesRef.current = [...nextBasic, ...appended];
+        setBasicNodes(basicNodesRef.current);
+      }
+      if (materialized.images.length > 0) {
+        setImages(current => [...(Array.isArray(current) ? current : []), ...materialized.images]);
+      }
+      if (materialized.imageGroups.length > 0) {
+        setImageGroups(current => [...(Array.isArray(current) ? current : []), ...materialized.imageGroups]);
+      }
+      if (materialized.instances.length > 0) {
+        for (const [draftId, draft] of Object.entries(materialized.taskDrafts)) {
+          updateDraft(draftId, draft);
+        }
+        persistInstances([...instancesRef.current, ...materialized.instances]);
+      }
+    });
+    const focusId = materialized.createdIds[materialized.createdIds.length - 1];
+    if (focusId) flowApiRef.current?.activateNode(focusId);
+    return {
+      createdIds: materialized.createdIds,
+      nextSnapshot: materialized.nextSnapshot,
+    };
   }
 
   async function pickImageForBasicNode(id: string, file: File) {
@@ -3011,17 +3026,8 @@ function FlowHome({
     }
   }
 
-  function showImageToast(id: string, message: string) {
-    setImageToasts(current => ({ ...current, [id]: message }));
-    if (imageToastTimers.current[id]) window.clearTimeout(imageToastTimers.current[id]);
-    imageToastTimers.current[id] = window.setTimeout(() => {
-      setImageToasts(current => {
-        const next = { ...current };
-        delete next[id];
-        return next;
-      });
-      delete imageToastTimers.current[id];
-    }, 1800);
+  function showImageToast(_id: string, message: string) {
+    notifyCanvasToast(message);
   }
 
   async function uploadImageFile(file: File, _instanceId = 'canvas-assets') {
@@ -3489,7 +3495,7 @@ function FlowHome({
         const node: CanvasBasicNode = {
           id: `basic-sketch-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           kind: 'sketch', title: cleanSketchTitle, projectFilePath: file.name,
-          x: flowPosition.x - 210, y: flowPosition.y - 150, width: 420, height: 300,
+          x: flowPosition.x - 230, y: flowPosition.y - 150, width: 460, height: 300,
         };
         history.run(() => { basicNodesRef.current = [...basicNodesRef.current, node]; setBasicNodes(basicNodesRef.current); finish(node.id); });
         return true;
@@ -3812,8 +3818,9 @@ function FlowHome({
       void flushCanvas(['workbenchBasicNodes', 'workbenchEdges']);
     };
 
-    window.addEventListener('loom:video-exported-to-canvas', onVideoExported);
-    return () => window.removeEventListener('loom:video-exported-to-canvas', onVideoExported);
+    return onLoomCanvasEvent('loom:video-exported-to-canvas', (_detail, event) =>
+      onVideoExported(event),
+    );
   }, [flushCanvas, history, setBasicNodes, setEdges]);
 
   function removeImage(...args: Parameters<typeof removeImageImpl>): ReturnType<typeof removeImageImpl> {
@@ -3827,11 +3834,6 @@ function FlowHome({
     setPromptCards(current => (Array.isArray(current) ? current : []).filter(card => card.imageId !== id));
     setEdges(current => (Array.isArray(current) ? current : []).filter(edge => edge.source !== id && edge.target !== id));
     setOrganizationGroups(current => removeOrganizationMembers([id], current));
-    setImageToasts(current => {
-      const next = { ...current };
-      delete next[id];
-      return next;
-    });
     if (!groupId) return;
     const group = imageGroupsRef.current.find(item => item.id === groupId);
     if (!group) return;
@@ -5613,7 +5615,6 @@ function FlowHome({
         autoReviewEnabled: Boolean(draft.autoReview),
         autoReviewBusy: false,
         primaryImage,
-        primaryImageToast: primaryImage ? imageToasts[primaryImage.id] : undefined,
         primaryImageCropSaving: imageEditorSaving,
         primaryImageActions,
         canvasResources: sharedVisualResources,
@@ -5758,7 +5759,6 @@ function FlowHome({
         const membership = galleryMembership.get(image.id);
         const imageNode = buildImageNode({
           image: membership ? { ...image, name: membership.member.name, x: membership.member.x, y: membership.member.y } : image,
-          toast: imageToasts[image.id],
           cropSaving: imageEditorSaving,
           cutoutBusy: Boolean(image.cutoutTaskId),
           workflowStepBadge: workflowFlowRuns.nativeBadgeByCanvasId.get(image.id),
@@ -6116,7 +6116,7 @@ function FlowHome({
       };
     });
     return [...galleryNodes, ...stackNodes, ...arrangedCards, ...initialWorkflowPending, ...regenerationPendings, ...workflowStages, ...groupNodes, ...imageNodes, ...arrangedBasicNodes, ...arrangedAssetGroups, ...canvasFormNodes];
-  }, [dismissedWorkflowResults, removeWorkflowResult, storyboardGalleries, storyboardGroupPositions, detachedStoryboardImages, storyboardRelation, pinnedStoryboardRelation, hoverStoryboardRelation, pinStoryboardRelation, clearStoryboardRelation, storyboardAssets, setStoryboardAssets, instances, images, promptCards, imageGroups, basicNodes, canvasForms, workflowFlows, workflowFlowRuns, workflowBridge, patchCanvasFormNode, removeCanvasFormNode, artifactGenerationProgress, imageToasts, workflowArtifacts, workflowArtifactBusyId, workflowPendingRequest, pendingWorkflowGenerations, resolvedWorkflowArtifactPositions, safeTaskDrafts, feedback, sendingId, cardCallbacks, imageCallbacks, primaryImageActions, sharedVisualResources, sharedStoryboardReferenceResources, canvasMediaResources, projectPath, edges, defaultVisualModel]);
+  }, [dismissedWorkflowResults, removeWorkflowResult, storyboardGalleries, storyboardGroupPositions, detachedStoryboardImages, storyboardRelation, pinnedStoryboardRelation, hoverStoryboardRelation, pinStoryboardRelation, clearStoryboardRelation, storyboardAssets, setStoryboardAssets, instances, images, promptCards, imageGroups, basicNodes, canvasForms, workflowFlows, workflowFlowRuns, workflowBridge, patchCanvasFormNode, removeCanvasFormNode, artifactGenerationProgress, workflowArtifacts, workflowArtifactBusyId, workflowPendingRequest, pendingWorkflowGenerations, resolvedWorkflowArtifactPositions, safeTaskDrafts, feedback, sendingId, cardCallbacks, imageCallbacks, primaryImageActions, sharedVisualResources, sharedStoryboardReferenceResources, canvasMediaResources, projectPath, edges, defaultVisualModel]);
 
   const workflowMemberNodes = React.useMemo<import('@xyflow/react').Node[]>(() => [
     ...flowNodes,
@@ -6640,6 +6640,8 @@ function FlowHome({
           onPriorLayoutPersist={setCanvasPriorLayout}
           onFilesDrop={(files, flowPosition) => { void addDroppedFilesToCanvas(files, flowPosition); }}
           onPasteText={(text, flowPosition) => { addPastedTextCard(text, flowPosition); }}
+          getTaskDraft={instanceId => safeTaskDrafts[instanceId]}
+          onPasteClipboard={pasteClipboardSnapshot}
           onProjectFileDrop={(file, flowPosition) => { void addProjectFileToCanvas(file, flowPosition); }}
           onAddNode={addNodeFromCatalog}
           onGroupSelectedImages={groupSelectedImages}
@@ -6770,7 +6772,7 @@ function FlowHome({
           variant="ghost"
           size="icon"
           className={`dock-assets-button loom-tooltip${projectAssetsOpen ? ' is-active' : ''}`}
-          onClick={() => window.dispatchEvent(new CustomEvent('loom:toggle-project-assets'))}
+          onClick={() => emitLoomCanvasEvent('loom:toggle-project-assets')}
           aria-label={shell.view.projectAssets}
           aria-pressed={projectAssetsOpen}
           data-tooltip={projectAssetsOpen ? shell.view.collapseAssets : shell.view.openAssets}

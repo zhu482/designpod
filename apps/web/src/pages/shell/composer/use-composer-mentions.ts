@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { onLoomCanvasEvent } from "@loom/canvas-workbench";
 import type { Bot, Connection, ConnectionCatalogItem, Group, Routine } from "@rakazo/contracts";
 import {
   buildComposerMentionOptions,
@@ -134,11 +135,9 @@ export function useComposerMentions({
   });
   useEffect(() => {
     if (!loomAgentId) return;
-    const onRefresh = () => {
+    return onLoomCanvasEvent("loom:canvas-refresh-now", () => {
       void queryClient.invalidateQueries({ queryKey: ["loom-canvas-state", loomAgentId] });
-    };
-    window.addEventListener("loom:canvas-refresh-now", onRefresh);
-    return () => window.removeEventListener("loom:canvas-refresh-now", onRefresh);
+    });
   }, [loomAgentId]);
 
   const loomAssetsQuery = useQuery({

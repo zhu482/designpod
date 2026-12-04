@@ -428,6 +428,178 @@ export function DesignSystemBrandMark({
   );
 }
 
+const HERO_ARCHETYPE_LABELS: Record<string, string> = {
+  "editorial-left": "左对齐编辑首屏",
+  "centered-focus": "居中聚焦首屏",
+  "split-media": "左右图文分栏",
+  "full-bleed-immersive": "全幅沉浸大图",
+  "workbench-preview": "首屏接产品工作台",
+};
+
+const GRID_SYSTEM_LABELS: Record<string, string> = {
+  "12-column": "12 栏标准栅格",
+  "asymmetric-split": "非对称 2:1 栅格",
+  "bento-modular": "Bento 大小混排",
+  "sidebar-workbench": "左侧栏工作台",
+  "editorial-column": "编辑单栏长阅读",
+};
+
+const RESTRAINT_LABELS: Record<string, string> = {
+  "minimal-quiet": "极简克制（无多余徽章）",
+  balanced: "平衡有度",
+  "rich-showcase": "丰富展示（多入口/数据）",
+};
+
+const WHITESPACE_LABELS: Record<string, string> = {
+  "compact-dense": "紧凑工具型",
+  "balanced-editorial": "标准均衡留白",
+  "generous-gallery": "宽裕画廊呼吸感",
+};
+
+function CompositionWireframePreview({
+  composition,
+  palette,
+}: {
+  composition: NonNullable<DesignSystemAsset["parsed"]["composition"]>;
+  palette: {
+    background: string;
+    surface: string;
+    subtleSurface: string;
+    ink: string;
+    mutedInk: string;
+    primary: string;
+    border: string;
+  };
+}) {
+  const isSidebar = composition.gridSystem === "sidebar-workbench" || composition.navPattern === "sidebar-rail";
+  const isCentered = composition.heroAlignment === "center" || composition.heroArchetype === "centered-focus";
+  const isSplit = composition.heroArchetype === "split-media";
+  const isWorkbench = composition.heroArchetype === "workbench-preview";
+  const isBento = composition.gridSystem === "bento-modular";
+  const isQuiet = composition.heroRestraint === "minimal-quiet";
+  const contentX = isSidebar ? 54 : 16;
+  const contentW = isSidebar ? 190 : 228;
+
+  return (
+    <svg
+      viewBox="0 0 260 154"
+      className="h-auto w-full max-w-[260px] shrink-0 rounded-2xl"
+      style={{
+        backgroundColor: palette.background,
+        border: `1px solid ${palette.border}`,
+      }}
+      role="img"
+      aria-label="版式构图线框示意"
+    >
+      {/* Navigation Chrome */}
+      {isSidebar ? (
+        <g>
+          <rect x="0" y="0" width="44" height="154" fill={palette.surface} />
+          <line x1="44" y1="0" x2="44" y2="154" stroke={palette.border} strokeWidth="1" />
+          <circle cx="14" cy="14" r="4" fill={palette.primary} />
+          <rect x="10" y="28" width="24" height="4" rx="2" fill={palette.ink} opacity="0.55" />
+          <rect x="10" y="38" width="20" height="3.5" rx="1.75" fill={palette.mutedInk} opacity="0.35" />
+          <rect x="10" y="47" width="22" height="3.5" rx="1.75" fill={palette.mutedInk} opacity="0.35" />
+          <rect x="10" y="56" width="18" height="3.5" rx="1.75" fill={palette.mutedInk} opacity="0.28" />
+        </g>
+      ) : (
+        <g>
+          <rect x="0" y="0" width="260" height="22" fill={palette.surface} opacity="0.88" />
+          <line x1="0" y1="22" x2="260" y2="22" stroke={palette.border} strokeWidth="1" />
+          <circle cx="18" cy="11" r="3.5" fill={palette.ink} opacity="0.8" />
+          <rect x="26" y="9" width="22" height="4" rx="2" fill={palette.ink} opacity="0.6" />
+          <rect x="104" y="9.5" width="14" height="3" rx="1.5" fill={palette.mutedInk} opacity="0.4" />
+          <rect x="124" y="9.5" width="14" height="3" rx="1.5" fill={palette.mutedInk} opacity="0.4" />
+          <rect x="144" y="9.5" width="14" height="3" rx="1.5" fill={palette.mutedInk} opacity="0.4" />
+          <rect
+            x="220"
+            y="6"
+            width="26"
+            height="10"
+            rx={composition.navPattern === "minimal-pill-cta" ? 5 : 3}
+            fill={palette.primary}
+          />
+        </g>
+      )}
+
+      {/* Hero Band */}
+      {isSplit ? (
+        <g>
+          {!isQuiet && <rect x={contentX} y="34" width="38" height="6" rx="3" fill={palette.subtleSurface} stroke={palette.border} strokeWidth="0.8" />}
+          <rect x={contentX} y={isQuiet ? 38 : 45} width={contentW * 0.44} height="8" rx="3" fill={palette.ink} opacity="0.88" />
+          <rect x={contentX} y={isQuiet ? 50 : 57} width={contentW * 0.36} height="6" rx="2.5" fill={palette.ink} opacity="0.72" />
+          <rect x={contentX} y={isQuiet ? 62 : 68} width={contentW * 0.42} height="3.5" rx="1.75" fill={palette.mutedInk} opacity="0.45" />
+          <rect x={contentX} y="78" width="36" height="11" rx="4" fill={palette.primary} />
+          {!isQuiet && <rect x={contentX + 42} y="78" width="32" height="11" rx="4" fill={palette.surface} stroke={palette.border} strokeWidth="0.9" />}
+          <rect x={contentX + contentW * 0.52} y="34" width={contentW * 0.48} height="58" rx="8" fill={palette.surface} stroke={palette.border} strokeWidth="1" />
+          <rect x={contentX + contentW * 0.56} y="42" width={contentW * 0.24} height="5" rx="2" fill={palette.primary} opacity="0.35" />
+          <rect x={contentX + contentW * 0.56} y="52" width={contentW * 0.4} height="32" rx="5" fill={palette.subtleSurface} />
+        </g>
+      ) : isCentered ? (
+        <g>
+          {!isQuiet && (
+            <rect
+              x={contentX + contentW / 2 - 24}
+              y="32"
+              width="48"
+              height="6"
+              rx="3"
+              fill={palette.subtleSurface}
+              stroke={palette.border}
+              strokeWidth="0.8"
+            />
+          )}
+          <rect x={contentX + contentW / 2 - 58} y={isQuiet ? 36 : 43} width="116" height="8" rx="3" fill={palette.ink} opacity="0.88" />
+          <rect x={contentX + contentW / 2 - 42} y={isQuiet ? 49 : 55} width="84" height="4" rx="2" fill={palette.mutedInk} opacity="0.45" />
+          <rect x={contentX + contentW / 2 - (isQuiet ? 20 : 38)} y="65" width="38" height="11" rx="4" fill={palette.primary} />
+          {!isQuiet && (
+            <rect
+              x={contentX + contentW / 2 + 4}
+              y="65"
+              width="34"
+              height="11"
+              rx="4"
+              fill={palette.surface}
+              stroke={palette.border}
+              strokeWidth="0.9"
+            />
+          )}
+        </g>
+      ) : (
+        <g>
+          {!isQuiet && <rect x={contentX} y="32" width="42" height="6" rx="3" fill={palette.subtleSurface} stroke={palette.border} strokeWidth="0.8" />}
+          <rect x={contentX} y={isQuiet ? 34 : 42} width={contentW * 0.62} height="8" rx="3" fill={palette.ink} opacity="0.88" />
+          <rect x={contentX} y={isQuiet ? 46 : 54} width={contentW * 0.44} height="7" rx="3" fill={palette.ink} opacity="0.72" />
+          <rect x={contentX} y={isQuiet ? 58 : 65} width={contentW * 0.56} height="3.5" rx="1.75" fill={palette.mutedInk} opacity="0.45" />
+          {!isQuiet && <rect x={contentX} y="73" width="36" height="10" rx="4" fill={palette.primary} />}
+        </g>
+      )}
+
+      {/* Lower Band: Grid / Workbench Showcase */}
+      {isWorkbench ? (
+        <g>
+          <rect x={contentX} y="88" width={contentW} height="54" rx="8" fill={palette.surface} stroke={palette.border} strokeWidth="1" />
+          <rect x={contentX + 6} y="95" width={contentW * 0.22} height="40" rx="4" fill={palette.subtleSurface} />
+          <rect x={contentX + contentW * 0.26} y="95" width={contentW * 0.44} height="40" rx="4" fill={palette.background} stroke={palette.border} strokeWidth="0.7" />
+          <rect x={contentX + contentW * 0.73} y="95" width={contentW * 0.23} height="40" rx="4" fill={palette.subtleSurface} />
+        </g>
+      ) : isBento ? (
+        <g>
+          <rect x={contentX} y="98" width={contentW * 0.58} height="44" rx="7" fill={palette.surface} stroke={palette.border} strokeWidth="1" />
+          <rect x={contentX + contentW * 0.62} y="98" width={contentW * 0.38} height="20" rx="6" fill={palette.surface} stroke={palette.border} strokeWidth="1" />
+          <rect x={contentX + contentW * 0.62} y="122" width={contentW * 0.38} height="20" rx="6" fill={palette.subtleSurface} stroke={palette.border} strokeWidth="1" />
+        </g>
+      ) : (
+        <g>
+          <rect x={contentX} y="98" width={(contentW - 12) / 3} height="44" rx="7" fill={palette.surface} stroke={palette.border} strokeWidth="1" />
+          <rect x={contentX + (contentW - 12) / 3 + 6} y="98" width={(contentW - 12) / 3} height="44" rx="7" fill={palette.surface} stroke={palette.border} strokeWidth="1" />
+          <rect x={contentX + ((contentW - 12) / 3 + 6) * 2} y="98" width={(contentW - 12) / 3} height="44" rx="7" fill={palette.surface} stroke={palette.border} strokeWidth="1" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 export function DesignSystemVisualizerCard({
   asset,
   compact = false,
@@ -989,6 +1161,70 @@ export function DesignSystemVisualizerCard({
               </div>
             </div>
           </section>
+
+          {/* 8.5 Layout & Composition Wireframe */}
+          {(() => {
+            const comp = asset.parsed.composition ?? {
+              gridSystem: asset.density === "compact" ? "sidebar-workbench" : "bento-modular",
+              heroArchetype: themeMode === "dark" ? "workbench-preview" : "editorial-left",
+              heroAlignment: "left" as const,
+              heroRestraint: themeMode === "dark" ? "minimal-quiet" : "balanced",
+              whitespaceRatio:
+                asset.density === "airy"
+                  ? "generous-gallery"
+                  : asset.density === "compact"
+                    ? "compact-dense"
+                    : "balanced-editorial",
+              sectionRhythm: "大区块间距为卡片内边距 3~4 倍，交替使用主视觉与非对称栅格",
+              maxContentWidth: "1200px",
+              navPattern: "minimal-pill-cta" as const,
+            };
+            return (
+              <section className="rounded-[20px] border border-border/70 bg-card p-5">
+                <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-[14px] font-semibold text-foreground">
+                    版式与构图骨架（Layout & Composition）
+                  </h3>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    max-width: {comp.maxContentWidth}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+                  <CompositionWireframePreview composition={comp} palette={miniPalette} />
+                  <div className="grid min-w-0 flex-1 grid-cols-2 gap-2.5">
+                    <div className="rounded-xl bg-muted/45 px-3 py-2">
+                      <div className="text-[10.5px] text-muted-foreground">栅格骨架</div>
+                      <div className="mt-0.5 text-[12.5px] font-medium text-foreground">
+                        {GRID_SYSTEM_LABELS[comp.gridSystem] || comp.gridSystem}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-muted/45 px-3 py-2">
+                      <div className="text-[10.5px] text-muted-foreground">首屏构图</div>
+                      <div className="mt-0.5 text-[12.5px] font-medium text-foreground">
+                        {HERO_ARCHETYPE_LABELS[comp.heroArchetype] || comp.heroArchetype}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-muted/45 px-3 py-2">
+                      <div className="text-[10.5px] text-muted-foreground">元素克制度</div>
+                      <div className="mt-0.5 text-[12.5px] font-medium text-foreground">
+                        {RESTRAINT_LABELS[comp.heroRestraint] || comp.heroRestraint}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-muted/45 px-3 py-2">
+                      <div className="text-[10.5px] text-muted-foreground">留白密度</div>
+                      <div className="mt-0.5 text-[12.5px] font-medium text-foreground">
+                        {WHITESPACE_LABELS[comp.whitespaceRatio] || comp.whitespaceRatio}
+                      </div>
+                    </div>
+                    <div className="col-span-2 rounded-xl bg-muted/30 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
+                      <span className="font-medium text-foreground">区块节奏：</span>
+                      {comp.sectionRhythm}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            );
+          })()}
 
           {/* 9. Craft Rules & Version History */}
           {craftRows.length > 0 || (asset.versions.length > 1 && onRollbackVersion) ? (

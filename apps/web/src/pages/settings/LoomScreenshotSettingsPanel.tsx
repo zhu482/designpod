@@ -1,6 +1,12 @@
 import type { RakazoDesktopScreenshotPermissionStatus } from "@rakazo/contracts";
 import { Switch, toast } from "@rakazo/ui-web";
-import { CheckCircle2, ExternalLink, Keyboard, RotateCcw, ShieldAlert } from "lucide-react";
+import {
+  CircleCheck as CheckCircle2,
+  ExternalLink,
+  Keyboard,
+  RotateCcw,
+  ShieldAlert,
+} from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { SettingsGroup, SettingsRow } from "../../components/settings/SettingsRows";
 import {
@@ -163,13 +169,13 @@ export function LoomScreenshotSettingsPanel() {
               <div className="flex items-center gap-1.5">
                 {isGranted ? (
                   <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 text-[12px] font-medium text-emerald-700 dark:text-emerald-400">
-                    <CheckCircle2 className="size-3.5" strokeWidth={2} />
+                    <CheckCircle2 className="size-3.5" />
                     <span>已授权</span>
                   </span>
                 ) : (
                   <>
                     <span className="inline-flex h-7 items-center gap-1 rounded-full bg-amber-500/12 px-2.5 text-[12px] font-medium text-amber-700 dark:text-amber-400">
-                      <ShieldAlert className="size-3.5" strokeWidth={2} />
+                      <ShieldAlert className="size-3.5" />
                       <span>未授权</span>
                     </span>
                     <button
@@ -178,7 +184,7 @@ export function LoomScreenshotSettingsPanel() {
                       className="inline-flex h-7 items-center gap-1 rounded-full bg-primary px-3 text-[12px] font-medium text-primary-foreground shadow-xs transition-opacity hover:opacity-90"
                     >
                       <span>去授权</span>
-                      <ExternalLink className="size-3" strokeWidth={2} />
+                      <ExternalLink className="size-3" />
                     </button>
                   </>
                 )}
@@ -214,7 +220,7 @@ export function LoomScreenshotSettingsPanel() {
                     : "border-border/80 bg-muted/40 text-foreground hover:bg-muted"
                 }`}
               >
-                <Keyboard className="size-3.5 opacity-70" strokeWidth={1.8} />
+                <Keyboard className="size-3.5 opacity-70" />
                 <span>{recording ? "按下组合键…" : formatShortcutDisplay(config.shortcut)}</span>
               </button>
               {config.shortcut !== DEFAULT_LOOM_SCREENSHOT_CONFIG.shortcut ? (
@@ -225,7 +231,7 @@ export function LoomScreenshotSettingsPanel() {
                   onClick={() => update({ shortcut: DEFAULT_LOOM_SCREENSHOT_CONFIG.shortcut })}
                   className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
-                  <RotateCcw className="size-3.5" strokeWidth={1.8} />
+                  <RotateCcw className="size-3.5" />
                 </button>
               ) : null}
             </div>

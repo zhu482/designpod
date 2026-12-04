@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { MessageBlock, Routine } from "@rakazo/contracts";
 import { isIdentityConfirmationRequired } from "@rakazo/contracts";
@@ -177,11 +178,7 @@ function InlineRoutineScheduleBar({
         </span>
         <button
           type="button"
-          onClick={() =>
-            window.dispatchEvent(
-              new CustomEvent("loom:open-routine", { detail: { routineId: routine.id } }),
-            )
-          }
+          onClick={() => emitLoomCanvasEvent("loom:open-routine", { routineId: routine.id })}
           className="inline-flex items-center gap-1 font-medium text-foreground/80 hover:text-foreground hover:underline"
         >
           <CalendarClock className="size-3" aria-hidden="true" />

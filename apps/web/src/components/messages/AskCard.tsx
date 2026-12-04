@@ -22,7 +22,7 @@ import {
   DropdownMenuTrigger,
   Textarea,
 } from "@rakazo/ui-web";
-import { Check, MoreHorizontal, Paperclip, Sparkles } from "lucide-react";
+import { Check, Ellipsis as MoreHorizontal, Paperclip, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { loomProjectsApi } from "../../lib/loom/loom-api-client";
 import { useLoomCanvasContext } from "../../lib/loom/loom-canvas-navigation";

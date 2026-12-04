@@ -29,7 +29,7 @@ import {
   SectionHeading,
 } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
+import { Check as CheckIcon, Ellipsis as EllipsisIcon, Plus as PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 

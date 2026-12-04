@@ -8,8 +8,8 @@ import type {
 } from "@loom/contracts/ipc";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import {
-  BookmarkCheck,
-  BookmarkPlus,
+  Bookmark as BookmarkCheck,
+  Bookmark as BookmarkPlus,
   Check,
   Copy,
   Download,
@@ -425,7 +425,7 @@ export function LoomLibraryDetailModal({
       return (
         <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-border/50 bg-card/95 p-7 shadow-[0_16px_44px_rgba(20,21,24,0.10)] backdrop-blur-md">
           <div className="flex size-14 items-center justify-center rounded-2xl bg-[#F4F2F7] text-foreground dark:bg-muted">
-            <Headphones className="size-6" strokeWidth={1.7} />
+            <Headphones className="size-6" />
           </div>
           <div className="text-center">
             <p className="text-[14px] font-semibold text-foreground">{item.name}</p>
@@ -509,12 +509,11 @@ export function LoomLibraryDetailModal({
             onClick={() => onToggleStar(item)}
           >
             <Star
-              className={`size-[17px] ${starred ? "fill-[#F0B699] text-[#C47000]" : ""}`}
-              strokeWidth={1.8}
+              className={`size-4 ${starred ? "fill-[#F0B699] text-[#C47000]" : ""}`}
             />
           </AssetIconButton>
           <AssetIconButton label="下载原文件" onClick={() => void handleDownload()}>
-            <Download className="size-[17px]" strokeWidth={1.8} />
+            <Download className="size-4" />
           </AssetIconButton>
           <AssetIconButton
             danger
@@ -532,14 +531,14 @@ export function LoomLibraryDetailModal({
             {deleting ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
-              <Trash2 className="size-[17px]" strokeWidth={1.8} />
+              <Trash2 className="size-4" />
             )}
           </AssetIconButton>
         </>
       }
       primaryAction={
         <AssetPrimaryButton onClick={() => onUseInChat(item)}>
-          <MessageSquare className="size-4" strokeWidth={1.8} />
+          <MessageSquare className="size-4" />
           <span>发到对话使用</span>
         </AssetPrimaryButton>
       }
@@ -559,7 +558,7 @@ export function LoomLibraryDetailModal({
             {addingCanvas ? (
               <Loader2 className="size-3.5 animate-spin" />
             ) : (
-              <PlusSquare className="size-3.5" strokeWidth={1.8} />
+              <PlusSquare className="size-3.5" />
             )}
             <span>加入画布</span>
           </AssetSecondaryButton>
@@ -588,15 +587,15 @@ export function LoomLibraryDetailModal({
               {savingToLib ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : savedToLib ? (
-                <BookmarkCheck className="size-3.5 text-[#2E9E5B]" strokeWidth={1.8} />
+                <BookmarkCheck className="size-3.5 text-[#2E9E5B]" />
               ) : (
-                <BookmarkPlus className="size-3.5" strokeWidth={1.8} />
+                <BookmarkPlus className="size-3.5" />
               )}
               <span>{savedToLib ? "已存入资料库" : "存入资料库"}</span>
             </AssetSecondaryButton>
           ) : (
             <AssetSecondaryButton onClick={() => void handleDownload()}>
-              <Download className="size-3.5" strokeWidth={1.8} />
+              <Download className="size-3.5" />
               <span>下载原文件</span>
             </AssetSecondaryButton>
           )}
@@ -628,9 +627,9 @@ export function LoomLibraryDetailModal({
                     className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[12px] font-medium text-foreground shadow-[0_1px_4px_rgba(20,21,24,0.06)] transition-colors hover:bg-muted"
                   >
                     {copiedPrompt ? (
-                      <Check className="size-3 text-[#2E9E5B]" strokeWidth={2} />
+                      <Check className="size-3 text-[#2E9E5B]" />
                     ) : (
-                      <Copy className="size-3" strokeWidth={1.8} />
+                      <Copy className="size-3" />
                     )}
                     <span>{copiedPrompt ? "已复制" : "复制"}</span>
                   </button>
@@ -658,7 +657,7 @@ export function LoomLibraryDetailModal({
                     analysisState?.promptStatus === "running" ? (
                       <Loader2 className="size-3 animate-spin" />
                     ) : (
-                      <Wand2 className="size-3" strokeWidth={1.8} />
+                      <Wand2 className="size-3" />
                     )}
                     <span>
                       {analysisState?.promptStatus === "queued" ||
@@ -715,7 +714,7 @@ export function LoomLibraryDetailModal({
                     analysisState?.metadataStatus === "running" ? (
                       <Loader2 className="size-3 animate-spin" />
                     ) : (
-                      <Sparkles className="size-3" strokeWidth={1.8} />
+                      <Sparkles className="size-3" />
                     )}
                     <span>
                       {analysisState?.metadataStatus === "queued" ||

@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Me } from "@rakazo/contracts";
 import {
-  Import,
+  Download as Import,
   Keyboard,
   LayoutTemplate,
   Lock,
@@ -9,7 +9,6 @@ import {
   Moon,
   Plug,
   Plus,
-  ScrollText,
   Sun,
   Users,
 } from "lucide-react";
@@ -92,12 +91,6 @@ export function usePaletteActions({
       label: t`Keyboard shortcuts`,
       icon: Keyboard,
       onSelect: onShortcuts,
-    },
-    {
-      id: "skills",
-      label: t`Skills`,
-      icon: ScrollText,
-      onSelect: () => setOverlay({ kind: "skills" }),
     },
     ...settingsNavItems.map(({ id, label, icon }) => ({
       id: `settings-${id}`,

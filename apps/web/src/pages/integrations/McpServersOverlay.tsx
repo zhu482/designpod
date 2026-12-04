@@ -72,17 +72,20 @@ function manageable(server: McpServer): boolean {
 export function McpServersOverlay({
   onClose,
   editServerId,
+  initialAdd = false,
   stdioEnabled,
 }: {
   onClose: () => void;
   /** Opens with this server's form, as an import's setup checklist does. */
   editServerId?: string;
+  /** Opens directly on the Add Server form (e.g. from "+ Add custom MCP"). */
+  initialAdd?: boolean;
   /** Whether this deployment runs stdio servers. */
   stdioEnabled: boolean;
 }) {
   const { t } = useLingui();
   const [editing, setEditing] = useState<McpServer | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(Boolean(initialAdd && !editServerId));
   const [deleting, setDeleting] = useState<McpServer | null>(null);
   const [draft, setDraft] = useState(() => emptyMcpServerDraft("streamable_http"));
   const [focusOAuthClient, setFocusOAuthClient] = useState(false);

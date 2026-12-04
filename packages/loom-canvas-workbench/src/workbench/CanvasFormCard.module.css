@@ -280,31 +280,32 @@
   font-family: inherit;}
 
 .errorBox {
-  padding: 7px 9px;
-  border-radius: 9px;
-  background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(220, 38, 38, 0.25);
-  color: var(--openbot-danger-text);
-  font-size: 11px;
-  line-height: 1.4;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(245, 245, 247, 0.72);
+  border: 1px dashed rgba(230, 231, 235, 0.9);
+  color: #5b5e66;
+  font-size: 12px;
+  line-height: 18px;
   display: flex;
   flex-direction: column;
-  gap: 6px;}
+  gap: 8px;}
 
 .retryBtn {
   align-self: flex-start;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: var(--openbot-radius-sm);
-  border: 1px solid rgba(220, 38, 38, 0.35);
-  background: var(--openbot-bg-surface);
-  color: var(--openbot-danger-text);
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;}
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 0;
+  background: #141518;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;}
 
 .retryBtn:hover {
-  background: var(--openbot-bg-grouped);}
+  background: #26282e;}
 
 .footer {
   padding: 0 11px 11px;

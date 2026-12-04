@@ -2,7 +2,7 @@ import { Handle, Position, useUpdateNodeInternals } from "@loom/canvas-workbench
 import type { LoomWorkflowNode, LoomWorkflowStepRun } from "@loom/contracts/workflow-graph";
 import type { ConnectedModelChoice } from "@rakazo/core";
 import {
-  AlertCircle,
+  CircleAlert as AlertCircle,
   Check,
   ChevronDown,
   GitBranch,
@@ -12,7 +12,7 @@ import {
   Plus,
   Sparkles,
   Trash2,
-  Unlock,
+  LockOpen as Unlock,
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";

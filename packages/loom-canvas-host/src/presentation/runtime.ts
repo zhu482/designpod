@@ -153,7 +153,7 @@ export const DEFAULT_NEW_PRESENTATION_HTML = `<!DOCTYPE html>
             <p data-slide-muted="1" style="margin:0;font-size:15px;line-height:1.65;color:#64748b;">自带演讲者视图，并支持导出高清 PDF 与可编辑 PPTX 文件。</p>
           </div>
         </div>
-        <div data-slide-muted="1" style="font-size:13px;color:#64748b;">Loom Studio · 第 2 页</div>
+        <div data-slide-muted="1" style="font-size:13px;color:#64748b;">Open DesignBot · 第 2 页</div>
       </div>
     </section>
 

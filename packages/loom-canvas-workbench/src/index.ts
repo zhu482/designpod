@@ -144,6 +144,28 @@ export { TextGenerationOptionControls } from './workbench/TextGenerationOptionCo
 export { VideoGenerationOptionControls } from './workbench/VideoGenerationOptionControls';
 export { setCanvasTransport, type CanvasTransport } from './platform/api-base';
 export {
+  emitLoomCanvasEvent,
+  loomCanvasBus,
+  onLoomCanvasEvent,
+} from './platform/canvas-event-bus';
+export type {
+  LoomCanvasAiActionDetail,
+  LoomCanvasAiTouchedNodesDetail,
+  LoomCanvasAiTouchedSummaryDetail,
+  LoomCanvasEventMap,
+  LoomCanvasEventName,
+  LoomCanvasHistoryActionDetail,
+  LoomCanvasHistoryAppliedDetail,
+  LoomCanvasHistoryStateDetail,
+  LoomCanvasNodeSummary,
+  LoomCanvasSelectionChangedDetail,
+  LoomCanvasSendSelectionToChatDetail,
+  LoomCanvasToolActionDetail,
+  LoomCanvasToolStateDetail,
+  LoomCanvasViewActionDetail,
+  LoomCanvasViewStateDetail,
+} from './platform/canvas-event-bus';
+export {
   BaseEdge,
   EdgeLabelRenderer,
   getBezierPath,

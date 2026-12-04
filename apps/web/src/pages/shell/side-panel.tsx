@@ -37,7 +37,6 @@ export function ShellSidePanel({
   onOpenSchedule,
   onOpenUsage,
   onOpenMarketplace,
-  onOpenSkillsOverlay,
   setBots,
   setGroups,
   navigate,
@@ -71,7 +70,6 @@ export function ShellSidePanel({
   onOpenSchedule?: () => void;
   onOpenUsage?: () => void;
   onOpenMarketplace?: (tab?: "apps" | "assistants" | "skills") => void;
-  onOpenSkillsOverlay?: () => void;
   setBots: Dispatch<SetStateAction<Bot[]>>;
   setGroups: Dispatch<SetStateAction<Group[]>>;
   navigate: (path: string, options?: { replace?: boolean }) => void;
@@ -130,6 +128,14 @@ export function ShellSidePanel({
             loadingLoomProjects={loadingLoomProjects}
             routinesCount={routinesCount}
             onOpenSettings={() => setPanel(activeGroup ? "group-settings" : "settings")}
+            onOpenHabits={
+              active && !activeGroup
+                ? () => {
+                    setPanel("settings");
+                    setBotSubView("habits");
+                  }
+                : undefined
+            }
             onOpenRoutines={() => onOpenSchedule?.()}
             onOpenLibrary={() => (onOpenLibrary ? onOpenLibrary() : navigate("/app/artifacts"))}
             onOpenProject={(projectId) => onOpenLoomProject?.(projectId)}
@@ -234,7 +240,6 @@ export function ShellSidePanel({
                   onOpenUsage={() => onOpenUsage?.()}
                   onOpenMarketplace={(tab) => onOpenMarketplace?.(tab)}
                   onOpenLibrary={() => (onOpenLibrary ? onOpenLibrary() : navigate("/app/artifacts"))}
-                  onOpenSkillsOverlay={() => onOpenSkillsOverlay?.()}
                 />
               ) : botView && active ? (
                 <BotSettings

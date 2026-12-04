@@ -1,13 +1,13 @@
 /* Shared skin only; placement and visibility belong to each toolbar owner. */
 .canvas-workbench .canvas-action-surface {
   box-sizing: border-box;
-  border: 0;
+  border: 1px solid var(--canvas-glass-border);
   border-radius: var(--openbot-radius-pill);
-  background: var(--bg-panel, white);
+  background: var(--canvas-glass-bg);
   color: var(--text-secondary, #616161);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 8%), inset 0 1px 0 rgb(255 255 255 / 35%);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  box-shadow: var(--canvas-glass-shadow);
+  backdrop-filter: var(--canvas-glass-blur);
+  -webkit-backdrop-filter: var(--canvas-glass-blur);
 }
 /* Node-level portal: one anchor across every card shell. */
 .canvas-workbench .canvas-node-actions {
@@ -16,7 +16,7 @@
   position: absolute;
   right: 0;
   top: calc(var(--node-actions-frame-top, 0px) - var(--node-actions-height) - var(--node-actions-gap));
-  z-index: 20;
+  z-index: var(--canvas-z-toolbar);
   box-sizing: border-box;
   height: var(--node-actions-height);
   display: flex;

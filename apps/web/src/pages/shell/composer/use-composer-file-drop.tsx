@@ -104,12 +104,12 @@ export function useComposerFileDrop({
           >
             {docked ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/95 px-3 py-1 text-xs font-medium text-foreground shadow-sm dark:border-border dark:bg-card/95">
-                <MessageSquarePlus size={14} strokeWidth={1.9} />
+                <MessageSquarePlus size={14} />
                 <span>{dropLabel}</span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/95 px-4 py-2 text-body-sm font-medium text-foreground shadow-[0_10px_28px_rgba(20,21,24,0.12)] dark:border-border dark:bg-card/95">
-                <MessageSquarePlus size={16} strokeWidth={1.9} />
+                <MessageSquarePlus size={16} />
                 <span>{dropLabel}</span>
               </span>
             )}

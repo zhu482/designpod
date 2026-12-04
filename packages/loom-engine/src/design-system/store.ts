@@ -12,6 +12,7 @@ import type {
   DesignSystemSpecIR,
   DesignSystemVersionSnapshot,
 } from "@loom/contracts/design-system";
+import { resolveDesignSystemsMirrorBase } from "../cloud-mirror.js";
 import {
   auditDesignSystemMarkdown,
   buildDesignTokensJson,
@@ -129,15 +130,7 @@ function normalizeModality(raw: unknown): DesignSystemModality {
   return "markdown";
 }
 
-function resolveDesignSystemsMirrorBase(): string | null {
-  const explicit = process.env.LOOM_DESIGN_SYSTEMS_CDN_BASE?.trim().replace(/\/+$/, "");
-  if (explicit && /^https?:\/\//i.test(explicit)) return explicit;
-  const galleryMirror = process.env.LOOM_GALLERY_MIRROR_URL?.trim().replace(/\/+$/, "");
-  if (galleryMirror && /^https?:\/\//i.test(galleryMirror)) {
-    return `${galleryMirror}/design-systems`;
-  }
-  return null;
-}
+// Cloud mirror resolution is centralized in ../cloud-mirror.js (resolveDesignSystemsMirrorBase).
 
 /**
  * Split-storage Design System Store (v2):
@@ -732,6 +725,21 @@ export class LoomDesignSystemStore {
       summaries: remaining,
     });
     return { deleted: true };
+  }
+
+  resolveLocalMediaPath(urlOrFilename: string | undefined): string | null {
+    if (!urlOrFilename?.trim()) return null;
+    const raw = urlOrFilename.trim();
+    const cleaned = raw.replace(/^\/api\/loom\/design-systems\/media\//, "").replace(/^\/+/, "");
+    if (!cleaned || cleaned.includes("..") || cleaned.includes("/")) return null;
+    const candidates = [
+      join(this.rootDir, "media", cleaned),
+      join(this.rootDir, "..", "shared-media", cleaned),
+    ];
+    for (const candidate of candidates) {
+      if (existsSync(candidate)) return candidate;
+    }
+    return null;
   }
 
   exportBundle(id: string): DesignSystemExportBundle | null {

@@ -6,7 +6,7 @@ export function TextOnlyMark() {
   const { t } = useLingui();
   return (
     <span className="flex items-center" title={t`Can't read images`} aria-hidden="true">
-      <ImageOff size={14} strokeWidth={1.8} />
+      <ImageOff size={14} />
     </span>
   );
 }

@@ -289,52 +289,19 @@ describe("LoomPersonalSettingsPanels & preferences wiring", () => {
     }
   });
 
-  it("persists Computer Use safety controls and Updates channel/auto toggles", async () => {
+  it("renders Computer Use and Updates panels cleanly without fake local toggles", async () => {
     const cuView = await renderNode(<LoomComputerUsePanel />);
     try {
-      const confirmToggle = cuView.container.querySelector<HTMLButtonElement>(
-        '[data-testid="computer-use-confirm-toggle"]',
-      )!;
-      const bgToggle = cuView.container.querySelector<HTMLButtonElement>(
-        '[data-testid="computer-use-bg-toggle"]',
-      )!;
-      expect(confirmToggle.getAttribute("aria-checked")).toBe("true");
-      expect(bgToggle.getAttribute("aria-checked")).toBe("false");
-
-      await act(async () => confirmToggle.click());
-      await act(async () => bgToggle.click());
-      expect(computerUsePreferences.get()).toEqual({
-        requireConfirmation: false,
-        allowBackgroundControl: true,
-      });
+      expect(cuView.container.querySelector('[data-testid="loom-computer-use-panel"]')).toBeTruthy();
+      expect(cuView.container.querySelector('[data-testid="computer-use-confirm-toggle"]')).toBeNull();
     } finally {
       await cuView.unmount();
     }
 
     const updView = await renderNode(<LoomUpdatesPanel />);
     try {
-      const channelSelect = updView.container.querySelector<HTMLSelectElement>(
-        '[data-testid="updates-channel-select"]',
-      )!;
-      const autoDownloadToggle = updView.container.querySelector<HTMLButtonElement>(
-        '[data-testid="updates-autodownload-toggle"]',
-      )!;
-      const autoInstallToggle = updView.container.querySelector<HTMLButtonElement>(
-        '[data-testid="updates-autoinstall-toggle"]',
-      )!;
-
-      await act(async () => {
-        channelSelect.value = "beta";
-        channelSelect.dispatchEvent(new Event("change", { bubbles: true }));
-      });
-      await act(async () => autoDownloadToggle.click());
-      await act(async () => autoInstallToggle.click());
-
-      expect(updatePreferences.get()).toEqual({
-        channel: "beta",
-        autoDownload: false,
-        autoInstall: true,
-      });
+      expect(updView.container.querySelector('[data-testid="loom-updates-panel"]')).toBeTruthy();
+      expect(updView.container.querySelector('[data-testid="updates-channel-select"]')).toBeNull();
     } finally {
       await updView.unmount();
     }

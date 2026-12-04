@@ -1,3 +1,4 @@
+import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { modelRoleConnectionId } from "@rakazo/contracts";
 import { BACKGROUND_HELPER_TRIGGER, isAppConnectionFollowUp, redactSecrets } from "@rakazo/core";
@@ -207,6 +208,9 @@ function modelTurnRequest(
     instructions: userTurnInstructions({
       botInstructions: [
         runIdentityInstruction(bot, run.trigger),
+        run.trigger !== "created"
+          ? readConfirmedLoomBotHabitsPrompt(deps.dataDir, run.spaceId, bot.id)
+          : "",
         botEmail
           ? botEmailInstruction(botEmail, {
               // Only the tools this bot has: its owner may turn any of them off.

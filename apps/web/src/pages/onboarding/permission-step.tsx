@@ -68,11 +68,11 @@ export function PermissionStep({
         return true;
       }
       if (ok) {
-        setNotice("已打开系统「隐私与安全性 → 屏幕录制」，勾选 Loom 后状态会自动刷新。");
+        setNotice("已打开系统「隐私与安全性 → 屏幕录制」，勾选 Open DesignBot 后状态会自动刷新。");
         return true;
       }
     }
-    setNotice("请手动打开 macOS「系统设置 → 隐私与安全性 → 屏幕录制」并勾选 Loom。");
+    setNotice("请手动打开 macOS「系统设置 → 隐私与安全性 → 屏幕录制」并勾选 Open DesignBot。");
     return false;
   }, [desktop, refreshPermissions]);
 
@@ -107,10 +107,10 @@ export function PermissionStep({
       return true;
     }
     if (openedOrGranted) {
-      setNotice("已打开系统「隐私与安全性 → 辅助功能」，勾选 Loom 后状态会自动刷新。");
+      setNotice("已打开系统「隐私与安全性 → 辅助功能」，勾选 Open DesignBot 后状态会自动刷新。");
       return true;
     }
-    setNotice("请打开 macOS「系统设置 → 隐私与安全性 → 辅助功能」并勾选 Loom（或重启桌面端后再试）。");
+    setNotice("请打开 macOS「系统设置 → 隐私与安全性 → 辅助功能」并勾选 Open DesignBot（或重启桌面端后再试）。");
     return false;
   }, [desktop, refreshPermissions]);
 
@@ -158,7 +158,7 @@ export function PermissionStep({
         onComplete();
       } else {
         setNotice(
-          "已唤起系统授权设置，勾选 Loom 后状态会自动更新；也可以现在直接进入工作台，稍后再开启。",
+          "已唤起系统授权设置，勾选 Open DesignBot 后状态会自动更新；也可以现在直接进入工作台，稍后再开启。",
         );
       }
     } finally {
@@ -200,7 +200,7 @@ export function PermissionStep({
           <article className="flex items-center justify-between gap-3 rounded-[16px] border border-border bg-card p-4">
             <div className="flex min-w-0 items-start gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-border bg-card text-foreground">
-                <Monitor className="size-[18px]" strokeWidth={1.8} />
+                <Monitor className="size-[18px]" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -244,7 +244,7 @@ export function PermissionStep({
           <article className="flex items-center justify-between gap-3 rounded-[16px] border border-border bg-card p-4">
             <div className="flex min-w-0 items-start gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-border bg-card text-foreground">
-                <ShieldCheck className="size-[18px]" strokeWidth={1.8} />
+                <ShieldCheck className="size-[18px]" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">

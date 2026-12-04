@@ -1,32 +1,21 @@
 import type { BotAvatarSet, BotColorDef } from "@rakazo/contracts";
 import { BOT_COLOR_LIST, BOT_COLORS } from "@rakazo/contracts";
-import type { AvatarEyes, LogoAvatarActivity } from "@rakazo/core";
+import type { CroodlesAvatarSpec, LogoAvatarActivity } from "@rakazo/core";
 import {
-  avatarEyeRects,
   avatarIdentitySeed,
-  avatarPhaseMs,
-  avatarSharedTimeMs,
-  botEyeTone,
+  CROODLES_AVATAR_VIEWBOX,
+  CROODLES_TOP_COLORS,
+  croodlesSpecFromIdentity,
   DEFAULT_BOT_AVATAR_COLOR,
   isRunWorking,
-  ORGANIC_AVATAR_EYES,
-  ORGANIC_AVATAR_VIEWBOX,
-  organicAvatarEyeTilt,
-  organicAvatarPath,
+  parseCroodlesAvatarValue,
+  renderCroodlesSvgBody,
   resolvePersonaColorDef,
-  SHIPPED_BOT_AVATAR_EYES,
   SHIPPED_BOT_AVATAR_SHAPE_KEYS,
   SHIPPED_BOT_AVATAR_SHAPES,
-  SHIPPED_BOT_AVATAR_VIEWBOX,
-  shippedBotAvatarShapePath,
 } from "@rakazo/core";
-import type { ComponentProps, CSSProperties } from "react";
-import { memo, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
-import { useBotAvatarActivity } from "./bot-avatar-activity.js";
-import { useAvatarMotionVisibility } from "./hooks/use-avatar-motion-visibility.js";
-import { syncAvatarAnimations } from "./lib/sync-avatar-animations.js";
+import { memo, useMemo } from "react";
 import { cn } from "./lib/utils.js";
-import { LogoAvatar } from "./logo-avatar.js";
 import "./styles.css";
 
 export type { BotColorDef };
@@ -34,13 +23,10 @@ export { BOT_COLOR_LIST, BOT_COLORS, DEFAULT_BOT_AVATAR_COLOR, resolvePersonaCol
 
 export const BOT_SHAPES = SHIPPED_BOT_AVATAR_SHAPES;
 export const SHIPPED_SHAPE_KEYS = SHIPPED_BOT_AVATAR_SHAPE_KEYS;
-const VIEWBOX = SHIPPED_BOT_AVATAR_VIEWBOX;
-
+const FALLBACK_SHAPE_PATH = BOT_SHAPES.hex ?? "";
 export const BOT_MASCOT_SHAPES = SHIPPED_SHAPE_KEYS.map(
   (k) => BOT_SHAPES[k] ?? FALLBACK_SHAPE_PATH,
 );
-
-const FALLBACK_SHAPE_PATH = BOT_SHAPES.hex ?? "";
 
 export function parseBotAvatar(
   rawColor: string,
@@ -48,6 +34,7 @@ export function parseBotAvatar(
 ): {
   color: string;
   shapeIndex?: number;
+  croodlesSpec?: CroodlesAvatarSpec;
   isImage: boolean;
   imageUrl?: string;
 } {
@@ -56,6 +43,14 @@ export function parseBotAvatar(
   // must not become <img src> (SSRF / tracking when other members view the bot).
   if (rawColor.startsWith("data:image/")) {
     return { color: "#F97316", isImage: true, imageUrl: rawColor };
+  }
+  const croodles = parseCroodlesAvatarValue(rawColor);
+  if (croodles) {
+    return {
+      color: croodles.color,
+      croodlesSpec: croodles.spec,
+      isImage: false,
+    };
   }
   if (rawColor.includes("::shape_")) {
     const parts = rawColor.split("::shape_");
@@ -91,8 +86,6 @@ export interface BotAvatarProps {
 
 export const BotAvatar = memo(function BotAvatar({
   color,
-  avatarSet,
-  activity,
   size = 36,
   status,
   identity = "",
@@ -145,224 +138,91 @@ export const BotAvatar = memo(function BotAvatar({
     );
   }
 
-  if (parsed.shapeIndex === undefined && avatarSet === "rakazo") {
-    const Avatar = activity === undefined ? LiveLogoAvatar : LogoAvatar;
-    return (
-      <Avatar
-        // Another bot brings new CSS loops; a fresh avatar joins them to the shared clock.
-        key={effectiveId}
-        avatarValue={color ? colorDef.hex : undefined}
-        identity={effectiveId}
-        size={size}
-        activity={activity}
-        status={status}
-        className={className}
-      />
-    );
-  }
-  if (parsed.shapeIndex === undefined) {
-    return (
-      <OrganicAvatar
-        color={colorDef.hex}
-        identity={effectiveId}
-        size={size}
-        isWorking={isWorking}
-        className={className}
-      />
-    );
-  }
-
+  // All non-photo bots across Loom render with the unified original Croodles doodle system
+  // (explicit `::croodles_` specs or deterministic Croodles derived from identity + color).
+  const spec = parsed.croodlesSpec ?? croodlesSpecFromIdentity(effectiveId);
+  const rawTopColor = parsed.croodlesSpec ? parsed.color : colorDef.hex;
+  const topColor =
+    rawTopColor.toLowerCase() === "#ffffff" || rawTopColor.toLowerCase() === "#fff"
+      ? (CROODLES_TOP_COLORS[avatarIdentitySeed(effectiveId) % CROODLES_TOP_COLORS.length] ??
+        "#000000")
+      : rawTopColor;
   return (
-    <MascotAvatar
-      color={colorDef.hex}
-      seed={avatarIdentitySeed(effectiveId)}
-      body={shippedBotAvatarShapePath(parsed.shapeIndex)}
-      viewBox={VIEWBOX}
-      eyes={SHIPPED_BOT_AVATAR_EYES}
+    <CroodlesAvatar
+      spec={spec}
+      topColor={topColor}
       size={size}
       isWorking={isWorking}
-      className={cn("rakazo-shape-avatar", className)}
+      className={className}
     />
   );
 });
 
-/** Only live Rakazo consumers subscribe to public activity updates. */
-function LiveLogoAvatar({
-  status,
-  ...props
-}: ComponentProps<typeof LogoAvatar> & { status?: string }) {
-  const activity = useBotAvatarActivity(props.identity ?? "", status);
-  return <LogoAvatar {...props} activity={activity} />;
-}
-
-function OrganicAvatar({
-  color,
-  identity,
-  className,
-  ...props
-}: {
-  color: string;
-  identity?: string;
-  size: number;
-  isWorking: boolean;
-  className?: string;
-}) {
-  const seed = avatarIdentitySeed(identity || color || DEFAULT_BOT_AVATAR_COLOR);
-  return (
-    <MascotAvatar
-      {...props}
-      color={color}
-      seed={seed}
-      body={organicAvatarPath(seed)}
-      morph={organicAvatarPath(seed, 0.42)}
-      viewBox={ORGANIC_AVATAR_VIEWBOX}
-      eyes={ORGANIC_AVATAR_EYES}
-      eyeTilt={organicAvatarEyeTilt(seed)}
-      className={cn("rakazo-organic-avatar", className)}
-    />
-  );
-}
-
-/** A body with bar eyes that moves while its bot works; the seed picks the motion. */
-function MascotAvatar({
-  color,
-  seed,
-  body,
-  morph,
-  viewBox,
-  eyes,
-  eyeTilt = 0,
+/** Original Croodles doodle portrait (Vijay Verma, CC BY 4.0). */
+function CroodlesAvatar({
+  spec,
+  topColor,
   size,
   isWorking,
   className,
 }: {
-  color: string;
-  seed: number;
-  body: string;
-  morph?: string;
-  viewBox: string;
-  eyes: AvatarEyes;
-  eyeTilt?: number;
+  spec: CroodlesAvatarSpec;
+  topColor: string;
   size: number;
   isWorking: boolean;
   className?: string;
 }) {
-  const reducedMotion = useSyncExternalStore(
-    subscribeToReducedMotion,
-    reducedMotionSnapshot,
-    () => false,
-  );
-  const { ref, visible } = useAvatarMotionVisibility(!reducedMotion);
-  const morphMs = 4800 + (seed % 24) * 100;
-  // The CSS loops take their timing from the shape family alone; this offset keeps two
-  // different bots of one family from moving in unison while copies of one bot still match.
-  const phaseMs = avatarPhaseMs(seed);
-  useLayoutEffect(() => {
-    const svg = ref.current;
-    if (!svg) return;
-    // Every copy of a bot's avatar moves together, however long each has been on screen.
-    syncAvatarAnimations(svg, phaseMs);
-    // jsdom has no SMIL clock, so these are optional.
-    if (!visible) {
-      svg.pauseAnimations?.();
-      return;
-    }
-    svg.unpauseAnimations?.();
-    svg.setCurrentTime?.(((avatarSharedTimeMs() + phaseMs) % morphMs) / 1000);
-  }, [ref, visible, isWorking, reducedMotion, morphMs, phaseMs]);
-  const eyeOrigin = `${(eyes.leftCx + eyes.rightCx) / 2}px ${eyes.cy}px`;
-  const unit = viewBoxWidth(viewBox) / viewBoxWidth(ORGANIC_AVATAR_VIEWBOX);
-
+  const body = useMemo(() => renderCroodlesSvgBody(spec, topColor), [spec, topColor]);
   return (
-    <svg
-      ref={ref}
-      viewBox={viewBox}
-      aria-hidden="true"
-      className={cn("rakazo-mascot-avatar overflow-visible select-none", className)}
+    <div
+      className={cn(
+        "rakazo-bot-avatar rakazo-croodles-avatar relative shrink-0 select-none",
+        className,
+      )}
       data-working={isWorking}
-      data-paused={!visible}
-      data-shape-family={seed % 10}
-      data-eye-pattern={seed % 4}
-      // Inline size so a parent's icon sizing (Button sizes bare SVGs) cannot shrink it.
-      style={
-        {
-          width: size,
-          height: size,
-          flex: "none",
-          "--rakazo-mascot-unit": `${unit}px`,
-        } as CSSProperties
-      }
+      data-croodles="true"
+      style={{ width: size, height: size, flex: "none" }}
     >
-      {(["idle", "working"] as const).map((mode) => (
-        <path
-          key={mode}
-          className={`rakazo-mascot-avatar-body rakazo-mascot-avatar-body-${mode}`}
-          d={body}
-          fill={color}
-          style={
-            {
-              "--rakazo-mascot-path": `path("${body}")`,
-              filter:
-                mode === "working"
-                  ? `drop-shadow(0 0 ${Math.round(size * 0.16 * unit)}px ${color})`
-                  : "drop-shadow(0 calc(2 * var(--rakazo-mascot-unit)) calc(3 * var(--rakazo-mascot-unit)) rgba(0,0,0,.34))",
-            } as CSSProperties
-          }
+      <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-border/70 bg-white">
+        <svg
+          viewBox={CROODLES_AVATAR_VIEWBOX}
+          fill="none"
+          aria-hidden="true"
+          className="h-full w-full"
+          style={{ width: size, height: size, flex: "none" }}
+          dangerouslySetInnerHTML={{
+            __html: `<g transform="translate(0 8)">${body}</g>`,
+          }}
+        />
+      </div>
+      {isWorking ? (
+        <svg
+          className="rakazo-bot-avatar-ring rakazo-bot-avatar-ring-working absolute pointer-events-none"
+          style={{
+            inset: -4,
+            width: size + 8,
+            height: size + 8,
+          }}
+          viewBox="0 0 48 48"
+          fill="none"
+          aria-hidden="true"
         >
-          {/* Only a working body morphs, on the svg clock the effect above sets. */}
-          {morph && !reducedMotion && mode === "working" && isWorking ? (
-            <animate
-              attributeName="d"
-              values={`${body};${morph};${body}`}
-              dur={`${morphMs}ms`}
-              repeatCount="indefinite"
-            />
-          ) : null}
-        </path>
-      ))}
-      <g transform={`rotate(${eyeTilt})`}>
-        {(["idle", "working"] as const).map((mode) => (
-          <g
-            key={mode}
-            className={`rakazo-mascot-avatar-eyes rakazo-mascot-avatar-eyes-${mode} ${eyeFill(color)}`}
-            style={{ transformOrigin: eyeOrigin }}
-          >
-            <BarEyes eyes={eyes} />
-          </g>
-        ))}
-      </g>
-    </svg>
+          <circle
+            cx="24"
+            cy="24"
+            r="22"
+            className="stroke-status-working"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeDasharray="45 80"
+          />
+        </svg>
+      ) : null}
+    </div>
   );
 }
 
-function viewBoxWidth(viewBox: string): number {
-  return Number(viewBox.split(" ")[2]);
-}
-
-function BarEyes({ eyes }: { eyes: AvatarEyes }) {
-  return avatarEyeRects(eyes).map((rect) => <rect key={rect.x} {...rect} />);
-}
-
-/** Eyes are cut-outs in the page color unless the body is nearly white or black. */
-function eyeFill(bodyHex: string): string {
-  const tone = botEyeTone(bodyHex);
-  if (tone === "dark") return "fill-foreground dark:fill-background";
-  if (tone === "light") return "fill-background dark:fill-foreground";
-  return "fill-background";
-}
-
-const reducedMotionMedia = "(prefers-reduced-motion: reduce)";
-
-function reducedMotionSnapshot(): boolean {
-  return window.matchMedia(reducedMotionMedia).matches;
-}
-
-function subscribeToReducedMotion(onChange: () => void): () => void {
-  const media = window.matchMedia(reducedMotionMedia);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-}
-
+/** Kept as a compatibility export rendering a Croodles avatar button. */
 export function BotShapePreview({
   shapeIndex,
   identity,
@@ -371,7 +231,6 @@ export function BotShapePreview({
   selected,
   onClick,
 }: {
-  /** An Avatar Studio shape; omit it to draw the organic body `identity` gets. */
   shapeIndex?: number;
   identity?: string;
   label?: string;
@@ -379,17 +238,13 @@ export function BotShapePreview({
   selected?: boolean;
   onClick?: () => void;
 }) {
-  const key =
-    shapeIndex === undefined
-      ? undefined
-      : (SHIPPED_SHAPE_KEYS[shapeIndex % SHIPPED_SHAPE_KEYS.length] ?? "hex");
-  const colorDef = resolvePersonaColorDef("preview", color);
-
+  const previewIdentity =
+    identity ?? (shapeIndex !== undefined ? `shape-preview-${shapeIndex}` : "preview");
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={label ?? key}
+      aria-label={label ?? previewIdentity}
       aria-pressed={selected ?? false}
       className={cn(
         "relative flex size-11 items-center justify-center rounded-xl transition-transform hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover",
@@ -398,16 +253,7 @@ export function BotShapePreview({
           : "hover:bg-white/5",
       )}
     >
-      {shapeIndex === undefined ? (
-        <BotAvatar color={color} identity={identity} size={32} />
-      ) : (
-        <svg viewBox={VIEWBOX} className="size-8 overflow-visible" aria-hidden="true">
-          <path d={shippedBotAvatarShapePath(shapeIndex)} fill={colorDef.hex} />
-          <g className={eyeFill(colorDef.hex)}>
-            <BarEyes eyes={SHIPPED_BOT_AVATAR_EYES} />
-          </g>
-        </svg>
-      )}
+      <BotAvatar color={color} identity={previewIdentity} size={32} />
     </button>
   );
 }

@@ -9,6 +9,7 @@ import { fetchPublicResource, type PublicResource } from "./public-fetch.js";
 import { ensureGallerySchema } from "./seed-import.js";
 import { classifyTaxonomy, TAXONOMY_VERSION } from "./taxonomy.js";
 import { runSqliteTx } from "./taxonomy-persist.js";
+import { resolveLoomGalleryMirrorUrl } from "../cloud-mirror.js";
 
 export const JIMENG_ID_PREFIX = "jimeng:";
 const EXPIRY_SKEW_MS = 10 * 60_000;
@@ -232,7 +233,7 @@ export class JimengThumbService {
   }
 
   private async readMirror(id: string): Promise<{ contentType: string; body: Buffer } | null> {
-    const base = process.env.LOOM_GALLERY_MIRROR_URL?.trim().replace(/\/+$/, "");
+    const base = resolveLoomGalleryMirrorUrl();
     if (!base) return null;
     try {
       const [typeRes, imgRes] = await Promise.all([

@@ -162,7 +162,7 @@ function ProtectedTeachInput({ botId, skillId }: { botId: string; skillId: strin
         aria-label={t`Type without recording`}
         disabled={!protectedText || pending}
       >
-        <CornerDownLeft size={16} strokeWidth={1.8} />
+        <CornerDownLeft size={16} />
       </Button>
     </form>
   );

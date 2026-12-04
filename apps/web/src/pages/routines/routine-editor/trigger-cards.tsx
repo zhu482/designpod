@@ -24,7 +24,7 @@ import {
   Globe,
   Mail,
   MessageSquare,
-  MoreHorizontal,
+  Ellipsis as MoreHorizontal,
   RefreshCw,
   X,
 } from "lucide-react";
@@ -77,7 +77,7 @@ export function WatchTriggerCard({
   return (
     <div className="rounded-xl border border-border p-3" data-testid="routine-watch-card">
       <div className="flex items-center gap-2.5 px-0.5">
-        <Eye size={16} strokeWidth={1.6} className="text-muted-foreground" aria-hidden />
+        <Eye size={16} className="text-muted-foreground" aria-hidden />
         <div className="min-w-0 flex-1 break-words text-body-lg text-foreground">
           {collapsed ? mcpEventLabel(event) : t`When something changes`}
         </div>
@@ -287,7 +287,7 @@ export function MessageTriggerCard({
   return (
     <div className="rounded-xl border border-border p-3">
       <div className="flex items-center gap-2.5 px-0.5">
-        <MessageSquare size={16} strokeWidth={1.6} className="text-muted-foreground" aria-hidden />
+        <MessageSquare size={16} className="text-muted-foreground" aria-hidden />
         <span className="flex-1 text-body-lg text-foreground">{label}</span>
         <Button
           variant="ghost"
@@ -329,7 +329,7 @@ export function EmailTriggerCard({
   return (
     <div className="rounded-xl border border-border p-3">
       <div className="flex items-center gap-2.5 px-0.5">
-        <Mail size={16} strokeWidth={1.6} className="text-muted-foreground" aria-hidden />
+        <Mail size={16} className="text-muted-foreground" aria-hidden />
         <span className="flex-1 text-body-lg text-foreground">
           <Trans>When an email arrives</Trans>
         </span>
@@ -389,9 +389,9 @@ export function InboundTriggerCard({
     <div className="rounded-xl border border-border p-3">
       <div className="flex items-center gap-2.5 px-0.5">
         {kind === "github" ? (
-          <GitBranch size={16} strokeWidth={1.6} className="text-muted-foreground" aria-hidden />
+          <GitBranch size={16} className="text-muted-foreground" aria-hidden />
         ) : (
-          <Globe size={16} strokeWidth={1.6} className="text-muted-foreground" aria-hidden />
+          <Globe size={16} className="text-muted-foreground" aria-hidden />
         )}
         <span className="flex-1 text-body-lg text-foreground">
           {kind === "github" ? <Trans>Git event</Trans> : <Trans>When a webhook fires</Trans>}
