@@ -72,7 +72,7 @@ export default defineConfig(({ command, mode }) => {
         },
       },
     },
-    define: { "import.meta.env.RAKAZO_BUILD": JSON.stringify(buildId) },
+    define: { "import.meta.env.ODB_BUILD": JSON.stringify(buildId) },
     plugins: [
       // Rolldown pastes tldts's suffix trie into every charCodeAt call.
       dedupeTldtsTrie(),
@@ -140,14 +140,14 @@ export default defineConfig(({ command, mode }) => {
         },
       },
       {
-        // Without RAKAZO_THEME the page never links the theme, so the default deploy is unchanged.
+        // Without ODB_THEME the page never links the theme, so the default deploy is unchanged.
         name: "rakazo-instance-theme",
         transformIndexHtml: (html) =>
           command === "serve" && instanceTheme ? withInstanceThemeLink(html) : html,
       },
     ],
     server: {
-      host: process.env.RAKAZO_DEV_HOST ?? rootEnv.RAKAZO_DEV_HOST ?? "127.0.0.1",
+      host: process.env.ODB_DEV_HOST ?? rootEnv.ODB_DEV_HOST ?? "127.0.0.1",
       port: webPort,
       strictPort: true,
       allowedHosts,

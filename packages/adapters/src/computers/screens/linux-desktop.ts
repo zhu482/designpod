@@ -117,7 +117,7 @@ export class LinuxDesktop {
     if (result.code === 75) throw new ComputerScreenUnavailableError();
     if (result.code === BROWSER_STILL_RUNNING_EXIT) throw new BrowserStillRunningError();
     // Logged before the exit is judged: the restarted browser can still fail to come up.
-    if (startsScreen && result.stdout.includes("RAKAZO_BROWSER_RESTARTED=unresponsive")) {
+    if (startsScreen && result.stdout.includes("ODB_BROWSER_RESTARTED=unresponsive")) {
       getLogger().warn("computer.browser_restarted", {
         "sandbox.id": computer.id,
         provider: computer.kind,
@@ -153,7 +153,7 @@ export class LinuxDesktop {
       context,
       true,
     );
-    const match = output.match(/RAKAZO_DESKTOP=(\d+):([a-zA-Z0-9_-]+)/);
+    const match = output.match(/ODB_DESKTOP=(\d+):([a-zA-Z0-9_-]+)/);
     if (!match) throw new ComputerScreenUnavailableError();
     const index = Number(match[1]);
     const ports = screenPorts(index, env);
@@ -296,12 +296,12 @@ export class LinuxDesktop {
         layout.displayNumber - env.displayStart,
         [
           `DISPLAY=${layout.display}`,
-          `RAKAZO_CDP_PORT=${layout.debugPort}`,
+          `ODB_CDP_PORT=${layout.debugPort}`,
           // Uploads are confined to the bot's home, which is the workspace here.
           `HOME=${shellQuote(env.workspaceDir)}`,
-          "RAKAZO_BROWSER_ARGS_STDIN=1",
+          "ODB_BROWSER_ARGS_STDIN=1",
           ...(request.command !== "purchase_check" && this.host.browserVmMemory
-            ? ["RAKAZO_BROWSER_VM_MEMORY=1"]
+            ? ["ODB_BROWSER_VM_MEMORY=1"]
             : []),
           "/usr/local/bin/rakazo-page-browser",
           request.command,
@@ -359,7 +359,7 @@ export class LinuxDesktop {
       releaseDesktopCommand(key, context.screenLeaseId, env),
       context,
     );
-    if (result.stdout.includes("RAKAZO_DESKTOP_RELEASED=")) {
+    if (result.stdout.includes("ODB_DESKTOP_RELEASED=")) {
       if (result.code !== 0 && result.code !== 75) throw new BrowserStoppedReleaseError();
       return;
     }
@@ -542,9 +542,9 @@ function focusOrLaunchActionCommand(
           "  fi",
         ]
       : ["  wid=$id", "  break"]),
-    "done <<RAKAZO_WINDOWS",
+    "done <<ODB_WINDOWS",
     `$(DISPLAY=${layout.display} wmctrl -lxp 2>/dev/null || true)`,
-    "RAKAZO_WINDOWS",
+    "ODB_WINDOWS",
     'if [ -z "$wid" ] && [ "$saw_profile" -eq 0 ]; then wid=$fallback; fi',
     'if [ -n "$wid" ]; then',
     ...(action.uri !== undefined ? [`  ${launch}`] : []),

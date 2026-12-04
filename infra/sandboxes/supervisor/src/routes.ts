@@ -672,13 +672,13 @@ app.post("/computers/:id/browser", async (c) => {
       {
         env: [
           `DISPLAY=${layout.display}`,
-          `RAKAZO_CDP_PORT=${layout.debugPort}`,
+          `ODB_CDP_PORT=${layout.debugPort}`,
           "HOME=/home/rakazo",
           "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-          "RAKAZO_BROWSER_WATCH_STDIN=1",
-          "RAKAZO_BROWSER_ARGS_STDIN=1",
-          ...(process.env.RAKAZO_BROWSER_UPLOAD_MAX_BYTES !== undefined
-            ? [`RAKAZO_BROWSER_UPLOAD_MAX_BYTES=${process.env.RAKAZO_BROWSER_UPLOAD_MAX_BYTES}`]
+          "ODB_BROWSER_WATCH_STDIN=1",
+          "ODB_BROWSER_ARGS_STDIN=1",
+          ...(process.env.ODB_BROWSER_UPLOAD_MAX_BYTES !== undefined
+            ? [`ODB_BROWSER_UPLOAD_MAX_BYTES=${process.env.ODB_BROWSER_UPLOAD_MAX_BYTES}`]
             : []),
         ],
         timeoutMs: 25_000,

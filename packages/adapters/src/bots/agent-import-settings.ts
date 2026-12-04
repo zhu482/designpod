@@ -12,7 +12,7 @@ import {
   AGENT_IMPORT_MAX_FILE_LENGTH,
   isValidTimeZone,
   McpServerConfigInput as McpServerConfigSchema,
-  RAKAZO_BOT_EXPORT_PATH,
+  ODB_BOT_EXPORT_PATH,
 } from "@opendesignbot/contracts";
 import type { GrokBot, RoutineTriggersAvailable } from "@opendesignbot/core";
 import {
@@ -201,7 +201,7 @@ export function readBotExportImportSettings(
   file: AgentImportFile,
   triggers: RoutineTriggersAvailable,
 ): (AgentImportSettings & { keyValues: Map<string, string> }) | null {
-  if (file.path === RAKAZO_BOT_EXPORT_PATH) {
+  if (file.path === ODB_BOT_EXPORT_PATH) {
     const exported = readRakazoBotImportJson(file.content);
     return exported ? readRakazoBotImportSettings(exported) : null;
   }

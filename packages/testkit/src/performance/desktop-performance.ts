@@ -165,9 +165,9 @@ function performanceEnvironment(databaseUrl: string): NodeJS.ProcessEnv {
       apiPort,
       dataDir: path.join(temporaryRoot, "data"),
     }),
-    RAKAZO_DISABLE_BUNDLED_RENDERER: remoteRenderer ? "1" : "0",
-    RAKAZO_DISABLE_WARM_WINDOW: disableWarmWindow ? "1" : "0",
-    RAKAZO_PERFORMANCE_ASSET_DELAY_MS: String(assetDelayMs),
+    ODB_DISABLE_BUNDLED_RENDERER: remoteRenderer ? "1" : "0",
+    ODB_DISABLE_WARM_WINDOW: disableWarmWindow ? "1" : "0",
+    ODB_PERFORMANCE_ASSET_DELAY_MS: String(assetDelayMs),
     CSC_IDENTITY_AUTO_DISCOVERY: "false",
   };
 }
@@ -307,8 +307,8 @@ async function launchDesktop(
     executablePath: benchmark.executablePath,
     env: {
       ...benchmark.env,
-      RAKAZO_PERFORMANCE_USER_DATA: profile,
-      RAKAZO_PERFORMANCE_CLEAR_CACHE: clearCache ? "1" : "0",
+      ODB_PERFORMANCE_USER_DATA: profile,
+      ODB_PERFORMANCE_CLEAR_CACHE: clearCache ? "1" : "0",
     },
   });
   const page = await app.firstWindow();

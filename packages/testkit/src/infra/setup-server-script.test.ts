@@ -29,8 +29,8 @@ function setup(domain: string) {
     encoding: "utf8",
     env: {
       PATH: `${root}:${process.env.PATH}`,
-      RAKAZO_INSTALL_DIR: path.join(root, "install"),
-      RAKAZO_SETTINGS_FILE: path.join(root, "settings.env"),
+      ODB_INSTALL_DIR: path.join(root, "install"),
+      ODB_SETTINGS_FILE: path.join(root, "settings.env"),
     },
   });
 }

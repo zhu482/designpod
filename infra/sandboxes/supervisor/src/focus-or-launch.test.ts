@@ -29,14 +29,14 @@ describe("focus-or-launch desktop helper", () => {
           path.join(bin, "wmctrl"),
           [
             "#!/bin/sh",
-            'if [ "$1" = "-lxp" ]; then cat "$RAKAZO_TEST_WINDOWS";',
-            'else printf "wmctrl %s\\n" "$*" >> "$RAKAZO_TEST_ARGS"; fi',
+            'if [ "$1" = "-lxp" ]; then cat "$ODB_TEST_WINDOWS";',
+            'else printf "wmctrl %s\\n" "$*" >> "$ODB_TEST_ARGS"; fi',
           ].join("\n"),
         );
         for (const name of ["xterm", "rakazo-browser"]) {
           writeFileSync(
             path.join(bin, name),
-            `#!/bin/sh\nprintf '${name} %s\\n' "$*" >> "$RAKAZO_TEST_ARGS"\n`,
+            `#!/bin/sh\nprintf '${name} %s\\n' "$*" >> "$ODB_TEST_ARGS"\n`,
           );
         }
         // The listed windows are Chromium's, whatever browser the host has.
@@ -54,8 +54,8 @@ describe("focus-or-launch desktop helper", () => {
               env: {
                 ...process.env,
                 PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`,
-                RAKAZO_TEST_WINDOWS: windows,
-                RAKAZO_TEST_ARGS: argvLog,
+                ODB_TEST_WINDOWS: windows,
+                ODB_TEST_ARGS: argvLog,
               },
               encoding: "utf8",
             },
@@ -98,7 +98,7 @@ describe("focus-or-launch desktop helper", () => {
           path.join(bin, "rakazo-browser"),
           [
             "#!/bin/sh",
-            'printf \'rakazo-browser %s\\n\' "$*" >> "$RAKAZO_TEST_ARGS"',
+            'printf \'rakazo-browser %s\\n\' "$*" >> "$ODB_TEST_ARGS"',
             `echo $$ >> ${JSON.stringify(pids)}`,
             "exec sleep 30",
             "",

@@ -29,9 +29,9 @@ describe("resolveAutoReviewChecker", () => {
   it("prefers explicit env overrides", () => {
     expect(
       resolveAutoReviewChecker({
-        RAKAZO_AUTO_REVIEW_PROVIDER: "openrouter",
-        RAKAZO_AUTO_REVIEW_MODEL: "cheap/fast",
-        RAKAZO_LOCAL_MODELS: "local-a",
+        ODB_AUTO_REVIEW_PROVIDER: "openrouter",
+        ODB_AUTO_REVIEW_MODEL: "cheap/fast",
+        ODB_LOCAL_MODELS: "local-a",
         PI_DEFAULT_MODEL: "other",
       }),
     ).toEqual({ provider: "openrouter", model: "cheap/fast" });
@@ -40,7 +40,7 @@ describe("resolveAutoReviewChecker", () => {
   it("prefers local models when configured", () => {
     expect(
       resolveAutoReviewChecker({
-        RAKAZO_LOCAL_MODELS: " llama-local , other ",
+        ODB_LOCAL_MODELS: " llama-local , other ",
         PI_DEFAULT_PROVIDER: "openrouter",
         PI_DEFAULT_MODEL: "deepseek/deepseek-v4-flash-0731",
       }),
@@ -59,7 +59,7 @@ describe("resolveAutoReviewChecker", () => {
   it("selects Jev when the provider is jev and a TypeSafe key is present", () => {
     expect(
       resolveAutoReviewChecker({
-        RAKAZO_AUTO_REVIEW_PROVIDER: "jev",
+        ODB_AUTO_REVIEW_PROVIDER: "jev",
         TYPESAFE_API_KEY: "ts-key",
         PI_DEFAULT_PROVIDER: "openrouter",
         PI_DEFAULT_MODEL: "cheap/fast",
@@ -67,8 +67,8 @@ describe("resolveAutoReviewChecker", () => {
     ).toEqual({ provider: "jev", model: "jev-latest" });
     expect(
       resolveAutoReviewChecker({
-        RAKAZO_AUTO_REVIEW_PROVIDER: "jev",
-        RAKAZO_AUTO_REVIEW_MODEL: "jev-custom",
+        ODB_AUTO_REVIEW_PROVIDER: "jev",
+        ODB_AUTO_REVIEW_MODEL: "jev-custom",
         TYPESAFE_API_KEY: "ts-key",
       }),
     ).toEqual({ provider: "jev", model: "jev-custom" });
@@ -77,7 +77,7 @@ describe("resolveAutoReviewChecker", () => {
   it("falls back to the LLM checker when Jev is selected without a key", () => {
     expect(
       resolveAutoReviewChecker({
-        RAKAZO_AUTO_REVIEW_PROVIDER: "jev",
+        ODB_AUTO_REVIEW_PROVIDER: "jev",
         PI_DEFAULT_PROVIDER: "openrouter",
         PI_DEFAULT_MODEL: "cheap/fast",
       }),
@@ -87,23 +87,23 @@ describe("resolveAutoReviewChecker", () => {
 
 describe("resolveAutoReviewProviderKind", () => {
   it("uses Jev only when a TypeSafe key is present", () => {
-    expect(resolveAutoReviewProviderKind({ RAKAZO_AUTO_REVIEW_PROVIDER: "jev" })).toBe("llm");
+    expect(resolveAutoReviewProviderKind({ ODB_AUTO_REVIEW_PROVIDER: "jev" })).toBe("llm");
     expect(
       resolveAutoReviewProviderKind({
-        RAKAZO_AUTO_REVIEW_PROVIDER: "jev",
+        ODB_AUTO_REVIEW_PROVIDER: "jev",
         TYPESAFE_API_KEY: "ts-key",
       }),
     ).toBe("jev");
-    expect(resolveAutoReviewProviderKind({ RAKAZO_AUTO_REVIEW_PROVIDER: "openrouter" })).toBe(
+    expect(resolveAutoReviewProviderKind({ ODB_AUTO_REVIEW_PROVIDER: "openrouter" })).toBe(
       "llm",
     );
     expect(
       resolveAutoReviewProviderKind({
-        RAKAZO_AUTO_REVIEW_PROVIDER: "scripted",
+        ODB_AUTO_REVIEW_PROVIDER: "scripted",
         AGENT_RUNTIME: "scripted",
       }),
     ).toBe("scripted");
-    expect(resolveAutoReviewProviderKind({ RAKAZO_AUTO_REVIEW_PROVIDER: "scripted" })).toBe("llm");
+    expect(resolveAutoReviewProviderKind({ ODB_AUTO_REVIEW_PROVIDER: "scripted" })).toBe("llm");
   });
 });
 
@@ -125,7 +125,7 @@ describe("isAutoReviewCheckerConfigured", () => {
     ).toBe(true);
     expect(
       isAutoReviewCheckerConfigured({
-        env: { RAKAZO_LOCAL_MODELS: "local-1" },
+        env: { ODB_LOCAL_MODELS: "local-1" },
       }),
     ).toBe(true);
     expect(
@@ -136,13 +136,13 @@ describe("isAutoReviewCheckerConfigured", () => {
     ).toBe(true);
     expect(
       isAutoReviewCheckerConfigured({
-        env: { RAKAZO_AUTO_REVIEW_PROVIDER: "jev", TYPESAFE_API_KEY: "ts-key" },
+        env: { ODB_AUTO_REVIEW_PROVIDER: "jev", TYPESAFE_API_KEY: "ts-key" },
       }),
     ).toBe(true);
     expect(
       isAutoReviewCheckerConfigured({
         env: {
-          RAKAZO_AUTO_REVIEW_PROVIDER: "jev",
+          ODB_AUTO_REVIEW_PROVIDER: "jev",
           PI_DEFAULT_PROVIDER: "openrouter",
           PI_DEFAULT_MODEL: "x",
         },
@@ -150,12 +150,12 @@ describe("isAutoReviewCheckerConfigured", () => {
     ).toBe(false);
     expect(
       isAutoReviewCheckerConfigured({
-        env: { RAKAZO_AUTO_REVIEW_PROVIDER: "scripted", AGENT_RUNTIME: "scripted" },
+        env: { ODB_AUTO_REVIEW_PROVIDER: "scripted", AGENT_RUNTIME: "scripted" },
       }),
     ).toBe(true);
     expect(
       isAutoReviewCheckerConfigured({
-        env: { RAKAZO_AUTO_REVIEW_PROVIDER: "scripted" },
+        env: { ODB_AUTO_REVIEW_PROVIDER: "scripted" },
       }),
     ).toBe(false);
   });
@@ -164,34 +164,34 @@ describe("isAutoReviewCheckerConfigured", () => {
 describe("autoReviewTimeoutMs", () => {
   it("defaults to 10000 and rejects bad values", () => {
     expect(autoReviewTimeoutMs({})).toBe(10_000);
-    expect(autoReviewTimeoutMs({ RAKAZO_AUTO_REVIEW_TIMEOUT_MS: "2000" })).toBe(2_000);
-    expect(autoReviewTimeoutMs({ RAKAZO_AUTO_REVIEW_TIMEOUT_MS: "nope" })).toBe(10_000);
-    expect(autoReviewTimeoutMs({ RAKAZO_AUTO_REVIEW_TIMEOUT_MS: "199" })).toBe(10_000);
-    expect(autoReviewTimeoutMs({ RAKAZO_AUTO_REVIEW_TIMEOUT_MS: "30001" })).toBe(10_000);
-    expect(autoReviewTimeoutMs({ RAKAZO_AUTO_REVIEW_TIMEOUT_MS: "200" })).toBe(200);
-    expect(autoReviewTimeoutMs({ RAKAZO_AUTO_REVIEW_TIMEOUT_MS: "30000" })).toBe(30_000);
+    expect(autoReviewTimeoutMs({ ODB_AUTO_REVIEW_TIMEOUT_MS: "2000" })).toBe(2_000);
+    expect(autoReviewTimeoutMs({ ODB_AUTO_REVIEW_TIMEOUT_MS: "nope" })).toBe(10_000);
+    expect(autoReviewTimeoutMs({ ODB_AUTO_REVIEW_TIMEOUT_MS: "199" })).toBe(10_000);
+    expect(autoReviewTimeoutMs({ ODB_AUTO_REVIEW_TIMEOUT_MS: "30001" })).toBe(10_000);
+    expect(autoReviewTimeoutMs({ ODB_AUTO_REVIEW_TIMEOUT_MS: "200" })).toBe(200);
+    expect(autoReviewTimeoutMs({ ODB_AUTO_REVIEW_TIMEOUT_MS: "30000" })).toBe(30_000);
   });
 });
 
 describe("autoReviewMinConfidence", () => {
   it("is unset when blank, so each model's calibration decides", () => {
     expect(autoReviewMinConfidence({})).toBeUndefined();
-    expect(autoReviewMinConfidence({ RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE: "" })).toBeUndefined();
-    expect(autoReviewMinConfidence({ RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE: "  " })).toBeUndefined();
+    expect(autoReviewMinConfidence({ ODB_AUTO_REVIEW_MIN_CONFIDENCE: "" })).toBeUndefined();
+    expect(autoReviewMinConfidence({ ODB_AUTO_REVIEW_MIN_CONFIDENCE: "  " })).toBeUndefined();
   });
 
   it("accepts a number from 0 to 1", () => {
-    expect(autoReviewMinConfidence({ RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE: "0" })).toBe(0);
-    expect(autoReviewMinConfidence({ RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE: "0.9" })).toBe(0.9);
-    expect(autoReviewMinConfidence({ RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE: "1" })).toBe(1);
-    expect(autoReviewMinConfidence({ RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE: "9e-1" })).toBe(0.9);
+    expect(autoReviewMinConfidence({ ODB_AUTO_REVIEW_MIN_CONFIDENCE: "0" })).toBe(0);
+    expect(autoReviewMinConfidence({ ODB_AUTO_REVIEW_MIN_CONFIDENCE: "0.9" })).toBe(0.9);
+    expect(autoReviewMinConfidence({ ODB_AUTO_REVIEW_MIN_CONFIDENCE: "1" })).toBe(1);
+    expect(autoReviewMinConfidence({ ODB_AUTO_REVIEW_MIN_CONFIDENCE: "9e-1" })).toBe(0.9);
   });
 
   it.each(["90", "0,9", "50%", "1.5", "-0.1", "abc", "Infinity"])(
     "refuses %j instead of loosening the floor to the model default",
     (value) => {
-      expect(() => autoReviewMinConfidence({ RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE: value })).toThrow(
-        "RAKAZO_AUTO_REVIEW_MIN_CONFIDENCE must be a number from 0 to 1",
+      expect(() => autoReviewMinConfidence({ ODB_AUTO_REVIEW_MIN_CONFIDENCE: value })).toThrow(
+        "ODB_AUTO_REVIEW_MIN_CONFIDENCE must be a number from 0 to 1",
       );
     },
   );
@@ -817,7 +817,7 @@ describe("included approval default", () => {
     expect(resolveAutoReviewChecker(env, false)?.model).toBe("reasoning-fixture");
     expect(
       resolveAutoReviewChecker(
-        { ...env, RAKAZO_AUTO_REVIEW_PROVIDER: "custom", RAKAZO_AUTO_REVIEW_MODEL: "checker" },
+        { ...env, ODB_AUTO_REVIEW_PROVIDER: "custom", ODB_AUTO_REVIEW_MODEL: "checker" },
         true,
       ),
     ).toEqual({ provider: "custom", model: "checker" });

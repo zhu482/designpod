@@ -7,7 +7,7 @@ import { t } from "../i18n.js";
 /** Managed desktop origin; development keeps its usual web/API ports. */
 export const DEFAULT_LOCAL_WEB_URL = "http://127.0.0.1:45173";
 /** Hosted cloud origin (disabled in local-first Open DesignBot builds). */
-export const RAKAZO_CLOUD_URL = "";
+export const ODB_CLOUD_URL = "";
 /**
  * Local-only mode switch.
  * While false, first launch boots directly into the local studio runtime without
@@ -124,7 +124,7 @@ export function serializeSetup(setup: DesktopSetup): string {
 /**
  * Decides between the setup/splash window and the app window.
  * When `CLOUD_MODE_ENABLED` is false (local-only builds), desktop always boots
- * directly into the managed local runtime unless an explicit `RAKAZO_WEB_URL`
+ * directly into the managed local runtime unless an explicit `ODB_WEB_URL`
  * or `forceSetup` overrides it.
  */
 export function resolveStartupTarget(input: {
@@ -160,7 +160,7 @@ export function resolveStartupTarget(input: {
   }
   // An earlier choice that cannot be read must be made again, never replaced by Cloud.
   if (input.hasSetupFile === true) return { kind: "setup" };
-  return { kind: "app", url: RAKAZO_CLOUD_URL, source: "cloud" };
+  return { kind: "app", url: ODB_CLOUD_URL, source: "cloud" };
 }
 
 /** Turns a network failure into something a person can act on. */

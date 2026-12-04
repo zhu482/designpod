@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-RAKAZO_HOME="${HOME:-/home/rakazo}"
+ODB_HOME="${HOME:-/home/rakazo}"
 # start.sh exports the session bus for the whole desktop; the supervisor may
 # launch this script with a minimal environment, so recover the bus address.
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -r /tmp/rakazo/dbus-session ]; then
@@ -17,14 +17,14 @@ esac
 while [ "${DISPLAY_NUM#0}" != "$DISPLAY_NUM" ]; do DISPLAY_NUM="${DISPLAY_NUM#0}"; done
 DISPLAY_NUM="${DISPLAY_NUM:-0}"
 DEBUG_PORT=$((9221 + DISPLAY_NUM))
-if [ -n "${RAKAZO_BROWSER_PROFILE:-}" ]; then
-  PROFILE="$RAKAZO_BROWSER_PROFILE"
+if [ -n "${ODB_BROWSER_PROFILE:-}" ]; then
+  PROFILE="$ODB_BROWSER_PROFILE"
 elif [ -s "/tmp/rakazo/browser-profile-$DISPLAY_NUM" ]; then
   PROFILE="$(cat "/tmp/rakazo/browser-profile-$DISPLAY_NUM")"
 else
   case "$DISPLAY_NUM" in
-    1) PROFILE="$RAKAZO_HOME/.browser-profiles/chromium" ;;
-    *) PROFILE="$RAKAZO_HOME/.browser-profiles/chromium-screen-$DISPLAY_NUM" ;;
+    1) PROFILE="$ODB_HOME/.browser-profiles/chromium" ;;
+    *) PROFILE="$ODB_HOME/.browser-profiles/chromium-screen-$DISPLAY_NUM" ;;
   esac
 fi
 mkdir -p "$PROFILE"
@@ -438,11 +438,11 @@ fi
 # With a render node passed in, ANGLE on Vulkan renders on that GPU; under Xvfb
 # the default and EGL paths fall back to software and lose WebGL. A GPU that
 # the image's Mesa cannot drive would lose WebGL on Vulkan too, so that path
-# needs vulkaninfo to list a real GPU. The supervisor sets RAKAZO_BROWSER_GPU
+# needs vulkaninfo to list a real GPU. The supervisor sets ODB_BROWSER_GPU
 # only for that render node: GPUs passed in for programs leave the browser in
 # software.
 gpu_usable() {
-  [ "${RAKAZO_BROWSER_GPU:-}" = 1 ] || return 1
+  [ "${ODB_BROWSER_GPU:-}" = 1 ] || return 1
   for node in /dev/dri/renderD*; do
     [ -r "$node" ] && [ -w "$node" ] || continue
     timeout 5 vulkaninfo --summary 2>/dev/null |
@@ -491,7 +491,7 @@ esac
 # (SANDBOX_COMPUTER_BROWSER_PROXY_PAC_URL on the supervisor). It is passed as
 # one quoted argument, so a data: URL's * is never globbed; a value with
 # whitespace is not a URL the supervisor would set, so it is ignored.
-PROXY_PAC_URL="${RAKAZO_BROWSER_PROXY_PAC_URL:-}"
+PROXY_PAC_URL="${ODB_BROWSER_PROXY_PAC_URL:-}"
 case "$PROXY_PAC_URL" in
   *[[:space:]]*) PROXY_PAC_URL="" ;;
 esac

@@ -551,7 +551,7 @@ export function containerActionStep(
     argv = [
       "env",
       `DISPLAY=${display}`,
-      ...(browserProfile ? [`RAKAZO_BROWSER_PROFILE=${browserProfile}`] : []),
+      ...(browserProfile ? [`ODB_BROWSER_PROFILE=${browserProfile}`] : []),
       isHttpUrl ? "xdg-open" : "rakazo-browser",
       target,
     ];
@@ -560,7 +560,7 @@ export function containerActionStep(
     argv = [
       "env",
       `DISPLAY=${display}`,
-      ...(browser && browserProfile ? [`RAKAZO_BROWSER_PROFILE=${browserProfile}`] : []),
+      ...(browser && browserProfile ? [`ODB_BROWSER_PROFILE=${browserProfile}`] : []),
       // focus routes through the image wrapper, which raises a matching window
       // by WM_CLASS or execs the allowlisted launcher to spawn one.
       ...(action.kind === "focus" ? ["rakazo-focus-or-launch"] : []),
@@ -792,7 +792,7 @@ export function computerCommandEnv(
   return [
     // Without a screen, clear the container's DISPLAY=:1 so graphical commands fail.
     ...(layout
-      ? [`DISPLAY=${layout.display}`, `RAKAZO_CDP_PORT=${layout.debugPort}`]
+      ? [`DISPLAY=${layout.display}`, `ODB_CDP_PORT=${layout.debugPort}`]
       : ["DISPLAY="]),
     "HOME=/home/rakazo",
     "PATH=/home/rakazo/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",

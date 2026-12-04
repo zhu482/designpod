@@ -16,7 +16,7 @@ const USAGE = `Usage: rakazo <command>
   task wait <task id>                        Wait until the task finishes or asks something
   task send <task id> <message> [--wait]
 
-<bot> is a bot's id or exact name. RAKAZO_URL and RAKAZO_API_KEY override saved login.
+<bot> is a bot's id or exact name. ODB_URL and ODB_API_KEY override saved login.
 `;
 
 function printTask(task: PublicTask & { callback_secret?: string }, json: boolean) {
@@ -82,7 +82,7 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   const config = await loadConfig();
-  if (!config) throw new Error("Run `rakazo login` or set RAKAZO_URL and RAKAZO_API_KEY");
+  if (!config) throw new Error("Run `rakazo login` or set ODB_URL and ODB_API_KEY");
   const client = createClient(config);
   const [sub, first, ...words] = rest;
 

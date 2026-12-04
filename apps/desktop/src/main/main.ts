@@ -153,9 +153,9 @@ import { isMcpOAuthServerId, mcpOAuthPartition } from "./windows/window-open.js"
 
 process.setSourceMapsEnabled(true);
 installDesktopEarlyErrorReporting();
-const PERFORMANCE_USER_DATA = process.env.RAKAZO_PERFORMANCE_USER_DATA;
+const PERFORMANCE_USER_DATA = process.env.ODB_PERFORMANCE_USER_DATA;
 /** Test hook: where the app-managed stack answers. Mode `new` still requires loopback. */
-const LOCAL_WEB_URL = process.env.RAKAZO_LOCAL_WEB_URL?.trim() || DEFAULT_LOCAL_WEB_URL;
+const LOCAL_WEB_URL = process.env.ODB_LOCAL_WEB_URL?.trim() || DEFAULT_LOCAL_WEB_URL;
 const DESKTOP_STACK_PROBE_PATH = "/.well-known/rakazo-desktop-stack";
 const DESKTOP_STACK_TOKEN_HEADER = "x-rakazo-desktop-stack-token";
 let monitoringSession: Session | undefined;
@@ -167,7 +167,7 @@ const updaterEnvironment = {
   // A `--dir` build has no update feed to read.
   packaged: app.isPackaged && existsSync(path.join(process.resourcesPath, "app-update.yml")),
   version: app.getVersion(),
-  disabled: process.env.RAKAZO_DISABLE_AUTO_UPDATE === "1",
+  disabled: process.env.ODB_DISABLE_AUTO_UPDATE === "1",
   installedVersion: process.platform === "darwin" ? installedBundleVersion : undefined,
 };
 let hostScreen: HostScreen | undefined;
@@ -702,12 +702,12 @@ app.whenReady().then(async () => {
     appPath: app.getAppPath(),
   });
   const localWebUrl =
-    process.env.RAKAZO_LOCAL_WEB_URL?.trim() ||
+    process.env.ODB_LOCAL_WEB_URL?.trim() ||
     (await readStackWebUrl(userStackDir, LOCAL_WEB_URL));
   const imageTag = resolveImageTag({
     version: app.getVersion(),
     packaged: app.isPackaged,
-    override: process.env.RAKAZO_IMAGE_TAG,
+    override: process.env.ODB_IMAGE_TAG,
   });
   const probe = (url: string, signal: AbortSignal, token: string) =>
     probeManagedStack(url, token, signal);
@@ -725,7 +725,7 @@ app.whenReady().then(async () => {
   const embeddedPostgres = resolveEmbeddedPostgres({
     resourcesPath: process.resourcesPath,
     appPath: app.getAppPath(),
-    override: process.env.RAKAZO_POSTGRES_DIR,
+    override: process.env.ODB_POSTGRES_DIR,
     exists: existsSync,
   });
   const serverBundle =
@@ -739,7 +739,7 @@ app.whenReady().then(async () => {
           resourcesPath: process.resourcesPath,
           packaged: app.isPackaged,
           appPath: app.getAppPath(),
-          override: process.env.RAKAZO_SERVER_BUNDLE,
+          override: process.env.ODB_SERVER_BUNDLE,
         })
       : null;
   // Read again when the choice is settled later: Docker or either stack may have changed since.
@@ -819,11 +819,11 @@ app.whenReady().then(async () => {
   );
   if (desktop.currentSetup?.mode === "new") await settleLocalStack();
   const target = await savedStartupTarget(userDataDir, {
-    envUrl: process.env.RAKAZO_WEB_URL,
+    envUrl: process.env.ODB_WEB_URL,
     saved: desktop.currentSetup,
-    forceSetup: process.env.RAKAZO_FORCE_SETUP === "1",
+    forceSetup: process.env.ODB_FORCE_SETUP === "1",
   });
-  if (process.env.RAKAZO_PERFORMANCE_CLEAR_CACHE === "1") {
+  if (process.env.ODB_PERFORMANCE_CLEAR_CACHE === "1") {
     const cacheSessions = new Set<Session>([session.defaultSession]);
     if (target.kind === "app") {
       cacheSessions.add((await resolveSessionForTarget(target.url)).value);

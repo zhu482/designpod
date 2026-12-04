@@ -10,7 +10,7 @@ import type {
 import { collectPages } from "../../../integrations/connector-catalog.js";
 import type { EmulatedGithubRelease } from "../../../routines/release-watch.js";
 import {
-  DEFAULT_RAKAZO_EMULATED_RELEASES,
+  DEFAULT_ODB_EMULATED_RELEASES,
   RELEASE_WATCH_GITHUB_TOOL_NAMES,
 } from "../../../routines/release-watch.js";
 import type { ToolkitDirectoryEntry } from "./composio-catalog-cache.js";
@@ -215,7 +215,7 @@ export class FakeComposioClient implements ComposioClient {
   failAccountList = false;
   private readonly sessionsById = new Map<string, ComposioSession>();
   private readonly mailboxesByUser = new Map<string, Mailbox>();
-  private githubReleases: EmulatedGithubRelease[] = [...DEFAULT_RAKAZO_EMULATED_RELEASES];
+  private githubReleases: EmulatedGithubRelease[] = [...DEFAULT_ODB_EMULATED_RELEASES];
   private nextId = 0;
 
   private readonly directory: readonly ToolkitDirectoryEntry[];

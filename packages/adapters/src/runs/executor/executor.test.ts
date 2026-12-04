@@ -36,7 +36,7 @@ import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {
   dockerComputerToolInstruction,
   persistentComputerInstruction,
-  RAKAZO_PLATFORM_INSTRUCTION,
+  ODB_PLATFORM_INSTRUCTION,
   threadContextForRun,
   userTurnInstructions,
   VOICE_CALL_INSTRUCTION,
@@ -1554,7 +1554,7 @@ describe("userTurnInstructions", () => {
     }).filter(Boolean);
 
     expect(instructions).toEqual([
-      RAKAZO_PLATFORM_INSTRUCTION,
+      ODB_PLATFORM_INSTRUCTION,
       "Bot instructions",
       computerLine,
       "This entire computer workspace is your private home.",
@@ -1592,7 +1592,7 @@ describe("userTurnInstructions", () => {
     }).filter(Boolean);
 
     expect(instructions).toEqual([
-      RAKAZO_PLATFORM_INSTRUCTION,
+      ODB_PLATFORM_INSTRUCTION,
       "Bot instructions",
       computerLine,
       "This entire computer workspace is your private home.",
@@ -1642,7 +1642,7 @@ describe("userTurnInstructions", () => {
     }).filter(Boolean);
 
     expect(instructions).toEqual([
-      RAKAZO_PLATFORM_INSTRUCTION,
+      ODB_PLATFORM_INSTRUCTION,
       "Bot instructions",
       computerLine,
       "Catalog guidance",

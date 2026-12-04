@@ -404,7 +404,7 @@ describe("computer loopback provision lifecycle", () => {
       );
       expect(options.HostConfig.Binds).toEqual([`${homePath}:/home/rakazo`]);
       expect(options.Env).toContainEqual(
-        expect.stringMatching(/^RAKAZO_COMPUTER_CONTROL_TOKEN=.+/),
+        expect.stringMatching(/^ODB_COMPUTER_CONTROL_TOKEN=.+/),
       );
     }
   });

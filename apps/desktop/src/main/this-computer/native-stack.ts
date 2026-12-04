@@ -189,14 +189,14 @@ const INHERITED_ENV = [
 ];
 /** `.env` lines only Compose reads; the database owner login never reaches the API or worker. */
 const COMPOSE_ONLY =
-  /^(?:POSTGRES_\w+|DATABASE_MIGRATION_URL|SANDBOX_SUPERVISOR_TOKEN|RAKAZO_(?:COMPUTER_)?IMAGE(?:_TAG)?|BUSYBOX_IMAGE|RAKAZO_WEB_BIND)$/;
+  /^(?:POSTGRES_\w+|DATABASE_MIGRATION_URL|SANDBOX_SUPERVISOR_TOKEN|ODB_(?:COMPUTER_)?IMAGE(?:_TAG)?|BUSYBOX_IMAGE|ODB_WEB_BIND)$/;
 /** What Compose hands the web service from `.env`. */
 const WEB_ENV = [
-  "RAKAZO_HOST",
-  "RAKAZO_ALLOWED_HOSTS",
-  "RAKAZO_CSP_SCRIPT_SRC",
-  "RAKAZO_CSP_CONNECT_SRC",
-  "RAKAZO_THEME",
+  "ODB_HOST",
+  "ODB_ALLOWED_HOSTS",
+  "ODB_CSP_SCRIPT_SRC",
+  "ODB_CSP_CONNECT_SRC",
+  "ODB_THEME",
   "CRISP_WEBSITE_ID",
   "LOG_LEVEL",
   "LOG_FORMAT",
@@ -578,7 +578,7 @@ export class NativeStackController extends StackLifecycle {
           ...this.nodeEnv(),
           DATABASE_URL: databaseUrl,
           DATABASE_MIGRATION_URL: at(user, password),
-          RAKAZO_DB_PACKAGE_DIR: path.join(server.dir, "packages", "db"),
+          ODB_DB_PACKAGE_DIR: path.join(server.dir, "packages", "db"),
         },
         timeoutMs: MIGRATE_TIMEOUT_MS,
         signal,
@@ -594,7 +594,7 @@ export class NativeStackController extends StackLifecycle {
     if (chosenWeb !== webPort) this.currentWebUrl = `http://127.0.0.1:${chosenWeb}`;
     await writePrivateFile(this.dir(STACK_WEB_URL_FILE), this.currentWebUrl);
 
-    const computerImage = `${stackEnv.get("RAKAZO_COMPUTER_IMAGE") || COMPUTER_IMAGE}:${this.deps.imageTag}`;
+    const computerImage = `${stackEnv.get("ODB_COMPUTER_IMAGE") || COMPUTER_IMAGE}:${this.deps.imageTag}`;
     const appEnv = this.appEnv(stackEnv, {
       DATABASE_URL: databaseUrl,
       ...(runtime !== null
@@ -606,7 +606,7 @@ export class NativeStackController extends StackLifecycle {
         : {
             SANDBOX_PROVIDER: "none",
           }),
-      RAKAZO_DESKTOP_STACK_TOKEN: stackToken,
+      ODB_DESKTOP_STACK_TOKEN: stackToken,
     });
     const entry = (name: keyof ServerManifest["entrypoints"]) =>
       path.join(server.dir, server.manifest.entrypoints[name]);
@@ -641,8 +641,8 @@ export class NativeStackController extends StackLifecycle {
       SCREEN_PROXY_SECRET: stackEnv.get("SCREEN_PROXY_SECRET") ?? "",
       WEB_HOST: "127.0.0.1",
       WEB_PORT: String(chosenWeb),
-      RAKAZO_DESKTOP_STACK_TOKEN: stackToken,
-      RAKAZO_IMAGE_TAG: this.deps.imageTag,
+      ODB_DESKTOP_STACK_TOKEN: stackToken,
+      ODB_IMAGE_TAG: this.deps.imageTag,
     });
     for (const service of [api, worker, web]) service.start();
 
@@ -1032,7 +1032,7 @@ export class NativeStackController extends StackLifecycle {
     return {
       ...this.baseEnv(),
       ELECTRON_RUN_AS_NODE: "1",
-      RAKAZO_ENV_FILE: "none",
+      ODB_ENV_FILE: "none",
       NODE_ENV: "production",
     };
   }

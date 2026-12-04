@@ -534,13 +534,13 @@ export function attachNovncProxy(server: WebServerHost, settings: WebServerSetti
 
 /** The web server's environment, read once. Invalid CSP origins throw, so it refuses to start. */
 export function webServerSettings(read: (name: string) => string | undefined, log: Logger) {
-  const themeFile = read("RAKAZO_THEME");
+  const themeFile = read("ODB_THEME");
   return {
     log,
     api: read("API_PROXY_TARGET") ?? "http://127.0.0.1:3100",
     allowedHosts: [
-      read("RAKAZO_HOST") ?? "localhost",
-      ...(read("RAKAZO_ALLOWED_HOSTS") ?? "")
+      read("ODB_HOST") ?? "localhost",
+      ...(read("ODB_ALLOWED_HOSTS") ?? "")
         .split(",")
         .map((entry) => entry.trim())
         .filter(Boolean),
@@ -552,23 +552,23 @@ export function webServerSettings(read: (name: string) => string | undefined, lo
         SANDBOX_SUPERVISOR_TOKEN: read("SANDBOX_SUPERVISOR_TOKEN"),
         BETTER_AUTH_SECRET: read("BETTER_AUTH_SECRET"),
       }),
-    performanceAssetDelayMs: Number(read("RAKAZO_PERFORMANCE_ASSET_DELAY_MS") ?? 0),
-    desktopStackToken: read("RAKAZO_DESKTOP_STACK_TOKEN") ?? "",
+    performanceAssetDelayMs: Number(read("ODB_PERFORMANCE_ASSET_DELAY_MS") ?? 0),
+    desktopStackToken: read("ODB_DESKTOP_STACK_TOKEN") ?? "",
     instanceTheme:
       themeFile &&
       instanceThemeMiddleware(themeFile, (reason) =>
         log.warn("web.instance_theme_ignored", { reason }),
       ),
-    publicOrigin: publicOrigin(read("RAKAZO_HOST")),
-    imageTag: read("RAKAZO_IMAGE_TAG") ?? "edge",
+    publicOrigin: publicOrigin(read("ODB_HOST")),
+    imageTag: read("ODB_IMAGE_TAG") ?? "edge",
     appPolicy: appContentSecurityPolicy({
       scriptSrc: parseContentSecuritySources(
-        "RAKAZO_CSP_SCRIPT_SRC",
-        read("RAKAZO_CSP_SCRIPT_SRC"),
+        "ODB_CSP_SCRIPT_SRC",
+        read("ODB_CSP_SCRIPT_SRC"),
       ),
       connectSrc: parseContentSecuritySources(
-        "RAKAZO_CSP_CONNECT_SRC",
-        read("RAKAZO_CSP_CONNECT_SRC"),
+        "ODB_CSP_CONNECT_SRC",
+        read("ODB_CSP_CONNECT_SRC"),
       ),
       crisp: parseCrispWebsiteId(read("CRISP_WEBSITE_ID")) !== null,
     }),
@@ -611,7 +611,7 @@ export function attachPreviewMiddleware(
     settings.log.warn("web.asset_archive_failed", { "error.code": socketErrorCode(error) });
   }
   middlewares.use(missingAssetMiddleware(site.assetsDir, site.assetsUrl, archive));
-  // Without RAKAZO_THEME the page never links the theme, so the default deploy is unchanged.
+  // Without ODB_THEME the page never links the theme, so the default deploy is unchanged.
   if (settings.instanceTheme) middlewares.use(settings.instanceTheme);
   attachDesktopStackProbe(server, settings);
   const delayMs = settings.performanceAssetDelayMs;
@@ -631,7 +631,7 @@ export function attachPreviewMiddleware(
     if (!instanceTheme && !publicOrigin) return;
     middlewares.use(
       indexPageMiddleware(site.outDir, (html) => {
-        // Without RAKAZO_THEME the page never links the theme, so the default deploy is unchanged.
+        // Without ODB_THEME the page never links the theme, so the default deploy is unchanged.
         const themed = instanceTheme ? withInstanceThemeLink(html) : html;
         return publicOrigin ? withAbsoluteSocialImage(themed, publicOrigin) : themed;
       }),

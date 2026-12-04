@@ -10,7 +10,7 @@ import {
   BOT_INSTRUCTIONS_MAX_LENGTH,
   GROK_BOT_EXPORT_MAX_LENGTH,
   GROK_BOT_EXPORT_PATH,
-  RAKAZO_BOT_EXPORT_PATH,
+  ODB_BOT_EXPORT_PATH,
 } from "@opendesignbot/contracts";
 import type { AgentImportReader, GrokBot } from "@opendesignbot/core";
 import {
@@ -95,7 +95,7 @@ async function grokExportBots(file: File): Promise<GrokBot[]> {
 }
 
 // Keep each synchronous JSON parse bounded, including the workspace and history it drops.
-const RAKAZO_EXPORT_MAX_BYTES = 16 * 1024 * 1024;
+const ODB_EXPORT_MAX_BYTES = 16 * 1024 * 1024;
 
 /**
  * Reads a folder, backup, or agent document on this device, previews what it would import, and
@@ -144,7 +144,7 @@ export function useAgentImportSource() {
     setError(
       message === AGENT_IMPORT_NOT_FOUND
         ? notFound()
-        : ((files[0]?.path === RAKAZO_BOT_EXPORT_PATH
+        : ((files[0]?.path === ODB_BOT_EXPORT_PATH
             ? rakazoImportErrorText(err)
             : agentImportErrorText(err)) ?? errorText(err, fallback)),
     );
@@ -207,7 +207,7 @@ export function useAgentImportSource() {
         const path = next[0]?.path;
         const noExport = err instanceof Error && err.message === AGENT_IMPORT_NOT_FOUND;
         if (noExport && path === GROK_BOT_EXPORT_PATH) setError(grokBotErrorText("not_export"));
-        else if (noExport && path === RAKAZO_BOT_EXPORT_PATH)
+        else if (noExport && path === ODB_BOT_EXPORT_PATH)
           setError(rakazoExportErrorText("not_export"));
         else failure(err, t`Could not read these files`);
       }
@@ -390,7 +390,7 @@ export function useAgentImportSource() {
     // A file never read is only told apart by what the browser says about it.
     let id = [file.name, file.size, file.lastModified].join("\n");
     try {
-      if (file.size > RAKAZO_EXPORT_MAX_BYTES) throw new GrokBotExportError("too_large");
+      if (file.size > ODB_EXPORT_MAX_BYTES) throw new GrokBotExportError("too_large");
       const text = await file.text();
       // Known by its name and whole text, so choosing it again keeps its import key.
       id = `${file.name}\n${textHash(text)}`;
@@ -429,7 +429,7 @@ export function useAgentImportSource() {
       return;
     }
     // A file too large on its own is listed as refused, so only the others count.
-    const readable = chosen.filter((file) => file.size <= RAKAZO_EXPORT_MAX_BYTES);
+    const readable = chosen.filter((file) => file.size <= ODB_EXPORT_MAX_BYTES);
     if (readable.reduce((sum, file) => sum + file.size, 0) > archiveBytes) {
       setError(t`These files are too large to import.`);
       setBusy(false);
@@ -449,7 +449,7 @@ export function useAgentImportSource() {
       }
       const [only] = bots;
       if (only && bots.length === 1 && only.refusal === undefined)
-        await previewExport(only, RAKAZO_BOT_EXPORT_PATH, read);
+        await previewExport(only, ODB_BOT_EXPORT_PATH, read);
       else {
         setRakazoBots(bots);
         setBusy(false);

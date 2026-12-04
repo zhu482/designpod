@@ -900,8 +900,8 @@ describe("Railway computers", () => {
       }
       return {
         exitCode: 0,
-        stdout: command.includes("RAKAZO_DESKTOP=")
-          ? "RAKAZO_DESKTOP=0:test-token"
+        stdout: command.includes("ODB_DESKTOP=")
+          ? "ODB_DESKTOP=0:test-token"
           : command.includes("CURSOR")
             ? "aW1hZ2U=\nCURSOR X=1 Y=2"
             : "",
@@ -1139,7 +1139,7 @@ describe("Railway computers", () => {
 
   it("protects screen sockets with a per-screen token", async () => {
     sandbox.exec.mockResolvedValue({
-      stdout: "RAKAZO_DESKTOP=0:screen-token",
+      stdout: "ODB_DESKTOP=0:screen-token",
       stderr: "",
       exitCode: 0,
       timedOut: false,
@@ -1162,7 +1162,7 @@ describe("Railway computers", () => {
 
   it("opens a terminal on the screen domain, behind its own token", async () => {
     sandbox.exec.mockResolvedValue({
-      stdout: "RAKAZO_DESKTOP=0:screen-token",
+      stdout: "ODB_DESKTOP=0:screen-token",
       stderr: "",
       exitCode: 0,
       timedOut: false,
@@ -1200,7 +1200,7 @@ describe("Railway computers", () => {
       ...sandbox,
       domains: [{ port: 6080, domain }],
     } as unknown as Sandbox);
-    sandbox.exec.mockResolvedValue({ stdout: "RAKAZO_DESKTOP=0:screen-token", exitCode: 0 });
+    sandbox.exec.mockResolvedValue({ stdout: "ODB_DESKTOP=0:screen-token", exitCode: 0 });
     await expect(
       provider.connectScreen(computer, { view: "stream", interactive: false }, ctx),
     ).rejects.toThrow("Invalid Railway screen domain");

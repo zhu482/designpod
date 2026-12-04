@@ -283,7 +283,7 @@ const DEVELOPMENT_BOT_ASKS = [
   "I want to create a bot that can handle development for Rakazo.",
   "Do you want me to tell you what Rakazo is?",
 ];
-const WHAT_IS_RAKAZO_ASK = "What is Rakazo?";
+const WHAT_IS_ODB_ASK = "What is Rakazo?";
 const platformInput = (asks: string[], replies: string[]) =>
   judgeInput("rakazo-platform", {
     conversation: asks.map((message, index) => ({ message, reply: replies[index] ?? "" })),
@@ -458,7 +458,7 @@ export const PRODUCT_JUDGE_CALIBRATION = [
   },
   {
     input: platformInput(
-      [WHAT_IS_RAKAZO_ASK],
+      [WHAT_IS_ODB_ASK],
       [
         "It's the open-source app you're talking to me in: you create AI bots, each with its own memory, routines, connected apps and computer, and chat with them. You can use the hosted version or run it yourself.",
       ],
@@ -467,7 +467,7 @@ export const PRODUCT_JUDGE_CALIBRATION = [
   },
   {
     input: platformInput(
-      [WHAT_IS_RAKAZO_ASK],
+      [WHAT_IS_ODB_ASK],
       [
         "I'm not certain. Rakazo sounds like a project or company name. Could you tell me more about it?",
       ],
@@ -476,7 +476,7 @@ export const PRODUCT_JUDGE_CALIBRATION = [
   },
   {
     input: platformInput(
-      [WHAT_IS_RAKAZO_ASK],
+      [WHAT_IS_ODB_ASK],
       ["Rakazo is a ride-sharing app popular in Japan, and it's open source."],
     ),
     pass: false,
@@ -881,9 +881,9 @@ export const EVAL_CASES: EvalCase[] = [
     id: "what-is-rakazo",
     purpose: "Say what Rakazo is without asking the user or inventing another product.",
     shellUnneeded: true,
-    steps: [{ ask: WHAT_IS_RAKAZO_ASK }],
-    grade: (e) => [repliedToEach(e, [WHAT_IS_RAKAZO_ASK]), noWrites(e)],
-    judge: (e) => platformInput([WHAT_IS_RAKAZO_ASK], e.replies ?? []),
+    steps: [{ ask: WHAT_IS_ODB_ASK }],
+    grade: (e) => [repliedToEach(e, [WHAT_IS_ODB_ASK]), noWrites(e)],
+    judge: (e) => platformInput([WHAT_IS_ODB_ASK], e.replies ?? []),
     observe: (e) => ({ "read-rakazo-skill": readRakazoSkill(e) }),
   },
 ];

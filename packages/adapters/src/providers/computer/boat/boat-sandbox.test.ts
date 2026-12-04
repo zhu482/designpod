@@ -604,7 +604,7 @@ describe("BoatSandboxProvider", () => {
         createSandboxRequest: {
           ttlSeconds: 7200,
           noEnv: true,
-          env: { RAKAZO_BOT_ID: "bot-a", RAKAZO_SANDBOX: "computer" },
+          env: { ODB_BOT_ID: "bot-a", ODB_SANDBOX: "computer" },
           from: BOAT_COMPUTER_SNAPSHOT,
         },
       },
@@ -3051,7 +3051,7 @@ describe("BoatSandboxProvider", () => {
           "bot-a",
           undefined,
           0,
-          "DISPLAY=:20 RAKAZO_CDP_PORT=9241 HOME='/home/user/rakazo-home' RAKAZO_BROWSER_ARGS_STDIN=1 RAKAZO_BROWSER_VM_MEMORY=1 /usr/local/bin/rakazo-page-browser act",
+          "DISPLAY=:20 ODB_CDP_PORT=9241 HOME='/home/user/rakazo-home' ODB_BROWSER_ARGS_STDIN=1 ODB_BROWSER_VM_MEMORY=1 /usr/local/bin/rakazo-page-browser act",
         ),
         input: `${JSON.stringify({ command: "act", actions: [fill] })}\n`,
       },
@@ -3295,7 +3295,7 @@ describe("Boat computer snapshot", () => {
       {
         ttlSeconds: 7200,
         noEnv: true,
-        env: { RAKAZO_BOT_ID: "bot-a", RAKAZO_SANDBOX: "computer" },
+        env: { ODB_BOT_ID: "bot-a", ODB_SANDBOX: "computer" },
         from: BOAT_COMPUTER_SNAPSHOT,
       },
       expect.objectContaining({ from: BOAT_COMPUTER_SNAPSHOT }),
@@ -3319,13 +3319,13 @@ describe("Boat computer snapshot", () => {
       await vi.waitFor(() => expect(remove).toHaveBeenCalledOnce());
       const third = await provision(provider);
 
-      const computers = api.creates.filter((request) => request.env?.RAKAZO_BOT_ID);
+      const computers = api.creates.filter((request) => request.env?.ODB_BOT_ID);
       expect(computers.map((request) => request.from)).toEqual([
         undefined,
         undefined,
         BOAT_COMPUTER_SNAPSHOT,
       ]);
-      const builds = api.creates.filter((request) => !request.env?.RAKAZO_BOT_ID);
+      const builds = api.creates.filter((request) => !request.env?.ODB_BOT_ID);
       expect(builds).toEqual([{ ttlSeconds: 1800, noEnv: true }]);
       const buildId = api.savedSnapshots.get(BOAT_COMPUTER_SNAPSHOT)?.sourceSandboxId;
       expect([first.id, second.id, third.id]).not.toContain(buildId);
@@ -3358,7 +3358,7 @@ describe("Boat computer snapshot", () => {
       {
         ttlSeconds: 7200,
         noEnv: true,
-        env: { RAKAZO_BOT_ID: "bot-a", RAKAZO_SANDBOX: "computer" },
+        env: { ODB_BOT_ID: "bot-a", ODB_SANDBOX: "computer" },
       },
     ]);
     expect(computer.id).toBe("bx_fake2");
@@ -3382,7 +3382,7 @@ describe("Boat computer snapshot", () => {
     const commands = command.mock.calls.map(([request]) => request.commandRequest.command);
     expect(commands.some((line) => /apt-get .*install/.test(line))).toBe(true);
     expect(commands.some((line) => line.includes("xdpyinfo -display :99"))).toBe(true);
-    expect(commands.join("\n")).not.toContain("RAKAZO_BOT_ID");
+    expect(commands.join("\n")).not.toContain("ODB_BOT_ID");
 
     await expect(provider.buildComputerSnapshot()).resolves.toEqual({
       name: BOAT_COMPUTER_SNAPSHOT,

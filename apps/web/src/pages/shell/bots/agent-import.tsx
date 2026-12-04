@@ -3,7 +3,7 @@ import type { Bot } from "@opendesignbot/contracts";
 import {
   BOT_DESCRIPTION_MAX_LENGTH,
   GROK_BOT_EXPORT_PATH,
-  RAKAZO_BOT_EXPORT_PATH,
+  ODB_BOT_EXPORT_PATH,
 } from "@opendesignbot/contracts";
 import type { AgentImportAssistant } from "@opendesignbot/core";
 import {
@@ -501,14 +501,14 @@ export function AgentImportForm({
           {rakazoBots.length > 0 ? (
             <BotExportPicker
               bots={rakazoBots}
-              path={RAKAZO_BOT_EXPORT_PATH}
+              path={ODB_BOT_EXPORT_PATH}
               batch={exportBatch}
               setBatch={setExportBatch}
               keys={exportKeys}
               busy={busy}
               onReview={(bot) => {
                 setReviewed(bot.id);
-                void previewExport(bot, RAKAZO_BOT_EXPORT_PATH);
+                void previewExport(bot, ODB_BOT_EXPORT_PATH);
               }}
               onCreatingChange={setCreating}
               onImported={onCreated}

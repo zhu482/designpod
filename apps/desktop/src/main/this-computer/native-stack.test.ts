@@ -345,7 +345,7 @@ describe("NativeStackController", () => {
       `postgres://rakazo:${"cd".repeat(16)}@127.0.0.1:40000/rakazo`,
     );
     expect(migrate?.env.DATABASE_URL).toMatch(/^postgres:\/\/rakazo_app:/);
-    expect(migrate?.env.RAKAZO_ENV_FILE).toBe("none");
+    expect(migrate?.env.ODB_ENV_FILE).toBe("none");
 
     const [api] = byName("apps/api/dist/index.js");
     expect(api?.env).toMatchObject({

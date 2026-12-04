@@ -32,6 +32,6 @@ rakazo task send TASK_ID "Include pricing in the comparison"
 Replace `TASK_ID` with the ID printed by `rakazo task create`. Add `--wait` to
 `task create` or `task send` to wait in the same command. Add `--json` to bot,
 chat, or task commands for machine-readable output. For scripts, set
-`RAKAZO_URL` and `RAKAZO_API_KEY` to override the saved login.
+`ODB_URL` and `ODB_API_KEY` to override the saved login.
 
 Run `rakazo --help` for command options.

@@ -272,7 +272,7 @@ describe("KubernetesSandboxProvider", () => {
   });
 
   it("attaches the controlled terminal without replacing the bot run screen fence", async () => {
-    const exec = successfulExec("RAKAZO_DESKTOP=0:view-token\n");
+    const exec = successfulExec("ODB_DESKTOP=0:view-token\n");
     const provider = providerFor({}, exec);
 
     await provider.connectTerminal(
@@ -918,7 +918,7 @@ describe("KubernetesSandboxProvider", () => {
       ["10.0.0.8", "10.0.0.8"],
       ["2001:db8::1", "[2001:db8::1]"],
     ] as const) {
-      const exec = successfulExec("RAKAZO_DESKTOP=0:token");
+      const exec = successfulExec("ODB_DESKTOP=0:token");
       const provider = providerFor(
         { readNamespacedPod: vi.fn().mockResolvedValue(screenPod(ip)) },
         exec,
@@ -938,7 +938,7 @@ describe("KubernetesSandboxProvider", () => {
     await expect(
       providerFor(
         { readNamespacedPod: vi.fn().mockResolvedValue(screenPod(undefined)) },
-        successfulExec("RAKAZO_DESKTOP=0:token"),
+        successfulExec("ODB_DESKTOP=0:token"),
       ).connectScreen(computer, { view: "stream", interactive: false }, context),
     ).rejects.toThrow("no pod IP");
   });

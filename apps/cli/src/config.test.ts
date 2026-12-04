@@ -24,8 +24,8 @@ it("uses the environment alone, whatever the saved file holds", async () => {
   const base = await mkdtemp(path.join(tmpdir(), "rakazo-cli-"));
   const env = {
     XDG_CONFIG_HOME: base,
-    RAKAZO_URL: "https://rakazo.example.test/",
-    RAKAZO_API_KEY: "rkz_env",
+    ODB_URL: "https://rakazo.example.test/",
+    ODB_API_KEY: "rkz_env",
   };
   try {
     await mkdir(path.dirname(configPath(env)));
@@ -44,10 +44,10 @@ it("never sends a saved key to a server only the environment names", async () =>
       { XDG_CONFIG_HOME: base },
     );
     expect(
-      await loadConfig({ XDG_CONFIG_HOME: base, RAKAZO_URL: "https://other.example.test" }),
+      await loadConfig({ XDG_CONFIG_HOME: base, ODB_URL: "https://other.example.test" }),
     ).toBeNull();
     expect(
-      await loadConfig({ XDG_CONFIG_HOME: base, RAKAZO_URL: "https://rakazo.example.test/" }),
+      await loadConfig({ XDG_CONFIG_HOME: base, ODB_URL: "https://rakazo.example.test/" }),
     ).toEqual({ url: "https://rakazo.example.test", key: "rkz_saved" });
   } finally {
     await rm(base, { recursive: true, force: true });

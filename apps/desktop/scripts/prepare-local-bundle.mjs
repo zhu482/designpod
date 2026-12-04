@@ -300,7 +300,7 @@ async function prepareServerBundle() {
   }
 
   await mkdir(serverBundleDir, { recursive: true });
-  const downloadBase = process.env.RAKAZO_SERVER_BUNDLE_BASE_URL?.trim();
+  const downloadBase = process.env.ODB_SERVER_BUNDLE_BASE_URL?.trim();
   const buildArgs = [
     path.join(repoRoot, "scripts", "build-server-bundle.mjs"),
     serverBundleDir,

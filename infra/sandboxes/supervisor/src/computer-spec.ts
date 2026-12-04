@@ -13,13 +13,13 @@ import type { ComputerLocale } from "./computer-locale.js";
 import { computerLocaleEnv } from "./computer-locale.js";
 
 /**
- * The computer image. RAKAZO_COMPUTER_IMAGE_TAG is appended the way Compose does, so a
+ * The computer image. ODB_COMPUTER_IMAGE_TAG is appended the way Compose does, so a
  * supervisor started outside Compose pulls the same published tag instead of an untagged
  * (`:latest`) name. An image that already carries a tag or digest is used as is.
  */
 export function resolveComputerImage(
-  image = process.env.RAKAZO_COMPUTER_IMAGE,
-  tag = process.env.RAKAZO_COMPUTER_IMAGE_TAG,
+  image = process.env.ODB_COMPUTER_IMAGE,
+  tag = process.env.ODB_COMPUTER_IMAGE_TAG,
 ): string {
   const name = image?.trim();
   if (!name) return "rakazo/computer:local";
@@ -175,16 +175,16 @@ function envOrDefault(name: string, fallback: string): string {
 
 export function computerResourceLimits() {
   const memoryBytes = parseMemoryBytes(
-    "RAKAZO_COMPUTER_MEMORY",
-    envOrDefault("RAKAZO_COMPUTER_MEMORY", DEFAULT_COMPUTER_MEMORY),
+    "ODB_COMPUTER_MEMORY",
+    envOrDefault("ODB_COMPUTER_MEMORY", DEFAULT_COMPUTER_MEMORY),
   );
   const nanoCpus = parseNanoCpus(
-    "RAKAZO_COMPUTER_CPUS",
-    envOrDefault("RAKAZO_COMPUTER_CPUS", DEFAULT_COMPUTER_CPUS),
+    "ODB_COMPUTER_CPUS",
+    envOrDefault("ODB_COMPUTER_CPUS", DEFAULT_COMPUTER_CPUS),
   );
   const pidsLimit = parsePidsLimit(
-    "RAKAZO_COMPUTER_PIDS_LIMIT",
-    envOrDefault("RAKAZO_COMPUTER_PIDS_LIMIT", DEFAULT_COMPUTER_PIDS_LIMIT),
+    "ODB_COMPUTER_PIDS_LIMIT",
+    envOrDefault("ODB_COMPUTER_PIDS_LIMIT", DEFAULT_COMPUTER_PIDS_LIMIT),
   );
   return {
     // Memory and MemorySwap are set together: leaving MemorySwap unset lets the
@@ -254,7 +254,7 @@ export function computerDnsMatches(current: string[] | null | undefined, desired
 }
 
 /** The computer environment variable rakazo-browser reads for --proxy-pac-url. */
-export const BROWSER_PROXY_PAC_ENV = "RAKAZO_BROWSER_PROXY_PAC_URL";
+export const BROWSER_PROXY_PAC_ENV = "ODB_BROWSER_PROXY_PAC_URL";
 // Chromium takes the PAC script as one argument; a data: URL holds the whole script.
 const MAX_BROWSER_PROXY_PAC_URL_LENGTH = 64 * 1024;
 const BROWSER_PROXY_PAC_PROTOCOLS: Record<string, true> = {
@@ -710,7 +710,7 @@ export function containerCreateOptions(input: ComputerCreateInput) {
       "PATH=/home/rakazo/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
       "NPM_CONFIG_PREFIX=/home/rakazo/.local",
       "PIP_USER=1",
-      ...(input.controlToken ? [`RAKAZO_COMPUTER_CONTROL_TOKEN=${input.controlToken}`] : []),
+      ...(input.controlToken ? [`ODB_COMPUTER_CONTROL_TOKEN=${input.controlToken}`] : []),
       // Only the render node setting is for the browser; compute GPUs alone keep it in software.
       ...(input.gpu ? [BROWSER_GPU_ENV] : []),
       ...computerLocaleEnv(input.locale),

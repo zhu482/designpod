@@ -438,7 +438,7 @@ describe("sandbox supervisor input containment", () => {
           argv: [
             "env",
             "DISPLAY=:2",
-            ...(profile ? [`RAKAZO_BROWSER_PROFILE=${profile}`] : []),
+            ...(profile ? [`ODB_BROWSER_PROFILE=${profile}`] : []),
             "rakazo-browser",
             url,
           ],
@@ -486,7 +486,7 @@ describe("sandbox supervisor input containment", () => {
       argv: [
         "env",
         "DISPLAY=:2",
-        `RAKAZO_BROWSER_PROFILE=${profile}`,
+        `ODB_BROWSER_PROFILE=${profile}`,
         "rakazo-focus-or-launch",
         "rakazo-browser",
       ],
@@ -518,7 +518,7 @@ describe("sandbox supervisor input containment", () => {
         argv: [
           "env",
           "DISPLAY=:2",
-          `RAKAZO_BROWSER_PROFILE=${profile}`,
+          `ODB_BROWSER_PROFILE=${profile}`,
           "rakazo-browser",
           "https://example.com",
         ],
@@ -531,7 +531,7 @@ describe("sandbox supervisor input containment", () => {
         argv: [
           "env",
           "DISPLAY=:2",
-          `RAKAZO_BROWSER_PROFILE=${profile}`,
+          `ODB_BROWSER_PROFILE=${profile}`,
           "xdg-open",
           "https://example.com",
         ],
@@ -709,7 +709,7 @@ describe("sandbox supervisor input containment", () => {
     expect(terminalCommand("control", "terminal", "/work")).toContain("0.0.0.0:6080 8>&-");
     expect(interactiveScreenCommand(true, "lease-new")).not.toContain("sockets/view-1-");
     expect(interactiveScreenCommand(false, "lease-old")).toContain("= 'lease-old'");
-    expect(interactiveScreenCommand(false, "lease-old")).toContain("RAKAZO_CONTROL_RELEASED");
+    expect(interactiveScreenCommand(false, "lease-old")).toContain("ODB_CONTROL_RELEASED");
   });
 
   it("assigns distinct screen indexes per Team bot and starts extra displays", () => {
@@ -1303,7 +1303,7 @@ describe("computer command identity", () => {
   it("gives commands the workspace user's home, PATH and package prefixes on the screen's display", () => {
     expect(computerCommandEnv({ display: ":2", debugPort: 9223 })).toEqual([
       "DISPLAY=:2",
-      "RAKAZO_CDP_PORT=9223",
+      "ODB_CDP_PORT=9223",
       "HOME=/home/rakazo",
       "PATH=/home/rakazo/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
       "NPM_CONFIG_PREFIX=/home/rakazo/.local",

@@ -11,7 +11,7 @@ import {
   parseSetupInput,
   parseStoredSetup,
   probeFailureMessage,
-  RAKAZO_CLOUD_URL,
+  ODB_CLOUD_URL,
   readProbeJson,
   resolveStartupTarget,
   safeExternalUrl,
@@ -190,13 +190,13 @@ describe("saved setup", () => {
 
   it("saves Rakazo Cloud as an existing server under the exact origin setup matches", () => {
     // The setup window recognizes a saved Cloud choice by comparing against this constant.
-    expect(normalizeServerUrl(RAKAZO_CLOUD_URL)).toBe(RAKAZO_CLOUD_URL);
-    expect(parseSetupInput({ mode: "existing", serverUrl: RAKAZO_CLOUD_URL })).toEqual({
+    expect(normalizeServerUrl(ODB_CLOUD_URL)).toBe(ODB_CLOUD_URL);
+    expect(parseSetupInput({ mode: "existing", serverUrl: ODB_CLOUD_URL })).toEqual({
       mode: "existing",
-      serverUrl: RAKAZO_CLOUD_URL,
+      serverUrl: ODB_CLOUD_URL,
     });
-    expect(parseSetupInput({ mode: "new", serverUrl: RAKAZO_CLOUD_URL })).toBeNull();
-    expect(servesBundledRenderer(RAKAZO_CLOUD_URL, false)).toBe(false);
+    expect(parseSetupInput({ mode: "new", serverUrl: ODB_CLOUD_URL })).toBeNull();
+    expect(servesBundledRenderer(ODB_CLOUD_URL, false)).toBe(false);
   });
 });
 
@@ -259,7 +259,7 @@ describe("startup target", () => {
   it("keeps Cloud and remote server resolution available when Cloud mode is enabled", () => {
     expect(resolveStartupTarget({ cloudModeEnabled: true })).toEqual({
       kind: "app",
-      url: RAKAZO_CLOUD_URL,
+      url: ODB_CLOUD_URL,
       source: "cloud",
     });
     expect(resolveStartupTarget({ saved: savedRemote, cloudModeEnabled: true })).toEqual({
@@ -275,7 +275,7 @@ describe("startup target", () => {
     ).toEqual({ kind: "setup" });
   });
 
-  it("lets RAKAZO_WEB_URL point the shell anywhere without touching saved setup", () => {
+  it("lets ODB_WEB_URL point the shell anywhere without touching saved setup", () => {
     expect(resolveStartupTarget({ envUrl: "http://127.0.0.1:4321", saved: savedLocal })).toEqual({
       kind: "app",
       url: "http://127.0.0.1:4321",
@@ -283,7 +283,7 @@ describe("startup target", () => {
     });
   });
 
-  it("ignores an empty RAKAZO_WEB_URL", () => {
+  it("ignores an empty ODB_WEB_URL", () => {
     expect(resolveStartupTarget({ envUrl: "   ", saved: savedLocal }).kind).toBe("app");
     expect(resolveStartupTarget({ envUrl: "   ", saved: savedLocal })).toMatchObject({
       source: "saved",

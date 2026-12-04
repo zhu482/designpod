@@ -9,7 +9,7 @@ import {
   AGENT_IMPORT_MAX_FILES,
   AGENT_IMPORT_MAX_TOTAL_LENGTH,
   GROK_BOT_EXPORT_PATH,
-  RAKAZO_BOT_EXPORT_PATH,
+  ODB_BOT_EXPORT_PATH,
 } from "@opendesignbot/contracts";
 import { AgentImportArchiveError } from "./archive.js";
 import {
@@ -341,7 +341,7 @@ export function parseAgentImport(
       return { error: AGENT_IMPORT_NOT_FOUND };
     return plan("grok_bot", parsed);
   }
-  if (only?.path === RAKAZO_BOT_EXPORT_PATH) {
+  if (only?.path === ODB_BOT_EXPORT_PATH) {
     const exported = readRakazoBotImportJson(only.content);
     return exported ? plan("rakazo", parseRakazoBot(exported)) : { error: AGENT_IMPORT_NOT_FOUND };
   }

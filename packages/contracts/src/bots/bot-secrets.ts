@@ -130,7 +130,7 @@ const RESERVED_COMMAND_VARIABLE_NAMES = new Set([
 const RESERVED_COMMAND_VARIABLE_PREFIXES = [
   "LD_",
   "DYLD_",
-  "RAKAZO_",
+  "ODB_",
   "GIT_CONFIG_",
   "NPM_CONFIG_",
 ];

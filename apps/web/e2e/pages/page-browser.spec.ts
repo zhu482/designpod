@@ -14,8 +14,8 @@ const helper = path.resolve(
 
 // The helper drives Chromium through agent-browser; CI installs the pinned binary and sets this.
 test.skip(
-  !process.env.CI && !process.env.RAKAZO_AGENT_BROWSER,
-  "set RAKAZO_AGENT_BROWSER (infra/sandboxes/computer/install-agent-browser.sh)",
+  !process.env.CI && !process.env.ODB_AGENT_BROWSER,
+  "set ODB_AGENT_BROWSER (infra/sandboxes/computer/install-agent-browser.sh)",
 );
 
 // The helper reads the tab the person sees through Chromium's target list, which only the full
@@ -48,7 +48,7 @@ test("live page helper preserves identity, masks passwords, and reports partial 
     }).toPass({ timeout: 5_000 });
     async function command(name: string, args: Record<string, unknown> = {}) {
       const { stdout } = await execute("python3", [helper, name, JSON.stringify(args)], {
-        env: { ...process.env, RAKAZO_CDP_PORT: port },
+        env: { ...process.env, ODB_CDP_PORT: port },
         timeout: 30_000,
       });
       return JSON.parse(stdout);
@@ -216,7 +216,7 @@ test("live page helper waits for a site's sign-in check, or says the page is sti
     }).toPass({ timeout: 5_000 });
     const snapshot = async () => {
       const { stdout } = await execute("python3", [helper, "snapshot", "{}"], {
-        env: { ...process.env, RAKAZO_CDP_PORT: port },
+        env: { ...process.env, ODB_CDP_PORT: port },
         timeout: 30_000,
       });
       return JSON.parse(stdout);
@@ -290,7 +290,7 @@ test("live page helper reads a checkout's order lines for the pay approval", asy
     const { stdout } = await execute(
       "python3",
       [helper, "purchase_check", JSON.stringify({ desktop: true, enter: true })],
-      { env: { ...process.env, RAKAZO_CDP_PORT: port }, timeout: 30_000 },
+      { env: { ...process.env, ODB_CDP_PORT: port }, timeout: 30_000 },
     );
     expect(JSON.parse(stdout)).toMatchObject({
       ok: true,
@@ -341,7 +341,7 @@ test("live page helper reaches a form past the control limit by query or by scro
     }).toPass({ timeout: 5_000 });
     async function command(name: string, args: Record<string, unknown> = {}) {
       const { stdout } = await execute("python3", [helper, name, JSON.stringify(args)], {
-        env: { ...process.env, RAKAZO_CDP_PORT: port },
+        env: { ...process.env, ODB_CDP_PORT: port },
         timeout: 30_000,
       });
       return JSON.parse(stdout);
@@ -583,7 +583,7 @@ test("live page helper types codes as real key presses into one-box-per-digit fi
     }).toPass({ timeout: 5_000 });
     async function command(name: string, args: Record<string, unknown> = {}) {
       const { stdout } = await execute("python3", [helper, name, JSON.stringify(args)], {
-        env: { ...process.env, RAKAZO_CDP_PORT: port },
+        env: { ...process.env, ODB_CDP_PORT: port },
         timeout: 30_000,
       });
       return JSON.parse(stdout);
@@ -893,7 +893,7 @@ test("live page helper types a purchase's card into a payment provider's frame o
     }).toPass({ timeout: 5_000 });
     async function command(name: string, args: Record<string, unknown> = {}) {
       const { stdout } = await execute("python3", [helper, name, JSON.stringify(args)], {
-        env: { ...process.env, RAKAZO_CDP_PORT: port },
+        env: { ...process.env, ODB_CDP_PORT: port },
         timeout: 30_000,
       });
       return JSON.parse(stdout);

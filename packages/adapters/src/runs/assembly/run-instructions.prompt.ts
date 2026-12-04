@@ -446,7 +446,7 @@ Apply when creating or critiquing UI, decks, visuals, storyboards, or media (ski
 </delivery>`;
 
 /** Backwards-compatible alias retained for downstream imports and tests. */
-export const RAKAZO_PLATFORM_INSTRUCTION = LOOM_STUDIO_SYSTEM_PROMPT;
+export const ODB_PLATFORM_INSTRUCTION = LOOM_STUDIO_SYSTEM_PROMPT;
 
 const CURRENT_TURN_DATA_LABEL = "Current turn data from Loom";
 
@@ -491,7 +491,7 @@ export function userTurnInstructions(parts: {
   userComputer?: UserComputerState;
 }): (string | undefined)[] {
   return [
-    RAKAZO_PLATFORM_INSTRUCTION,
+    ODB_PLATFORM_INSTRUCTION,
     parts.botInstructions,
     parts.historyRetrievalEnabled &&
     builtinOffered(parts.disabledBuiltinTools, "search_history") &&

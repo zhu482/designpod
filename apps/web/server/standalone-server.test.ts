@@ -47,7 +47,7 @@ async function start(handler?: http.RequestListener) {
   await writeFile(path.join(root, "dist", "build-id"), "test\n");
   const web = createWebServer(root, {
     API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
-    RAKAZO_HOST: "app.example.test",
+    ODB_HOST: "app.example.test",
     SCREEN_PROXY_SECRET: "test-screen-proxy-secret-0123456789abcdef",
   });
   return listen(web);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   connectedPluginsInstruction,
   LOOM_STUDIO_SYSTEM_PROMPT,
-  RAKAZO_PLATFORM_INSTRUCTION,
+  ODB_PLATFORM_INSTRUCTION,
   taughtSkillsInstruction,
   userTurnInstructions,
 } from "./run-instructions.prompt.js";
@@ -42,8 +42,8 @@ describe("taughtSkillsInstruction", () => {
 });
 
 describe("LOOM_STUDIO_SYSTEM_PROMPT", () => {
-  it("aliases RAKAZO_PLATFORM_INSTRUCTION to the unified Loom Studio charter", () => {
-    expect(RAKAZO_PLATFORM_INSTRUCTION).toBe(LOOM_STUDIO_SYSTEM_PROMPT);
+  it("aliases ODB_PLATFORM_INSTRUCTION to the unified Loom Studio charter", () => {
+    expect(ODB_PLATFORM_INSTRUCTION).toBe(LOOM_STUDIO_SYSTEM_PROMPT);
     expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("<precedence_and_persona>");
     expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("botInstructions");
     expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Enhance vague briefs before generating");

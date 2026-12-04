@@ -156,7 +156,7 @@ describe("computer command identity", () => {
       options.Cmd.join(" ").includes("terminal-fixture-token"),
     );
     expect(terminal?.Env).toEqual(computerCommandEnv({ display: ":1", debugPort: 9222 }));
-    expect(terminal?.Env?.[terminal.Env.indexOf("DISPLAY=:1") + 1]).toBe("RAKAZO_CDP_PORT=9222");
+    expect(terminal?.Env?.[terminal.Env.indexOf("DISPLAY=:1") + 1]).toBe("ODB_CDP_PORT=9222");
     expectContainerUser();
   });
 
@@ -223,8 +223,8 @@ describe("computer command identity", () => {
       "NPM_CONFIG_PREFIX=/home/rakazo/.local",
       "PIP_USER=1",
     ];
-    expect(await shell("bot-b")).toEqual(["DISPLAY=:2", "RAKAZO_CDP_PORT=9223", ...workspace]);
-    expect(await shell("bot-a")).toEqual(["DISPLAY=:1", "RAKAZO_CDP_PORT=9222", ...workspace]);
+    expect(await shell("bot-b")).toEqual(["DISPLAY=:2", "ODB_CDP_PORT=9223", ...workspace]);
+    expect(await shell("bot-a")).toEqual(["DISPLAY=:1", "ODB_CDP_PORT=9222", ...workspace]);
     // A bot with no screen yet gets none, never the first bot's.
     expect(await shell("bot-c")).toEqual(["DISPLAY=", ...workspace]);
   });
