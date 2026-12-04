@@ -1,14 +1,11 @@
 import assert from "node:assert/strict";
 import {
-  BUILT_IN_DESIGN_SYSTEMS,
   classifyLibraryFileKind,
   classifyPersonalAssetKind,
   classifyWorkspaceFileKind,
   formatTemplateCategoryLabel,
-  isDesignSystemAssetOrFile,
   matchesAcceptedKinds,
   matchesTemplateMode,
-  mergeDesignSystems,
   toProjectFileKindForCanvas,
   toSafeWorkspaceImportPath,
   unifiedResourceKindLabel,
@@ -74,26 +71,7 @@ assert.equal(toProjectFileKindForCanvas("whiteboard"), "sketch");
 assert.equal(toProjectFileKindForCanvas("webpage"), "html");
 assert.equal(toProjectFileKindForCanvas("slides"), "presentation");
 
-// 5. Design system discovery & merging
-assert.equal(isDesignSystemAssetOrFile("DESIGN.md"), true);
-assert.equal(isDesignSystemAssetOrFile("brand.md", ["设计规范"]), true);
-assert.equal(isDesignSystemAssetOrFile("random-notes.md", ["会议"]), false);
-
-const merged = mergeDesignSystems([
-  {
-    id: "asset:my-brand",
-    title: "我的品牌规范",
-    category: "我的规范 · 资料库",
-    summary: "自定义规范",
-    swatches: ["#FFFFFF", "#111111"],
-    visualStyle: "克制现代",
-    source: "personal",
-  },
-]);
-assert.equal(merged.length, BUILT_IN_DESIGN_SYSTEMS.length + 1);
-assert.equal(merged[0]?.id, "asset:my-brand");
-
-// 6. Safe workspace import path
+// 5. Safe workspace import path
 assert.equal(
   toSafeWorkspaceImportPath("inputs/library", "产品 需求/brief.md", "abc1"),
   "inputs/library/brief-abc1.md",

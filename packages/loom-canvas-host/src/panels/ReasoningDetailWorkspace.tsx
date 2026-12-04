@@ -182,7 +182,17 @@ export function LoomReasoningDetailWorkspace(props: LoomReasoningDetailWorkspace
           ? `${exported.title} (${exported.selectedCount})`
           : `${exported.title} · 已选${exported.selectedCount}项`
         : exported.title;
-      props.onStageText(formatReasoningChatTag(label, exported.tagRefId));
+      window.dispatchEvent(
+        new CustomEvent("loom:stage-composer-context", {
+          detail: {
+            id: `whiteboard:${exported.tagRefId}`,
+            kind: "canvas",
+            label: `白板 · ${label}`,
+            hiddenContext: formatReasoningChatTag(label, exported.tagRefId),
+            openChat: true,
+          },
+        }),
+      );
       props.toast?.success?.(
         exported.selectedOnly
           ? isEn

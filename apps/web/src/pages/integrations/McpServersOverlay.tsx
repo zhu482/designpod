@@ -21,13 +21,13 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  FailureStateCard,
   toast,
 } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { ErrorNotice } from "../../components/ErrorNotice";
 import type { AgentAccess } from "../../components/integrations/agent-access";
 import { AgentAccessControl } from "../../components/integrations/agent-access";
 import { McpServerHealthLine } from "../../components/integrations/McpServerHealthLine";
@@ -515,9 +515,19 @@ export function McpServersOverlay({
           </div>
         </DialogHeader>
         {shownError ? (
-          <div className="mx-6 mt-5 rounded-xl border border-destructive/40 bg-destructive/10 p-3">
-            <ErrorNotice error={shownError} />
-          </div>
+          <FailureStateCard
+            variant="bar"
+            className="mx-6 mt-5"
+            reason={shownError.message}
+            secondaryAction={
+              shownError.helpUrl
+                ? {
+                    label: <Trans>Troubleshoot</Trans>,
+                    onClick: () => window.open(shownError.helpUrl, "_blank", "noopener,noreferrer"),
+                  }
+                : undefined
+            }
+          />
         ) : null}
         <div className="rk-scroll min-h-0 overflow-y-auto px-6 py-5">
           {formOpen ? (

@@ -14,6 +14,7 @@ export const LOOM_TOOL_NAMES = [
   "loom_use_library_asset",
   "loom_save_library_asset",
   "loom_manage_library",
+  "loom_design_system",
   "loom_list_workflows",
   "loom_run_workflow",
   "loom_browser_open",
@@ -87,7 +88,8 @@ export const loomTools: ConnectorTool[] = [
         },
         card_title: {
           type: "string",
-          description: "Emit SECOND (before `text`). Concise human-readable display title for the canvas card.",
+          description:
+            "Emit SECOND (before `text`). Concise, natural human-readable title for the canvas card (e.g. '产品发布会官网', 'Q4 增长复盘'); avoid bare filenames like 'pricing.html'.",
         },
         add_to_canvas: {
           type: "boolean",
@@ -114,7 +116,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_upsert_canvas_card",
     description:
-      "Create or update a card directly on the active Loom infinite canvas (notes, documents, webpages, presentations, images, videos, storyboards, or reasoning whiteboards). Emit `kind` and `title` first; pass `status: 'generating'` when pre-creating skeleton cards for multi-card batches.",
+      "Create or update a card directly on the active Loom infinite canvas (notes, documents, webpages, presentations, tables, images, videos, audio, clips, storyboards, or reasoning whiteboards). Emit `kind` and `title` first; pass `status: 'generating'` when pre-creating skeleton cards for multi-card batches.",
     inputSchema: {
       type: "object",
       properties: {
@@ -125,8 +127,11 @@ export const loomTools: ConnectorTool[] = [
             "document",
             "webpage",
             "presentation",
+            "table",
             "image",
             "video",
+            "audio",
+            "clip",
             "storyboard",
             "reasoning",
           ],
@@ -135,7 +140,8 @@ export const loomTools: ConnectorTool[] = [
         title: {
           type: "string",
           minLength: 1,
-          description: "Emit SECOND. Card title displayed on the canvas.",
+          description:
+            "Emit SECOND. Concise, human-readable card title displayed on the canvas (avoid bare filenames).",
         },
         status: {
           type: "string",
@@ -185,7 +191,8 @@ export const loomTools: ConnectorTool[] = [
         },
         title: {
           type: "string",
-          description: "Emit SECOND (before `prompt`). Concise display title for the created canvas card.",
+          description:
+            "Emit SECOND (before `prompt`). Concise, human-readable display title for the created canvas card (e.g. '夏日海滩主视觉').",
         },
         aspect_ratio: {
           type: "string",
@@ -730,6 +737,67 @@ export const loomTools: ConnectorTool[] = [
           minimum: 0,
           maximum: 5,
           description: "Asset rating from 0 to 5.",
+        },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_design_system",
+    description:
+      "Manage Loom Design Assets (DESIGN.md v2.4): list/search official curated and user-extracted styles, read full DESIGN.md & tokens, extract a new design system from a URL or live logged-in browser session into '我的提取', import DESIGN.md, or update metadata/markdown.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["list", "get", "extract_url", "extract_browser", "import_markdown", "patch"],
+          description: "Design asset action to execute.",
+        },
+        asset_id: {
+          type: "string",
+          description: "Target design system ID (required for action='get' and 'patch').",
+        },
+        query: {
+          type: "string",
+          description: "Search keyword for action='list' (brand name, font, style, tag).",
+        },
+        source: {
+          type: "string",
+          enum: ["all", "preset", "custom"],
+          description: "Filter for action='list': 'preset' (官方精选), 'custom' (我的提取), or 'all'.",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+          description: "Max items to return for action='list' (default 20).",
+        },
+        url: {
+          type: "string",
+          description: "Target http(s) URL for action='extract_url'.",
+        },
+        session_id: {
+          type: "string",
+          description: "Live browser session ID for action='extract_browser'.",
+        },
+        capture_mode: {
+          type: "string",
+          enum: ["quick", "deep"],
+          description: "Extraction depth ('quick' default, or 'deep').",
+        },
+        name: {
+          type: "string",
+          description: "Optional custom display name.",
+        },
+        description: {
+          type: "string",
+          description: "Optional description for action='patch'.",
+        },
+        markdown: {
+          type: "string",
+          description: "Full DESIGN.md markdown for action='import_markdown' or 'patch'.",
         },
       },
       required: ["action"],

@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 
 import type { LoomPersonalAsset } from "@loom/contracts";
+import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import type { LoomWorkflowSummary } from "@loom/contracts/workflow-graph";
 import { describe, expect, it } from "vitest";
 import {
+  buildDesignSystemMentions,
   buildLibraryAssetMentions,
   buildLoomMentionContextBlock,
   buildWorkflowMentions,
   extractCanvasCardMentions,
+  extractMentionDesignSystemId,
   filterLoomSlashCommands,
   LOOM_SLASH_COMMANDS,
 } from "./loom-composer-ecosystem";
@@ -157,5 +160,65 @@ describe("loom-composer-ecosystem", () => {
     expect(filterLoomSlashCommands({ start: 5, query: "沉淀保存" }, LOOM_SLASH_COMMANDS)).toEqual(
       [],
     );
+    expect(
+      filterLoomSlashCommands({ start: 0, query: "设计规范" }, LOOM_SLASH_COMMANDS).map((c) => c.id),
+    ).toContain("pick-design-system");
+  });
+
+  it("extracts design-system canvas cards, builds library design-system mentions, and injects full DESIGN.md", () => {
+    const canvasMentions = extractCanvasCardMentions(
+      {
+        workbenchBasicNodes: [
+          {
+            id: "node-ds-1",
+            kind: "design-system",
+            title: "Railway Dark Studio",
+            designSystemId: "ds-railway-1",
+            designSystemSnapshot: {
+              coverImageUrl: "/api/loom/design-systems/media/railway.png",
+              description: "Matte dark studio tokens",
+            },
+          },
+        ],
+      },
+      "proj-1",
+      "bot-chief",
+    );
+    expect(canvasMentions[0]).toMatchObject({
+      kind: "canvas_card",
+      cardKind: "design-system",
+      filePath: "design-system:ds-railway-1",
+      subtitle: "当前画布 · 设计规范",
+    });
+    expect(extractMentionDesignSystemId(canvasMentions[0]!)).toBe("ds-railway-1");
+
+    const dsMentions = buildDesignSystemMentions([
+      {
+        id: "ref-preset-1",
+        name: "Editorial Light",
+        description: "Crisp light palette",
+        isPreset: true,
+        displayFont: "Inter",
+        tags: ["官方精选"],
+      } as unknown as DesignSystemAssetSummary,
+      {
+        id: "ds-my-1",
+        name: "My Extracted Brand",
+        description: "Extracted from live browser",
+        isPreset: false,
+        displayFont: "Plus Jakarta Sans",
+        tags: ["我的提取"],
+      } as unknown as DesignSystemAssetSummary,
+    ]);
+    expect(dsMentions.map((m) => m.id)).toEqual(["ds:ds-my-1", "ds:ref-preset-1"]);
+    expect(extractMentionDesignSystemId(dsMentions[0]!)).toBe("ds-my-1");
+
+    const block = buildLoomMentionContextBlock(
+      [dsMentions[0]!],
+      undefined,
+      new Map([["ds-my-1", { name: "My Extracted Brand", markdown: "# DESIGN.md\nprimary: #141518" }]]),
+    );
+    expect(block).toContain("[引用设计规范：My Extracted Brand（id: ds-my-1）]");
+    expect(block).toContain("primary: #141518");
   });
 });

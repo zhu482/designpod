@@ -43,6 +43,8 @@ vi.mock("../../lib/query/rpc", () => ({
 // A card's editor lists the vault's saved contacts; these cards need none.
 vi.mock("../vault/use-vault-contacts", () => ({ useVaultContacts: () => [] }));
 
+import { LoomCanvasNavigationProvider } from "../../lib/loom/loom-canvas-navigation";
+import { loomProjectsApi } from "../../lib/loom/loom-api-client";
 import { ChoiceCard } from "../../pages/shell/chat/message-cards";
 import type { AskBlock } from "./AskCard";
 import { AskCard } from "./AskCard";
@@ -1158,4 +1160,141 @@ it("leaves plain questions to the composer and dims the question after answering
     container.querySelector('[data-testid="question-card"]')?.classList.contains("opacity-50"),
   ).toBe(true);
   expect(container.textContent).not.toContain("Paris");
+});
+
+it("renders visual option cards with images and color swatches and submits selected id", async () => {
+  const onAnswer = vi.fn(async () => undefined);
+  await render(
+    {
+      kind: "ask",
+      text: "选择主视觉风格",
+      status: "pending",
+      actions: [
+        {
+          id: "choice-1",
+          label: "极简白雾",
+          description: "高透白卡 + 低对比中性灰",
+          imageUrl: "https://example.test/mist.png",
+          colors: ["#F8F8F7", "#141518"],
+        },
+        {
+          id: "choice-2",
+          label: "霓虹赛博",
+          description: "深色底 + 高饱和点缀",
+          colors: ["#0D0F18", "#00F5D4"],
+        },
+      ],
+    },
+    undefined,
+    onAnswer,
+  );
+
+  const grid = container.querySelector('[data-testid="ask-visual-options"]');
+  expect(grid).not.toBeNull();
+  expect(grid?.querySelector("img")?.getAttribute("src")).toBe("https://example.test/mist.png");
+  expect(container.textContent).toContain("高透白卡 + 低对比中性灰");
+
+  const firstOption = [...grid!.querySelectorAll("button")].find((btn) =>
+    btn.textContent?.includes("极简白雾"),
+  )!;
+  await act(async () => firstOption.click());
+  expect(onAnswer).toHaveBeenCalledWith("choice-1");
+});
+
+it("supports multi-select options, asset picker from canvas, and custom note submission", async () => {
+  const canvasSpy = vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
+    revision: 1,
+    state: {
+      workbenchImages: [
+        {
+          id: "img-card-1",
+          title: "首图草稿",
+          path: "images/draft-1.png",
+          dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+          status: "done",
+        },
+      ],
+    },
+  });
+  const onAnswer = vi.fn(async () => undefined);
+
+  await act(async () =>
+    root.render(
+      <LoomCanvasNavigationProvider
+        agentId="agent-1"
+        activeProjectId="proj-1"
+        onOpenCanvasCard={undefined}
+      >
+        <AskCard
+          block={{
+            kind: "ask",
+            text: "请挑选风格与参考资产",
+            status: "pending",
+            allowMultiple: true,
+            allowCustomInput: true,
+            assetPicker: { enabled: true, sources: ["canvas", "upload"], maxItems: 3 },
+            actions: [
+              { id: "choice-1", label: "圆角极简" },
+              { id: "choice-2", label: "黑金质感" },
+            ],
+          }}
+          canAnswer
+          canDismiss
+          onAnswer={onAnswer}
+          onDismiss={async () => undefined}
+        />
+      </LoomCanvasNavigationProvider>,
+    ),
+  );
+
+  expect(container.querySelector('[data-testid="ask-asset-picker"]')).not.toBeNull();
+  await vi.waitFor(() => expect(container.textContent).toContain("首图草稿"));
+
+  await act(async () => button("A圆角极简")!.click());
+  await act(async () => button("B黑金质感")!.click());
+
+  const canvasCardBtn = [...container.querySelectorAll("button")].find((btn) =>
+    btn.textContent?.includes("首图草稿"),
+  )!;
+  await act(async () => canvasCardBtn.click());
+
+  const textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="补充说明"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+      textarea,
+      "主色调偏暖一点",
+    );
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  await act(async () => button("确认提交")!.click());
+
+  expect(onAnswer).toHaveBeenCalledTimes(1);
+  const firstCall = onAnswer.mock.calls[0] as unknown[] | undefined;
+  const submitted = typeof firstCall?.[0] === "string" ? firstCall[0] : "";
+  expect(submitted).toContain("已选选项：圆角极简 (choice-1)、黑金质感 (choice-2)");
+  expect(submitted).toContain("- [画布 · 图片] 首图草稿 (canvas:proj-1/img-card-1, path: images/draft-1.png)");
+  expect(submitted).toContain("补充说明：主色调偏暖一点");
+  canvasSpy.mockRestore();
+});
+
+it("highlights multiple selections and displays answered assets summary", async () => {
+  await render({
+    kind: "ask",
+    text: "请挑选风格与参考资产",
+    status: "answered",
+    allowMultiple: true,
+    actions: [
+      { id: "choice-1", label: "圆角极简" },
+      { id: "choice-2", label: "黑金质感" },
+    ],
+    answer:
+      "已选选项：圆角极简 (choice-1)、黑金质感 (choice-2)\n已选资产：\n- [画布 · 图片] 首图草稿 (canvas:proj-1/img-card-1)\n补充说明：主色调偏暖一点",
+  });
+
+  expect(button("A圆角极简")!.getAttribute("aria-pressed")).toBe("true");
+  expect(button("B黑金质感")!.getAttribute("aria-pressed")).toBe("true");
+  const summary = container.querySelector('[data-testid="ask-answered-multimodal"]');
+  expect(summary?.textContent).toContain("[画布 · 图片] 首图草稿");
+  expect(summary?.textContent).toContain("补充说明：主色调偏暖一点");
 });

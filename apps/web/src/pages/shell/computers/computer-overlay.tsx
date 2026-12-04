@@ -3,7 +3,7 @@ import { Trans } from "@lingui/react/macro";
 import type { Bot, ComputerReleaseReason, ComputerStatus, TaughtSkill } from "@rakazo/contracts";
 import { computerPreviewPlaceholder } from "@rakazo/i18n/computer-preview";
 import { computerLabel } from "@rakazo/i18n/computer-usage";
-import { BotAvatar, Button } from "@rakazo/ui-web";
+import { BotAvatar, Button, FailureStateCard, humanizeUiError } from "@rakazo/ui-web";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { SaveScreenshotButton } from "../../../components/computers/SaveScreenshotButton";
@@ -184,12 +184,12 @@ export function ComputerOverlay({
           </div>
         </div>
         {sendError ? (
-          <div
-            role="alert"
-            className="border-b border-destructive/40 bg-destructive/10 px-[18px] py-2 text-body-sm text-destructive"
-          >
-            {sendError}
-          </div>
+          <FailureStateCard
+            variant="bar"
+            className="mx-4 my-2"
+            error={sendError}
+            reason={humanizeUiError(sendError)}
+          />
         ) : null}
         <div className="relative min-h-0 flex-1 bg-background">
           {runsOnUserMachine(computer) ? (

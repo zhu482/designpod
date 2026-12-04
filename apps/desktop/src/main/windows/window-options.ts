@@ -104,16 +104,16 @@ export function developmentIconFile(platform: NodeJS.Platform) {
   return platform === "darwin" ? "icon-macos.png" : "icon.png";
 }
 
-/** The first-run setup window is smaller and keeps the same platform chrome. Its page is always dark. */
+/** The local boot splash window is a clean floating sheet with no outer bezel. */
 export function setupWindowOptions(platform: NodeJS.Platform, workArea: WorkArea) {
-  const width = Math.min(720, workArea.width);
-  const height = Math.min(700, workArea.height);
+  const width = Math.min(880, workArea.width);
+  const height = Math.min(600, workArea.height);
   return {
     width,
     height,
     minWidth: Math.min(480, width),
-    minHeight: Math.min(560, height),
-    backgroundColor: DARK_BACKGROUND,
+    minHeight: Math.min(520, height),
+    backgroundColor: LIGHT_BACKGROUND,
     ...windowChrome(platform),
   };
 }

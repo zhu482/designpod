@@ -50,6 +50,123 @@ import { COMPUTER_MODE_TOOLS } from "./pi-runtime-computer-mode.js";
 import { parametersFor, prepareFleetArguments } from "./pi-runtime-tool-parameters.js";
 import { useToolAgentTool } from "./pi-runtime-use-tool.js";
 
+function sanitizeAskOptionImageUrl(rawUrl: unknown): string | undefined {
+  if (typeof rawUrl !== "string") return undefined;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 2_048) return undefined;
+  if (trimmed.startsWith("/api/loom/")) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml);/i.test(trimmed)) return trimmed;
+  return undefined;
+}
+
+function sanitizeAskOptionColors(rawColors: unknown): string[] | undefined {
+  if (!Array.isArray(rawColors)) return undefined;
+  const safe = rawColors
+    .filter((entry): entry is string => typeof entry === "string")
+    .map((entry) => entry.trim())
+    .filter(
+      (entry) =>
+        /^#[0-9a-f]{3,8}$/i.test(entry) ||
+        /^(?:rgb|hsl)a?\(\s*[0-9.,%\s+-]+\)$/i.test(entry),
+    )
+    .slice(0, 6);
+  return safe.length > 0 ? safe : undefined;
+}
+
+type NormalizedAskOption = {
+  label: string;
+  description?: string;
+  imageUrl?: string;
+  canvasCardId?: string;
+  colors?: string[];
+};
+
+function normalizeAskOptions(rawOptions: unknown): {
+  options: NormalizedAskOption[];
+  hasRichOption: boolean;
+} {
+  if (!Array.isArray(rawOptions)) return { options: [], hasRichOption: false };
+  let hasRichOption = false;
+  const options: NormalizedAskOption[] = [];
+  for (const item of rawOptions) {
+    if (item && typeof item === "object" && !Array.isArray(item)) {
+      hasRichOption = true;
+      const obj = item as Record<string, unknown>;
+      const label =
+        typeof obj.label === "string" ? obj.label.trim() : String(obj.label ?? "").trim();
+      const description =
+        typeof obj.description === "string" && obj.description.trim()
+          ? obj.description.trim().slice(0, 200)
+          : undefined;
+      const imageUrl = sanitizeAskOptionImageUrl(obj.imageUrl);
+      const canvasCardId =
+        typeof obj.canvasCardId === "string" && obj.canvasCardId.trim()
+          ? obj.canvasCardId.trim().slice(0, 128)
+          : undefined;
+      const colors = sanitizeAskOptionColors(obj.colors);
+      options.push({
+        label,
+        ...(description ? { description } : {}),
+        ...(imageUrl ? { imageUrl } : {}),
+        ...(canvasCardId ? { canvasCardId } : {}),
+        ...(colors ? { colors } : {}),
+      });
+    } else {
+      options.push({ label: String(item ?? "").trim() });
+    }
+  }
+  return { options, hasRichOption };
+}
+
+function normalizeAskAssetPicker(rawPicker: unknown):
+  | {
+      enabled: boolean;
+      sources?: Array<"canvas" | "library" | "upload">;
+      kinds?: Array<"image" | "video" | "document" | "all">;
+      maxItems?: number;
+      label?: string;
+    }
+  | undefined {
+  if (!rawPicker || typeof rawPicker !== "object" || Array.isArray(rawPicker)) return undefined;
+  const obj = rawPicker as Record<string, unknown>;
+  if (obj.enabled !== true) return undefined;
+  const validSources = new Set(["canvas", "library", "upload"] as const);
+  const validKinds = new Set(["image", "video", "document", "all"] as const);
+  const sources = Array.isArray(obj.sources)
+    ? Array.from(
+        new Set(
+          obj.sources.filter(
+            (s): s is "canvas" | "library" | "upload" =>
+              typeof s === "string" && validSources.has(s as "canvas" | "library" | "upload"),
+          ),
+        ),
+      ).slice(0, 3)
+    : undefined;
+  const kinds = Array.isArray(obj.kinds)
+    ? Array.from(
+        new Set(
+          obj.kinds.filter(
+            (k): k is "image" | "video" | "document" | "all" =>
+              typeof k === "string" && validKinds.has(k as "image" | "video" | "document" | "all"),
+          ),
+        ),
+      ).slice(0, 4)
+    : undefined;
+  const rawMax = typeof obj.maxItems === "number" ? Math.round(obj.maxItems) : undefined;
+  const maxItems =
+    rawMax !== undefined && Number.isFinite(rawMax) ? Math.max(1, Math.min(8, rawMax)) : undefined;
+  const label =
+    typeof obj.label === "string" && obj.label.trim() ? obj.label.trim().slice(0, 120) : undefined;
+  return {
+    enabled: true,
+    ...(sources?.length ? { sources } : {}),
+    ...(kinds?.length ? { kinds } : {}),
+    ...(maxItems !== undefined ? { maxItems } : {}),
+    ...(label ? { label } : {}),
+  };
+}
+
 export interface ToolCallBudget {
   count: number;
   exceeded: boolean;
@@ -388,7 +505,11 @@ function toAgentTool(
         return { reason: String(raw.reason ?? "I need you on the screen.") };
       }
       if (tool.name === "ask_user") {
-        const options = Array.isArray(raw.options) ? raw.options.map(String) : raw.options;
+        const options = Array.isArray(raw.options)
+          ? raw.options.map((opt) =>
+              opt && typeof opt === "object" && !Array.isArray(opt) ? opt : String(opt),
+            )
+          : raw.options;
         // The content the user is deciding about, shown on the card under the question;
         // redacted and capped here so recorded arguments never hold the raw value. A
         // non-string value is dropped, not passed through: Pi coerces numbers and
@@ -399,9 +520,16 @@ function toAgentTool(
           ...(typeof raw.detail === "string" && raw.detail
             ? { detail: redactedAskUserDetail(raw.detail, host.request.secrets) }
             : {}),
-          // Keep a missing/invalid options value as-is so schema minItems can reject it;
-          // coercing to [] would look like a valid empty list upstream.
-          options,
+          // Keep a missing/invalid options value as-is so downstream validation decides cleanly
+          // (plain asks require 2..4 options; assetPicker.enabled allows 0 options).
+          ...(options !== undefined ? { options } : {}),
+          ...(raw.allowMultiple !== undefined ? { allowMultiple: Boolean(raw.allowMultiple) } : {}),
+          ...(raw.allowCustomInput !== undefined
+            ? { allowCustomInput: Boolean(raw.allowCustomInput) }
+            : {}),
+          ...(raw.assetPicker && typeof raw.assetPicker === "object"
+            ? { assetPicker: raw.assetPicker }
+            : {}),
         };
       }
       if (tool.name === "request_secret") {
@@ -548,14 +676,31 @@ function toAgentTool(
                 };
               }
               if (tool.name === "ask_user") {
-                const options = Array.isArray(args.options)
-                  ? args.options.map((option) => String(option).trim())
-                  : [];
-                if (
+                const assetPicker = normalizeAskAssetPicker(args.assetPicker);
+                const allowMultiple = args.allowMultiple === true;
+                const allowCustomInput = args.allowCustomInput === true;
+                const { options, hasRichOption } = normalizeAskOptions(args.options);
+                const labels = options.map((option) => option.label);
+                const hasBadOption = options.some(
+                  (option) => option.label.length === 0 || option.label.length > 80,
+                );
+                const hasDuplicate = new Set(labels).size !== labels.length;
+
+                if (assetPicker?.enabled) {
+                  if (options.length === 1 || options.length > 6 || hasBadOption || hasDuplicate) {
+                    throw new Error(
+                      "ask_user with assetPicker requires either zero options or two to six unique, non-empty options",
+                    );
+                  }
+                } else if (allowMultiple || hasRichOption) {
+                  if (options.length < 2 || options.length > 6 || hasBadOption || hasDuplicate) {
+                    throw new Error("ask_user requires two to six unique, non-empty options");
+                  }
+                } else if (
                   options.length < 2 ||
                   options.length > 4 ||
-                  options.some((option) => option.length === 0 || option.length > 80) ||
-                  new Set(options).size !== options.length
+                  hasBadOption ||
+                  hasDuplicate
                 ) {
                   throw new Error("ask_user requires two to four unique, non-empty options");
                 }
@@ -568,8 +713,9 @@ function toAgentTool(
                 // Schema filler such as "placeholder" with "x"/"y" pauses the run on a card
                 // that asks nothing; a real question has more than one word or real choices.
                 if (
+                  options.length > 0 &&
                   !/\s/.test(args.question.trim()) &&
-                  options.every((option) => option.length === 1)
+                  options.every((option) => option.label.length === 1)
                 ) {
                   throw new Error(
                     "ask_user needs the actual question and choices for the person. If you do not need to ask, continue without it.",
@@ -583,10 +729,21 @@ function toAgentTool(
                   ...(typeof args.detail === "string" && args.detail
                     ? { detail: args.detail }
                     : {}),
-                  actions: options.map((label, index) => ({
-                    id: `choice-${index + 1}`,
-                    label,
-                  })),
+                  ...(options.length > 0
+                    ? {
+                        actions: options.map((option, index) => ({
+                          id: `choice-${index + 1}`,
+                          label: option.label,
+                          ...(option.description ? { description: option.description } : {}),
+                          ...(option.imageUrl ? { imageUrl: option.imageUrl } : {}),
+                          ...(option.canvasCardId ? { canvasCardId: option.canvasCardId } : {}),
+                          ...(option.colors ? { colors: option.colors } : {}),
+                        })),
+                      }
+                    : {}),
+                  ...(allowMultiple ? { allowMultiple: true } : {}),
+                  ...(allowCustomInput ? { allowCustomInput: true } : {}),
+                  ...(assetPicker ? { assetPicker } : {}),
                 });
                 return {
                   content: [{ type: "text", text: "Waiting for the user's choice." }],

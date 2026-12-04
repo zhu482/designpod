@@ -5,5 +5,6 @@ export * from "./ProjectArchiveDrawer";
 export * from "./ReasoningDetailWorkspace";
 export * from "./StoryboardDetailWorkspace";
 export * from "./shared";
+export * from "./TableDetailWorkspace";
 export * from "./VideoDetailWorkspace";
 export * from "./WebDetailWorkspace";

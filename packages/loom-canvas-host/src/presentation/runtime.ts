@@ -8,8 +8,9 @@ export function isPresentationFilePath(filePath: string): boolean {
 
 export function presentationDisplayName(filePath: string): string {
   const leaf = filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) ?? filePath;
-  const stem = leaf.replace(/\.(deck|slides)\.html?$/i, "").replace(/\.html?$/i, "");
-  if (!stem || /^canvas-ppt-[a-z0-9_-]+$/i.test(stem) || stem === "未命名演示") {
+  const cleaned = leaf.replace(/^\d{10,14}[-_]+/, "");
+  const stem = cleaned.replace(/\.(deck|slides|ppt)\.html?$/i, "").replace(/\.html?$/i, "").trim();
+  if (!stem || /^(?:canvas-)?(?:ppt|basic-page)-[a-z0-9_-]+$/i.test(stem) || stem === "未命名演示") {
     return "演示文稿";
   }
   return stem;

@@ -107,6 +107,7 @@ import {
   saveLocalComputerHost,
 } from "./this-computer/local-settings.js";
 import { syncLocalSignup } from "./this-computer/local-signup.js";
+import { resolveEmbeddedPostgres } from "./this-computer/embedded-postgres.js";
 import {
   defaultSleep,
   LocalStackController,
@@ -721,17 +722,26 @@ app.whenReady().then(async () => {
     // the stop item.
     stopStackMenu.stackChanged(state.phase);
   };
-  const serverBundle = nativeStackEligible({
-    platform: process.platform,
-    arch: process.arch,
-    release: os.release(),
-  })
-    ? await readServerBundle({
-        resourcesPath: process.resourcesPath,
-        packaged: app.isPackaged,
-        override: process.env.RAKAZO_SERVER_BUNDLE,
-      })
-    : null;
+  const embeddedPostgres = resolveEmbeddedPostgres({
+    resourcesPath: process.resourcesPath,
+    appPath: app.getAppPath(),
+    override: process.env.RAKAZO_POSTGRES_DIR,
+    exists: existsSync,
+  });
+  const serverBundle =
+    embeddedPostgres !== null ||
+    nativeStackEligible({
+      platform: process.platform,
+      arch: process.arch,
+      release: os.release(),
+    })
+      ? await readServerBundle({
+          resourcesPath: process.resourcesPath,
+          packaged: app.isPackaged,
+          appPath: app.getAppPath(),
+          override: process.env.RAKAZO_SERVER_BUNDLE,
+        })
+      : null;
   // Read again when the choice is settled later: Docker or either stack may have changed since.
   const stackFacts = async () => ({
     ...stackExists(userStackDir, existsSync),
@@ -769,6 +779,7 @@ app.whenReady().then(async () => {
       ...stackDeps,
       hostComputer: desktop.hostComputer?.connection,
       serverBundle: bundle,
+      embeddedPostgres,
       nodeBinary: process.execPath,
       env: process.env,
       uid: process.getuid?.() ?? 0,
@@ -937,15 +948,26 @@ app.whenReady().then(async () => {
   deepLinks?.registerActivate();
   if (target.kind === "setup") {
     showSetupWindow();
-  } else if (target.source === "saved" && desktop.currentSetup?.mode === "new") {
-    const managedUrl = managedLocalOpenUrl(target.url, desktop.localStack.webUrl());
+  } else if (
+    target.source === "local" ||
+    (target.source === "saved" && desktop.currentSetup?.mode === "new")
+  ) {
+    if (desktop.currentSetup?.mode !== "new") {
+      await settleLocalStack();
+    }
+    const desiredUrl = target.source === "saved" ? target.url : desktop.localStack.webUrl();
+    const managedUrl = managedLocalOpenUrl(desiredUrl, desktop.localStack.webUrl());
     const managedStackReady =
       managedUrl !== null ? await desktop.localStack.matchesDesiredStack() : false;
     if (managedStackReady && managedUrl !== null) {
+      if (desktop.currentSetup?.mode !== "new") {
+        desktop.currentSetup = { mode: "new", serverUrl: managedUrl };
+        await bestEffort("save local setup", writeSetup(userDataDir, desktop.currentSetup));
+      }
       await openInitialServer(managedUrl);
     } else {
-      // Missing, stale, foreign, or owned by another process: reconcile the
-      // app-managed stack before any API or computer traffic is allowed.
+      // Missing, stale, foreign, or owned by another process: start the local
+      // stack and display the sleek State 0 loading splash while booting.
       void desktop.localStack.start();
       showSetupWindow();
     }

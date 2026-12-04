@@ -366,9 +366,6 @@ export function createIpcCanvasTransport(
       if (cleanPath === "/api/design-templates") {
         return jsonResponse({ designTemplates: [] });
       }
-      if (cleanPath === "/api/design-systems") {
-        return jsonResponse({ designSystems: [] });
-      }
       if (cleanPath === "/api/image-library-templates") {
         return jsonResponse({ ok: true, templates: [] });
       }

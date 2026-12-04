@@ -386,6 +386,128 @@
   border: 0;
 }
 
+.rk-chat-markdown-svg-toolbar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rk-chat-markdown-svg-backdrops {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.rk-chat-markdown-svg-backdrop-btn,
+.rk-chat-markdown-svg-action {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+  border-radius: 0.38rem;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.rk-chat-markdown-svg-backdrop-btn:hover,
+.rk-chat-markdown-svg-action:hover {
+  color: var(--foreground);
+  background: var(--accent);
+}
+
+.rk-chat-markdown-svg-backdrop-btn[aria-pressed="true"] {
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.rk-chat-markdown-svg-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.rk-chat-markdown-svg-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.rk-chat-markdown-svg-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  max-height: 360px;
+  padding: 1rem;
+  overflow: auto;
+}
+
+.rk-chat-markdown-svg-stage-lg {
+  min-height: 280px;
+  max-height: 62vh;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.rk-chat-markdown-svg-stage[data-bg="checker"] {
+  background-color: #fafaf9;
+  background-image:
+    linear-gradient(45deg, rgba(20, 21, 24, 0.05) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(20, 21, 24, 0.05) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(20, 21, 24, 0.05) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(20, 21, 24, 0.05) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.rk-chat-markdown-svg-stage[data-bg="light"] {
+  background-color: #ffffff;
+}
+
+.rk-chat-markdown-svg-stage[data-bg="dark"] {
+  background-color: #141518;
+}
+
+.rk-chat-markdown-svg-zoom-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  cursor: zoom-in;
+}
+
+.rk-chat-markdown .rk-chat-markdown-svg-img {
+  display: block;
+  margin: 0;
+  border-radius: 0;
+  max-width: 100%;
+  max-height: 300px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.rk-chat-markdown-svg-img-lg {
+  max-width: 100%;
+  max-height: 56vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
 .rk-chat-markdown blockquote {
   border-left: 3px solid var(--faint-foreground);
   padding-left: 0.85em;

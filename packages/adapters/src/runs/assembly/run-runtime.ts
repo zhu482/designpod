@@ -12,6 +12,7 @@ import type {
   WorkspaceExportLimits,
 } from "@rakazo/adapter-kit";
 import type { LabFeature } from "@rakazo/contracts";
+import { isLocalhostOrLoopbackIp } from "@rakazo/contracts";
 import {
   attachmentCountFromEnv,
   availableChatApps,
@@ -86,6 +87,15 @@ import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { deploymentLabsFromEnv } from "../labs-env.js";
 import { createBackgroundJobHandlers } from "../wakeups/background-job-handlers.js";
 import { createJobReconciler } from "../wakeups/job-reconciler.js";
+
+/** Whether the runtime serves a local loopback machine rather than a shared remote host. */
+function isLocalMachineOrigin(webOrigin: string): boolean {
+  try {
+    return isLocalhostOrLoopbackIp(new URL(webOrigin).hostname);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Settings the run runtime reads. The API passes its parsed env, so its test overrides apply;
@@ -305,9 +315,11 @@ export function createRunRuntime(
     pageRevisionRuntime,
     ...executorDeps
   } = deps;
+  const allowMultipleLocalAccounts = isLocalMachineOrigin(env.webOrigin);
   const runtime = cliModelRuntime(env, deps.runtime, {
     ...deps,
     enableLocalCliModels: true,
+    allowMultipleLocalAccounts,
   });
   const messagingDelivery = messaging
     ? new MessagingDelivery({
@@ -385,7 +397,10 @@ export function createRunRuntime(
     prisma: deps.prisma,
     events: deps.events,
     jobs: deps.jobs,
-    runtime: cliModelRuntime(env, pageRevisionRuntime, deps),
+    runtime: cliModelRuntime(env, pageRevisionRuntime, {
+      ...deps,
+      allowMultipleLocalAccounts,
+    }),
     resolveModel: executor.resolveModel,
   });
   const jobHandlers = createBackgroundJobHandlers({

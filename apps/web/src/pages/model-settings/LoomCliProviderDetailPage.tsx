@@ -6,7 +6,7 @@ import type {
   LoomCliProviderId,
   LoomCliProviderStatus,
 } from "@loom/contracts/ipc";
-import { Button, Spinner, Switch } from "@rakazo/ui-web";
+import { Button, FailureStateCard, humanizeUiError, Spinner, Switch, toast } from "@rakazo/ui-web";
 import {
   AlertCircle,
   ArrowUpCircle,
@@ -73,7 +73,6 @@ export function LoomCliProviderDetailPage({
   const [startingAction, setStartingAction] = useState<LoomCliActionKind | null>(null);
   const [job, setJob] = useState<LoomCliJobRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
   const [promptCacheTtl, setPromptCacheTtl] = useState<LoomCliPromptCacheTtl>("default");
@@ -148,7 +147,6 @@ export function LoomCliProviderDetailPage({
   const handleAction = async (action: LoomCliActionKind) => {
     setStartingAction(action);
     setError(null);
-    setNotice(null);
     try {
       const started = await loomCliProvidersApi.startAction(providerId, action);
       setJob(started);
@@ -176,7 +174,6 @@ export function LoomCliProviderDetailPage({
   const handleSaveAdvanced = async () => {
     setSavingAdvanced(true);
     setError(null);
-    setNotice(null);
     try {
       const trimmedTokens = compactTokensText.trim();
       const parsedTokens = trimmedTokens ? Number.parseInt(trimmedTokens, 10) : null;
@@ -188,7 +185,7 @@ export function LoomCliProviderDetailPage({
         },
       });
       applyProviderState(updated);
-      setNotice("已保存 CLI 高级参数");
+      toast.success("已保存 CLI 高级参数");
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存 CLI 高级参数失败");
     } finally {
@@ -199,7 +196,6 @@ export function LoomCliProviderDetailPage({
   const handleSaveEnvVars = async () => {
     setSavingEnv(true);
     setError(null);
-    setNotice(null);
     try {
       const payload: LoomCliEnvVarInput[] = envRows
         .filter((row) => row.key.trim().length > 0)
@@ -210,7 +206,7 @@ export function LoomCliProviderDetailPage({
         }));
       const updated = await loomCliProvidersApi.saveConfig(providerId, { envVars: payload });
       applyProviderState(updated);
-      setNotice("已加密保存自定义环境变量");
+      toast.success("已加密保存自定义环境变量");
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存环境变量失败");
     } finally {
@@ -264,22 +260,13 @@ export function LoomCliProviderDetailPage({
       ) : null}
 
       {error ? (
-        <p
-          role="alert"
-          className="mb-4 rounded-xl bg-destructive/10 px-3.5 py-2.5 text-body-sm text-destructive"
-        >
-          {error}
-        </p>
-      ) : null}
-
-      {notice ? (
-        <p
-          role="status"
-          className="mb-4 flex items-center gap-1.5 rounded-xl bg-emerald-500/10 px-3.5 py-2.5 text-body-sm text-emerald-700 dark:text-emerald-400"
-        >
-          <Check className="size-4 shrink-0" />
-          <span>{notice}</span>
-        </p>
+        <FailureStateCard
+          variant="bar"
+          className="mb-4"
+          error={error}
+          reason={humanizeUiError(error)}
+          onDismiss={() => setError(null)}
+        />
       ) : null}
 
       {/* Card 1: Installation, Updates & Sign-in */}
@@ -525,12 +512,11 @@ export function LoomCliProviderDetailPage({
             onCheckedChange={(checked) => {
               setTogglingEnabled(true);
               setError(null);
-              setNotice(null);
               void loomCliProvidersApi
                 .saveConfig(provider.id, { enabled: checked })
                 .then((updated) => {
                   applyProviderState(updated);
-                  setNotice(
+                  toast.success(
                     checked ? "已将该 CLI 加入对话模型列表" : "已将此 CLI 从模型列表中停用",
                   );
                   onChanged?.();

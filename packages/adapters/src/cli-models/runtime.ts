@@ -7,7 +7,12 @@ import { localCliChatRuntime, personalCliRuntime } from "./personal-cli-runtime.
 export function cliModelRuntime(
   env: Pick<RunRuntimeEnv, "defaultProvider" | "defaultModel" | "deploymentModelConfigured">,
   runtime: AgentRuntime,
-  deps: { prisma: PrismaClient; billingEnabled?: boolean; enableLocalCliModels?: boolean },
+  deps: {
+    prisma: PrismaClient;
+    billingEnabled?: boolean;
+    enableLocalCliModels?: boolean;
+    allowMultipleLocalAccounts?: boolean;
+  },
 ): AgentRuntime {
   const accessCheck = personalCliAccessCheck(deps);
   let resolved = runtime;

@@ -33,14 +33,19 @@ export function PageGenerationOptionControls({ isPresentation, presentationOptio
   const selectedLength = presentationLengths.find(option => option.value === presentationOptions.length) ?? presentationLengths[1]!;
   const selectedTemplateTitle = presentationOptions.template !== 'smart' ? presentationOptions.templateTitle || copy.template : copy.template;
   const selectedWebTemplateTitle = webpageOptions.templateTitle || copy.template;
-  const selectedDesignSystemTitle = webpageOptions.designSystemTitle || copy.designSystem;
+  const activeDesignSystemId = isPresentation ? presentationOptions.designSystemId : webpageOptions.designSystemId;
+  const selectedDesignSystemTitle = (isPresentation ? presentationOptions.designSystemTitle : webpageOptions.designSystemTitle) || copy.designSystem;
   return <>
             {isPresentation ? <div className="basic-output-options">
               <CanvasLengthMenu open={lengthOpen} onOpenChange={setLengthOpen} value={selectedLength.value} triggerLabel={selectedLength.label}
                 options={presentationLengths} onChange={length => onPresentationOptionsChange({ ...presentationOptions, length })} />
               <i className="minimax-image-divider" />
-              <Button variant="ghost" className="minimax-image-chip basic-output-option-chip" aria-haspopup="dialog" aria-expanded={templatePickerOpen} onClick={() => { setLengthOpen(false); setTemplatePickerOpen(true); }}>
+              <Button variant="ghost" className="minimax-image-chip basic-output-option-chip" aria-haspopup="dialog" aria-expanded={templatePickerOpen} onClick={() => { setLengthOpen(false); setDesignSystemPickerOpen(false); setTemplatePickerOpen(true); }}>
                 <PresentationTemplateIcon /><span>{selectedTemplateTitle}</span>
+              </Button>
+              <i className="minimax-image-divider" />
+              <Button variant="ghost" className="minimax-image-chip basic-output-option-chip" aria-haspopup="dialog" aria-expanded={designSystemPickerOpen} onClick={() => { setLengthOpen(false); setTemplatePickerOpen(false); setDesignSystemPickerOpen(true); }}>
+                <DesignSystemIcon /><span>{selectedDesignSystemTitle}</span>
               </Button>
             </div> : <div className="basic-output-options">
               <Button variant="ghost" className="minimax-image-chip basic-output-option-chip" aria-haspopup="dialog" aria-expanded={templatePickerOpen} onClick={() => { setDesignSystemPickerOpen(false); setTemplatePickerOpen(true); }}>
@@ -77,11 +82,28 @@ export function PageGenerationOptionControls({ isPresentation, presentationOptio
             templatePrompt: template.prompt,
           })}
         />}
-        {!isPresentation && <CanvasDesignSystemResourcePicker
+        <CanvasDesignSystemResourcePicker
           open={designSystemPickerOpen}
-          selectedId={webpageOptions.designSystemId}
+          selectedId={activeDesignSystemId}
           onClose={() => setDesignSystemPickerOpen(false)}
           onSelect={(system: CanvasDesignSystemReference | null) => {
+            if (isPresentation) {
+              if (system) {
+                onPresentationOptionsChange({
+                  ...presentationOptions,
+                  designSystemId: system.id,
+                  designSystemTitle: system.title,
+                });
+                return;
+              }
+              const {
+                designSystemId: _designSystemId,
+                designSystemTitle: _designSystemTitle,
+                ...rest
+              } = presentationOptions;
+              onPresentationOptionsChange(rest);
+              return;
+            }
             if (system) {
               onWebpageOptionsChange({
                 ...webpageOptions,
@@ -93,10 +115,10 @@ export function PageGenerationOptionControls({ isPresentation, presentationOptio
             const {
               designSystemId: _designSystemId,
               designSystemTitle: _designSystemTitle,
-              ...projectDefaultOptions
+              ...rest
             } = webpageOptions;
-            onWebpageOptionsChange(projectDefaultOptions);
+            onWebpageOptionsChange(rest);
           }}
-        />}
+        />
   </>;
 }

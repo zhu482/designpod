@@ -472,4 +472,121 @@ describe("loomToolHandlers canvas schema alignment", () => {
     snapSpy.mockRestore();
     waitSpy.mockRestore();
   });
+
+  it("extracts real titles without blocking when card_title is omitted or passed as a raw filename", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+
+    // 1) HTML without card_title -> auto-extracts <title>
+    const htmlRes = await runTool("loom_write_file", ctx, {
+      path: "outputs/pages/landing.html",
+      text: "<!doctype html><html><head><title>2026 产品发布会官网</title></head><body><h1>发布</h1></body></html>",
+    });
+    expect(htmlRes.ok).toBe(true);
+
+    // 2) HTML where AI accidentally passed raw filename as card_title -> auto-upgrades to <h1>
+    const pricingRes = await runTool("loom_write_file", ctx, {
+      path: "outputs/pages/pricing.html",
+      card_title: "pricing.html",
+      text: "<!doctype html><html><head><title>Document</title></head><body><h1>SaaS 套餐定价页</h1></body></html>",
+    });
+    expect(pricingRes.ok).toBe(true);
+
+    // 3) Markdown without card_title -> auto-extracts # Heading
+    const mdRes = await runTool("loom_write_file", ctx, {
+      path: "sources/text/basic-text-abc123.md",
+      text: "# Q4 增长复盘与规划\n\n核心指标同比增长 42%。",
+    });
+    expect(mdRes.ok).toBe(true);
+
+    const readRes = await runTool("loom_read_canvas", ctx, { project_id: "default" });
+    const nodes = (readRes.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
+      .workbenchBasicNodes;
+    const byPath = new Map(nodes.map((n) => [String(n.projectFilePath), n]));
+    expect(byPath.get("outputs/pages/landing.html")?.title).toBe("2026 产品发布会官网");
+    expect(byPath.get("outputs/pages/pricing.html")?.title).toBe("SaaS 套餐定价页");
+    expect(byPath.get("sources/text/basic-text-abc123.md")?.title).toBe("Q4 增长复盘与规划");
+  });
+
+  it("creates real table, storyboard (with shots), audio, and clip cards onto the canvas", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+
+    // 1) CSV via loom_write_file -> real table card with parsed columns/rows
+    const csvRes = await runTool("loom_write_file", ctx, {
+      path: "outputs/tables/q4-metrics.csv",
+      card_title: "Q4 核心指标表",
+      text: '渠道,曝光量,转化率\n"短视频,信息流",120000,4.2%\n搜索广告,85000,6.1%\n',
+    });
+    expect(csvRes.ok).toBe(true);
+
+    // 2) Storyboard JSON via loom_write_file -> real storyboard card with populated shots & JSON title
+    const sbRes = await runTool("loom_write_file", ctx, {
+      path: "outputs/storyboards/tvc.storyboard.json",
+      text: JSON.stringify({
+        title: "夏日饮品 15 秒广告分镜",
+        aspectRatio: "16:9",
+        visualStyle: "清爽日系胶片感",
+        shots: [
+          { description: "冰块落入玻璃杯特写", shotSize: "特写", durationSec: 3 },
+          { description: "气泡升腾阳光穿过", shotSize: "近景", durationSec: 4 },
+        ],
+      }),
+    });
+    expect(sbRes.ok).toBe(true);
+
+    // 3) Audio & Clip via loom_upsert_canvas_card
+    const audioRes = await runTool("loom_upsert_canvas_card", ctx, {
+      kind: "audio",
+      title: "发布会开场配乐",
+      file_path: "outputs/audio/intro.mp3",
+    });
+    expect(audioRes.ok).toBe(true);
+
+    const clipRes = await runTool("loom_upsert_canvas_card", ctx, {
+      kind: "clip",
+      title: "产品宣传片粗剪",
+      file_path: "outputs/clips/promo.timeline.json",
+    });
+    expect(clipRes.ok).toBe(true);
+
+    const readRes = await runTool("loom_read_canvas", ctx, { project_id: "default" });
+    const nodes = (readRes.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
+      .workbenchBasicNodes;
+
+    const tableNode = nodes.find((n) => n.kind === "table");
+    expect(tableNode).toMatchObject({
+      kind: "table",
+      title: "Q4 核心指标表",
+      projectFilePath: "outputs/tables/q4-metrics.csv",
+      tableData: {
+        columns: ["渠道", "曝光量", "转化率"],
+        rows: [
+          ["短视频,信息流", "120000", "4.2%"],
+          ["搜索广告", "85000", "6.1%"],
+        ],
+      },
+    });
+
+    const sbNode = nodes.find((n) => n.kind === "storyboard");
+    expect(sbNode).toMatchObject({
+      kind: "storyboard",
+      title: "夏日饮品 15 秒广告分镜",
+      projectFilePath: "outputs/storyboards/tvc.storyboard.json",
+      storyboardEntryMode: "edit",
+    });
+    const shots = (sbNode?.storyboard as { shots?: unknown[] })?.shots ?? [];
+    expect(shots).toHaveLength(2);
+
+    expect(nodes.find((n) => n.kind === "audio")).toMatchObject({
+      kind: "audio",
+      title: "发布会开场配乐",
+      projectFilePath: "outputs/audio/intro.mp3",
+    });
+    expect(nodes.find((n) => n.kind === "clip")).toMatchObject({
+      kind: "clip",
+      title: "产品宣传片粗剪",
+      projectFilePath: "outputs/clips/promo.timeline.json",
+    });
+  });
 });

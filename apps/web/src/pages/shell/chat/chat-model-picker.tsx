@@ -531,7 +531,7 @@ export function ChatModelPicker({
               </div>
 
               {bottomBar ? (
-                <div className="shrink-0 border-t border-border/50 bg-muted/35 px-4 py-3">
+                <div className="shrink-0 border-t border-border/50 bg-muted/30 px-3.5 py-2.5">
                   {bottomBar}
                 </div>
               ) : null}

@@ -153,24 +153,23 @@ export function SubscriptionSignInSteps({
         status: "upcoming",
         title: t`Paste the code it shows you`,
         description: (
-          <>
-            <span className="mt-2 flex items-center gap-2">
-              <Input
-                value={pasteCode}
-                onChange={(e) => onPasteCodeChange(e.target.value)}
-                aria-label={t`Code from ${host}`}
-                placeholder={t`Paste code`}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <Button variant="outline" disabled={!pasteCode.trim()} onClick={onSubmitCode}>
-                <Trans>Submit</Trans>
-              </Button>
-            </span>
-            <Button variant="text" size="sm" className="mt-2" onClick={onRestart}>
+          <span className="mt-2 flex flex-wrap items-center gap-2">
+            <Input
+              value={pasteCode}
+              onChange={(e) => onPasteCodeChange(e.target.value)}
+              aria-label={t`Code from ${host}`}
+              placeholder={t`Paste code`}
+              autoComplete="off"
+              spellCheck={false}
+              className="min-w-[180px] flex-1 focus-visible:border-foreground/55 focus-visible:ring-0 focus-visible:outline-none"
+            />
+            <Button variant="outline" disabled={!pasteCode.trim()} onClick={onSubmitCode}>
+              <Trans>Submit</Trans>
+            </Button>
+            <Button variant="text" size="sm" onClick={onRestart}>
               <Trans>Start over</Trans>
             </Button>
-          </>
+          </span>
         ),
       },
     ];

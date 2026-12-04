@@ -29,12 +29,19 @@ const routes: Record<string, PersonalCliRoute> = {
  * Wraps every local CLI provider (Claude Code + all ACP CLIs) so any chat or bot turn targeting a
  * local CLI provider runs directly through that CLI without requiring stored API credentials.
  */
+const LOCAL_CLI_KEEP_ALIVE_MS = 3 * 60_000;
+
 export function localCliChatRuntime(
   fallback: AgentRuntime,
   accessCheck: PersonalCliAccessCheck,
 ): AgentRuntime {
   const withAcp = allAgentClis().reduce<AgentRuntime>(
-    (next, descriptor) => acpAgentRuntime(next, descriptor, { accessCheck }),
+    (next, descriptor) =>
+      acpAgentRuntime(next, descriptor, {
+        accessCheck,
+        fallbackOnModelMismatch: true,
+        keepAliveMs: LOCAL_CLI_KEEP_ALIVE_MS,
+      }),
     fallback,
   );
   return {

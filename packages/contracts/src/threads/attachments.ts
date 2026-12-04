@@ -63,6 +63,7 @@ export const ATTACHMENT_FILE_MIME_TYPES = [
   "video/3gpp",
   "image/heic",
   "image/heif",
+  "image/svg+xml",
   "application/pdf",
   // EPUB books. Stored and downloaded as files; no chat preview.
   "application/epub+zip",
@@ -90,7 +91,15 @@ export function isAttachmentImageMimeType(mimeType: string): mimeType is Attachm
   return (ATTACHMENT_IMAGE_MIME_TYPES as readonly string[]).includes(mimeType);
 }
 
-export type ArtifactPreviewKind = "html" | "markdown" | "pdf" | "image" | "video" | "text" | "none";
+export type ArtifactPreviewKind =
+  | "html"
+  | "markdown"
+  | "pdf"
+  | "image"
+  | "svg"
+  | "video"
+  | "text"
+  | "none";
 
 const TEXT_APPLICATION_MIME_TYPES = new Set([
   "application/json",
@@ -108,6 +117,7 @@ export function artifactPreviewKind(mimeType: string): ArtifactPreviewKind {
   if (type === "text/html") return "html";
   if (type === "text/markdown") return "markdown";
   if (type === "application/pdf") return "pdf";
+  if (type === "image/svg+xml") return "svg";
   if (isAttachmentImageMimeType(type)) return "image";
   if (type === "video/mp4") return "video";
   if (type.startsWith("text/") || TEXT_APPLICATION_MIME_TYPES.has(type)) return "text";

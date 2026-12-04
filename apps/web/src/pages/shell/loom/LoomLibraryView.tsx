@@ -5,36 +5,40 @@ import type {
   LoomPersonalAssetKind,
 } from "@loom/contracts/ipc";
 import type { LibraryGraphLineageData } from "@loom/contracts/library";
-import type { Artifact, Bot } from "@rakazo/contracts";
-import { BotAvatar } from "@rakazo/ui-web";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { StaticHtmlThumb } from "@loom/canvas-host/workspace";
+import type { Bot } from "@rakazo/contracts";
+import { BotAvatar, humanizeUiError, toast } from "@rakazo/ui-web";
 import {
   AudioLines,
   Check,
   CheckSquare,
   Clock,
+  Film,
+  Globe,
   Inbox,
   LayoutGrid,
   List,
   Loader2,
   MessageSquare,
+  Monitor,
   MoreHorizontal,
   Package,
   Pause,
   Play,
   PlusSquare,
+  Scissors,
   Search,
   Sparkles,
   Star,
   Trash2,
   Upload,
   Waypoints,
+  Workflow,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
-import { useSpaceQueries } from "../../../lib/query/query";
-import { useSpaceRpc } from "../../../lib/query/space-rpc";
+import { loomDesignSystemsApi, loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
+import { LoomDesignAssetsView } from "../../space/LoomDesignAssetsView";
 import { ShellTopBarSlot } from "../shell-topbar-context";
 import type { LibraryItem, LibraryModality } from "./LoomLibraryDetailModal";
 import { formatLibraryBytes, LoomLibraryDetailModal } from "./LoomLibraryDetailModal";
@@ -67,13 +71,21 @@ function saveStarredKeys(keys: Set<string>): void {
 }
 
 function inferUploadKind(file: File): LoomPersonalAssetKind {
+  const lower = file.name.toLowerCase();
   if (file.type.startsWith("image/")) return "image";
-  if (file.type.startsWith("video/")) return "video";
+  if (file.type.startsWith("video/") || /\.(timeline|opencut)\.json$/i.test(lower)) return "video";
   if (file.type.startsWith("audio/")) return "audio";
-  if (file.type === "text/html") return "webpage";
+  if (/\.storyboard\.json$/i.test(lower)) return "script";
+  if (
+    /\.(pptx?|key|odp|ppt\.html)$/i.test(lower) ||
+    (/\.html?$/i.test(lower) && /(ppt|deck|slide|presentation)/i.test(lower))
+  ) {
+    return "slides";
+  }
+  if (file.type === "text/html" || /\.html?$/i.test(lower)) return "webpage";
   if (
     file.type.startsWith("text/") ||
-    /\.(md|txt|json|csv|tsv|log|ts|tsx|js|py|css)$/i.test(file.name)
+    /\.(md|txt|json|csv|tsv|log|ts|tsx|js|py|css)$/i.test(lower)
   ) {
     return "text";
   }
@@ -140,7 +152,13 @@ function getFileExtBadge(item: LibraryItem): string {
     case "code":
       return "代码";
     case "video":
-      return "视频";
+      return item.subkind === "clip" ? "剪辑" : "视频";
+    case "webpage":
+      return "网页";
+    case "presentation":
+      return "PPT";
+    case "whiteboard":
+      return "白板";
     default:
       return "文件";
   }
@@ -154,7 +172,29 @@ function classifyModality(
   const lower = name.toLowerCase();
   if (kind === "image" || mime.startsWith("image/")) return "image";
   if (kind === "audio" || mime.startsWith("audio/")) return "audio";
-  if (kind === "video" || mime.startsWith("video/")) return "video";
+  if (
+    kind === "video" ||
+    kind === "motion" ||
+    kind === "script" ||
+    mime.startsWith("video/") ||
+    /\.(timeline|opencut|storyboard)\.json$/i.test(lower)
+  ) {
+    return "video";
+  }
+  if (/\.(reasoning|sketch)\.json$/i.test(lower) || /\.excalidraw$/i.test(lower)) {
+    return "whiteboard";
+  }
+  if (
+    kind === "slides" ||
+    /\.(pptx?|key|odp|ppt\.html)$/i.test(lower) ||
+    /(?:^|\/)(?:presentations?|decks?|slides?|ppt)\//i.test(lower) ||
+    /canvas-ppt-/i.test(lower)
+  ) {
+    return "presentation";
+  }
+  if (kind === "webpage" || mime === "text/html" || /\.html?$/i.test(lower)) {
+    return "webpage";
+  }
   if (
     mime.includes("csv") ||
     mime.includes("spreadsheet") ||
@@ -167,41 +207,74 @@ function classifyModality(
     mime.includes("json") ||
     mime.includes("javascript") ||
     mime.includes("typescript") ||
-    mime === "text/html" ||
-    /\.(log|ts|tsx|js|jsx|py|json|yaml|yml|css|html|sh)$/i.test(lower)
+    /\.(log|ts|tsx|js|jsx|py|json|yaml|yml|css|sh|sql|go|rs)$/i.test(lower)
   ) {
     return "code";
   }
   return "doc";
 }
 
-const MODALITY_FILTERS: ReadonlyArray<{ id: "all" | LibraryModality; label: string }> = [
+function classifySubkind(
+  name: string,
+  kind?: LoomPersonalAssetKind,
+): "clip" | "storyboard" | undefined {
+  const lower = name.toLowerCase();
+  if (/\.(timeline|opencut)\.json$/i.test(lower)) return "clip";
+  if (/\.storyboard\.json$/i.test(lower) || kind === "script") return "storyboard";
+  return undefined;
+}
+
+function resolvePersonalAssetBotId(
+  asset: LoomPersonalAsset,
+  bots: readonly Bot[],
+): string | null {
+  const raw = asset.source?.projectId?.trim();
+  if (!raw) return null;
+  for (const bot of bots) {
+    if (
+      raw === bot.id ||
+      raw.endsWith(`:${bot.id}`) ||
+      raw.endsWith(`/${bot.id}`) ||
+      raw.endsWith(`__${bot.id}`)
+    ) {
+      return bot.id;
+    }
+  }
+  return null;
+}
+
+type LibraryModalityFilter = "all" | LibraryModality | "design-systems";
+
+const MODALITY_FILTERS: ReadonlyArray<{ id: LibraryModalityFilter; label: string }> = [
   { id: "all", label: "全部" },
   { id: "image", label: "图片" },
-  { id: "audio", label: "音频" },
+  { id: "video", label: "视频" },
+  { id: "webpage", label: "网页" },
+  { id: "presentation", label: "演示文稿" },
+  { id: "whiteboard", label: "白板" },
   { id: "doc", label: "文档" },
+  { id: "audio", label: "音频" },
   { id: "table", label: "表格" },
   { id: "code", label: "代码" },
-  { id: "video", label: "视频" },
+  { id: "design-systems", label: "设计资产" },
 ];
 
 export function LoomLibraryView({
+  active = true,
   bots,
   onUseInChat,
   onAddToCanvas,
 }: {
+  active?: boolean;
   bots: readonly Bot[];
   onUseInChat: (items: readonly LibraryItem[]) => void | Promise<void>;
   onAddToCanvas: (items: readonly LibraryItem[]) => Promise<void>;
 }) {
-  const queries = useSpaceQueries();
-  const rpc = useSpaceRpc();
-  const queryClient = useQueryClient();
-
   const [viewMode, setViewMode] = useState<LibraryViewMode>("masonry");
   const [collection, setCollection] = useState<CollectionFilter>("all");
   const [selectedBotId, setSelectedBotId] = useState<string | null>(null);
-  const [modalityFilter, setModalityFilter] = useState<"all" | LibraryModality>("all");
+  const [modalityFilter, setModalityFilter] = useState<LibraryModalityFilter>("all");
+  const [designSystemCount, setDesignSystemCount] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState("");
 
   const [personalAssets, setPersonalAssets] = useState<readonly LoomPersonalAsset[]>([]);
@@ -224,23 +297,13 @@ export function LoomLibraryView({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
-  const [toast, setToast] = useState<string | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2400);
+    if (/失败|错误|异常|未能|超时|无法/.test(msg)) {
+      toast.error(humanizeUiError(msg));
+    } else {
+      toast.success(msg);
+    }
   }, []);
-
-  const listingOptions = queries.artifacts.listSpace.infiniteOptions({
-    input: (cursor: string | undefined) => ({
-      ...(cursor ? { cursor } : {}),
-      limit: 80,
-    }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
-  });
-  const artifactsQuery = useInfiniteQuery(listingOptions);
 
   const loadPersonalAssets = useCallback(
     async (silent = false) => {
@@ -267,6 +330,23 @@ export function LoomLibraryView({
     void loadPersonalAssets();
   }, [loadPersonalAssets]);
 
+  const wasActiveRef = useRef(active);
+  useEffect(() => {
+    if (active && !wasActiveRef.current) {
+      void loadPersonalAssets(true);
+    }
+    wasActiveRef.current = active;
+  }, [active, loadPersonalAssets]);
+
+  useEffect(() => {
+    if (!active) return;
+    const onFocus = () => {
+      void loadPersonalAssets(true);
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [active, loadPersonalAssets]);
+
   const activeAnalysisCount = useMemo(
     () =>
       Object.values(analysisStates).filter(
@@ -289,12 +369,13 @@ export function LoomLibraryView({
   );
 
   useEffect(() => {
-    if (activeAnalysisCount <= 0) return undefined;
+    if (!active || activeAnalysisCount <= 0) return undefined;
     const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       void loadPersonalAssets(true);
     }, 2500);
     return () => window.clearInterval(timer);
-  }, [activeAnalysisCount, loadPersonalAssets]);
+  }, [active, activeAnalysisCount, loadPersonalAssets]);
 
   const botsById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
 
@@ -303,8 +384,21 @@ export function LoomLibraryView({
     for (const asset of personalAssets) {
       const latest = asset.versions.at(-1);
       const mimeType = latest?.mime || "application/octet-stream";
+      const fileHint = latest?.filename || asset.source?.filename || asset.name;
       const previewUrl = loomPersonalAssetsApi.fileUrl(asset.id, latest?.id);
       const mergedTags = Array.from(new Set([...asset.tags, ...(asset.aiTags ?? [])]));
+      const modality = classifyModality(fileHint, mimeType, asset.kind);
+      const subkind = classifySubkind(fileHint, asset.kind);
+      const extLabel =
+        modality === "whiteboard"
+          ? "白板"
+          : subkind === "clip"
+            ? "剪辑"
+            : subkind === "storyboard"
+              ? "分镜"
+              : modality === "presentation"
+                ? "PPT"
+                : extFromName(fileHint, mimeType);
       out.push({
         key: `personal:${asset.id}`,
         sourceType: "personal",
@@ -312,11 +406,12 @@ export function LoomLibraryView({
         name: asset.name,
         description: asset.description,
         mimeType,
-        extLabel: extFromName(latest?.filename || asset.name, mimeType),
-        modality: classifyModality(latest?.filename || asset.name, mimeType, asset.kind),
+        extLabel,
+        modality,
+        ...(subkind ? { subkind } : {}),
         sizeBytes: latest?.size ?? 0,
         createdAtMs: asset.updatedAt || asset.createdAt,
-        botId: null,
+        botId: resolvePersonalAssetBotId(asset, bots),
         spaceId: asset.spaceId ?? null,
         tags: mergedTags,
         rating: asset.rating ?? null,
@@ -327,31 +422,8 @@ export function LoomLibraryView({
       });
     }
 
-    const artifacts = (artifactsQuery.data?.pages.flatMap((p) => p.items) ?? []) as Array<
-      Artifact & { versionCount: number }
-    >;
-    for (const art of artifacts) {
-      out.push({
-        key: `artifact:${art.id}`,
-        sourceType: "artifact",
-        id: art.id,
-        name: art.name,
-        description: art.description ?? "",
-        mimeType: art.mimeType,
-        extLabel: extFromName(art.name, art.mimeType),
-        modality: classifyModality(art.name, art.mimeType),
-        sizeBytes: art.size,
-        createdAtMs: Date.parse(art.createdAt) || Date.now(),
-        botId: art.botId ?? null,
-        spaceId: null,
-        tags: [],
-        rating: null,
-        artifact: art,
-      });
-    }
-
     return out.sort((a, b) => b.createdAtMs - a.createdAtMs);
-  }, [artifactsQuery.data?.pages, personalAssets]);
+  }, [bots, personalAssets]);
 
   const activeItem = useMemo(
     () => (activeItemKey ? (allItems.find((i) => i.key === activeItemKey) ?? null) : null),
@@ -393,22 +465,39 @@ export function LoomLibraryView({
     });
   }, [allItems, collection, isStarred, searchQuery, selectedBotId]);
 
+  useEffect(() => {
+    let mounted = true;
+    void loomDesignSystemsApi
+      .list()
+      .then((res) => {
+        if (mounted) setDesignSystemCount(res.assets.length);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const modalityCounts = useMemo(() => {
-    const counts: Record<"all" | LibraryModality, number> = {
+    const counts: Record<LibraryModalityFilter, number> = {
       all: collectionFiltered.length,
       image: 0,
-      audio: 0,
+      video: 0,
+      webpage: 0,
+      presentation: 0,
+      whiteboard: 0,
       doc: 0,
+      audio: 0,
       table: 0,
       code: 0,
-      video: 0,
+      "design-systems": designSystemCount,
     };
     for (const item of collectionFiltered) counts[item.modality] += 1;
     return counts;
-  }, [collectionFiltered]);
+  }, [collectionFiltered, designSystemCount]);
 
   const visibleItems = useMemo(() => {
-    if (modalityFilter === "all") return collectionFiltered;
+    if (modalityFilter === "all" || modalityFilter === "design-systems") return collectionFiltered;
     return collectionFiltered.filter((item) => item.modality === modalityFilter);
   }, [collectionFiltered, modalityFilter]);
 
@@ -513,17 +602,10 @@ export function LoomLibraryView({
 
   const handleDeleteItems = async (targets: readonly LibraryItem[]) => {
     const personalIds = targets.filter((t) => t.sourceType === "personal").map((t) => t.id);
-    const artifactIds = targets.filter((t) => t.sourceType === "artifact").map((t) => t.id);
 
     if (personalIds.length > 0) {
       await loomPersonalAssetsApi.remove(personalIds);
       setPersonalAssets((prev) => prev.filter((a) => !personalIds.includes(a.id)));
-    }
-    for (const id of artifactIds) {
-      await rpc.artifacts.remove({ artifactId: id });
-    }
-    if (artifactIds.length > 0) {
-      await queryClient.invalidateQueries({ queryKey: queries.artifacts.listSpace.key() });
     }
     setActiveItem(null);
     setSelectedKeys(new Set());
@@ -637,6 +719,192 @@ export function LoomLibraryView({
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="shrink-0 rounded-sm bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
                 {item.extLabel}
+              </span>
+              <span className="truncate text-body-sm text-foreground">{item.name}</span>
+            </div>
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+              {formatLibraryBytes(item.sizeBytes)}
+            </span>
+          </div>
+        </article>
+      );
+    }
+
+    if (item.modality === "video") {
+      const isClip = item.subkind === "clip";
+      const isStoryboard = item.subkind === "storyboard";
+      return (
+        <article
+          key={item.key}
+          onClick={() => (batchMode ? toggleSelectKey(item.key) : setActiveItem(item))}
+          className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-[0_8px_24px_rgba(20,21,24,0.05)] transition-shadow hover:shadow-[0_12px_32px_rgba(20,21,24,0.09)] ${
+            isChecked
+              ? "border-primary ring-2 ring-primary/20"
+              : "border-white/80 dark:border-border"
+          }`}
+        >
+          {cardSelectOverlay}
+          <div className="relative flex h-36 w-full items-center justify-center overflow-hidden bg-[#141518]/[0.05] dark:bg-muted/60">
+            {!isClip && !isStoryboard && item.previewUrl ? (
+              <video
+                src={item.previewUrl}
+                muted
+                preload="metadata"
+                className="block h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-2 px-4 text-center">
+                <div className="flex size-10 items-center justify-center rounded-2xl bg-card/90 text-foreground shadow-xs ring-1 ring-border/50">
+                  {isClip ? (
+                    <Scissors className="size-4" strokeWidth={1.8} />
+                  ) : (
+                    <Film className="size-4" strokeWidth={1.8} />
+                  )}
+                </div>
+                <span className="line-clamp-2 text-[12px] font-medium text-foreground/85">
+                  {item.name}
+                </span>
+              </div>
+            )}
+            <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-full bg-[#141518]/75 px-2 py-0.5 text-[10.5px] font-medium text-white backdrop-blur-xs">
+              {isClip ? "剪辑工程" : isStoryboard ? "分镜" : "视频"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0 rounded-sm bg-[#F0B699]/35 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+                {getFileExtBadge(item)}
+              </span>
+              <span className="truncate text-body-sm text-foreground">{item.name}</span>
+            </div>
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+              {formatLibraryBytes(item.sizeBytes)}
+            </span>
+          </div>
+        </article>
+      );
+    }
+
+    if (item.modality === "webpage" || item.modality === "presentation") {
+      const isPpt = item.modality === "presentation";
+      const revision = item.personalAsset?.revision ?? 1;
+      const fallbackCover = (
+        <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#F4F2F7] via-card to-[#E8EBF4]/70 p-3.5 dark:from-muted/60 dark:to-muted/20">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-card/90 px-2 py-0.5 text-[10.5px] font-medium text-foreground shadow-2xs ring-1 ring-border/50">
+              {isPpt ? (
+                <Monitor className="size-3 text-muted-foreground" strokeWidth={1.8} />
+              ) : (
+                <Globe className="size-3 text-muted-foreground" strokeWidth={1.8} />
+              )}
+              <span>{isPpt ? "演示文稿" : "网页"}</span>
+            </span>
+            {item.projectTitle ? (
+              <span className="max-w-[110px] truncate text-[10.5px] text-muted-foreground">
+                {item.projectTitle}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex flex-col gap-1">
+            <p className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-foreground">
+              {item.name}
+            </p>
+            {item.description ? (
+              <p className="line-clamp-1 text-[11px] text-muted-foreground">{item.description}</p>
+            ) : null}
+          </div>
+        </div>
+      );
+      return (
+        <article
+          key={item.key}
+          onClick={() => (batchMode ? toggleSelectKey(item.key) : setActiveItem(item))}
+          className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-[0_8px_24px_rgba(20,21,24,0.05)] transition-shadow hover:shadow-[0_12px_32px_rgba(20,21,24,0.09)] ${
+            isChecked
+              ? "border-primary ring-2 ring-primary/20"
+              : "border-white/80 dark:border-border"
+          }`}
+        >
+          {cardSelectOverlay}
+          <div className="relative h-36 w-full overflow-hidden bg-muted/40">
+            <StaticHtmlThumb
+              cacheKey={`pa:${item.id}@r${revision}`}
+              sourceUrl={item.previewUrl ?? null}
+              cachedThumbnailUrl={item.personalAsset?.thumbnailUrl ?? null}
+              isPresentation={isPpt}
+              onPersist={(dataUrl) =>
+                loomPersonalAssetsApi
+                  .saveThumbnail({ assetId: item.id, revision, dataUrl })
+                  .then((res) => (res?.thumbnailUrl ? { thumbnailUrl: res.thumbnailUrl } : null))
+                  .catch(() => null)
+              }
+              className={`block h-full w-full [&_img]:h-full [&_img]:w-full [&_img]:object-cover ${
+                isPpt ? "[&_img]:object-center" : "[&_img]:object-top"
+              }`}
+              fallback={fallbackCover}
+            />
+            <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-card/90 px-2 py-0.5 text-[10.5px] font-medium text-foreground shadow-2xs ring-1 ring-border/50 backdrop-blur-xs">
+              {isPpt ? (
+                <Monitor className="size-3 text-muted-foreground" strokeWidth={1.8} />
+              ) : (
+                <Globe className="size-3 text-muted-foreground" strokeWidth={1.8} />
+              )}
+              <span>{isPpt ? "演示文稿" : "网页"}</span>
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0 rounded-sm bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+                {getFileExtBadge(item)}
+              </span>
+              <span className="truncate text-body-sm text-foreground">{item.name}</span>
+            </div>
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+              {formatLibraryBytes(item.sizeBytes)}
+            </span>
+          </div>
+        </article>
+      );
+    }
+
+    if (item.modality === "whiteboard") {
+      return (
+        <article
+          key={item.key}
+          onClick={() => (batchMode ? toggleSelectKey(item.key) : setActiveItem(item))}
+          className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-[0_8px_24px_rgba(20,21,24,0.05)] transition-shadow hover:shadow-[0_12px_32px_rgba(20,21,24,0.09)] ${
+            isChecked
+              ? "border-primary ring-2 ring-primary/20"
+              : "border-white/80 dark:border-border"
+          }`}
+        >
+          {cardSelectOverlay}
+          <div
+            className="relative flex h-32 w-full flex-col justify-between overflow-hidden p-3.5"
+            style={{
+              backgroundImage: "radial-gradient(rgba(20,21,24,0.12) 1px, transparent 1px)",
+              backgroundSize: "14px 14px",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-card/95 px-2 py-0.5 text-[10.5px] font-medium text-foreground shadow-2xs ring-1 ring-border/50">
+                <Workflow className="size-3 text-muted-foreground" strokeWidth={1.8} />
+                <span>思考白板</span>
+              </span>
+              {item.projectTitle ? (
+                <span className="max-w-[110px] truncate text-[10.5px] text-muted-foreground">
+                  {item.projectTitle}
+                </span>
+              ) : null}
+            </div>
+            <p className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-foreground">
+              {item.name}
+            </p>
+          </div>
+          <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0 rounded-sm bg-[#C7BEDB]/30 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+                白板
               </span>
               <span className="truncate text-body-sm text-foreground">{item.name}</span>
             </div>
@@ -825,7 +1093,7 @@ export function LoomLibraryView({
       );
     }
 
-    // Doc / Video fallback card
+    // Doc fallback card
     return (
       <article
         key={item.key}
@@ -835,18 +1103,14 @@ export function LoomLibraryView({
         }`}
       >
         {cardSelectOverlay}
-        {item.modality === "video" && item.previewUrl ? (
-          <video src={item.previewUrl} muted className="max-h-48 w-full bg-muted object-cover" />
-        ) : (
-          <div className="flex flex-col gap-1.5 p-3.5">
-            <h3 className="truncate text-[14px] font-semibold text-foreground">{item.name}</h3>
-            {item.description ? (
-              <p className="line-clamp-3 text-body-sm leading-relaxed text-muted-foreground">
-                {item.description}
-              </p>
-            ) : null}
-          </div>
-        )}
+        <div className="flex flex-col gap-1.5 p-3.5">
+          <h3 className="truncate text-[14px] font-semibold text-foreground">{item.name}</h3>
+          {item.description ? (
+            <p className="line-clamp-3 text-body-sm leading-relaxed text-muted-foreground">
+              {item.description}
+            </p>
+          ) : null}
+        </div>
         <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="shrink-0 rounded-sm bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
@@ -1028,6 +1292,7 @@ export function LoomLibraryView({
                   key={entry.id}
                   type="button"
                   onClick={() => {
+                    if (modalityFilter === "design-systems") setModalityFilter("all");
                     setCollection(entry.id);
                     setSelectedBotId(null);
                   }}
@@ -1064,6 +1329,7 @@ export function LoomLibraryView({
                     key={bot.id}
                     type="button"
                     onClick={() => {
+                      if (modalityFilter === "design-systems") setModalityFilter("all");
                       setSelectedBotId(active ? null : bot.id);
                       setCollection("all");
                     }}
@@ -1165,7 +1431,9 @@ export function LoomLibraryView({
               </span>
             </div>
 
-            {loadingPersonal && allItems.length === 0 ? (
+            {modalityFilter === "design-systems" ? (
+              <LoomDesignAssetsView embedded onCountChange={setDesignSystemCount} />
+            ) : loadingPersonal && allItems.length === 0 ? (
               <div className="flex flex-1 items-center justify-center py-20 text-body-sm text-muted-foreground">
                 <Loader2 className="mr-2 size-4 animate-spin" />
                 <span>正在加载资料库…</span>
@@ -1258,6 +1526,26 @@ export function LoomLibraryView({
                                   alt={item.name}
                                   className="size-10 shrink-0 rounded-[12px] object-cover ring-1 ring-border/40"
                                 />
+                              ) : item.modality === "webpage" ? (
+                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#C7BEDB]/25 text-foreground">
+                                  <Globe className="size-[18px]" strokeWidth={1.8} />
+                                </div>
+                              ) : item.modality === "presentation" ? (
+                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#C7BEDB]/25 text-foreground">
+                                  <Monitor className="size-[18px]" strokeWidth={1.8} />
+                                </div>
+                              ) : item.modality === "whiteboard" ? (
+                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#F4F2F7] text-foreground dark:bg-muted">
+                                  <Workflow className="size-[18px]" strokeWidth={1.8} />
+                                </div>
+                              ) : item.modality === "video" ? (
+                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-[#F0B699]/25 text-foreground">
+                                  {item.subkind === "clip" ? (
+                                    <Scissors className="size-[18px]" strokeWidth={1.8} />
+                                  ) : (
+                                    <Film className="size-[18px]" strokeWidth={1.8} />
+                                  )}
+                                </div>
                               ) : item.modality === "doc" ? (
                                 <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#C7BEDB]/25 text-[12px] font-medium text-foreground">
                                   {extBadge === "FILE" ? "文本" : extBadge}
@@ -1476,13 +1764,6 @@ export function LoomLibraryView({
           showToast("已存入个人资料库");
         }}
       />
-
-      {/* Toast */}
-      {toast ? (
-        <div className="pointer-events-none fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground shadow-[0_8px_24px_rgba(20,21,24,0.2)]">
-          {toast}
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -24,11 +24,14 @@ import { loadModelFallbacks } from "./run-model-fallbacks.js";
 export async function assembleRunTurn(services: RunExecutorServices, hold: RunHold) {
   const saved = await loadSavedTurn(services, hold);
   const records = await loadRunRecords(services, hold, { saved });
-  const connected = await connectRun(services, hold, { records });
-  const thread = await readThreadHistory(hold, { records });
-  const turnContext = await loadTurnContext(hold, { records, connected, thread });
-  const model = await startTurnModel(hold, { saved, records });
+  // Run independent pre-turn lookups concurrently to cut time-to-first-token without altering outputs.
+  const [connected, thread, model] = await Promise.all([
+    connectRun(services, hold, { records }),
+    readThreadHistory(hold, { records }),
+    startTurnModel(hold, { saved, records }),
+  ]);
   if (!model) return;
+  const turnContext = await loadTurnContext(hold, { records, connected, thread });
   const computer = await prepareRunComputer(hold, { records, connected, turnContext, model });
   const capabilities = await resolveRunCapabilities(services, hold, {
     saved,
@@ -39,24 +42,20 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     computer,
   });
   const meetingChat = isMeetingChat(hold.run, records.thread, capabilities.sourceMessage);
-  const meetings = meetingChat
-    ? ((await bestEffort(
-        "load recent meetings for direct chat",
-        recentChatMeetings(hold.deps.prisma, hold.run),
-      )) ?? [])
-    : [];
-  const media = hold.deps.artifacts
-    ? await resolveRunMediaSources(
-        {
-          ...hold.deps,
-          mediaGeneration: await hostedMediaWithinAllowance(
-            hold.deps.prisma,
-            services.mediaGeneration,
-          ),
-        },
-        hold.run,
-      )
-    : {};
+  const fallbacksPromise = loadModelFallbacks(hold, { records, model, capabilities });
+  const [meetings, media] = await Promise.all([
+    meetingChat
+      ? bestEffort(
+          "load recent meetings for direct chat",
+          recentChatMeetings(hold.deps.prisma, hold.run),
+        ).then((rows) => rows ?? [])
+      : Promise.resolve([]),
+    hold.deps.artifacts
+      ? hostedMediaWithinAllowance(hold.deps.prisma, services.mediaGeneration).then(
+          (mediaGeneration) => resolveRunMediaSources({ ...hold.deps, mediaGeneration }, hold.run),
+        )
+      : Promise.resolve({}),
+  ]);
   const tools = await selectRunTools(services, hold, {
     media,
     saved,
@@ -102,8 +101,11 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
       tools.tools.some(({ name }) => name === READ_MEETING_TRANSCRIPT),
     ),
   });
-  if (!(await turnMayStillStart(hold, { connected }))) return;
-  const fallbacks = await loadModelFallbacks(hold, { records, model, capabilities });
+  if (!(await turnMayStillStart(hold, { connected }))) {
+    void fallbacksPromise.catch(() => undefined);
+    return;
+  }
+  const fallbacks = await fallbacksPromise;
   return {
     saved,
     records,

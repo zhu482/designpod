@@ -192,3 +192,59 @@ export function createApiError(code: ApiErrorCode, message: string, init: Omit<A
 export function createApiErrorResponse(error: ApiError): ApiErrorResponse {
   return { error };
 }
+
+export const LOOM_TOAST_EVENT = 'loom:toast';
+
+export type LoomToastTone = 'error' | 'success' | 'warning' | 'info';
+
+export interface LoomToastDetail {
+  tone: LoomToastTone;
+  message: string;
+}
+
+/**
+ * Turns raw gateway/SDK errors into calm, human-readable Chinese guidance
+ * so user-facing UI never leaks raw stack traces or noisy status codes.
+ */
+export function humanizeErrorMessage(
+  raw: unknown,
+  fallback = '操作未能完成，请重试',
+): string {
+  const rawStr =
+    raw instanceof Error
+      ? raw.message
+      : typeof raw === 'string'
+        ? raw
+        : raw && typeof raw === 'object' && 'message' in raw && typeof (raw as { message?: unknown }).message === 'string'
+          ? (raw as { message: string }).message
+          : '';
+  const cleaned = rawStr.trim().replace(/^Error:\s*/i, '');
+  if (!cleaned) return fallback;
+
+  if (
+    /502|503|504|bad gateway|econnreset|econnrefused|failed to fetch|networkerror|load failed|服务连接暂时中断/i.test(
+      cleaned,
+    )
+  ) {
+    return '服务连接暂时中断，请重试';
+  }
+  if (/timeout|timed out|超时|aborted|abort/i.test(cleaned)) {
+    return '服务响应超时，请稍后重试';
+  }
+  if (/429|rate limit|too many requests|quota|频率|额度/i.test(cleaned)) {
+    return '请求频率受限或额度不足，请稍后再试';
+  }
+  if (/401|403|unauthorized|api key|未登录|未配置|连接可用/i.test(cleaned)) {
+    return '凭证未就绪或已失效，请检查设置';
+  }
+
+  const firstLine = (cleaned.split(/\r?\n/)[0] ?? '').replace(/\s+/g, ' ').trim();
+  if (!firstLine) return fallback;
+  return firstLine.length > 64 ? `${firstLine.slice(0, 61)}...` : firstLine;
+}
+
+/** Route transient notifications from canvas/sub-packages to the unified top toast. */
+export function dispatchLoomToast(detail: LoomToastDetail): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<LoomToastDetail>(LOOM_TOAST_EVENT, { detail }));
+}

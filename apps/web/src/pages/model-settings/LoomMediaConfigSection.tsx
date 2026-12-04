@@ -5,8 +5,8 @@ import type {
   LoomMediaProviderId,
   LoomMediaProviderSpec,
 } from "@loom/contracts/ipc";
-import { Button, Spinner } from "@rakazo/ui-web";
-import { Check, ChevronRight, Image as ImageIcon, RefreshCw, Video } from "lucide-react";
+import { Button, FailureStateCard, humanizeUiError, Spinner, toast } from "@rakazo/ui-web";
+import { ChevronRight, Image as ImageIcon, RefreshCw, Video } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ProviderBrandIcon } from "../../components/models/ProviderBrandIcon";
 import { loomMediaApi } from "../../lib/loom/loom-api-client";
@@ -106,7 +106,6 @@ export function LoomMediaConfigSection({
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [standaloneDetailId, setStandaloneDetailId] = useState<LoomMediaProviderId | null>(null);
 
   const load = useCallback(async (refreshCli = false) => {
@@ -146,11 +145,10 @@ export function LoomMediaConfigSection({
   const savePatch = async (patch: LoomMediaConfigSaveInput, successMessage: string) => {
     setSaving(true);
     setError(null);
-    setNotice(null);
     try {
       const updated = await loomMediaApi.saveConfig(patch);
       setConfig(updated);
-      setNotice(successMessage);
+      toast.success(successMessage);
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存媒体配置失败");
     } finally {
@@ -241,21 +239,13 @@ export function LoomMediaConfigSection({
       </div>
 
       {error ? (
-        <p
-          role="alert"
-          className="mb-3 rounded-xl bg-destructive/10 px-3 py-2 text-body-sm text-destructive"
-        >
-          {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p
-          role="status"
-          className="mb-3 flex items-center gap-1.5 rounded-xl bg-emerald-500/10 px-3 py-2 text-body-sm text-emerald-700 dark:text-emerald-400"
-        >
-          <Check className="size-4 shrink-0" />
-          <span>{notice}</span>
-        </p>
+        <FailureStateCard
+          variant="bar"
+          className="mb-3"
+          error={error}
+          reason={humanizeUiError(error)}
+          onDismiss={() => setError(null)}
+        />
       ) : null}
 
       {/* Default Image & Video Model Selectors */}

@@ -216,6 +216,7 @@ export function PageCard({
   title,
   document,
   onOpen,
+  onSendToCanvas,
   updated = false,
   updatedAt,
   visibility,
@@ -230,6 +231,8 @@ export function PageCard({
   failed?: boolean;
   /** Absent once the page is deleted: the card stays in the chat and opens nothing. */
   onOpen?: () => void;
+  /** Optional callback to push the page document onto the Canvas. */
+  onSendToCanvas?: () => void;
   /** A newer version of this page appears further down the chat. */
   updated?: boolean;
 }) {
@@ -249,7 +252,7 @@ export function PageCard({
         className={`flex h-[73px] items-center gap-[14px] border-t border-foreground/[0.04] px-5 pointer-fine:group-has-[[data-page-preview-scroll]]/page-card:relative ${onOpen ? "motion-safe:transition-colors pointer-fine:group-hover/page-card:bg-foreground/[0.045] pointer-fine:has-focus-visible:bg-foreground/[0.045]" : ""}`}
       >
         <PageTileIcon />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="relative top-[1px] truncate text-body-lg leading-[21px] text-foreground">
             {title}
           </div>
@@ -271,6 +274,19 @@ export function PageCard({
             )}
           </div>
         </div>
+        {onOpen && onSendToCanvas ? (
+          <button
+            type="button"
+            data-testid="page-send-to-canvas-btn"
+            onClick={(event) => {
+              event.stopPropagation();
+              onSendToCanvas();
+            }}
+            className="relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/60 bg-background/80 px-3 py-1 text-caption font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            送上画布
+          </button>
+        ) : null}
         {onOpen ? (
           <button
             type="button"

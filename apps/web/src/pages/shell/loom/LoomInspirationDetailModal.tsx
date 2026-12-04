@@ -4,6 +4,7 @@ import type {
   PromptGalleryListItem,
 } from "@loom/contracts/inspiration";
 import type { LoomPersonalAssetSpace } from "@loom/contracts/ipc";
+import { humanizeUiError, InlineFieldError } from "@rakazo/ui-web";
 import {
   ArrowLeft,
   BookmarkCheck,
@@ -554,11 +555,7 @@ export function LoomInspirationDetailModal({
             </div>
           </AssetEditorialCard>
 
-          {saveError ? (
-            <p className="rounded-xl bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
-              {saveError}
-            </p>
-          ) : null}
+          <InlineFieldError message={saveError ? humanizeUiError(saveError) : null} />
 
           <div className="flex flex-col gap-2">
             <AssetPrimaryButton type="submit" disabled={savingLibrary}>
@@ -580,11 +577,7 @@ export function LoomInspirationDetailModal({
         </form>
       ) : (
         <>
-          {saveError ? (
-            <p className="rounded-xl bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
-              {saveError}
-            </p>
-          ) : null}
+          <InlineFieldError message={saveError ? humanizeUiError(saveError) : null} />
 
           {/* Editorial Prompt Card */}
           <AssetEditorialCard

@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { BOT_COLOR_LIST, signInProviders } from "@rakazo/contracts";
+import { signInProviders } from "@rakazo/contracts";
 import {
   credentialIssue,
   MAX_PASSWORD_LENGTH,
@@ -7,36 +7,30 @@ import {
   signupRequiresEmailVerification,
   suggestEmailCorrection,
 } from "@rakazo/core";
-import {
-  Button,
-  Input,
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-  Label,
-  LogoAvatar,
-} from "@rakazo/ui-web";
-import { ChevronLeft } from "lucide-react";
+import { Button, Input, InputOTP, InputOTPGroup, InputOTPSlot, Label } from "@rakazo/ui-web";
+import { ChevronLeft, Lock, Mail, User } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PasskeySignIn, usePasskeySignIn } from "../../components/account/PasskeySignIn";
 import { SocialSignInButtons } from "../../components/account/SocialSignInButtons";
-import { WindowChrome } from "../../components/WindowChrome";
 import { authClient } from "../../lib/auth/auth";
 import type { AuthCapabilities } from "../../lib/auth/auth-capabilities";
 import { fetchAuthCapabilities } from "../../lib/auth/auth-capabilities";
 import { newAccountDestination, signInNext } from "../../lib/auth/sign-in-next";
 import { holdSsoAutoStart, ssoAutoStartAllowed } from "../../lib/auth/sso-auto-start";
 import { runSsoFlow } from "../../lib/auth/sso-flow";
-import { desktopBridge, windowChromeKind } from "../../lib/platform/desktop";
+import { desktopBridge } from "../../lib/platform/desktop";
 import { clearSpaceSelection } from "../../lib/query/rpc";
 import { authErrorText, credentialIssueText } from "../../lib/query/user-error";
+import { OnboardingSplitCard } from "../onboarding/OnboardingSplitCard";
 
 type AuthMode = "in" | "up" | "forgot";
 
-const fieldClass = "mt-2";
+const fieldClass =
+  "h-11 w-full rounded-[12px] border border-border bg-card pl-10 pr-4 text-[14px] leading-[21px] text-foreground placeholder:text-faint-foreground transition-colors focus:border-primary focus:bg-card focus:ring-0";
 const CODE_LENGTH = 6;
-export const submitClass = "mt-3 w-full";
+export const submitClass =
+  "h-11 w-full rounded-full bg-primary text-[14px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90";
 
 export function AuthPage({
   mode,
@@ -98,15 +92,22 @@ export function AuthPage({
   const title =
     sent || codeStep ? (
       <Trans>Check your email</Trans>
-    ) : presented && mode === "in" ? (
-      <Trans>Welcome back</Trans>
     ) : mode === "in" ? (
-      <Trans>Sign in to Rakazo</Trans>
+      "欢迎回来"
     ) : mode === "up" ? (
-      <Trans>Create your account</Trans>
+      "欢迎来到 Loom"
     ) : (
-      <Trans>Reset your password</Trans>
+      "重置密码"
     );
+
+  const subtitle =
+    sent || codeStep
+      ? "请输入邮件收到的验证码继续"
+      : mode === "in"
+        ? "登录你的本地 Loom 账号继续创作"
+        : mode === "up"
+          ? "创建本地账号以管理你的本机工作区，所有资产与密钥留在 Mac"
+          : "输入你注册时使用的邮箱以重置密码";
 
   useEffect(() => {
     setReset(null);
@@ -315,6 +316,7 @@ export function AuthPage({
     <AuthFrame
       onSubmit={submit}
       title={title}
+      subtitle={subtitle}
       surface={presented}
       leading={
         presented && emailStep ? (
@@ -414,26 +416,35 @@ export function AuthPage({
             </>
           ) : null}
           {reset?.passwordAuth && !chooser ? (
-            <>
+            <div className="flex w-full flex-col gap-3">
               {mode === "up" && !codeStep ? (
-                <div className="mb-4 w-full">
-                  <Label htmlFor="name" className="text-muted-foreground">
-                    <Trans>Name</Trans>
+                <div className="flex w-full flex-col gap-1">
+                  <Label
+                    htmlFor="name"
+                    className="text-[12px] leading-[16px] font-medium text-muted-foreground"
+                  >
+                    你的称呼
                   </Label>
-                  <Input
-                    id="name"
-                    name="name"
-                    autoComplete="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder={t`Your name`}
-                    size="xl"
-                    className={fieldClass}
-                  />
+                  <div className="relative flex items-center">
+                    <User
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3.5 z-10 size-[18px] text-faint-foreground"
+                    />
+                    <Input
+                      id="name"
+                      name="name"
+                      autoComplete="name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="输入称呼"
+                      size="xl"
+                      className={fieldClass}
+                    />
+                  </div>
                 </div>
               ) : null}
               {codeStep ? (
-                <div className="flex w-full justify-center">
+                <div className="flex w-full justify-center py-2">
                   <InputOTP
                     aria-label={t({ message: "Code", context: "email sign-in" })}
                     maxLength={CODE_LENGTH}
@@ -457,28 +468,37 @@ export function AuthPage({
                   </InputOTP>
                 </div>
               ) : (
-                <div className="w-full">
-                  <Label htmlFor="email" className="text-muted-foreground">
-                    <Trans>Email</Trans>
+                <div className="flex w-full flex-col gap-1">
+                  <Label
+                    htmlFor="email"
+                    className="text-[12px] leading-[16px] font-medium text-muted-foreground"
+                  >
+                    邮箱
                   </Label>
-                  <Input
-                    id="email"
-                    name="email"
-                    autoComplete={mode === "in" ? "username webauthn" : "username"}
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      setEmailBlurred(false);
-                    }}
-                    onBlur={() => setEmailBlurred(true)}
-                    placeholder={t`Your email address`}
-                    type="email"
-                    required
-                    size="xl"
-                    className={fieldClass}
-                  />
+                  <div className="relative flex items-center">
+                    <Mail
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3.5 z-10 size-[18px] text-faint-foreground"
+                    />
+                    <Input
+                      id="email"
+                      name="email"
+                      autoComplete={mode === "in" ? "username webauthn" : "username"}
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        setEmailBlurred(false);
+                      }}
+                      onBlur={() => setEmailBlurred(true)}
+                      placeholder="name@loom.local"
+                      type="email"
+                      required
+                      size="xl"
+                      className={fieldClass}
+                    />
+                  </div>
                   {emailSuggestion && emailBlurred ? (
-                    <p role="status" className="mt-2 text-body text-warning">
+                    <p role="status" className="mt-1 text-xs text-warning">
                       <Trans>
                         Did you mean{" "}
                         <button
@@ -495,29 +515,38 @@ export function AuthPage({
                 </div>
               )}
               {mode !== "forgot" && !codeStep ? (
-                <div className="mt-4 w-full">
-                  <Label htmlFor={passwordFieldId} className="text-muted-foreground">
-                    <Trans>Password</Trans>
+                <div className="flex w-full flex-col gap-1">
+                  <Label
+                    htmlFor={passwordFieldId}
+                    className="text-[12px] leading-[16px] font-medium text-muted-foreground"
+                  >
+                    密码
                   </Label>
-                  <Input
-                    id={passwordFieldId}
-                    name="password"
-                    autoComplete={mode === "in" ? "current-password" : "new-password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={t`Password`}
-                    type="password"
-                    required={!useCode}
-                    minLength={mode === "up" ? MIN_PASSWORD_LENGTH : undefined}
-                    maxLength={MAX_PASSWORD_LENGTH}
-                    size="xl"
-                    className={fieldClass}
-                  />
+                  <div className="relative flex items-center">
+                    <Lock
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3.5 z-10 size-[18px] text-faint-foreground"
+                    />
+                    <Input
+                      id={passwordFieldId}
+                      name="password"
+                      autoComplete={mode === "in" ? "current-password" : "new-password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={mode === "up" ? "至少 8 位" : "输入密码"}
+                      type="password"
+                      required={!useCode}
+                      minLength={mode === "up" ? MIN_PASSWORD_LENGTH : undefined}
+                      maxLength={MAX_PASSWORD_LENGTH}
+                      size="xl"
+                      className={fieldClass}
+                    />
+                  </div>
                   {mode === "in" && reset?.passwordReset ? (
-                    <div className="mt-2 text-right text-body">
+                    <div className="mt-1 text-right text-xs">
                       <Link
                         to={`/forgot-password${next ? `?next=${encodeURIComponent(next)}` : ""}`}
-                        className="font-medium text-foreground"
+                        className="font-medium text-muted-foreground hover:text-foreground"
                       >
                         <Trans>Forgot password?</Trans>
                       </Link>
@@ -526,95 +555,90 @@ export function AuthPage({
                 </div>
               ) : null}
               {error ? (
-                <p role="alert" className="mt-3 w-full text-body text-destructive">
+                <p role="alert" className="w-full text-xs text-destructive">
                   {error}
                 </p>
               ) : null}
-              <Button
-                type="submit"
-                size="xl"
-                disabled={pending || (codeStep && code.length < CODE_LENGTH)}
-                className={submitClass}
-              >
-                {pending ? (
-                  <Trans>Working…</Trans>
-                ) : codeMode ? (
-                  <Trans>Continue</Trans>
-                ) : mode === "in" ? (
-                  <Trans>Sign in</Trans>
-                ) : mode === "forgot" ? (
-                  <Trans>Send reset link</Trans>
-                ) : (
-                  <Trans>Create account</Trans>
-                )}
-              </Button>
-              {mode === "in" && !codeStep ? (
-                <PasskeySignIn
-                  autoFillOnly={presented}
-                  disabled={pending}
-                  className={submitClass}
-                  onSignedIn={enterApp}
-                  onError={setError}
-                />
-              ) : null}
-              {reset?.demoAccount && mode !== "forgot" && !codeStep ? (
+              <div className="flex flex-col gap-2 pt-2">
                 <Button
-                  type="button"
-                  variant="outline"
+                  type="submit"
                   size="xl"
-                  disabled={pending}
+                  disabled={pending || (codeStep && code.length < CODE_LENGTH)}
                   className={submitClass}
-                  onClick={() => reset.demoAccount && void signInAsDemo(reset.demoAccount)}
                 >
-                  <Trans>Sign in with demo account</Trans>
+                  {pending
+                    ? "处理中…"
+                    : codeMode
+                      ? "继续"
+                      : mode === "in"
+                        ? "登录并进入"
+                        : mode === "forgot"
+                          ? "发送重置链接"
+                          : "下一步"}
                 </Button>
-              ) : null}
-              {codeStep ? (
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  disabled={pending}
-                  className="mt-3 text-muted-foreground"
-                  onClick={leaveCodeStep}
-                >
-                  <Trans>Back</Trans>
-                </Button>
-              ) : null}
-              {!codeStep && showAccountSwitch ? (
-                <p className="mt-8 text-center text-muted-foreground">
-                  {mode === "in" ? (
-                    <>
-                      <Trans>Don’t have an account?</Trans>{" "}
-                      <Link
-                        to={`/sign-up${presented ? "/email" : ""}${nextQuery}`}
-                        replace={presented}
-                        state={location.state}
-                        className="font-medium text-foreground"
-                      >
-                        <Trans>Sign up</Trans>
-                      </Link>
-                    </>
-                  ) : mode === "up" ? (
-                    <>
-                      <Trans>Already have an account?</Trans>{" "}
-                      <Link
-                        to={`/sign-in${presented ? "/email" : ""}${nextQuery}`}
-                        replace={presented}
-                        state={location.state}
-                        className="font-medium text-foreground"
-                      >
-                        <Trans>Sign in</Trans>
-                      </Link>
-                    </>
-                  ) : (
-                    <Link to={`/sign-in${nextQuery}`} className="font-medium text-foreground">
-                      <Trans>Back to sign in</Trans>
+                {mode === "in" && !codeStep ? (
+                  <PasskeySignIn
+                    autoFillOnly={presented}
+                    disabled={pending}
+                    className={submitClass}
+                    onSignedIn={enterApp}
+                    onError={setError}
+                  />
+                ) : null}
+                {reset?.demoAccount && mode !== "forgot" && !codeStep ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xl"
+                    disabled={pending}
+                    className="h-11 w-full rounded-full"
+                    onClick={() => reset.demoAccount && void signInAsDemo(reset.demoAccount)}
+                  >
+                    <Trans>Sign in with demo account</Trans>
+                  </Button>
+                ) : null}
+                {codeStep ? (
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    disabled={pending}
+                    className="mt-1 text-muted-foreground"
+                    onClick={leaveCodeStep}
+                  >
+                    <Trans>Back</Trans>
+                  </Button>
+                ) : null}
+                {!codeStep && showAccountSwitch ? (
+                  mode === "in" ? (
+                    <Link
+                      to={`/sign-up${presented ? "/email" : ""}${nextQuery}`}
+                      replace={presented}
+                      state={location.state}
+                      className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-card text-[14px] font-semibold text-foreground transition-colors hover:bg-secondary"
+                    >
+                      还没有账号？创建本地账号
                     </Link>
-                  )}
-                </p>
-              ) : null}
-            </>
+                  ) : mode === "up" ? (
+                    <Link
+                      to={`/sign-in${presented ? "/email" : ""}${nextQuery}`}
+                      replace={presented}
+                      state={location.state}
+                      className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-card text-[14px] font-semibold text-foreground transition-colors hover:bg-secondary"
+                    >
+                      已有本地账号？去登录
+                    </Link>
+                  ) : (
+                    <Link
+                      to={`/sign-in${nextQuery}`}
+                      className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-card text-[14px] font-semibold text-foreground transition-colors hover:bg-secondary"
+                    >
+                      返回登录
+                    </Link>
+                  )
+                ) : null}
+              </div>
+            </div>
           ) : null}
         </>
       )}
@@ -707,68 +731,40 @@ export function PasswordResetPage() {
 
 export function AuthFrame({
   title,
-  surface = false,
+  subtitle,
   leading,
   onSubmit,
   children,
 }: {
   title: React.ReactNode;
+  subtitle?: React.ReactNode;
   surface?: boolean;
   leading?: React.ReactNode;
   onSubmit: (event: React.FormEvent) => void;
   children: React.ReactNode;
 }) {
-  const desktop = desktopBridge();
-  const server = desktop?.server;
-  const hasWindowChrome = windowChromeKind(desktop) !== "none";
   return (
-    <div
-      className="flex min-h-full flex-col bg-background text-foreground"
-      data-rakazo-surface="auth"
+    <OnboardingSplitCard
+      artwork="studio"
+      surface="auth"
+      panelClassName="flex flex-col justify-center bg-card px-6 py-8 md:col-span-7 md:px-12"
     >
-      {hasWindowChrome ? (
-        <div className="app-drag flex items-center gap-2 px-5 py-[18px]">
-          <WindowChrome />
+      {leading ? <div className="mb-4">{leading}</div> : null}
+      <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-sm flex-col gap-6">
+        <div className="flex flex-col gap-1">
+          <h1
+            aria-live="polite"
+            className="text-[34px] leading-[40px] font-semibold tracking-[-0.68px] text-foreground"
+          >
+            {title}
+          </h1>
+          {subtitle ? (
+            <p className="text-[12px] leading-[18px] text-muted-foreground">{subtitle}</p>
+          ) : null}
         </div>
-      ) : null}
-      <div className="flex flex-1 items-center justify-center px-6 pb-16">
-        <form
-          onSubmit={onSubmit}
-          className={
-            surface
-              ? "flex w-full max-w-[520px] flex-col rounded-3xl border border-border bg-card px-8 pt-8 pb-9 shadow-sm"
-              : "flex w-full max-w-[460px] flex-col items-center"
-          }
-        >
-          {leading ? <div className="mb-4 self-start">{leading}</div> : null}
-          <div className={surface ? "flex w-full flex-col items-center" : "contents"}>
-            <LogoAvatar
-              size={74}
-              avatarValue={BOT_COLOR_LIST.find((color) => color.id === "orange")?.hex}
-              motion={false}
-            />
-            <h1
-              aria-live="polite"
-              className={
-                surface
-                  ? "mt-5 mb-6 text-balance text-center text-display font-medium tracking-tight"
-                  : "mt-7 mb-9 text-balance text-center text-display font-medium tracking-tight"
-              }
-            >
-              {title}
-            </h1>
-          </div>
-          {children}
-        </form>
-      </div>
-      {server ? (
-        <div className="flex justify-center pb-6">
-          <Button type="button" variant="text" size="sm" onClick={() => void server.change()}>
-            <Trans>Change server</Trans>
-          </Button>
-        </div>
-      ) : null}
-    </div>
+        {children}
+      </form>
+    </OnboardingSplitCard>
   );
 }
 
@@ -787,22 +783,28 @@ function PasswordField({
 }) {
   return (
     <div className={`w-full ${className}`}>
-      <Label htmlFor={id} className="text-muted-foreground">
+      <Label htmlFor={id} className="mb-1.5 block text-xs font-medium text-foreground">
         {label}
       </Label>
-      <Input
-        id={id}
-        name={id}
-        autoComplete="new-password"
-        type="password"
-        required
-        minLength={MIN_PASSWORD_LENGTH}
-        maxLength={MAX_PASSWORD_LENGTH}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        size="xl"
-        className={fieldClass}
-      />
+      <div className="relative">
+        <Lock
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          id={id}
+          name={id}
+          autoComplete="new-password"
+          type="password"
+          required
+          minLength={MIN_PASSWORD_LENGTH}
+          maxLength={MAX_PASSWORD_LENGTH}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          size="xl"
+          className={fieldClass}
+        />
+      </div>
     </div>
   );
 }

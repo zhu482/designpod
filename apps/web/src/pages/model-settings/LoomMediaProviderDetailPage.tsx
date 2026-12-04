@@ -8,9 +8,8 @@ import type {
   LoomMediaProviderSpec,
   LoomMediaTestResult,
 } from "@loom/contracts/ipc";
-import { Button, Spinner } from "@rakazo/ui-web";
+import { Button, FailureStateCard, humanizeUiError, Spinner, toast } from "@rakazo/ui-web";
 import {
-  AlertCircle,
   Check,
   ExternalLink,
   Image as ImageIcon,
@@ -101,7 +100,6 @@ export function LoomMediaProviderDetailPage({
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<LoomMediaTestResult | null>(null);
   const [apiKeyDraft, setApiKeyDraft] = useState("");
   const [baseUrlDraft, setBaseUrlDraft] = useState("");
@@ -158,11 +156,10 @@ export function LoomMediaProviderDetailPage({
   const savePatch = async (patch: LoomMediaConfigSaveInput, message: string) => {
     setSaving(true);
     setError(null);
-    setNotice(null);
     try {
       const updated = await loomMediaApi.saveConfig(patch);
       setConfig(updated);
-      setNotice(message);
+      toast.success(message);
     } catch (err) {
       setError(err instanceof Error ? err.message : "保存配置失败");
     } finally {
@@ -251,22 +248,13 @@ export function LoomMediaProviderDetailPage({
       ) : null}
 
       {error ? (
-        <p
-          role="alert"
-          className="mb-4 rounded-xl bg-destructive/10 px-3.5 py-2.5 text-body-sm text-destructive"
-        >
-          {error}
-        </p>
-      ) : null}
-
-      {notice ? (
-        <p
-          role="status"
-          className="mb-4 flex items-center gap-1.5 rounded-xl bg-emerald-500/10 px-3.5 py-2.5 text-body-sm text-emerald-700 dark:text-emerald-400"
-        >
-          <Check className="size-4 shrink-0" />
-          <span>{notice}</span>
-        </p>
+        <FailureStateCard
+          variant="bar"
+          className="mb-4"
+          error={error}
+          reason={humanizeUiError(error)}
+          onDismiss={() => setError(null)}
+        />
       ) : null}
 
       {/* 1. Connection & Diagnostics Card */}
@@ -325,25 +313,27 @@ export function LoomMediaProviderDetailPage({
         </div>
 
         {testResult ? (
-          <div
-            role={testResult.ok ? "status" : "alert"}
-            data-testid="loom-media-test-result"
-            className={`mt-3 flex items-start gap-2 rounded-xl px-3 py-2 text-body-sm ${
-              testResult.ok
-                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                : "bg-destructive/10 text-destructive"
-            }`}
-          >
-            {testResult.ok ? (
+          testResult.ok ? (
+            <div
+              role="status"
+              data-testid="loom-media-test-result"
+              className="mt-3 flex items-start gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-body-sm text-emerald-700 dark:text-emerald-400"
+            >
               <Check className="mt-0.5 size-4 shrink-0" />
-            ) : (
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            )}
-            <span className="min-w-0 flex-1 break-words">
-              {testResult.message}
-              {typeof testResult.latencyMs === "number" ? ` (${testResult.latencyMs}ms)` : ""}
-            </span>
-          </div>
+              <span className="min-w-0 flex-1 break-words">
+                {testResult.message}
+                {typeof testResult.latencyMs === "number" ? ` (${testResult.latencyMs}ms)` : ""}
+              </span>
+            </div>
+          ) : (
+            <FailureStateCard
+              variant="bar"
+              testId="loom-media-test-result"
+              className="mt-3"
+              error={testResult.message}
+              reason={`${humanizeUiError(testResult.message)}${typeof testResult.latencyMs === "number" ? ` (${testResult.latencyMs}ms)` : ""}`}
+            />
+          )
         ) : null}
       </section>
 

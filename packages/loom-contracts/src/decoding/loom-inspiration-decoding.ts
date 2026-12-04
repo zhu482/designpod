@@ -27,9 +27,6 @@ import type {
   PromptGalleryListItem,
   PromptGallerySafetyResponse,
   PromptGallerySearchResponse,
-  PromptGallerySourceId,
-  PromptGallerySourceInfo,
-  PromptGallerySourcesResponse,
   ReportItem,
   ReportMetric,
   ReportNext,
@@ -39,8 +36,6 @@ import type {
 import {
   DAILY_REPORT_KINDS,
   PROMPT_GALLERY_COLLECT_SOURCES,
-  PROMPT_GALLERY_CURATED_SOURCES,
-  PROMPT_GALLERY_LIVE_SOURCE,
 } from "../inspiration.js";
 import {
   type DynamicRecord,
@@ -112,9 +107,11 @@ function decodePromptGalleryListItem(value: unknown): PromptGalleryListItem {
 export function decodePromptGallerySearchResponse(value: unknown): PromptGallerySearchResponse {
   const r = decodeRecord(value, "prompt gallery search response");
   if (!Array.isArray(r.items)) throw new Error("Invalid gallery search items.");
+  const totalCount = optNum(r, "totalCount");
   return {
     items: r.items.map((item) => decodePromptGalleryListItem(item)),
     nextCursor: nullableString(r, "nextCursor"),
+    ...(totalCount !== undefined ? { totalCount } : {}),
   };
 }
 
@@ -158,34 +155,6 @@ export function decodePromptGalleryFacetsResponse(value: unknown): PromptGallery
     ...(styles !== undefined ? { styles } : {}),
     ...(aspects !== undefined ? { aspects } : {}),
   };
-}
-
-function isSourceId(value: unknown): value is PromptGallerySourceId {
-  return (
-    value === PROMPT_GALLERY_LIVE_SOURCE ||
-    (typeof value === "string" &&
-      ((PROMPT_GALLERY_COLLECT_SOURCES as readonly string[]).includes(value) ||
-        (PROMPT_GALLERY_CURATED_SOURCES as readonly string[]).includes(value)))
-  );
-}
-
-export function decodePromptGallerySourcesResponse(value: unknown): PromptGallerySourcesResponse {
-  const r = decodeRecord(value, "prompt gallery sources");
-  if (!Array.isArray(r.sources)) throw new Error("Invalid sources list.");
-  const sources: PromptGallerySourceInfo[] = r.sources.map((entry) => {
-    const s = decodeRecord(entry, "gallery source");
-    if (!isSourceId(s.source)) throw new Error(`Invalid source: ${String(s.source)}`);
-    const live = optBool(s, "live");
-    return {
-      source: s.source,
-      label: requiredString(s, "label"),
-      enabled: requiredBoolean(s, "enabled"),
-      ...(live !== undefined ? { live } : {}),
-      count: requiredNumber(s, "count"),
-      lastCollectedAt: nullableString(s, "lastCollectedAt"),
-    };
-  });
-  return { sources };
 }
 
 export function decodePromptGalleryCollectStatus(value: unknown): PromptGalleryCollectStatus {

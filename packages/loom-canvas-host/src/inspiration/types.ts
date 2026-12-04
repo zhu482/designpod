@@ -23,9 +23,7 @@ import type {
   PromptGallerySafetyResponse,
   PromptGallerySearchInput,
   PromptGallerySearchResponse,
-  PromptGallerySourcesResponse,
   UpdatePromptGallerySafetyInput,
-  UpdatePromptGallerySourcesInput,
 } from "@loom/contracts";
 
 export interface LoomInspirationCreateSimilarInput {
@@ -58,12 +56,9 @@ export interface LoomInspirationBridge {
   searchGallery: (input: PromptGallerySearchInput) => Promise<PromptGallerySearchResponse>;
   getGalleryItem: (id: string) => Promise<PromptGalleryItem | null>;
   getGalleryFacets: (input: PromptGalleryFacetsInput) => Promise<PromptGalleryFacetsResponse>;
-  getGallerySources: () => Promise<PromptGallerySourcesResponse>;
-  setGallerySources: (input: UpdatePromptGallerySourcesInput) => Promise<PromptGallerySourcesResponse>;
   startGalleryCollect: () => Promise<PromptGalleryCollectStatus>;
   pauseGalleryCollect: () => Promise<PromptGalleryCollectStatus>;
   getGalleryCollectStatus: () => Promise<PromptGalleryCollectStatus>;
-  getGallerySafety: () => Promise<PromptGallerySafetyResponse>;
   updateGallerySafety: (input: UpdatePromptGallerySafetyInput) => Promise<PromptGallerySafetyResponse>;
   getJimengDetail: (id: string, itemType?: number) => Promise<InspirationDetail>;
   fetchInspirationImage: (input: LoomInspirationFetchImageInput) => Promise<LoomInspirationImageDataResult>;

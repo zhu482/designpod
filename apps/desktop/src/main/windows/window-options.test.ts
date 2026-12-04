@@ -157,10 +157,9 @@ describe("window background", () => {
     expect(parseSavedBackground("#0A0A0A")).toBeNull();
   });
 
-  it("keeps the always-dark setup page on the dark background", async () => {
-    const { webDarkTokens } = await import("@rakazo/ui-tokens");
+  it("keeps the boot splash window on a clean white floating sheet background", () => {
     for (const platform of ["darwin", "win32", "linux"] as const) {
-      expect(setupWindowOptions(platform, laptop).backgroundColor).toBe(webDarkTokens.background);
+      expect(setupWindowOptions(platform, laptop).backgroundColor).toBe("#FFFFFF");
     }
   });
 });

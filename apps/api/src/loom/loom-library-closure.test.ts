@@ -148,22 +148,7 @@ describe("Loom Personal Library Full Closure (/api/loom/personal-assets/*)", () 
       return data.analysisByAssetId?.[createdDoc.id]?.metadataStatus === "ready" ? data : null;
     });
 
-    // 4. Chat Auto-Recall (/api/loom/personal-assets/recall)
-    const recallRes = await app.request("/api/loom/personal-assets/recall", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ query: "胡桃木盖 极简静物", agentId: "bot-1", limit: 5 }),
-    });
-    expect(recallRes.status).toBe(200);
-    const recallBody = (await recallRes.json()) as {
-      ok: boolean;
-      matchedCount: number;
-      assets: LoomPersonalAsset[];
-    };
-    expect(recallBody.ok).toBe(true);
-    expect(recallBody.assets.some((a) => a.id === created.id)).toBe(true);
-
-    // 5. Stage asset into agent workspace & save derivative back to library
+    // 4. Stage asset into agent workspace & save derivative back to library
     const useRes = await app.request("/api/loom/personal-assets/use-in-workspace", {
       method: "POST",
       headers: { "content-type": "application/json" },

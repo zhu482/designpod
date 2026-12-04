@@ -54,6 +54,7 @@ import { waitForMountedAppDocument } from "./app-document-state.js";
 import { syncAgentDockTarget } from "./agent-dock-window.js";
 import { contextMenuTemplate } from "./context-menu.js";
 import { historyTarget } from "./history-navigation.js";
+import { captureHtmlThumbnail } from "./html-thumbnail.js";
 import { openNativeScreenshotOverlay } from "./screenshot-window.js";
 import {
   bundledRendererCandidates,
@@ -408,6 +409,23 @@ async function startScreenshotSupport(userDataDir: string) {
         : currentScreenshotConfig.hideWindowOnCapture;
     return openNativeScreenshotOverlay(hideWindow);
   });
+  handleIpc("desktop.thumbnail.captureHtml", async (event, rawInput) => {
+    if (!rawInput || typeof rawInput !== "object") {
+      return { ok: false, error: "Invalid thumbnail capture request" };
+    }
+    let senderOrigin: string | null = null;
+    try {
+      const frameUrl = event.senderFrame?.url || event.sender.getURL();
+      if (frameUrl) senderOrigin = new URL(frameUrl).origin;
+    } catch {
+      senderOrigin = null;
+    }
+    return captureHtmlThumbnail(
+      rawInput as Parameters<typeof captureHtmlThumbnail>[0],
+      event.sender.session,
+      senderOrigin,
+    );
+  });
   handleIpc("desktop.screenshot.copyImage", (_event, rawDataUrl) => {
     if (typeof rawDataUrl !== "string" || !rawDataUrl.startsWith("data:image/")) return false;
     try {
@@ -465,6 +483,27 @@ async function startScreenshotSupport(userDataDir: string) {
       if (alreadyGranted) return true;
       await shell.openExternal(
         "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  handleIpc("desktop.screenshot.accessibilityStatus", async () => {
+    if (process.platform !== "darwin") return "granted";
+    try {
+      return systemPreferences.isTrustedAccessibilityClient(false) ? "granted" : "denied";
+    } catch {
+      return "unknown";
+    }
+  });
+  handleIpc("desktop.screenshot.openAccessibilitySettings", async () => {
+    if (process.platform !== "darwin") return true;
+    try {
+      const trusted = systemPreferences.isTrustedAccessibilityClient(true);
+      if (trusted) return true;
+      await shell.openExternal(
+        "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
       );
       return true;
     } catch {

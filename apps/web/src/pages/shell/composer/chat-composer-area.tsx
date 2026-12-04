@@ -26,9 +26,9 @@ import {
   encodeHiddenContextPrompt,
   LOOM_HIDDEN_CONTEXT_START,
 } from "../../../lib/loom/chat-message-display";
-import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
+import { loomDesignSystemsApi, loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
-import { LoomChatRecalledAssetsStrip } from "../loom/LoomChatRecalledAssetsStrip";
+import { LoomChatDesignSystemPickerModal } from "../../../components/design-system/LoomChatDesignSystemPickerModal";
 import type { Panel } from "../right-panel-state";
 import type { SettingsSection } from "../shell-overlay-url";
 import type { FocusedCanvasCard } from "./canvas-focus-context";
@@ -40,7 +40,11 @@ import {
 import { Composer } from "./composer";
 import { ComposerModelPicker } from "./composer-model-picker";
 import { ComposerQueueTray } from "./composer-queue-tray";
-import { buildLoomMentionContextBlock, LOOM_SLASH_COMMANDS } from "./loom-composer-ecosystem";
+import {
+  buildLoomMentionContextBlock,
+  extractMentionDesignSystemId,
+  LOOM_SLASH_COMMANDS,
+} from "./loom-composer-ecosystem";
 import type { useComposerActions } from "./use-composer-actions";
 
 type ComposerProps = ComponentProps<typeof Composer>;
@@ -158,6 +162,7 @@ export function ChatComposerArea({
 }) {
   const { t } = useLingui();
   const [sideQuestionMode, setSideQuestionMode] = useState(false);
+  const [designSystemPickerOpen, setDesignSystemPickerOpen] = useState(false);
   const [draftText, setDraftText] = useState("");
   const [stagedContexts, setStagedContexts] = useState<
     Array<{ id: string; kind: "canvas" | "figma"; label: string; hiddenContext: string }>
@@ -449,7 +454,17 @@ export function ChatComposerArea({
     const trimmed = draft.trim();
     const targetAgent = loomAgentId || active?.id || (groupId ? `group-${groupId}` : "");
     const stagedLibraryPaths = new Map<string, string>();
-    const libraryMentions = mentions.filter((mention) => mention.kind === "library_asset");
+    const designSystemMarkdowns = new Map<string, { readonly name: string; readonly markdown: string }>();
+    const libraryMentions = mentions.filter(
+      (mention) => mention.kind === "library_asset" && !extractMentionDesignSystemId(mention),
+    );
+    const designSystemMentions = Array.from(
+      new Set(
+        mentions
+          .map((mention) => extractMentionDesignSystemId(mention))
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
     const stageAssetInWorkspace = loomPersonalAssetsApi.useInWorkspace;
     if (libraryMentions.length > 0 && targetAgent) {
       const settled = await Promise.allSettled(
@@ -464,7 +479,25 @@ export function ChatComposerArea({
         }
       });
     }
-    const loomMentionContext = buildLoomMentionContextBlock(mentions, stagedLibraryPaths);
+    if (designSystemMentions.length > 0) {
+      const settled = await Promise.allSettled(
+        designSystemMentions.map((dsId) => loomDesignSystemsApi.get(dsId)),
+      );
+      settled.forEach((result, index) => {
+        const dsId = designSystemMentions[index];
+        if (result.status === "fulfilled" && dsId && result.value.asset?.markdown) {
+          designSystemMarkdowns.set(dsId, {
+            name: result.value.asset.name,
+            markdown: result.value.asset.markdown,
+          });
+        }
+      });
+    }
+    const loomMentionContext = buildLoomMentionContextBlock(
+      mentions,
+      stagedLibraryPaths,
+      designSystemMarkdowns,
+    );
     const mentionContextTags: UserMessageContextTag[] = [];
     const seenMentionTags = new Set<string>();
     for (const mention of mentions) {
@@ -561,26 +594,30 @@ export function ChatComposerArea({
       !canvasDetailScope && focusedCanvasCards && focusedCanvasCards.length > 0
         ? buildFocusedCanvasCardsContext(focusedCanvasCards)
         : { tags: [], hiddenContext: "" };
+    const hasPayload =
+      Boolean(trimmed) ||
+      Boolean(extraStagedHidden) ||
+      composer.activePendingAttachments.length > 0;
     const silentProjectHidden =
-      !focusedLoomProject && activeCanvasProject && trimmed && !hasFocusPrefix
+      !focusedLoomProject && activeCanvasProject && hasPayload && !hasFocusPrefix
         ? buildSilentCanvasProjectContext(activeCanvasProject)
         : "";
     const tags: UserMessageContextTag[] = [
-      ...(focusedLoomProject && trimmed && !hasFocusPrefix
+      ...(focusedLoomProject && hasPayload && !hasFocusPrefix
         ? [{ kind: "focus" as const, label: focusedLoomProject.title }]
         : []),
-      ...(trimmed ? focusedCardsCtx.tags : []),
+      ...(hasPayload ? focusedCardsCtx.tags : []),
       ...(sideQuestionMode && trimmed && !hasSidePrefix
         ? [{ kind: "side" as const, label: "旁问" }]
         : []),
       ...extraStagedTags,
     ];
     const hiddenParts = [
-      ...(focusedLoomProject && trimmed && !hasFocusPrefix
+      ...(focusedLoomProject && hasPayload && !hasFocusPrefix
         ? [`[当前聚焦项目：${focusedLoomProject.title} (project_id: ${focusedLoomProject.id})]`]
         : []),
       ...(silentProjectHidden ? [silentProjectHidden] : []),
-      ...(trimmed && focusedCardsCtx.hiddenContext ? [focusedCardsCtx.hiddenContext] : []),
+      ...(hasPayload && focusedCardsCtx.hiddenContext ? [focusedCardsCtx.hiddenContext] : []),
       ...(sideQuestionMode && trimmed && !hasSidePrefix
         ? ["[旁问 · 请简短直接回答以下插话问题，不要偏离或重置当前主线任务]"]
         : []),
@@ -588,7 +625,7 @@ export function ChatComposerArea({
     ];
 
     const nextDraft =
-      !alreadyWrapped && hiddenParts.length > 0 && trimmed
+      !alreadyWrapped && hiddenParts.length > 0 && hasPayload
         ? encodeHiddenContextPrompt({
             visibleText: draft,
             hiddenContext: hiddenParts.join("\n\n"),
@@ -639,33 +676,6 @@ export function ChatComposerArea({
             </div>
           </div>
         ) : null}
-        <LoomChatRecalledAssetsStrip
-          draftText={draftText}
-          agentId={loomAgentId}
-          onOpenLibrary={onOpenLibrary}
-          onAttachAsset={async (asset) => {
-            const targetAgent = loomAgentId || active?.id || (groupId ? `group-${groupId}` : "");
-            if (targetAgent) {
-              const stageAssetInWorkspace = loomPersonalAssetsApi.useInWorkspace;
-              void stageAssetInWorkspace({ assetId: asset.id, agentId: targetAgent }).catch(
-                () => undefined,
-              );
-            }
-            const latest = asset.versions.at(-1);
-            const url = loomPersonalAssetsApi.fileUrl(asset.id, latest?.id);
-            const resp = await fetch(url, { credentials: "include" });
-            if (resp.ok) {
-              const blob = await resp.blob();
-              const file = new File([blob], asset.name, {
-                type: latest?.mime || blob.type || "application/octet-stream",
-              });
-              composer.onAttachmentPick([file]);
-              toast.success(`已将「${asset.name}」附加到当前对话`);
-            } else {
-              toast.error(`读取「${asset.name}」内容失败`);
-            }
-          }}
-        />
       </div>
       <Composer
         key={chatKey}
@@ -712,7 +722,6 @@ export function ChatComposerArea({
         onDismissError={composer.dismissComposerError}
         onRetryRun={composer.retryRun}
         sending={composer.sending}
-        fileInputRef={composer.fileInputRef}
         onAttachmentPick={composer.onAttachmentPick}
         onRemoveAttachment={composer.removeAttachment}
         onSend={sendWithProjectContext}
@@ -732,6 +741,7 @@ export function ChatComposerArea({
             onClear={handleClearQueue}
           />
         }
+        onPickDesignSystem={() => setDesignSystemPickerOpen(true)}
         onImportFigma={onImportFigma}
         onTeachTask={onTeachTask}
         sideQuestionMode={sideQuestionMode}
@@ -753,6 +763,10 @@ export function ChatComposerArea({
         loomCommands={LOOM_SLASH_COMMANDS}
         onSlashOpen={onSlashOpen}
         onLoomCommandAction={(command) => {
+          if (command.id === "pick-design-system") {
+            setDesignSystemPickerOpen(true);
+            return;
+          }
           if (command.id === "open-workflows") {
             onOpenWorkflows?.();
             return;
@@ -767,6 +781,36 @@ export function ChatComposerArea({
           }
           if (command.id === "open-library") {
             onOpenLibrary?.();
+          }
+        }}
+      />
+      <LoomChatDesignSystemPickerModal
+        open={designSystemPickerOpen}
+        onClose={() => setDesignSystemPickerOpen(false)}
+        onSelect={async (summary) => {
+          try {
+            const res = await loomDesignSystemsApi.get(summary.id);
+            const asset = res.asset;
+            const clippedMd = asset.markdown.trim().slice(0, 24_000);
+            const nextItem = {
+              id: `design-system:${asset.id}`,
+              kind: "canvas" as const,
+              label: `设计规范 · ${asset.name}`,
+              hiddenContext: `[引用设计规范：${asset.name}（id: ${asset.id}）]\n请严格遵循以下 DESIGN.md 中的配色、字体、圆角与材质工艺规范：\n\`\`\`markdown\n${clippedMd}\n\`\`\``,
+            };
+            setStagedContexts((prev) =>
+              prev.some((item) => item.id === nextItem.id)
+                ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
+                : [...prev, nextItem],
+            );
+            requestAnimationFrame(() => {
+              const textarea = document.querySelector<HTMLTextAreaElement>(
+                '[data-testid="composer-bar"] textarea[name="chat-message"]',
+              );
+              textarea?.focus();
+            });
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "加载设计规范详情失败");
           }
         }}
       />

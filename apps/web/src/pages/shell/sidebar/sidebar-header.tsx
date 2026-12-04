@@ -190,9 +190,6 @@ export function SidebarHeader({
           </IconTooltip>
         </div>
       </div>
-      <div className="[&_button]:size-7 [&_button]:rounded-full [&_button]:text-muted-foreground [&_button]:hover:bg-secondary [&_button]:hover:text-foreground">
-        {createPopover}
-      </div>
     </div>
   );
 
@@ -206,58 +203,63 @@ export function SidebarHeader({
         <div className="flex items-center justify-between gap-2 px-1">{titleRow}</div>
       )}
 
-      {/* Full-pill pure-white search bar matching 5.html */}
-      <div
-        data-testid="sidebar-search"
-        className="app-no-drag flex h-8 min-w-0 items-center gap-2 rounded-full border border-border/70 bg-card px-3 text-muted-foreground transition-colors focus-within:border-foreground/25 focus-within:ring-1 focus-within:ring-border"
-      >
-        <Search className="size-3.5 shrink-0 opacity-75" strokeWidth={1.9} aria-hidden="true" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => onSearchQueryChange?.(e.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || event.nativeEvent.isComposing || event.keyCode === 229)
-              return;
-            event.preventDefault();
-            onClearSearch?.();
-            event.currentTarget.blur();
-          }}
-          placeholder={activityMode ? t`Search runs` : "搜索助手或会话..."}
-          aria-label={activityMode ? t`Search runs` : t`Search`}
-          autoComplete="off"
-          name="sidebar-search"
-          className="min-w-0 flex-1 bg-transparent text-body-sm text-foreground placeholder:text-faint-foreground outline-none"
-        />
-        {searchQuery ? (
-          <button
-            type="button"
-            aria-label={t`Clear search`}
-            onClick={() => onClearSearch?.()}
-            className="grid size-4 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground"
-          >
-            <X className="size-3" strokeWidth={2} aria-hidden="true" />
-          </button>
-        ) : null}
-        {activityMode && onToggleActivityFilters ? (
-          <button
-            type="button"
-            aria-label={t`Filters`}
-            aria-expanded={activityFiltersExpanded}
-            aria-controls={activityFiltersId}
-            onClick={onToggleActivityFilters}
-            className="relative grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-            {activityFilterCount > 0 ? (
-              <span
-                data-testid="activity-filter-indicator"
-                aria-hidden="true"
-                className="absolute end-0.5 top-0.5 size-1.5 rounded-full bg-primary"
-              />
-            ) : null}
-          </button>
-        ) : null}
+      {/* Full-pill pure-white search bar + create button on the right */}
+      <div className="app-no-drag flex min-w-0 items-center gap-1.5">
+        <div
+          data-testid="sidebar-search"
+          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full border border-border/70 bg-card px-3 text-muted-foreground transition-colors focus-within:border-foreground/25 focus-within:ring-1 focus-within:ring-border"
+        >
+          <Search className="size-3.5 shrink-0 opacity-75" strokeWidth={1.9} aria-hidden="true" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchQueryChange?.(e.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || event.nativeEvent.isComposing || event.keyCode === 229)
+                return;
+              event.preventDefault();
+              onClearSearch?.();
+              event.currentTarget.blur();
+            }}
+            placeholder={activityMode ? t`Search runs` : "搜索助手或会话..."}
+            aria-label={activityMode ? t`Search runs` : t`Search`}
+            autoComplete="off"
+            name="sidebar-search"
+            className="min-w-0 flex-1 bg-transparent text-body-sm text-foreground placeholder:text-faint-foreground outline-none"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              aria-label={t`Clear search`}
+              onClick={() => onClearSearch?.()}
+              className="grid size-4 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-3" strokeWidth={2} aria-hidden="true" />
+            </button>
+          ) : null}
+          {activityMode && onToggleActivityFilters ? (
+            <button
+              type="button"
+              aria-label={t`Filters`}
+              aria-expanded={activityFiltersExpanded}
+              aria-controls={activityFiltersId}
+              onClick={onToggleActivityFilters}
+              className="relative grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+              {activityFilterCount > 0 ? (
+                <span
+                  data-testid="activity-filter-indicator"
+                  aria-hidden="true"
+                  className="absolute end-0.5 top-0.5 size-1.5 rounded-full bg-primary"
+                />
+              ) : null}
+            </button>
+          ) : null}
+        </div>
+        <div className="shrink-0 [&_button]:size-8 [&_button]:rounded-full [&_button]:border [&_button]:border-border/70 [&_button]:bg-card [&_button]:text-muted-foreground [&_button]:hover:border-foreground/20 [&_button]:hover:bg-secondary [&_button]:hover:text-foreground">
+          {createPopover}
+        </div>
       </div>
     </div>
   );

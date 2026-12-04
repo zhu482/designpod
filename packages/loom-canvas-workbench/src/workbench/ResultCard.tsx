@@ -59,20 +59,42 @@ function text(value: JsonValue | undefined): string {
   return typeof value === 'string' ? value : '';
 }
 
-const documentPreview: ResultPreviewRenderer = ({ artifact }) => {
+const MAX_MARKDOWN_HTML_CACHE = 120;
+const markdownHtmlCache = new Map<string, string>();
+
+function renderCachedMarkdownHtml(markdown: string): string {
+  const cached = markdownHtmlCache.get(markdown);
+  if (cached !== undefined) {
+    markdownHtmlCache.delete(markdown);
+    markdownHtmlCache.set(markdown, cached);
+    return cached;
+  }
+  const normalizedMarkdown = markdown.replace(/<br\s*\/?>/gi, '\n\n');
+  const html = micromark(normalizedMarkdown, {
+    extensions: [gfm()],
+    htmlExtensions: [gfmHtml()],
+  });
+  if (markdownHtmlCache.size >= MAX_MARKDOWN_HTML_CACHE) {
+    const oldest = markdownHtmlCache.keys().next();
+    if (!oldest.done) markdownHtmlCache.delete(oldest.value);
+  }
+  markdownHtmlCache.set(markdown, html);
+  return html;
+}
+
+const DocumentPreview = React.memo(function DocumentPreview({ artifact }: PreviewProps) {
   const preview = record(artifact.preview);
   const markdown = text(preview.markdown);
   const sections = Array.isArray(preview.sections) ? preview.sections : [];
+  const compiledHtml = React.useMemo(
+    () => (markdown ? renderCachedMarkdownHtml(markdown) : ''),
+    [markdown],
+  );
   if (markdown) {
-    const normalizedMarkdown = markdown.replace(/<br\s*\/?>/gi, '\n\n');
-    const html = micromark(normalizedMarkdown, {
-      extensions: [gfm()],
-      htmlExtensions: [gfmHtml()],
-    });
     return (
       <div
         className="article-document article-markdown"
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={{ __html: compiledHtml }}
       />
     );
   }
@@ -105,7 +127,9 @@ const documentPreview: ResultPreviewRenderer = ({ artifact }) => {
       )}
     </div>
   );
-};
+});
+
+const documentPreview: ResultPreviewRenderer = ({ artifact }) => <DocumentPreview artifact={artifact} />;
 
 function previewSource(artifact: ArtifactDescriptor): string {
   if (artifact.thumbnail?.url) return artifact.thumbnail.url;
@@ -152,7 +176,7 @@ const rendererRegistry = new Map<ResultRenderer, ResultPreviewRenderer>([
   ['structured', summaryPreview],
 ]);
 
-export function ResultCard({ artifact, actions = [], onOpen, showFooter = true, showHeader = true, openLabel = rc().openDetails, statusLabel }: ResultCardProps) {
+export const ResultCard = React.memo(function ResultCard({ artifact, actions = [], onOpen, showFooter = true, showHeader = true, openLabel = rc().openDetails, statusLabel }: ResultCardProps) {
   const Preview = rendererRegistry.get(artifact.renderer) ?? summaryPreview;
   const generating = artifact.status === 'generating';
   const previewRecord = record(artifact.preview);
@@ -247,4 +271,4 @@ export function ResultCard({ artifact, actions = [], onOpen, showFooter = true, 
       </div>}
     </div>
   );
-}
+});

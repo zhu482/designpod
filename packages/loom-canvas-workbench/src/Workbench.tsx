@@ -6,7 +6,7 @@ import type { ProjectFileCanvasAddOptions } from '@loom/contracts';
 
 import { workflowGroupRuns, activeWorkflowGroups, dismissedWorkflowNodeIds, workflowRunConnections, arrangeWorkflowMembers, workflowRunGroupId, workflowQuestionNodeId, workflowNodeOwners, reconcileWorkflowGroups, workflowGroupMoves, type WorkflowRunGroupLayout } from './workbench/workflow-run-group';
 import type { WorkflowCanvasRun } from '@loom/contracts';
-import { PROJECT_LAYOUT, projectLayoutPath } from '@loom/contracts';
+import { dispatchLoomToast, humanizeErrorMessage, PROJECT_LAYOUT, projectLayoutPath } from '@loom/contracts';
 import { storyboardStackStatus } from './workbench/storyboard-stack-state';
 
 import React from 'react';
@@ -82,12 +82,23 @@ import { useCanvasMediaSubmission } from './platform/media-submission';
 import { getCanvasMediaSnapshot, useCanvasMediaCatalog } from './platform/media-catalog';
 import { resolveVisualModelSelection } from './workbench/visual-model-routing';
 import { uploadCanvasAttachment } from './platform/canvas-file-upload';
-import { classifyImportableFile, extractMarkdownFromBytes } from './workbench/canvas-file-import';
+import {
+  classifyImportableFile,
+  extractMarkdownFromBytes,
+  isSpreadsheetFile,
+  isWordDocumentFile,
+  parseSpreadsheetBytes,
+} from './workbench/canvas-file-import';
 import { HTML_PAGE_CARD_SIZE } from './workbench/visual-node-size';
 import {
   BROWSER_CARD_DEFAULT_HEIGHT,
   BROWSER_CARD_DEFAULT_WIDTH,
 } from './workbench/BrowserCanvasNode';
+import {
+  DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT,
+  DESIGN_SYSTEM_CARD_DEFAULT_WIDTH,
+  type DesignSystemCardSnapshot,
+} from './workbench/DesignSystemCanvasNode';
 import {
   requireCanvasPopoverRenderer,
   useCanvasUiHost,
@@ -792,6 +803,27 @@ function FlowHome({
     window.addEventListener('loom:canvas-tool-action', onToolAction);
     return () => window.removeEventListener('loom:canvas-tool-action', onToolAction);
   }, []);
+  // Listen to inline chat retry events for failed canvas image cards.
+  const retryImageRef = React.useRef<((id: string) => Promise<void>) | null>(null);
+  retryImageRef.current = retryImage;
+  React.useEffect(() => {
+    const onRetryCard = (event: Event) => {
+      const custom = event as CustomEvent<{ cardId?: string; handled?: boolean }>;
+      const cardId = custom.detail?.cardId;
+      if (!cardId) return;
+      const targetImage = imagesRef.current.find(item => item.id === cardId);
+      const canNativeRetry = Boolean(
+        targetImage &&
+        ((targetImage.assetKind === 'cutout' && targetImage.cutoutSourceImageId) ||
+          (targetImage.taskId && targetImage.slotId && (targetImage.status === 'failed' || targetImage.error))),
+      );
+      if (!canNativeRetry) return;
+      if (custom.detail) custom.detail.handled = true;
+      void retryImageRef.current?.(cardId);
+    };
+    window.addEventListener('loom:canvas-retry-card', onRetryCard);
+    return () => window.removeEventListener('loom:canvas-retry-card', onRetryCard);
+  }, []);
   // Listen to browser node promotion and browser capture/extract spawn events.
   React.useEffect(() => {
     const onCreateBrowserNode = (event: Event) => {
@@ -882,13 +914,115 @@ function FlowHome({
       flowApiRef.current?.activateNode(nodeId);
     };
 
+    const onBrowserSpawnDesignSystem = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          sourceNodeId?: string;
+          designSystemId: string;
+          title?: string;
+          markdown?: string;
+          snapshot?: DesignSystemCardSnapshot;
+        }>
+      ).detail;
+      if (!detail?.designSystemId) return;
+
+      // Reuse existing card if this exact design system is already spawned on the canvas
+      const existing = basicNodesRef.current.find(
+        (n) => n.kind === 'design-system' && n.designSystemId === detail.designSystemId,
+      );
+      if (existing) {
+        const needsResize =
+          (existing.width || 0) < DESIGN_SYSTEM_CARD_DEFAULT_WIDTH ||
+          (existing.height || 0) < DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT;
+        if (needsResize || (detail.markdown && detail.markdown !== existing.text)) {
+          const patchExisting = (node: CanvasBasicNode): CanvasBasicNode =>
+            node.id === existing.id
+              ? {
+                  ...node,
+                  ...(needsResize
+                    ? {
+                        width: Math.max(existing.width || 0, DESIGN_SYSTEM_CARD_DEFAULT_WIDTH),
+                        height: Math.max(existing.height || 0, DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT),
+                      }
+                    : {}),
+                  ...(detail.markdown ? { text: detail.markdown } : {}),
+                  ...(detail.snapshot ? { designSystemSnapshot: detail.snapshot } : {}),
+                }
+              : node;
+          setBasicNodes(current => (Array.isArray(current) ? current : []).map(patchExisting));
+          basicNodesRef.current = basicNodesRef.current.map(patchExisting);
+        }
+        flowApiRef.current?.activateNode(existing.id);
+        return;
+      }
+
+      const source = detail.sourceNodeId
+        ? basicNodesRef.current.find(n => n.id === detail.sourceNodeId)
+        : undefined;
+      const targetPos = source
+        ? { x: source.x + (source.width || BROWSER_CARD_DEFAULT_WIDTH) + 88, y: source.y }
+        : undefined;
+      const nodeId = addBasicNode('design-system', undefined, targetPos);
+      if (!nodeId) return;
+      const patchNode = (node: CanvasBasicNode): CanvasBasicNode =>
+        node.id === nodeId
+          ? {
+              ...node,
+              title: detail.title?.trim() || detail.snapshot?.name || '设计规范',
+              text: detail.markdown || '',
+              designSystemId: detail.designSystemId,
+              ...(detail.snapshot ? { designSystemSnapshot: detail.snapshot } : {}),
+            }
+          : node;
+      setBasicNodes(current => (Array.isArray(current) ? current : []).map(patchNode));
+      basicNodesRef.current = basicNodesRef.current.map(patchNode);
+      if (source) {
+        setEdges(current => [
+          ...(Array.isArray(current) ? current : []),
+          { id: `edge-${source.id}-${nodeId}`, source: source.id, target: nodeId },
+        ]);
+      }
+      flowApiRef.current?.activateNode(nodeId);
+    };
+
+    const onFocusDesignSystemCard = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ designSystemId?: string; sourceNodeId?: string }>
+      ).detail;
+      const targetId = detail?.designSystemId;
+      if (!targetId) return;
+      const focusNow = () => {
+        const match = basicNodesRef.current.find(
+          (n) => n.kind === 'design-system' && n.designSystemId === targetId,
+        );
+        if (!match) return false;
+        flowApiRef.current?.activateNode(match.id);
+        flowApiRef.current?.focusNode(match.id);
+        return true;
+      };
+      if (!focusNow()) {
+        window.setTimeout(focusNow, 120);
+      } else {
+        window.requestAnimationFrame(() => {
+          const match = basicNodesRef.current.find(
+            (n) => n.kind === 'design-system' && n.designSystemId === targetId,
+          );
+          if (match) flowApiRef.current?.focusNode(match.id);
+        });
+      }
+    };
+
     window.addEventListener('loom:create-browser-node', onCreateBrowserNode);
     window.addEventListener('loom:browser-spawn-image', onBrowserSpawnImage);
     window.addEventListener('loom:browser-spawn-text', onBrowserSpawnText);
+    window.addEventListener('loom:browser-spawn-design-system', onBrowserSpawnDesignSystem);
+    window.addEventListener('loom:focus-design-system-card', onFocusDesignSystemCard);
     return () => {
       window.removeEventListener('loom:create-browser-node', onCreateBrowserNode);
       window.removeEventListener('loom:browser-spawn-image', onBrowserSpawnImage);
       window.removeEventListener('loom:browser-spawn-text', onBrowserSpawnText);
+      window.removeEventListener('loom:browser-spawn-design-system', onBrowserSpawnDesignSystem);
+      window.removeEventListener('loom:focus-design-system-card', onFocusDesignSystemCard);
     };
   }, []);
   // Sync document detail-editor saves back onto any linked text card on the canvas in real time.
@@ -1852,8 +1986,8 @@ function FlowHome({
       ...basicNodesRef.current.map(existing => ({
         x: existing.x,
         y: existing.y,
-        width: existing.width || (existing.kind === 'text' ? TEXT_CARD_DEFAULT_WIDTH : existing.kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_WIDTH : existing.kind === 'page' ? HTML_PAGE_CARD_SIZE.width : existing.kind === 'video' ? defaultVideoFrame.width : existing.kind === 'clip' ? 760 : 320),
-        height: existing.height || (existing.kind === 'text' ? TEXT_CARD_DEFAULT_HEIGHT : existing.kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_HEIGHT : existing.kind === 'page' ? HTML_PAGE_CARD_SIZE.height : existing.kind === 'video' ? defaultVideoFrame.height : existing.kind === 'clip' ? 156 : 220),
+        width: existing.width || (existing.kind === 'text' ? TEXT_CARD_DEFAULT_WIDTH : existing.kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_WIDTH : existing.kind === 'page' ? HTML_PAGE_CARD_SIZE.width : existing.kind === 'video' ? defaultVideoFrame.width : existing.kind === 'clip' ? 760 : existing.kind === 'table' || existing.kind === 'chart' ? 460 : existing.kind === 'audio' ? 340 : 320),
+        height: existing.height || (existing.kind === 'text' ? TEXT_CARD_DEFAULT_HEIGHT : existing.kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_HEIGHT : existing.kind === 'page' ? HTML_PAGE_CARD_SIZE.height : existing.kind === 'video' ? defaultVideoFrame.height : existing.kind === 'clip' ? 156 : existing.kind === 'table' || existing.kind === 'chart' ? 320 : existing.kind === 'audio' ? 168 : 220),
       })),
     ];
     return placeCardInViewport({
@@ -1945,16 +2079,16 @@ function FlowHome({
     const id = `basic-${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     const title = canvasNodeDefaultTitle(canvasLocale, kind, artifactFormat);
     const defaultVideoFrame = getVideoFrameSize();
-    const width = kind === 'sketch' ? 420 : kind === 'clip' ? 760 : kind === 'video' ? defaultVideoFrame.width : kind === 'text' ? TEXT_CARD_DEFAULT_WIDTH : kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_WIDTH : kind === 'browser' ? BROWSER_CARD_DEFAULT_WIDTH : kind === 'page' ? HTML_PAGE_CARD_SIZE.width : 320;
-    const height = kind === 'sketch' ? 300 : kind === 'clip' ? 156 : kind === 'video' ? defaultVideoFrame.height : kind === 'text' ? TEXT_CARD_DEFAULT_HEIGHT : kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_HEIGHT : kind === 'browser' ? BROWSER_CARD_DEFAULT_HEIGHT : kind === 'page' ? HTML_PAGE_CARD_SIZE.height : 220;
+    const width = kind === 'sketch' ? 420 : kind === 'clip' ? 760 : kind === 'video' ? defaultVideoFrame.width : kind === 'text' ? TEXT_CARD_DEFAULT_WIDTH : kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_WIDTH : kind === 'browser' ? BROWSER_CARD_DEFAULT_WIDTH : kind === 'design-system' ? DESIGN_SYSTEM_CARD_DEFAULT_WIDTH : kind === 'page' ? HTML_PAGE_CARD_SIZE.width : kind === 'table' || kind === 'chart' ? 460 : kind === 'audio' ? 340 : 320;
+    const height = kind === 'sketch' ? 300 : kind === 'clip' ? 156 : kind === 'video' ? defaultVideoFrame.height : kind === 'text' ? TEXT_CARD_DEFAULT_HEIGHT : kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_HEIGHT : kind === 'browser' ? BROWSER_CARD_DEFAULT_HEIGHT : kind === 'design-system' ? DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT : kind === 'page' ? HTML_PAGE_CARD_SIZE.height : kind === 'table' || kind === 'chart' ? 320 : kind === 'audio' ? 168 : 220;
     const visiblePlacement = requestedPosition ? null : currentViewportPlacement(width, height);
     let x = requestedPosition?.x ?? visiblePlacement?.x ?? world.x - width / 2;
     let y = requestedPosition?.y ?? visiblePlacement?.y ?? world.y - height / 2;
     const getOccupiedCanvasRects = () => {
       const rects: Array<{ x: number; y: number; width: number; height: number }> = [];
       for (const existing of basicNodesRef.current) {
-        const w = existing.width || (existing.kind === 'text' ? TEXT_CARD_DEFAULT_WIDTH : existing.kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_WIDTH : existing.kind === 'browser' ? BROWSER_CARD_DEFAULT_WIDTH : existing.kind === 'page' ? HTML_PAGE_CARD_SIZE.width : existing.kind === 'video' ? defaultVideoFrame.width : existing.kind === 'clip' ? 760 : 320);
-        const h = existing.height || (existing.kind === 'text' ? TEXT_CARD_DEFAULT_HEIGHT : existing.kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_HEIGHT : existing.kind === 'browser' ? BROWSER_CARD_DEFAULT_HEIGHT : existing.kind === 'page' ? HTML_PAGE_CARD_SIZE.height : existing.kind === 'video' ? defaultVideoFrame.height : existing.kind === 'clip' ? 156 : 220);
+        const w = existing.width || (existing.kind === 'text' ? TEXT_CARD_DEFAULT_WIDTH : existing.kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_WIDTH : existing.kind === 'browser' ? BROWSER_CARD_DEFAULT_WIDTH : existing.kind === 'design-system' ? DESIGN_SYSTEM_CARD_DEFAULT_WIDTH : existing.kind === 'page' ? HTML_PAGE_CARD_SIZE.width : existing.kind === 'video' ? defaultVideoFrame.width : existing.kind === 'clip' ? 760 : existing.kind === 'table' || existing.kind === 'chart' ? 460 : existing.kind === 'audio' ? 340 : 320);
+        const h = existing.height || (existing.kind === 'text' ? TEXT_CARD_DEFAULT_HEIGHT : existing.kind === 'storyboard' ? STORYBOARD_CARD_DEFAULT_HEIGHT : existing.kind === 'browser' ? BROWSER_CARD_DEFAULT_HEIGHT : existing.kind === 'design-system' ? DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT : existing.kind === 'page' ? HTML_PAGE_CARD_SIZE.height : existing.kind === 'video' ? defaultVideoFrame.height : existing.kind === 'clip' ? 156 : existing.kind === 'table' || existing.kind === 'chart' ? 320 : existing.kind === 'audio' ? 168 : 220);
         rects.push({ x: existing.x, y: existing.y, width: w, height: h });
       }
       for (const gallery of storyboardGalleriesRef.current) {
@@ -2236,9 +2370,17 @@ function FlowHome({
                 ? addBasic('page', 'presentation')
                 : kind === 'browser'
                   ? addBasic('browser')
-                  : kind === 'image'
-                    ? addInstance('visual', undefined, undefined, 'center', undefined, undefined, position)
-                    : '';
+                  : kind === 'design-system'
+                    ? addBasic('design-system')
+                    : kind === 'table'
+                      ? addBasic('table')
+                      : kind === 'chart'
+                        ? addBasic('chart')
+                        : kind === 'audio'
+                          ? addBasic('audio')
+                          : kind === 'image'
+                            ? addInstance('visual', undefined, undefined, 'center', undefined, undefined, position)
+                            : '';
     if (nodeId) flowApiRef.current?.activateNode(nodeId);
     return nodeId;
   }
@@ -2588,9 +2730,9 @@ function FlowHome({
     const targetY = owner ? owner.y : origin.y;
     let targetId = '';
 
-    if (kind === 'sketch' || kind === 'clip' || kind === 'video' || kind === 'text' || kind === 'storyboard' || kind === 'page' || kind === 'presentation' || kind === 'browser') {
+    if (kind === 'sketch' || kind === 'clip' || kind === 'video' || kind === 'text' || kind === 'storyboard' || kind === 'page' || kind === 'presentation' || kind === 'browser' || kind === 'design-system') {
       targetId = addBasicNode(
-        kind === 'sketch' ? 'sketch' : kind === 'clip' ? 'clip' : kind === 'video' ? 'video' : kind === 'text' ? 'text' : kind === 'storyboard' ? 'storyboard' : kind === 'browser' ? 'browser' : 'page',
+        kind === 'sketch' ? 'sketch' : kind === 'clip' ? 'clip' : kind === 'video' ? 'video' : kind === 'text' ? 'text' : kind === 'storyboard' ? 'storyboard' : kind === 'browser' ? 'browser' : kind === 'design-system' ? 'design-system' : 'page',
         kind === 'presentation' ? 'presentation' : kind === 'page' ? 'html' : undefined,
         { x: targetX, y: targetY },
       );
@@ -2719,7 +2861,10 @@ function FlowHome({
         });
         if (patch) history.run(() => duplicateBasicNodeImpl(id, patch));
       } catch (error) {
-        window.alert(error instanceof Error ? error.message : shell.workflow.opFailed);
+        dispatchLoomToast({
+          tone: 'error',
+          message: humanizeErrorMessage(error, shell.workflow.opFailed),
+        });
       }
       return;
     }
@@ -2732,7 +2877,10 @@ function FlowHome({
       if (getCanvasHostContext().projectId !== projectId || !basicNodesRef.current.some(item => item.id === id)) return;
       history.run(() => duplicateBasicNodeImpl(id, { projectFilePath: destination, sketchPending: false }));
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : shell.workflow.opFailed);
+      dispatchLoomToast({
+        tone: 'error',
+        message: humanizeErrorMessage(error, shell.workflow.opFailed),
+      });
     }
   }
 
@@ -2905,8 +3053,10 @@ function FlowHome({
       history.run(() => setImages(current => [...(Array.isArray(current) ? current : []), ...created]));
       return true;
     } catch (error) {
-      const message = error instanceof Error ? error.message : shell.errors.imageUploadFailed;
-      window.alert(message);
+      dispatchLoomToast({
+        tone: 'error',
+        message: humanizeErrorMessage(error, shell.errors.imageUploadFailed),
+      });
       return false;
     }
   }
@@ -2987,9 +3137,71 @@ function FlowHome({
             projectFilePath: uploaded.path,
             text: htmlText,
           });
+        } else if (modality === 'pdf') {
+          const uploaded = await uploadCanvasAttachment(file, context);
+          const nodeId = `basic-text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+          const baseTitle = file.name.replace(/\.[^/.]+$/, '').trim() || 'PDF 文档';
+          createdBasicNodes.push({
+            id: nodeId,
+            kind: 'text',
+            chatSyncZone: 'moodboard',
+            x: stepX,
+            y: stepY,
+            width: TEXT_CARD_DEFAULT_WIDTH,
+            height: TEXT_CARD_DEFAULT_HEIGHT,
+            title: baseTitle,
+            projectFilePath: uploaded.path,
+            sourceMime: 'application/pdf',
+            text: '',
+          });
+        } else if (modality === 'audio') {
+          const uploaded = await uploadCanvasAttachment(file, context);
+          const nodeId = `basic-audio-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+          const baseTitle = file.name.replace(/\.[^/.]+$/, '').trim() || canvasNodeDefaultTitle(canvasLocale, 'audio');
+          createdBasicNodes.push({
+            id: nodeId,
+            kind: 'audio',
+            chatSyncZone: 'moodboard',
+            x: stepX,
+            y: stepY,
+            width: 340,
+            height: 168,
+            title: baseTitle,
+            projectFilePath: uploaded.path,
+            sourceMime: uploaded.mimeType || file.type || 'audio/mpeg',
+          });
+        } else if (modality === 'table') {
+          const [uploaded, bytes] = await Promise.all([
+            uploadCanvasAttachment(file, context),
+            file.arrayBuffer().then(buf => new Uint8Array(buf)),
+          ]);
+          const nodeId = `basic-table-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+          const baseTitle = file.name.replace(/\.[^/.]+$/, '').trim() || canvasNodeDefaultTitle(canvasLocale, 'table');
+          const tableData = (await parseSpreadsheetBytes(bytes, file.name, file.type)) ?? {
+            columns: ['提示'],
+            rows: [['未能从该表格中提取可展示的数据（可能已加密或为空），原文件已保存，可点击下载或发给 AI 分析。']],
+          };
+          const wideTable = tableData.columns.length >= 4 || (tableData.sheets?.length ?? 0) > 1;
+          createdBasicNodes.push({
+            id: nodeId,
+            kind: 'table',
+            chatSyncZone: 'moodboard',
+            x: stepX,
+            y: stepY,
+            width: wideTable ? 520 : 460,
+            height: wideTable ? 360 : 320,
+            title: baseTitle,
+            projectFilePath: uploaded.path,
+            sourceMime: uploaded.mimeType || file.type || 'text/csv',
+            tableData,
+          });
         } else {
           const bytes = new Uint8Array(await file.arrayBuffer());
-          const markdown = await extractMarkdownFromBytes(bytes, file.name, file.type);
+          const isWordDoc = isWordDocumentFile(file.type, file.name);
+          const [markdown, uploadedWord] = await Promise.all([
+            extractMarkdownFromBytes(bytes, file.name, file.type),
+            isWordDoc ? uploadCanvasAttachment(file, context) : Promise.resolve(null),
+          ]);
           const nodeId = `basic-text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
           const baseTitle = file.name.replace(/\.[^/.]+$/, '').trim() || canvasNodeDefaultTitle(canvasLocale, 'text');
           createdBasicNodes.push({
@@ -3001,6 +3213,10 @@ function FlowHome({
             width: TEXT_CARD_DEFAULT_WIDTH,
             height: TEXT_CARD_DEFAULT_HEIGHT,
             title: baseTitle,
+            ...(uploadedWord ? {
+              projectFilePath: uploadedWord.path,
+              sourceMime: uploadedWord.mimeType || file.type,
+            } : {}),
             text: markdown,
           });
         }
@@ -3017,8 +3233,10 @@ function FlowHome({
       });
       return true;
     } catch (error) {
-      const message = error instanceof Error ? error.message : shell.errors.imageUploadFailed;
-      window.alert(message);
+      dispatchLoomToast({
+        tone: 'error',
+        message: humanizeErrorMessage(error, shell.errors.imageUploadFailed),
+      });
       return false;
     }
   }
@@ -3112,7 +3330,7 @@ function FlowHome({
     shouldApply: () => boolean = () => true,
   ) {
     if (file.projectId !== getCanvasHostContext().projectId) {
-      window.alert(shell.errors.onlyProjectFiles);
+      dispatchLoomToast({ tone: 'error', message: shell.errors.onlyProjectFiles });
       return false;
     }
     const targetExists = () => shouldApply() && (!referenceTargetId || basicNodesRef.current.some(node => node.id === referenceTargetId));
@@ -3134,7 +3352,7 @@ function FlowHome({
         if (existing) { history.run(() => finish(existing.id)); return true; }
       }
       if (!referenceTargetId && addPersonalAssetTemplateToCanvas(file, flowPosition)) return true;
-      const title = file.sourceAsset?.name || file.name.split('/').pop() || file.name;
+      const title = file.sourceAsset?.name || file.title?.trim() || file.name.split('/').pop() || file.name;
       if (/\.storyboard\.json$/i.test(file.name) || file.kind === 'video') {
         const script = /\.storyboard\.json$/i.test(file.name);
         let storyboard;
@@ -3149,6 +3367,87 @@ function FlowHome({
           x: flowPosition.x - 240, y: flowPosition.y - 80,
           projectFilePath: file.name, sourceMime: file.mime,
           ...(storyboard ? {storyboard, storyboardEntryMode: 'edit' as const} : {width:480,height:300,videoTask:{id:`import-${crypto.randomUUID()}`,status:'done' as const,path:file.name}}),
+        };
+        if (!targetExists()) return false;
+        history.run(() => { basicNodesRef.current = [...basicNodesRef.current, node]; setBasicNodes(basicNodesRef.current); finish(node.id); });
+        return true;
+      }
+      if (file.kind === 'pdf' || file.mime === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+        const node: CanvasBasicNode = {
+          id: `basic-text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          kind: 'text',
+          x: flowPosition.x - TEXT_CARD_DEFAULT_WIDTH / 2,
+          y: flowPosition.y - 60,
+          width: TEXT_CARD_DEFAULT_WIDTH,
+          height: TEXT_CARD_DEFAULT_HEIGHT,
+          title: title.replace(/\.pdf$/i, '').trim() || 'PDF 文档',
+          projectFilePath: file.name,
+          sourceMime: 'application/pdf',
+          text: '',
+        };
+        if (!targetExists()) return false;
+        history.run(() => { basicNodesRef.current = [...basicNodesRef.current, node]; setBasicNodes(basicNodesRef.current); finish(node.id); });
+        return true;
+      }
+      if (isSpreadsheetFile(file.mime, file.name)) {
+        const response = await fetch(projectFileUrl(file.name));
+        if (!response.ok) throw new Error(shell.errors.readTitleFailed(title, response.status));
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const tableData = (await parseSpreadsheetBytes(bytes, file.name, file.mime)) ?? {
+          columns: ['提示'],
+          rows: [['未能从该表格中提取可展示的数据（可能已加密或为空），原文件已保存，可点击下载或发给 AI 分析。']],
+        };
+        const wideTable = tableData.columns.length >= 4 || (tableData.sheets?.length ?? 0) > 1;
+        const w = wideTable ? 520 : 460;
+        const h = wideTable ? 360 : 320;
+        const node: CanvasBasicNode = {
+          id: `basic-table-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          kind: 'table',
+          x: flowPosition.x - w / 2,
+          y: flowPosition.y - h / 2,
+          width: w,
+          height: h,
+          title: title.replace(/\.(?:xlsx|xlsm|xls|csv|tsv)$/i, '').trim() || canvasNodeDefaultTitle(canvasLocale, 'table'),
+          projectFilePath: file.name,
+          sourceMime: file.mime || (/\.xlsx$/i.test(file.name) ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : /\.xls$/i.test(file.name) ? 'application/vnd.ms-excel' : 'text/csv'),
+          tableData,
+        };
+        if (!targetExists()) return false;
+        history.run(() => { basicNodesRef.current = [...basicNodesRef.current, node]; setBasicNodes(basicNodesRef.current); finish(node.id); });
+        return true;
+      }
+      if (isWordDocumentFile(file.mime, file.name)) {
+        const response = await fetch(projectFileUrl(file.name));
+        if (!response.ok) throw new Error(shell.errors.readTitleFailed(title, response.status));
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const text = await extractMarkdownFromBytes(bytes, file.name, file.mime);
+        const node: CanvasBasicNode = {
+          id: `basic-text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          kind: 'text',
+          x: flowPosition.x - TEXT_CARD_DEFAULT_WIDTH / 2,
+          y: flowPosition.y - 60,
+          width: TEXT_CARD_DEFAULT_WIDTH,
+          height: TEXT_CARD_DEFAULT_HEIGHT,
+          title: title.replace(/\.(?:docx|doc|rtf)$/i, '').trim() || canvasNodeDefaultTitle(canvasLocale, 'text'),
+          text,
+          projectFilePath: file.name,
+          sourceMime: file.mime || (/\.docx$/i.test(file.name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : /\.rtf$/i.test(file.name) ? 'application/rtf' : 'application/msword'),
+        };
+        if (!targetExists()) return false;
+        history.run(() => { basicNodesRef.current = [...basicNodesRef.current, node]; setBasicNodes(basicNodesRef.current); finish(node.id); });
+        return true;
+      }
+      if (file.kind === 'audio' || /^audio\//i.test(file.mime) || /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(file.name)) {
+        const node: CanvasBasicNode = {
+          id: `basic-audio-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          kind: 'audio',
+          x: flowPosition.x - 170,
+          y: flowPosition.y - 84,
+          width: 340,
+          height: 168,
+          title: title.replace(/\.[^/.]+$/, '').trim() || canvasNodeDefaultTitle(canvasLocale, 'audio'),
+          projectFilePath: file.name,
+          sourceMime: file.mime || 'audio/mpeg',
         };
         if (!targetExists()) return false;
         history.run(() => { basicNodesRef.current = [...basicNodesRef.current, node]; setBasicNodes(basicNodesRef.current); finish(node.id); });
@@ -3217,7 +3516,10 @@ function FlowHome({
       history.run(() => { basicNodesRef.current = [...basicNodesRef.current, node]; setBasicNodes(basicNodesRef.current); finish(node.id); });
       return true;
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : shell.errors.cannotAddFile(file.name));
+      dispatchLoomToast({
+        tone: 'error',
+        message: humanizeErrorMessage(error, shell.errors.cannotAddFile(file.name)),
+      });
       return false;
     }
   }
@@ -3234,6 +3536,24 @@ function FlowHome({
       const image = imagesRef.current.find(n => n.id === detail.nodeId);
       let input: Parameters<NonNullable<typeof uiHost.saveResource>>[0] | undefined;
       if (image) input = { name: image.name || shell.labels.boardImage, filename: image.name || 'image.png', sourcePath: image.path, mime: 'image/png', url: image.path ? imageFileUrl(image.path) : image.src };
+      else if (basic?.kind === 'text' && (basic.sourceMime?.toLowerCase() === 'application/pdf' || /\.pdf$/i.test(basic.projectFilePath || '')) && basic.projectFilePath) {
+        input = {
+          name: basic.title || 'PDF 文档',
+          filename: basic.projectFilePath.split('/').pop() || `${basic.title || 'document'}.pdf`,
+          sourcePath: basic.projectFilePath,
+          mime: 'application/pdf',
+          url: projectFileUrl(basic.projectFilePath),
+        };
+      }
+      else if (basic?.kind === 'text' && isWordDocumentFile(basic.sourceMime || '', basic.projectFilePath || '') && basic.projectFilePath) {
+        input = {
+          name: basic.title || 'Word 文档',
+          filename: basic.projectFilePath.split('/').pop() || `${basic.title || 'document'}.docx`,
+          sourcePath: basic.projectFilePath,
+          mime: basic.sourceMime || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          url: projectFileUrl(basic.projectFilePath),
+        };
+      }
       else if (basic?.kind === 'text') input = { name: basic.title, filename: `${basic.title}.md`, mime: 'text/plain', text: basic.text || '', kind: 'text' };
       else if (basic?.storyboard) input = { name: basic.title, filename: `${basic.title}.storyboard.json`, mime: 'application/json', text: JSON.stringify(snapshotStoryboard(basic.storyboard, storyboardAssetsRef.current), null, 2), kind: 'script' };
       else if (basic?.kind === 'sketch') {
@@ -3248,9 +3568,71 @@ function FlowHome({
           };
         }
       }
+      else if (basic?.kind === 'page') {
+        const isPresentation = basic.artifactFormat === 'presentation';
+        const file = basic.projectFilePath || (basic.artifact?.resource.kind === 'project-file' ? basic.artifact.resource.path : undefined);
+        const defaultExt = isPresentation ? '.ppt.html' : '.html';
+        const fallbackName = isPresentation ? '演示文稿' : '网页';
+        const title = basic.title || fallbackName;
+        if (file) {
+          input = {
+            name: title,
+            filename: file.split('/').pop() || `${title}${defaultExt}`,
+            sourcePath: file,
+            mime: 'text/html',
+            url: projectFileUrl(file),
+            kind: isPresentation ? 'slides' : 'webpage',
+          };
+        } else if (typeof basic.text === 'string' && basic.text.trim()) {
+          input = {
+            name: title,
+            filename: `${title}${defaultExt}`,
+            mime: 'text/html',
+            text: basic.text,
+            kind: isPresentation ? 'slides' : 'webpage',
+          };
+        }
+      }
+      else if (basic?.kind === 'table') {
+        const file = basic.projectFilePath;
+        const title = basic.title || '数据表格';
+        if (file) {
+          input = {
+            name: title,
+            filename: file.split('/').pop() || `${title}.csv`,
+            sourcePath: file,
+            mime: basic.sourceMime || 'text/csv',
+            url: projectFileUrl(file),
+          };
+        } else if (basic.tableData) {
+          const escapeCell = (cell: string) =>
+            /[",\n\r]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
+          const csvLines = [
+            basic.tableData.columns.map(escapeCell).join(','),
+            ...basic.tableData.rows.map((row) => row.map((v) => escapeCell(String(v ?? ''))).join(',')),
+          ].join('\n');
+          input = {
+            name: title,
+            filename: `${title}.csv`,
+            mime: 'text/csv',
+            text: csvLines,
+            kind: 'text',
+          };
+        }
+      }
       else if (basic) {
         const file = basic.projectFilePath || basic.videoResults?.find(v => v.id === basic.activeVideoResultId)?.path || basic.videoTask?.path || (basic.artifact?.resource.kind === 'project-file' ? basic.artifact.resource.path : undefined) || basic.generation?.previewPath;
-        if (file) input = { name: basic.title, filename: file.split('/').pop()!, mime: basic.sourceMime || 'application/octet-stream', url: projectFileUrl(file), ...(basic.kind === 'page' ? {kind:basic.artifactFormat === 'presentation' ? 'slides' as const : 'webpage' as const} : {}) };
+        if (file) {
+          const leaf = file.split('/').pop()!;
+          const isTimeline = /\.(?:timeline|opencut)\.json$/i.test(leaf);
+          input = {
+            name: basic.title || (isTimeline ? '视频剪辑' : leaf),
+            filename: leaf,
+            sourcePath: file,
+            mime: isTimeline ? 'application/json' : basic.sourceMime || (basic.kind === 'video' ? 'video/mp4' : 'application/octet-stream'),
+            url: projectFileUrl(file),
+          };
+        }
       }
       if (!input || (!input.url && input.text === undefined)) { detail.reject(new Error(shell.errors.finishBeforeSaveAsset)); return; }
       if (basic && !input.sourcePath) input.sourcePath = basic.projectFilePath || basic.videoResults?.find(v => v.id === basic.activeVideoResultId)?.path || basic.videoTask?.path || (basic.artifact?.resource.kind === 'project-file' ? basic.artifact.resource.path : undefined) || basic.generation?.previewPath;
@@ -4435,7 +4817,7 @@ function FlowHome({
     if (['docx', 'doc', 'odt', 'rtf', 'wordml'].includes(ext)) {
       return x.readDocViaTextutil;
     }
-    if (['xlsx', 'xlsm'].includes(ext)) {
+    if (['xlsx', 'xlsm', 'xls'].includes(ext)) {
       return x.readXlsxHint;
     }
     if (ext === 'pdf') {
@@ -5094,20 +5476,65 @@ function FlowHome({
   }), [safeTaskDrafts, sendingId, edges, projectPath]);
 
   const pendingReportIds = React.useMemo(() => new Set(basicNodes.filter(isPendingReportStoryboard).map(node => node.id)), [basicNodes]);
-  const flowNodes = React.useMemo(() => {
-    const sharedVisualResources: CanvasReferenceResource[] = (Array.isArray(images) ? images : [])
+  const sharedVisualResources = React.useMemo<CanvasReferenceResource[]>(() => (Array.isArray(images) ? images : [])
+    .filter(image => image.status !== 'generating' && Boolean(image.path))
+    .map(image => ({
+      id: image.id,
+      name: image.name,
+      path: image.path,
+      src: image.src,
+      naturalWidth: image.naturalWidth,
+      naturalHeight: image.naturalHeight,
+    })), [images]);
+  const sharedStoryboardReferenceResources = React.useMemo<CanvasReferenceResource[]>(() => (Array.isArray(images) ? images : [])
+    .filter(image => image.path && image.status !== 'generating' && image.status !== 'failed')
+    .map(image => ({ id: image.id, name: image.name || shell.labels.image, path: image.path, src: image.src, kind: 'image' as const })), [images, shell.labels.image]);
+  const canvasMediaResources = React.useMemo<CanvasReferenceResource[]>(() => [
+    ...(Array.isArray(images) ? images : [])
       .filter(image => image.status !== 'generating' && Boolean(image.path))
       .map(image => ({
         id: image.id,
         name: image.name,
         path: image.path,
         src: image.src,
-        naturalWidth: image.naturalWidth,
-        naturalHeight: image.naturalHeight,
-      }));
-    const sharedStoryboardReferenceResources: CanvasReferenceResource[] = (Array.isArray(images) ? images : [])
-      .filter(image => image.path && image.status !== 'generating' && image.status !== 'failed')
-      .map(image => ({ id: image.id, name: image.name || shell.labels.image, path: image.path, src: image.src, kind: 'image' as const }));
+        kind: 'image' as const,
+        mimeType: 'image/*',
+        sourceInstanceId: image.sourceInstanceId,
+      })),
+    ...(Array.isArray(basicNodes) ? basicNodes : []).flatMap(node => {
+      const activeVideo = node.kind === 'video'
+        ? node.videoResults?.find(result => result.id === node.activeVideoResultId) ?? node.videoResults?.at(-1)
+        : undefined;
+      const path = node.projectFilePath || activeVideo?.path || node.videoTask?.path;
+      const mimeType = node.sourceMime || (node.kind === 'video' && path ? 'video/mp4' : '');
+      const kind = (mimeType.startsWith('image/')
+        ? 'image'
+        : mimeType.startsWith('video/')
+          ? 'video'
+          : mimeType.startsWith('audio/')
+            ? 'audio'
+            : null) as CanvasReferenceResource['kind'] | null;
+      if (!path || !kind) return [];
+      return [{ id: node.id, name: node.title || path.split('/').at(-1) || shell.labels.material, path, kind, mimeType }];
+    }),
+  ], [images, basicNodes, shell.labels.material]);
+  const primaryImageActions = React.useMemo(() => ({
+    onRetry: imageCallbacks.onRetry,
+    onReplace: imageCallbacks.onReplace,
+    onDownload: imageCallbacks.onDownload,
+    onGenerate: imageCallbacks.onGenerate,
+    onTogglePrompt: (id: string) => { void toggleImagePrompt(id); },
+    onRemove: imageCallbacks.onRemove,
+    onCropCommit: imageCallbacks.onCropCommit,
+    onCutout: imageCallbacks.onCutout,
+    onAnnotationCommit: imageCallbacks.onAnnotationCommit,
+    onRotate: imageCallbacks.onRotate,
+    onAddToChat: imageCallbacks.onAddToChat,
+    onSendAnnotatedToAI: imageCallbacks.onSendAnnotatedToAI,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [imageCallbacks]);
+
+  const flowNodes = React.useMemo(() => {
     const cards = instances.filter(instance => instance.kind !== 'plan').map(instance => {
       const meta = cardMeta(canvasLocale)[instance.kind];
       const storedDraft = safeTaskDrafts[instance.id] || { text: '', attachments: [] };
@@ -5136,20 +5563,7 @@ function FlowHome({
         primaryImage,
         primaryImageToast: primaryImage ? imageToasts[primaryImage.id] : undefined,
         primaryImageCropSaving: imageEditorSaving,
-        primaryImageActions: {
-          onRetry: imageCallbacks.onRetry,
-          onReplace: imageCallbacks.onReplace,
-          onDownload: imageCallbacks.onDownload,
-          onGenerate: imageCallbacks.onGenerate,
-          onTogglePrompt: (id: string) => { void toggleImagePrompt(id); },
-          onRemove: imageCallbacks.onRemove,
-          onCropCommit: imageCallbacks.onCropCommit,
-          onCutout: imageCallbacks.onCutout,
-          onAnnotationCommit: imageCallbacks.onAnnotationCommit,
-          onRotate: imageCallbacks.onRotate,
-          onAddToChat: imageCallbacks.onAddToChat,
-          onSendAnnotatedToAI: imageCallbacks.onSendAnnotatedToAI,
-        },
+        primaryImageActions,
         canvasResources: sharedVisualResources,
         callbacks: cardCallbacks,
       });
@@ -5313,39 +5727,10 @@ function FlowHome({
         } : (hiddenByFlow ? { ...imageNode, hidden: true } : imageNode);
       });
 
-    const canvasMediaResources: CanvasReferenceResource[] = [
-      ...(Array.isArray(images) ? images : [])
-        .filter(image => image.status !== 'generating' && Boolean(image.path))
-        .map(image => ({
-          id: image.id,
-          name: image.name,
-          path: image.path,
-          src: image.src,
-          kind: 'image' as const,
-          mimeType: 'image/*',
-          sourceInstanceId: image.sourceInstanceId,
-        })),
-      ...(Array.isArray(basicNodes) ? basicNodes : []).flatMap(node => {
-        const activeVideo = node.kind === 'video'
-          ? node.videoResults?.find(result => result.id === node.activeVideoResultId) ?? node.videoResults?.at(-1)
-          : undefined;
-        const path = node.projectFilePath || activeVideo?.path || node.videoTask?.path;
-        const mimeType = node.sourceMime || (node.kind === 'video' && path ? 'video/mp4' : '');
-        const kind = (mimeType.startsWith('image/')
-          ? 'image'
-          : mimeType.startsWith('video/')
-            ? 'video'
-            : mimeType.startsWith('audio/')
-              ? 'audio'
-              : null) as CanvasReferenceResource['kind'] | null;
-        if (!path || !kind) return [];
-        return [{ id: node.id, name: node.title || path.split('/').at(-1) || shell.labels.material, path, kind, mimeType }];
-      }),
-    ];
     const liveArtifactProgress = new Map((artifactGenerationProgress ?? []).map(result => [result.binding.requestId, result]));
     const basicCanvasNodes = (Array.isArray(basicNodes) ? basicNodes : []).filter(node => !isPendingReportStoryboard(node)).map(node => buildBasicCanvasNode({
       node,
-      storyboardLibrary: {
+      storyboardLibrary: node.kind === 'storyboard' ? {
         storyboardId: node.id,
         defaultVisualStyle: node.storyboard?.visualStyle,
         relation: storyboardRelation?.storyboardId === node.id ? storyboardRelation : undefined,
@@ -5514,7 +5899,7 @@ function FlowHome({
             storyboardGenerationLocksRef.current.delete(lockKey);
           }
         },
-      },
+      } : undefined,
       generationProgress: node.generation ? liveArtifactProgress.get(node.generation.requestId) : undefined,
       onSelect: id => { flowApiRef.current?.activateNode(id); },
       onFocus: id => { flowApiRef.current?.focusNode(id); },
@@ -5679,7 +6064,7 @@ function FlowHome({
       };
     });
     return [...galleryNodes, ...stackNodes, ...arrangedCards, ...initialWorkflowPending, ...regenerationPendings, ...workflowStages, ...groupNodes, ...imageNodes, ...arrangedBasicNodes, ...arrangedAssetGroups, ...canvasFormNodes];
-  }, [dismissedWorkflowResults, removeWorkflowResult, storyboardGalleries, storyboardGroupPositions, detachedStoryboardImages, storyboardRelation, pinnedStoryboardRelation, hoverStoryboardRelation, pinStoryboardRelation, clearStoryboardRelation, storyboardAssets, setStoryboardAssets, instances, images, promptCards, imageGroups, basicNodes, canvasForms, workflowFlows, workflowFlowRuns, workflowBridge, patchCanvasFormNode, removeCanvasFormNode, artifactGenerationProgress, imageToasts, workflowArtifacts, workflowArtifactBusyId, workflowPendingRequest, pendingWorkflowGenerations, resolvedWorkflowArtifactPositions, safeTaskDrafts, feedback, sendingId, cardCallbacks, imageCallbacks, projectPath, edges, defaultVisualModel]);
+  }, [dismissedWorkflowResults, removeWorkflowResult, storyboardGalleries, storyboardGroupPositions, detachedStoryboardImages, storyboardRelation, pinnedStoryboardRelation, hoverStoryboardRelation, pinStoryboardRelation, clearStoryboardRelation, storyboardAssets, setStoryboardAssets, instances, images, promptCards, imageGroups, basicNodes, canvasForms, workflowFlows, workflowFlowRuns, workflowBridge, patchCanvasFormNode, removeCanvasFormNode, artifactGenerationProgress, imageToasts, workflowArtifacts, workflowArtifactBusyId, workflowPendingRequest, pendingWorkflowGenerations, resolvedWorkflowArtifactPositions, safeTaskDrafts, feedback, sendingId, cardCallbacks, imageCallbacks, primaryImageActions, sharedVisualResources, sharedStoryboardReferenceResources, canvasMediaResources, projectPath, edges, defaultVisualModel]);
 
   const workflowMemberNodes = React.useMemo<import('@xyflow/react').Node[]>(() => [
     ...flowNodes,

@@ -66,6 +66,124 @@ function sameValue(previous: unknown, next: unknown): boolean {
   return Object.is(previous, next) || stableStringify(previous) === stableStringify(next);
 }
 
+export interface LoomCanvasRefreshDelta {
+  basicNodes?: ReadonlyArray<Record<string, unknown>>;
+  images?: ReadonlyArray<Record<string, unknown>>;
+  removedNodeIds?: readonly string[];
+  loomLastAiEdit?: Record<string, unknown>;
+}
+
+export interface LoomCanvasRefreshStreamPatch {
+  cardId: string;
+  statusText?: string;
+  text?: string;
+  tableData?: {
+    columns: readonly string[];
+    rows: readonly (readonly string[])[];
+  };
+}
+
+export interface LoomCanvasRefreshEventDetail {
+  agentId?: string;
+  projectId?: string;
+  revision?: number;
+  nodeIds?: readonly string[];
+  phase?: 'creating' | 'updated' | 'failed' | 'streaming';
+  delta?: LoomCanvasRefreshDelta;
+  streamPatch?: LoomCanvasRefreshStreamPatch;
+}
+
+function upsertById(
+  list: unknown,
+  incoming: ReadonlyArray<Record<string, unknown>>,
+  removedSet?: ReadonlySet<string>,
+): Record<string, unknown>[] {
+  const base = Array.isArray(list)
+    ? list.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    : [];
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const item of incoming) {
+    if (typeof item.id === 'string' && item.id) {
+      byId.set(item.id, item);
+    }
+  }
+  const seen = new Set<string>();
+  const next: Record<string, unknown>[] = [];
+  for (const item of base) {
+    const id = typeof item.id === 'string' ? item.id : '';
+    if (id && removedSet?.has(id)) continue;
+    const replacement = id ? byId.get(id) : undefined;
+    if (replacement) {
+      next.push(replacement);
+      seen.add(id);
+    } else {
+      next.push(item);
+    }
+  }
+  for (const item of incoming) {
+    const id = typeof item.id === 'string' ? item.id : '';
+    if (id && !seen.has(id) && !removedSet?.has(id)) {
+      next.push(item);
+      seen.add(id);
+    }
+  }
+  return next;
+}
+
+/**
+ * Apply an incremental SSE card delta directly into the in-memory canvas state in O(N) without
+ * JSON-stringifying unrelated fields or making any HTTP round-trip.
+ */
+export function applyIncrementalCanvasDelta(
+  previous: CanvasState,
+  delta: LoomCanvasRefreshDelta,
+): CanvasState {
+  const removedSet =
+    Array.isArray(delta.removedNodeIds) && delta.removedNodeIds.length > 0
+      ? new Set(delta.removedNodeIds)
+      : undefined;
+  let changed = false;
+  const next: CanvasState = { ...previous };
+
+  if (
+    (Array.isArray(delta.basicNodes) && delta.basicNodes.length > 0) ||
+    removedSet
+  ) {
+    next.workbenchBasicNodes = upsertById(
+      previous.workbenchBasicNodes,
+      delta.basicNodes ?? [],
+      removedSet,
+    );
+    changed = true;
+  }
+  if (
+    (Array.isArray(delta.images) && delta.images.length > 0) ||
+    removedSet
+  ) {
+    next.workbenchImages = upsertById(
+      previous.workbenchImages,
+      delta.images ?? [],
+      removedSet,
+    );
+    changed = true;
+  }
+  if (delta.loomLastAiEdit && typeof delta.loomLastAiEdit === 'object') {
+    next.loomLastAiEdit = delta.loomLastAiEdit;
+    changed = true;
+  }
+  return changed ? next : previous;
+}
+
+/**
+ * Keep generating cards on the clean text-free iridescent wave (no text overlay or partial body mutation).
+ */
+export function applyStreamingCanvasPatch(
+  previous: CanvasState,
+  _patch: LoomCanvasRefreshStreamPatch,
+): CanvasState {
+  return previous;
+}
+
 function shareUnchangedFields(previous: CanvasState, next: CanvasState): CanvasState {
   let changed = Object.keys(previous).length !== Object.keys(next).length;
   for (const key of Object.keys(next)) {
@@ -302,13 +420,94 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
         scheduleRevisionPoll(nextDelay);
       }, delay);
     };
-    const refreshRevisionNow = () => {
+    const refreshRevisionNow = (event?: Event) => {
+      const detail =
+        event instanceof CustomEvent && event.detail && typeof event.detail === 'object'
+          ? (event.detail as LoomCanvasRefreshEventDetail)
+          : undefined;
+
+      if (detail) {
+        if (detail.agentId && detail.agentId !== requestContext.projectId) {
+          return;
+        }
+        const activeSubProject = requestContext.canvasProjectId ?? 'default';
+        if (detail.projectId && detail.projectId !== activeSubProject) {
+          return;
+        }
+
+        // Fast Path 1: Ephemeral streaming progress/content patch (<1ms, zero HTTP, zero undo spam).
+        if (detail.phase === 'streaming' && detail.streamPatch) {
+          if (dirtyVersionsRef.current.has('workbenchBasicNodes')) return;
+          const patched = applyStreamingCanvasPatch(stateRef.current, detail.streamPatch);
+          if (patched !== stateRef.current) {
+            stateRef.current = patched;
+            setState(patched);
+          }
+          return;
+        }
+
+        // Fast Path 2: Committed incremental card delta (<1ms, zero HTTP round-trips!).
+        if (
+          detail.delta &&
+          typeof detail.revision === 'number' &&
+          detail.revision > revisionRef.current &&
+          detail.revision <= revisionRef.current + 1 &&
+          initialLoadSettledRef.current &&
+          !dirtyVersionsRef.current.has('workbenchBasicNodes') &&
+          !dirtyVersionsRef.current.has('workbenchImages')
+        ) {
+          const merged = applyIncrementalCanvasDelta(stateRef.current, detail.delta);
+          revisionRef.current = detail.revision;
+          if (merged !== stateRef.current) {
+            if (historyRef.current.record(stateRef.current, merged)) {
+              syncHistoryMeta();
+            }
+            stateRef.current = merged;
+            setState(merged);
+          }
+          const aiEdit = detail.delta.loomLastAiEdit as
+            | { nodeIds?: unknown; at?: unknown; phase?: unknown }
+            | undefined;
+          if (
+            aiEdit &&
+            Array.isArray(aiEdit.nodeIds) &&
+            typeof aiEdit.at === 'number' &&
+            aiEdit.at > lastAiEditAtRef.current
+          ) {
+            lastAiEditAtRef.current = aiEdit.at;
+            const touchedIds = aiEdit.nodeIds.filter(
+              (item): item is string => typeof item === 'string' && item.length > 0,
+            );
+            const phase =
+              aiEdit.phase === 'creating' || aiEdit.phase === 'updated' || aiEdit.phase === 'failed'
+                ? aiEdit.phase
+                : undefined;
+            if (touchedIds.length > 0) {
+              window.dispatchEvent(
+                new CustomEvent('loom:ai-touched-nodes', {
+                  detail: { nodeIds: touchedIds, at: aiEdit.at, phase },
+                }),
+              );
+            }
+          }
+          return;
+        }
+
+        // Fast Path 3: Known newer revision without inline delta -> loadState directly (skip /revision probe).
+        if (typeof detail.revision === 'number' && detail.revision > revisionRef.current) {
+          void loadState();
+          return;
+        }
+      }
+
       void pollRevision(true);
     };
-    refreshRevisionNowRef.current = refreshRevisionNow;
+    refreshRevisionNowRef.current = () => {
+      void pollRevision(true);
+    };
     const onDeliveryChanged = (event: Event) => {
       const detail = (event as CustomEvent<{ projectId?: string }>).detail;
-      if (detail?.projectId === requestContext.projectId) refreshRevisionNow();
+      if (detail?.projectId === requestContext.projectId) void pollRevision(true);
     };
     window.addEventListener('loom:canvas-text-delivery-changed', onDeliveryChanged);
     window.addEventListener('loom:canvas-refresh-now', refreshRevisionNow);

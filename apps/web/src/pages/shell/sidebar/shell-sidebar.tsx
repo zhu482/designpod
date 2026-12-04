@@ -421,59 +421,6 @@ function CollapsedSidebarTrigger({
                 AI 助手
               </span>
               <div className="flex items-center gap-1">
-                <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
-                  <IconTooltip label={t`Create`}>
-                    <PopoverTrigger
-                      aria-label={t`Create`}
-                      data-testid="create-menu-trigger"
-                      className="flex size-7 items-center justify-center rounded-full bg-muted/70 text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Plus className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
-                    </PopoverTrigger>
-                  </IconTooltip>
-                  {createMenuOpen ? (
-                    <PopoverContent
-                      align="start"
-                      side="right"
-                      sideOffset={8}
-                      className="app-no-drag w-auto gap-0 overflow-hidden p-0 data-closed:animate-none"
-                    >
-                      <BotCreatePicker
-                        bots={bots}
-                        onCreateBot={() => {
-                          setCreateMenuOpen(false);
-                          setHoverOpen(false);
-                          setMobileSidebarOpen(false);
-                          setCreateBotOpen(true);
-                        }}
-                        onImportAgent={() => {
-                          setCreateMenuOpen(false);
-                          setHoverOpen(false);
-                          setMobileSidebarOpen(false);
-                          openAgentImport();
-                        }}
-                        onOpenBot={(id) => {
-                          setCreateMenuOpen(false);
-                          setHoverOpen(false);
-                          setMobileSidebarOpen(false);
-                          navigate(`/app/${id}`);
-                        }}
-                        onCreateGroup={() => {
-                          setCreateMenuOpen(false);
-                          setHoverOpen(false);
-                          setMobileSidebarOpen(false);
-                          setPanel("create-group");
-                        }}
-                        onCreateSpace={() => {
-                          setCreateMenuOpen(false);
-                          setHoverOpen(false);
-                          setMobileSidebarOpen(false);
-                          setNewSpaceOpen(true);
-                        }}
-                      />
-                    </PopoverContent>
-                  ) : null}
-                </Popover>
                 <IconTooltip label="固定展开助手栏">
                   <button
                     type="button"
@@ -491,8 +438,8 @@ function CollapsedSidebarTrigger({
               </div>
             </div>
 
-            <div className="shrink-0 px-2.5 pb-2">
-              <div className="flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-muted/50 px-2.5 text-muted-foreground transition-all focus-within:border-foreground/25 focus-within:bg-card">
+            <div className="flex shrink-0 items-center gap-1.5 px-2.5 pb-2">
+              <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-full border border-border/70 bg-muted/50 px-2.5 text-muted-foreground transition-all focus-within:border-foreground/25 focus-within:bg-card">
                 <Search
                   className="size-3.5 shrink-0 opacity-70"
                   strokeWidth={1.9}
@@ -544,6 +491,59 @@ function CollapsedSidebarTrigger({
                   </button>
                 ) : null}
               </div>
+              <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
+                <IconTooltip label={t`Create`}>
+                  <PopoverTrigger
+                    aria-label={t`Create`}
+                    data-testid="create-menu-trigger"
+                    className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Plus className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
+                  </PopoverTrigger>
+                </IconTooltip>
+                {createMenuOpen ? (
+                  <PopoverContent
+                    align="start"
+                    side="right"
+                    sideOffset={8}
+                    className="app-no-drag w-auto gap-0 overflow-hidden p-0 data-closed:animate-none"
+                  >
+                    <BotCreatePicker
+                      bots={bots}
+                      onCreateBot={() => {
+                        setCreateMenuOpen(false);
+                        setHoverOpen(false);
+                        setMobileSidebarOpen(false);
+                        setCreateBotOpen(true);
+                      }}
+                      onImportAgent={() => {
+                        setCreateMenuOpen(false);
+                        setHoverOpen(false);
+                        setMobileSidebarOpen(false);
+                        openAgentImport();
+                      }}
+                      onOpenBot={(id) => {
+                        setCreateMenuOpen(false);
+                        setHoverOpen(false);
+                        setMobileSidebarOpen(false);
+                        navigate(`/app/${id}`);
+                      }}
+                      onCreateGroup={() => {
+                        setCreateMenuOpen(false);
+                        setHoverOpen(false);
+                        setMobileSidebarOpen(false);
+                        setPanel("create-group");
+                      }}
+                      onCreateSpace={() => {
+                        setCreateMenuOpen(false);
+                        setHoverOpen(false);
+                        setMobileSidebarOpen(false);
+                        setNewSpaceOpen(true);
+                      }}
+                    />
+                  </PopoverContent>
+                ) : null}
+              </Popover>
             </div>
 
             <div className="rk-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">

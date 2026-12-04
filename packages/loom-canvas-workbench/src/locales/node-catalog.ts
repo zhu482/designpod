@@ -1,7 +1,7 @@
 // Canvas add-node copy. This directory is outside the hardcoded-Chinese scan.
 // The host passes the active locale; omitting it keeps the historical Chinese UI.
 
-export type CanvasNodeKind = 'image' | 'text' | 'sketch' | 'storyboard' | 'video' | 'clip' | 'page' | 'presentation' | 'browser';
+export type CanvasNodeKind = 'image' | 'text' | 'sketch' | 'storyboard' | 'video' | 'clip' | 'page' | 'presentation' | 'browser' | 'design-system' | 'table' | 'chart' | 'audio';
 
 export type CanvasNodeCopy = {
   label: string;
@@ -19,6 +19,10 @@ const EN: Record<CanvasNodeKind, CanvasNodeCopy> = {
   page: { label: 'Web page', description: 'Generate an editable HTML page', defaultTitle: 'Web page' },
   presentation: { label: 'Slides', description: 'Generate an HTML presentation', defaultTitle: 'Slides' },
   browser: { label: 'Browser', description: 'Live interactive browser co-controlled by you and AI', defaultTitle: 'Browser' },
+  'design-system': { label: 'Design System', description: 'Interactive design tokens & DESIGN.md specification card', defaultTitle: 'Design System' },
+  table: { label: 'Table', description: 'Sortable & filterable data table card', defaultTitle: 'Table' },
+  chart: { label: 'Chart', description: 'Vector data visualization card', defaultTitle: 'Chart' },
+  audio: { label: 'Audio', description: 'Audio player & reference clip card', defaultTitle: 'Audio' },
 };
 
 const ZH: Record<CanvasNodeKind, CanvasNodeCopy> = {
@@ -31,6 +35,10 @@ const ZH: Record<CanvasNodeKind, CanvasNodeCopy> = {
   page: { label: '网页', description: '生成可编辑 HTML 页面', defaultTitle: '网页' },
   presentation: { label: '演示文稿', description: '生成 HTML 演示文稿', defaultTitle: '演示文稿' },
   browser: { label: '浏览器', description: '人机双控实时网页浏览器，支持采集与 AI 操作', defaultTitle: '浏览器' },
+  'design-system': { label: '设计规范', description: '可交互设计系统与 DESIGN.md 规范卡片，连线给网页或演示文稿自动套用', defaultTitle: '设计规范' },
+  table: { label: '数据表', description: '可排序筛选、支持复制与 CSV 导出的数据表格卡', defaultTitle: '数据表' },
+  chart: { label: '图表', description: '矢量数据图表卡片，支持导出 SVG / PNG', defaultTitle: '图表' },
+  audio: { label: '音频', description: '音频试听与素材卡片', defaultTitle: '音频' },
 };
 
 export function resolveCanvasLocale(locale?: string | null): 'en' | 'zh-CN' {

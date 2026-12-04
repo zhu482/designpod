@@ -16,7 +16,6 @@ import { rpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 
 export function HostComputerPrompt({
-  initialMe,
   onMeUpdated,
 }: {
   initialMe?: Me;
@@ -42,19 +41,9 @@ export function HostComputerPrompt({
     [desktop],
   );
 
-  useEffect(() => {
-    if (!desktop) return;
-    if (initialMe) {
-      if (initialMe.canChooseHostComputer && initialMe.computerHost == null) setOpen(true);
-      return;
-    }
-    void rpc
-      .me()
-      .then((me) => {
-        if (me.canChooseHostComputer && me.computerHost == null) setOpen(true);
-      })
-      .catch(() => undefined);
-  }, [desktop, initialMe]);
+  // Permissions & host computer selection are handled cleanly in optional onboarding
+  // Step 3 (or manually via desktop settings/menu), so we never auto-open an unclosable
+  // dialog when the user enters the workspace.
 
   // Each opening mounts a fresh dialog, so nothing from an earlier attempt shows in it.
   if (!open) return null;
@@ -131,13 +120,11 @@ function HostComputerDialog({
 
   const busy = pending || checking;
 
-  // The choice is required, so the dialog stays open until one is saved.
   return (
     <Dialog
       open
       onOpenChange={(next) => {
-        // A choice still saving would land after one made in the next opening, so it holds the dialog.
-        if (configuring && !next && !busy) onClose();
+        if (!next && !busy) onClose();
       }}
     >
       <DialogContent showCloseButton={configuring} className="rounded-2xl sm:max-w-[440px]">

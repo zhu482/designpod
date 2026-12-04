@@ -12,6 +12,14 @@ import type {
   LoomWorkspaceFileSyncPort,
 } from "@loom/canvas-host";
 import type {
+  DesignSystemAsset,
+  DesignSystemExportBundle,
+  DesignSystemExtractInput,
+  DesignSystemImportInput,
+  DesignSystemListResponse,
+  DesignSystemPatchInput,
+} from "@loom/contracts/design-system";
+import type {
   DailyReportDeleteResult,
   DailyReportGenerateInput,
   DailyReportGetInput,
@@ -38,9 +46,9 @@ import type {
   PromptGallerySafetyResponse,
   PromptGallerySearchInput,
   PromptGallerySearchResponse,
-  PromptGallerySourcesResponse,
   UpdatePromptGallerySafetyInput,
-  UpdatePromptGallerySourcesInput,
+  WebInspirationQueryInput,
+  WebInspirationResponse,
 } from "@loom/contracts/inspiration";
 import type {
   LoomCliActionKind,
@@ -83,7 +91,7 @@ import type {
   LoomWorkflowSummary,
   LoomWorkflowUpdateInput,
 } from "@loom/contracts/workflow-graph";
-import { withSpaceHeaders } from "../query/rpc";
+import { clearSpaceSelection, selectedSpaceId, withSpaceHeaders } from "../query/rpc";
 
 const TRANSIENT_GATEWAY_STATUSES = new Set([502, 503, 504]);
 
@@ -100,8 +108,11 @@ async function loomJsonFetch<T>(
   const maxAttempts = options?.retryTransientGateway ? 2 : 1;
   const retryDelayMs = options?.retryDelayMs ?? 1_800;
 
+  let retriedWithoutSpace = false;
+
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const headers = withSpaceHeaders(init?.headers);
+    const spaceId = retriedWithoutSpace ? null : selectedSpaceId();
+    const headers = withSpaceHeaders(init?.headers, spaceId);
     if (init?.body && !headers.has("content-type")) {
       headers.set("content-type", "application/json");
     }
@@ -119,6 +130,13 @@ async function loomJsonFetch<T>(
         continue;
       }
       throw error;
+    }
+
+    if (response.status === 401 && spaceId && !retriedWithoutSpace) {
+      retriedWithoutSpace = true;
+      clearSpaceSelection();
+      attempt -= 1;
+      continue;
     }
 
     const text = await response.text();
@@ -345,6 +363,16 @@ export const loomPersonalAssetsApi = {
     const base = `/api/loom/files/personal-asset/${encodeURIComponent(assetId)}`;
     return versionId ? `${base}/${encodeURIComponent(versionId)}` : base;
   },
+  saveThumbnail(input: {
+    assetId: string;
+    revision: number;
+    dataUrl: string;
+  }): Promise<{ ok: boolean; thumbnailUrl: string }> {
+    return loomJsonFetch(`/api/loom/personal-assets/${encodeURIComponent(input.assetId)}/thumbnail`, {
+      method: "PUT",
+      body: JSON.stringify({ revision: input.revision, dataUrl: input.dataUrl }),
+    });
+  },
   updateSettings(patch: {
     autoAnalyzeOnSave: boolean;
   }): Promise<{ settings: LoomPersonalAssetSettings }> {
@@ -387,23 +415,6 @@ export const loomPersonalAssetsApi = {
       body: JSON.stringify({}),
     });
   },
-  recall(input: {
-    query?: string | undefined;
-    tags?: readonly string[] | undefined;
-    agentId?: string | undefined;
-    limit?: number | undefined;
-  }): Promise<{
-    ok: boolean;
-    totalAssets: number;
-    matchedCount: number;
-    hits: ReadonlyArray<{ assetId: string; score: number; matchedBy: string[] }>;
-    assets: readonly LoomPersonalAsset[];
-  }> {
-    return loomJsonFetch("/api/loom/personal-assets/recall", {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  },
   lineage(): Promise<{ ok: boolean; lineage: LibraryGraphLineageData }> {
     return loomJsonFetch("/api/loom/personal-assets/lineage");
   },
@@ -425,18 +436,33 @@ export const loomPersonalAssetsApi = {
   }): Promise<LoomPersonalAsset> {
     const lowerMime = input.mime.toLowerCase();
     const lowerName = input.name.toLowerCase();
-    const kind = lowerMime.startsWith("image/")
+    let kind: LoomPersonalAssetKind = lowerMime.startsWith("image/")
       ? "image"
-      : lowerMime.startsWith("video/")
+      : lowerMime.startsWith("video/") || /\.(timeline|opencut)\.json$/i.test(lowerName)
         ? "video"
         : lowerMime.startsWith("audio/")
           ? "audio"
-          : lowerMime === "text/html" || /\.html?$/i.test(lowerName)
-            ? "webpage"
-            : lowerMime.startsWith("text/") ||
-                /\.(md|txt|json|csv|tsv|ts|tsx|js|py)$/i.test(lowerName)
-              ? "text"
-              : "file";
+          : /\.storyboard\.json$/i.test(lowerName)
+            ? "script"
+            : /\.(pptx?|key|odp|ppt\.html)$/i.test(lowerName) ||
+                (/\.html?$/i.test(lowerName) && /(ppt|deck|slide|presentation)/i.test(lowerName))
+              ? "slides"
+              : lowerMime === "text/html" || /\.html?$/i.test(lowerName)
+                ? "webpage"
+                : lowerMime.startsWith("text/") ||
+                    /\.(md|txt|json|csv|tsv|ts|tsx|js|py)$/i.test(lowerName)
+                  ? "text"
+                  : "file";
+    if (kind === "webpage") {
+      try {
+        const head = new TextDecoder().decode(input.bytes.subarray(0, 3072));
+        if (/data-loom-slide|class=["'][^"']*\bloom-slide\b/i.test(head)) {
+          kind = "slides";
+        }
+      } catch {
+        // Keep webpage
+      }
+    }
     let binary = "";
     const chunk = 0x8000;
     for (let i = 0; i < input.bytes.length; i += chunk) {
@@ -449,6 +475,48 @@ export const loomPersonalAssetsApi = {
       mime: input.mime || "application/octet-stream",
       base64: btoa(binary),
       ...(input.description ? { description: input.description } : {}),
+    });
+  },
+};
+
+export const loomDesignSystemsApi = {
+  list(): Promise<DesignSystemListResponse> {
+    return loomJsonFetch("/api/loom/design-systems");
+  },
+  get(id: string): Promise<{ ok: true; asset: DesignSystemAsset }> {
+    return loomJsonFetch(`/api/loom/design-systems/${encodeURIComponent(id)}`);
+  },
+  extract(input: DesignSystemExtractInput): Promise<{ ok: true; asset: DesignSystemAsset }> {
+    return loomJsonFetch("/api/loom/design-systems/extract", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  importMarkdown(input: DesignSystemImportInput): Promise<{ ok: true; asset: DesignSystemAsset }> {
+    return loomJsonFetch("/api/loom/design-systems/import", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  patch(id: string, input: DesignSystemPatchInput): Promise<{ ok: true; asset: DesignSystemAsset }> {
+    return loomJsonFetch(`/api/loom/design-systems/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+  rollback(id: string, versionId: string): Promise<{ ok: true; asset: DesignSystemAsset }> {
+    return loomJsonFetch(`/api/loom/design-systems/${encodeURIComponent(id)}/rollback`, {
+      method: "POST",
+      body: JSON.stringify({ versionId }),
+    });
+  },
+  exportBundle(id: string): Promise<{ ok: true; bundle: DesignSystemExportBundle }> {
+    return loomJsonFetch(`/api/loom/design-systems/${encodeURIComponent(id)}/export`);
+  },
+  remove(id: string, force = false): Promise<{ ok: true; deleted: boolean }> {
+    const qs = force ? "?force=1" : "";
+    return loomJsonFetch(`/api/loom/design-systems/${encodeURIComponent(id)}${qs}`, {
+      method: "DELETE",
     });
   },
 };
@@ -509,15 +577,6 @@ export const loomInspirationApi = {
   ): Promise<{ item: PromptGalleryItem | InspirationDetail["item"]; origin: "local" | "jimeng" }> {
     return loomJsonFetch(`/api/loom/inspiration/gallery/item/${encodeURIComponent(id)}`);
   },
-  getGallerySources(): Promise<PromptGallerySourcesResponse> {
-    return loomJsonFetch("/api/loom/inspiration/gallery/sources");
-  },
-  setGallerySources(input: UpdatePromptGallerySourcesInput): Promise<PromptGallerySourcesResponse> {
-    return loomJsonFetch("/api/loom/inspiration/gallery/sources", {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  },
   getCollectStatus(): Promise<PromptGalleryCollectStatus> {
     return loomJsonFetch("/api/loom/inspiration/gallery/collect/status");
   },
@@ -526,9 +585,6 @@ export const loomInspirationApi = {
   },
   pauseCollect(): Promise<PromptGalleryCollectStatus> {
     return loomJsonFetch("/api/loom/inspiration/gallery/collect/pause", { method: "POST" });
-  },
-  getSafety(): Promise<PromptGallerySafetyResponse> {
-    return loomJsonFetch("/api/loom/inspiration/gallery/safety");
   },
   updateSafety(input: UpdatePromptGallerySafetyInput): Promise<PromptGallerySafetyResponse> {
     return loomJsonFetch("/api/loom/inspiration/gallery/safety", {
@@ -590,6 +646,26 @@ export const loomInspirationApi = {
     return loomJsonFetch("/api/loom/inspiration/news/ai-digest/refresh", {
       method: "POST",
       body: JSON.stringify(date ? { date } : {}),
+    });
+  },
+  searchWebInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+    const params = new URLSearchParams();
+    if (input.scope) params.set("scope", input.scope);
+    if (input.carrier) params.set("carrier", input.carrier);
+    if (input.category) params.set("category", input.category);
+    if (input.style) params.set("style", input.style);
+    if (input.sourceId) params.set("sourceId", input.sourceId);
+    if (input.q) params.set("q", input.q);
+    if (input.sort) params.set("sort", input.sort);
+    if (input.seed !== undefined) params.set("seed", String(input.seed));
+    if (input.limit !== undefined) params.set("limit", String(input.limit));
+    const qs = params.toString();
+    return loomJsonFetch(`/api/loom/inspiration/web/search${qs ? `?${qs}` : ""}`);
+  },
+  refreshWebInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+    return loomJsonFetch("/api/loom/inspiration/web/refresh", {
+      method: "POST",
+      body: JSON.stringify(input),
     });
   },
   getDailyReport(input: DailyReportGetInput = {}): Promise<DailyReportGetResult> {
@@ -707,6 +783,7 @@ export interface LoomCanvasArtifactGenerateInput {
   format: "html" | "presentation";
   outputPath: string;
   sourcePath?: string;
+  designSystemId?: string;
   images?: Array<{ name?: string; mimeType?: string; base64: string }>;
 }
 
@@ -836,6 +913,7 @@ export const loomCanvasAiApi = {
           format: input.format,
           outputPath: input.outputPath,
           ...(input.sourcePath ? { sourcePath: input.sourcePath } : {}),
+          ...(input.designSystemId ? { designSystemId: input.designSystemId } : {}),
           images: input.images,
         }),
       },
@@ -960,6 +1038,32 @@ export function createRakazoLoomBackend(options: {
         `/api/loom/agents/${encodeURIComponent(agentId)}/files?path=${encodeURIComponent(path)}`,
         { method: "DELETE" },
       );
+    },
+    saveWorkspaceThumbnail: async (input) => {
+      try {
+        const res = await loomJsonFetch<{ ok: boolean; thumbnailUrl: string }>(
+          `/api/loom/agents/${encodeURIComponent(input.agentId)}/thumbnails`,
+          {
+            method: "PUT",
+            body: JSON.stringify({
+              path: input.path,
+              mtimeMs: input.mtimeMs,
+              dataUrl: input.dataUrl,
+            }),
+          },
+        );
+        return res?.thumbnailUrl ? { thumbnailUrl: res.thumbnailUrl } : null;
+      } catch {
+        return null;
+      }
+    },
+    savePersonalAssetThumbnail: async (input) => {
+      try {
+        const res = await loomPersonalAssetsApi.saveThumbnail(input);
+        return res?.thumbnailUrl ? { thumbnailUrl: res.thumbnailUrl } : null;
+      } catch {
+        return null;
+      }
     },
     openExternalUrl: async (url) => {
       window.open(url, "_blank", "noopener,noreferrer");

@@ -1,5 +1,5 @@
 import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@loom/contracts/ipc";
-import { Button, Spinner } from "@rakazo/ui-web";
+import { Button, FailureStateCard, humanizeUiError, Spinner } from "@rakazo/ui-web";
 import { FileText, Image as ImageIcon, Search, Trash2, Upload, Video } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loomPersonalAssetsApi } from "../../lib/loom/loom-api-client";
@@ -135,9 +135,13 @@ export function LoomPersonalAssetsView() {
       </div>
 
       {error ? (
-        <p role="alert" className="mb-4 rounded-xl bg-destructive/10 px-3.5 py-2 text-body-sm text-destructive">
-          {error}
-        </p>
+        <FailureStateCard
+          variant="bar"
+          className="mb-4"
+          error={error}
+          reason={humanizeUiError(error)}
+          onDismiss={() => setError(null)}
+        />
       ) : null}
 
       {loading ? (

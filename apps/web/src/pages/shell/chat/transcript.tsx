@@ -312,8 +312,51 @@ export const Transcript = memo(function Transcript({
   );
   const shownItems = showTail ? items.slice(-FIRST_FRAME_ROWS) : items;
   const continuedSenderIds = continuedSenderMessageIds(shownItems, separatorIds, unreadDividerId);
+  const hasPendingSend = messages.some((message) => message.id.startsWith("pending:"));
+  const isComposingReply = messages.some(
+    (message) => message.id.startsWith("progress:") && liveMessageComposing(message.blocks),
+  );
+  const optimisticWorkingBots: GroupAvatarMember[] =
+    workingBots.length > 0
+      ? workingBots
+      : hasPendingSend && "botId" in artifactTarget && artifactTarget.botId
+        ? (() => {
+            const targetBot = peerBot(artifactTarget.botId);
+            return [
+              {
+                botId: artifactTarget.botId,
+                color: targetBot?.color ?? "orange",
+                avatarSet: targetBot?.avatarSet,
+                name: targetBot?.name,
+                status: "running",
+              },
+            ];
+          })()
+        : [];
+  const showWorkingGlyph =
+    (running || (hasPendingSend && optimisticWorkingBots.length > 0)) && !isComposingReply;
+  const [waitElapsedSec, setWaitElapsedSec] = useState(0);
+  useEffect(() => {
+    if (!showWorkingGlyph) {
+      setWaitElapsedSec(0);
+      return;
+    }
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setWaitElapsedSec(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [showWorkingGlyph]);
+  const stagedIdleLabel = !running
+    ? "正在发送并连接模型…"
+    : waitElapsedSec < 2
+      ? "正在读取上下文…"
+      : waitElapsedSec < 5
+        ? "正在连接模型…"
+        : "正在构思回复…";
   const workingLabel =
-    liveActivityLine(messages) ?? (workingRoutine ? t`Running ${workingRoutine}…` : t`Thinking…`);
+    liveActivityLine(messages) ??
+    (workingRoutine ? t`Running ${workingRoutine}…` : stagedIdleLabel);
   const [quoteDraft, setQuoteDraft] = useState<{
     message: ThreadMessage;
     text: string;
@@ -844,11 +887,12 @@ export const Transcript = memo(function Transcript({
               </Fragment>
             );
           })}
-          {running &&
-          !messages.some(
-            (message) => message.id.startsWith("progress:") && liveMessageComposing(message.blocks),
-          ) ? (
-            <ActiveBotGlyph bots={workingBots} label={workingLabel} />
+          {showWorkingGlyph ? (
+            <ActiveBotGlyph
+              bots={optimisticWorkingBots}
+              label={workingLabel}
+              elapsedSeconds={waitElapsedSec}
+            />
           ) : null}
         </div>
       </ImageGalleryProvider>

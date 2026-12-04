@@ -9,7 +9,7 @@ import {
   PAGE_WEB_APP_SPACE_PARAM,
 } from "@rakazo/contracts";
 import { analyticsScreen } from "@rakazo/core";
-import { Button } from "@rakazo/ui-web";
+import { Button, PageCrashFallback } from "@rakazo/ui-web";
 import {
   Suspense,
   useEffect,
@@ -518,23 +518,16 @@ function SessionUnavailable({ refetch }: { refetch: () => Promise<void> }) {
   );
 }
 
-/** Last resort for a render failure no inner boundary caught: offer a reload instead of a blank page. */
+/** L4: Last resort for a render failure no inner boundary caught: offer unified calm reload page. */
 function AppFailed() {
   return (
-    <div
-      className="grid h-full place-items-center bg-background px-6 text-center"
-      data-rakazo-app-state="failed"
-    >
-      <div className="flex flex-col items-center">
-        <p className="text-body text-muted-foreground/80">
-          <Trans>Something went wrong. Try again.</Trans>
-        </p>
-        <div className="mt-4">
-          <Button variant="secondary" onClick={() => window.location.reload()}>
-            <Trans>Refresh</Trans>
-          </Button>
-        </div>
-      </div>
+    <div className="h-full bg-background" data-rakazo-app-state="failed">
+      <PageCrashFallback
+        title="页面遇到了一点小状况"
+        description={<Trans>Something went wrong. Try again.</Trans>}
+        primaryLabel={<Trans>Refresh</Trans>}
+        onPrimary={() => window.location.reload()}
+      />
     </div>
   );
 }

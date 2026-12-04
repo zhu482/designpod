@@ -160,7 +160,6 @@ export function useComposerActions({
   }, []);
   const uploadedSendArtifacts = useRef(new Map<string, WeakMap<File, string>>());
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [dismissedRunErrorIds, setDismissedRunErrorIds] =
     useState<ReadonlySet<string>>(readSeenRunErrorIds);
   const focusPromptAbortRef = useRef<AbortController | null>(null);
@@ -375,12 +374,14 @@ export function useComposerActions({
           threadKey,
           file,
           // Only types a browser shows inline get a preview; a HEIC photo would be a broken image.
-          previewUrl: isAttachmentImageMimeType(mimeType) ? URL.createObjectURL(file) : undefined,
+          previewUrl:
+            isAttachmentImageMimeType(mimeType) || mimeType === "image/svg+xml"
+              ? URL.createObjectURL(file)
+              : undefined,
         });
       }
       if (next.length) setPendingAttachments((current) => [...current, ...next]);
       setAttachmentNotice(skipped.length ? t`Skipped ${skipped.join(", ")}` : null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
       return next.length > 0;
     },
     [pendingAttachments, bootstrapMe, t],
@@ -733,7 +734,6 @@ export function useComposerActions({
   return {
     activePendingAttachments,
     attachmentNotice,
-    fileInputRef,
     onAttachmentPick,
     removeAttachment,
     discardThreadAttachments,

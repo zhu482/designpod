@@ -10,7 +10,12 @@ export function isWebPageFilePath(filePath: string): boolean {
 
 export function webPageDisplayName(filePath: string): string {
   const leaf = filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) ?? filePath;
-  return leaf.replace(/\.html?$/i, "") || "未命名网页";
+  const cleaned = leaf.replace(/^\d{10,14}[-_]+/, "");
+  const stem = cleaned.replace(/\.html?$/i, "").trim();
+  if (!stem || /^(?:canvas-)?(?:basic-page|webpage|page)-[a-z0-9_-]+$/i.test(stem)) {
+    return "未命名网页";
+  }
+  return stem;
 }
 
 export const LOOM_WEB_SAVED_EVENT = "loom:webpage-saved";

@@ -1,0 +1,407 @@
+import React from "react";
+import type { LoomCanvasBackend, LoomCanvasFileInfo } from "./types";
+
+interface DesktopThumbnailBridge {
+  captureHtml?: (input: {
+    url?: string;
+    html?: string;
+    baseUrl?: string;
+    isPresentation?: boolean;
+    outputWidth?: number;
+  }) => Promise<{ ok: boolean; dataUrl?: string; error?: string }>;
+}
+
+function getDesktopThumbnailBridge(): DesktopThumbnailBridge | null {
+  if (typeof window === "undefined") return null;
+  const desktop = (window as unknown as { rakazoDesktop?: { thumbnail?: DesktopThumbnailBridge } })
+    .rakazoDesktop;
+  return desktop?.thumbnail?.captureHtml ? desktop.thumbnail : null;
+}
+
+const INTERNAL_SLUG_RE =
+  /^(?:canvas-)?(?:basic-(?:text|sketch|page|storyboard|video|audio|table)|ppt|webpage|page|doc|clip|sketch)-[a-z0-9_-]+$/i;
+const LEADING_TIMESTAMP_RE = /^\d{10,14}[-_]+/;
+const IMPORT_SUFFIX_RE = /-[a-z0-9]{7,9}-[a-z0-9]{4}(?=\.[^.]+$)/i;
+const STRIP_DISPLAY_EXT_RE =
+  /\.(?:reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|opencut\.json|deck\.html?|slides\.html?|ppt\.html?|html?|markdown|md|txt)$/i;
+
+export function formatWorkspaceFileTitle(
+  file: Pick<LoomCanvasFileInfo, "path" | "title" | "isPresentation">,
+): string {
+  const explicit = file.title?.trim();
+  if (explicit) return explicit;
+  const leaf = file.path.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) || file.path;
+  let cleaned = leaf;
+  for (let i = 0; i < 2; i += 1) {
+    const next = cleaned.replace(LEADING_TIMESTAMP_RE, "");
+    if (next && next !== cleaned) {
+      cleaned = next;
+    } else {
+      break;
+    }
+  }
+  const rawStemBeforeSuffix = cleaned.replace(STRIP_DISPLAY_EXT_RE, "").trim();
+  if (!rawStemBeforeSuffix || INTERNAL_SLUG_RE.test(rawStemBeforeSuffix)) {
+    const lower = file.path.toLowerCase();
+    if (file.isPresentation || /(?:ppt|deck|slide)/i.test(lower)) return "未命名演示文稿";
+    if (/\.html?$/i.test(lower)) return "未命名网页";
+    if (/\.(?:reasoning|sketch)\.json$/i.test(lower)) return "思考白板";
+    if (/\.storyboard\.json$/i.test(lower)) return "分镜脚本";
+    if (/\.(?:timeline|opencut)\.json$/i.test(lower)) return "剪辑工程";
+    if (/\.(?:md|markdown|txt)$/i.test(lower)) return "未命名文档";
+    return "未命名文件";
+  }
+  cleaned = cleaned.replace(IMPORT_SUFFIX_RE, "");
+  const stem = cleaned.replace(STRIP_DISPLAY_EXT_RE, "").trim();
+  if (!stem || INTERNAL_SLUG_RE.test(stem)) {
+    const lower = file.path.toLowerCase();
+    if (file.isPresentation || /(?:ppt|deck|slide)/i.test(lower)) return "未命名演示文稿";
+    if (/\.html?$/i.test(lower)) return "未命名网页";
+    if (/\.(?:reasoning|sketch)\.json$/i.test(lower)) return "思考白板";
+    if (/\.storyboard\.json$/i.test(lower)) return "分镜脚本";
+    if (/\.(?:timeline|opencut)\.json$/i.test(lower)) return "剪辑工程";
+    if (/\.(?:md|markdown|txt)$/i.test(lower)) return "未命名文档";
+    return "未命名文件";
+  }
+  if (STRIP_DISPLAY_EXT_RE.test(cleaned)) {
+    return stem;
+  }
+  return cleaned;
+}
+
+export function isPdfFile(filePath: string, mimeType = ""): boolean {
+  return mimeType.toLowerCase() === "application/pdf" || /\.pdf$/i.test(filePath);
+}
+
+export function buildPdfPageThumbUrl(fileUrl: string, width = 420): string {
+  const sep = fileUrl.includes("?") ? "&" : "?";
+  return `${fileUrl}${sep}pdf=page&page=1&width=${width}`;
+}
+
+export function formatMiniDocBadge(filePath: string, mimeType = ""): string {
+  const lower = filePath.toLowerCase();
+  if (isPdfFile(lower, mimeType)) return "PDF";
+  if (/\.docx?$/i.test(lower)) return "DOCX";
+  if (/\.xlsx?$/i.test(lower)) return "XLSX";
+  if (/\.csv$/i.test(lower)) return "CSV";
+  if (/\.tsv$/i.test(lower)) return "TSV";
+  if (/\.mdx?$|markdown$/i.test(lower)) return "MD";
+  if (/\.txt$/i.test(lower)) return "TXT";
+  if (/\.json$/i.test(lower)) return "JSON";
+  if (/\.tsx?$/i.test(lower)) return "TS";
+  if (/\.jsx?$/i.test(lower)) return "JS";
+  if (/\.py$/i.test(lower)) return "PY";
+  if (/\.css$|\.scss$/i.test(lower)) return "CSS";
+  if (/\.sql$/i.test(lower)) return "SQL";
+  if (/\.ya?ml$/i.test(lower)) return "YAML";
+  if (/\.sh$/i.test(lower)) return "SH";
+  const ext = lower.split(".").pop();
+  if (ext && ext.length <= 5 && ext !== lower) return ext.toUpperCase();
+  return "DOC";
+}
+
+export function isMonospaceDocFile(filePath: string, mimeType = ""): boolean {
+  const lower = filePath.toLowerCase();
+  const mime = mimeType.toLowerCase();
+  return (
+    /\.(?:csv|tsv|json|ts|tsx|js|jsx|mjs|cjs|css|scss|py|go|rs|sql|sh|yml|yaml|xml|toml)$/i.test(
+      lower,
+    ) || mime.includes("json")
+  );
+}
+
+const MAX_MEMORY_THUMBS = 240;
+const htmlThumbMemoryCache = new Map<string, string | null>();
+const htmlThumbInFlight = new Map<string, Promise<string | null>>();
+let captureQueueTail: Promise<void> = Promise.resolve();
+
+function setMemoryCache(key: string, value: string | null): void {
+  htmlThumbMemoryCache.set(key, value);
+  while (htmlThumbMemoryCache.size > MAX_MEMORY_THUMBS) {
+    const oldest = htmlThumbMemoryCache.keys().next().value;
+    if (oldest !== undefined) htmlThumbMemoryCache.delete(oldest);
+  }
+}
+
+function toAbsoluteUrl(url: string): string {
+  if (typeof window === "undefined") return url;
+  try {
+    return new URL(url, window.location.href).toString();
+  } catch {
+    return url;
+  }
+}
+
+export function requestStaticHtmlThumbnail(options: {
+  cacheKey: string;
+  sourceUrl: string;
+  isPresentation?: boolean;
+  onPersist?: (dataUrl: string) => Promise<{ thumbnailUrl: string } | null>;
+}): Promise<string | null> {
+  if (htmlThumbMemoryCache.has(options.cacheKey)) {
+    return Promise.resolve(htmlThumbMemoryCache.get(options.cacheKey) ?? null);
+  }
+  const existing = htmlThumbInFlight.get(options.cacheKey);
+  if (existing) return existing;
+
+  const bridge = getDesktopThumbnailBridge();
+  if (!bridge?.captureHtml) {
+    return Promise.resolve(null);
+  }
+
+  const task = new Promise<string | null>((resolve) => {
+    const run = async () => {
+      try {
+        const result = await bridge.captureHtml!({
+          url: toAbsoluteUrl(options.sourceUrl),
+          isPresentation: Boolean(options.isPresentation),
+          outputWidth: 560,
+        });
+        if (result?.ok && result.dataUrl) {
+          setMemoryCache(options.cacheKey, result.dataUrl);
+          if (options.onPersist) {
+            void options
+              .onPersist(result.dataUrl)
+              .then((saved) => {
+                if (saved?.thumbnailUrl) {
+                  setMemoryCache(options.cacheKey, saved.thumbnailUrl);
+                }
+              })
+              .catch(() => undefined);
+          }
+          resolve(result.dataUrl);
+          return;
+        }
+        setMemoryCache(options.cacheKey, null);
+        resolve(null);
+      } catch {
+        setMemoryCache(options.cacheKey, null);
+        resolve(null);
+      } finally {
+        htmlThumbInFlight.delete(options.cacheKey);
+      }
+    };
+
+    captureQueueTail = captureQueueTail.then(run, run);
+  });
+
+  htmlThumbInFlight.set(options.cacheKey, task);
+  return task;
+}
+
+export function prewarmWorkspaceHtmlThumbnail(input: {
+  agentId: string;
+  path: string;
+  html: string;
+  mtimeMs?: number;
+  isPresentation?: boolean;
+  backend: Pick<LoomCanvasBackend, "saveWorkspaceThumbnail" | "statFile">;
+  baseUrl?: string;
+}): void {
+  const bridge = getDesktopThumbnailBridge();
+  if (!bridge?.captureHtml || !input.backend.saveWorkspaceThumbnail) return;
+  const run = async () => {
+    try {
+      let mtimeMs = input.mtimeMs ?? 0;
+      if (mtimeMs <= 0) {
+        const stat = await input.backend.statFile(input.agentId, input.path).catch(() => null);
+        if (stat?.exists && stat.mtimeMs > 0) mtimeMs = stat.mtimeMs;
+      }
+      if (mtimeMs <= 0) return;
+      const result = await bridge.captureHtml!({
+        html: input.html,
+        ...(input.baseUrl ? { baseUrl: toAbsoluteUrl(input.baseUrl) } : {}),
+        isPresentation: Boolean(input.isPresentation),
+        outputWidth: 560,
+      });
+      if (!result?.ok || !result.dataUrl) return;
+      const cacheKey = `ws:${input.agentId}:${input.path}@${Math.floor(mtimeMs)}`;
+      setMemoryCache(cacheKey, result.dataUrl);
+      const saved = await input.backend
+        .saveWorkspaceThumbnail!({
+          agentId: input.agentId,
+          path: input.path,
+          mtimeMs,
+          dataUrl: result.dataUrl,
+        })
+        .catch(() => null);
+      if (saved?.thumbnailUrl) {
+        setMemoryCache(cacheKey, saved.thumbnailUrl);
+      }
+    } catch {
+      // Best-effort background thumbnail prewarm.
+    }
+  };
+  captureQueueTail = captureQueueTail.then(run, run);
+}
+
+export function StaticHtmlThumb({
+  cacheKey,
+  sourceUrl,
+  cachedThumbnailUrl,
+  isPresentation = false,
+  onPersist,
+  fallback,
+  className,
+}: {
+  cacheKey: string;
+  sourceUrl: string | null;
+  cachedThumbnailUrl?: string | null;
+  isPresentation?: boolean;
+  onPersist?: (dataUrl: string) => Promise<{ thumbnailUrl: string } | null>;
+  fallback: React.ReactNode;
+  className?: string;
+}) {
+  const hostRef = React.useRef<HTMLSpanElement | null>(null);
+  const [visible, setVisible] = React.useState(false);
+  const [imgFailed, setImgFailed] = React.useState(false);
+  const [src, setSrc] = React.useState<string | null>(() => {
+    if (cachedThumbnailUrl) return cachedThumbnailUrl;
+    return htmlThumbMemoryCache.get(cacheKey) ?? null;
+  });
+
+  React.useEffect(() => {
+    setImgFailed(false);
+    if (cachedThumbnailUrl) {
+      setSrc(cachedThumbnailUrl);
+      return;
+    }
+    const mem = htmlThumbMemoryCache.get(cacheKey);
+    if (mem !== undefined) {
+      setSrc(mem);
+    } else {
+      setSrc(null);
+    }
+  }, [cacheKey, cachedThumbnailUrl]);
+
+  React.useEffect(() => {
+    if (src || !sourceUrl) return;
+    const el = hostRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "180px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [sourceUrl, src]);
+
+  React.useEffect(() => {
+    if (!visible || src || !sourceUrl) return;
+    if (htmlThumbMemoryCache.has(cacheKey) && htmlThumbMemoryCache.get(cacheKey) === null) return;
+    let active = true;
+    void requestStaticHtmlThumbnail({
+      cacheKey,
+      sourceUrl,
+      isPresentation,
+      onPersist,
+    }).then((resolved) => {
+      if (active && resolved) setSrc(resolved);
+    });
+    return () => {
+      active = false;
+    };
+  }, [cacheKey, isPresentation, onPersist, sourceUrl, src, visible]);
+
+  return (
+    <span ref={hostRef} className={className ? `loom-static-html-thumb ${className}` : "loom-static-html-thumb"}>
+      {src && !imgFailed ? (
+        <img
+          src={src}
+          alt=""
+          draggable={false}
+          loading="lazy"
+          decoding="async"
+          data-presentation={isPresentation ? "true" : "false"}
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        fallback
+      )}
+    </span>
+  );
+}
+
+export function MiniDocumentThumb({
+  title,
+  excerpt,
+  badge,
+  monospace = false,
+  compact = false,
+}: {
+  title: string;
+  excerpt?: string | null;
+  badge: string;
+  monospace?: boolean;
+  compact?: boolean;
+}) {
+  if (compact) {
+    return (
+      <span className="loom-mini-doc-compact" aria-hidden="true">
+        <span className="loom-mini-doc-compact-badge">{badge}</span>
+        <span className="loom-mini-doc-compact-lines">
+          <span />
+          <span />
+        </span>
+      </span>
+    );
+  }
+  const cleanExcerpt = excerpt?.trim() ?? "";
+  return (
+    <span className={`loom-mini-doc-thumb${monospace ? " is-mono" : ""}`} aria-hidden="true">
+      <span className="loom-mini-doc-head">
+        <span className="loom-mini-doc-badge">{badge}</span>
+      </span>
+      <span className="loom-mini-doc-title">{title}</span>
+      {cleanExcerpt ? (
+        <span className="loom-mini-doc-excerpt">{cleanExcerpt}</span>
+      ) : (
+        <span className="loom-mini-doc-skeleton">
+          <span style={{ width: "86%" }} />
+          <span style={{ width: "72%" }} />
+          <span style={{ width: "58%" }} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function PdfPageThumb({
+  fileUrl,
+  title,
+  compact = false,
+}: {
+  fileUrl: string;
+  title: string;
+  compact?: boolean;
+}) {
+  const [failed, setFailed] = React.useState(false);
+  const thumbUrl = React.useMemo(() => buildPdfPageThumbUrl(fileUrl, compact ? 160 : 420), [compact, fileUrl]);
+
+  React.useEffect(() => {
+    setFailed(false);
+  }, [thumbUrl]);
+
+  if (failed) {
+    return <MiniDocumentThumb title={title} badge="PDF" compact={compact} />;
+  }
+  return (
+    <img
+      src={thumbUrl}
+      alt=""
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center", background: "#ffffff" }}
+      onError={() => setFailed(true)}
+    />
+  );
+}

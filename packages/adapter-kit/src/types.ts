@@ -940,7 +940,7 @@ export interface ModelCallObserver {
 export type AgentRuntimeEvent =
   | { type: "text"; text: string }
   /** Explicit provider reasoning lifecycle only; never contains reasoning text. */
-  | { type: "thinking"; active: boolean }
+  | { type: "thinking"; active: boolean; delta?: string }
   /** A new assistant message starts; its text does not continue the previous text. */
   | { type: "turn" }
   /** Messages sent while the bot worked were handed to the model before this turn. */
@@ -972,11 +972,33 @@ export type AgentRuntimeEvent =
       executionId: string;
     }
   | {
+      type: "tool_preview_delta";
+      name: string;
+      args: Record<string, unknown>;
+      executionId: string;
+    }
+  | {
       type: "ask";
       executionId?: string;
       text: string;
       detail?: string;
-      actions?: Array<{ id: string; label: string }>;
+      actions?: Array<{
+        id: string;
+        label: string;
+        description?: string;
+        imageUrl?: string;
+        canvasCardId?: string;
+        colors?: string[];
+      }>;
+      allowMultiple?: boolean;
+      assetPicker?: {
+        enabled: boolean;
+        sources?: Array<"canvas" | "library" | "upload">;
+        kinds?: Array<"image" | "video" | "document" | "all">;
+        maxItems?: number;
+        label?: string;
+      };
+      allowCustomInput?: boolean;
     }
   | { type: "takeover"; reason: string; executionId?: string }
   | ({

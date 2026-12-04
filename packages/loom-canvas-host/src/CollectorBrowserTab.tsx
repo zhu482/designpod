@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import React from "react";
 import { buildLoomFileUrl } from "./ipc-transport";
+import { formatWorkspaceFileTitle } from "./html-thumbnail";
 import type { LoomCanvasBackend, LoomCanvasFileInfo, LoomCollectorBrowserState } from "./types";
 
 interface InspirationSite {
@@ -69,10 +70,6 @@ function formatDisplayUrl(raw: string): string {
   } catch {
     return raw;
   }
-}
-
-function fileBaseName(filePath: string): string {
-  return filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) || filePath;
 }
 
 export interface CollectorBrowserTabProps {
@@ -822,7 +819,7 @@ export function CollectorBrowserTab({
           <div className="loom-collector-tray-strip">
             {collectedFiles.slice(0, 20).map((file) => {
               const fileUrl = `${buildLoomFileUrl(agentId, file.path, serverId)}?v=${Math.floor(file.mtimeMs)}`;
-              const name = fileBaseName(file.path);
+              const name = formatWorkspaceFileTitle(file);
               return (
                 <div
                   key={file.path}

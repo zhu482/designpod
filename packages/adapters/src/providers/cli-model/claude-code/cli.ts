@@ -209,7 +209,7 @@ export const CLAUDE_CODE_NOT_INSTALLED_ERROR =
 export const CLAUDE_CODE_SIGNED_OUT_ERROR =
   "Claude Code API error (401): Claude Code on this server is not signed in. Run `claude auth login` as the user that runs the Rakazo worker.";
 
-const READY_CACHE_MS = 60_000;
+const READY_CACHE_MS = 10 * 60_000;
 const ready = new Map<string, number>();
 
 /**

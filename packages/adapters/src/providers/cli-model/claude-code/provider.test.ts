@@ -874,6 +874,21 @@ describe("personalCliAccessCheck", () => {
     expect(await check()).toBe(PERSONAL_CLI_SHARED_REFUSAL);
   });
 
+  it("allows multiple accounts on a local loopback machine while still blocking billed servers", async () => {
+    expect(
+      await personalCliAccessCheck({
+        prisma: prisma(5).client,
+        allowMultipleLocalAccounts: true,
+      })(),
+    ).toBeUndefined();
+    expect(
+      await personalCliAccessCheck({
+        prisma: prisma(5, true).client,
+        allowMultipleLocalAccounts: true,
+      })(),
+    ).toBe(PERSONAL_CLI_BILLING_REFUSAL);
+  });
+
   it("refuses a server that sells model usage", async () => {
     expect(await personalCliAccessCheck({ prisma: prisma(1, true).client })()).toBe(
       PERSONAL_CLI_BILLING_REFUSAL,

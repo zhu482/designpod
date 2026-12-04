@@ -120,6 +120,26 @@ const RoutineUpdateApproval = z.object({
 });
 export type RoutineUpdateApproval = z.infer<typeof RoutineUpdateApproval>;
 
+export const AskActionSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  description: z.string().max(200).optional(),
+  imageUrl: z.string().max(2048).optional(),
+  canvasCardId: z.string().max(128).optional(),
+  colors: z.array(z.string().max(32)).max(6).optional(),
+  outcome: z.enum(["created", "cancelled"]).optional(),
+});
+export type AskAction = z.infer<typeof AskActionSchema>;
+
+export const AskAssetPickerSchema = z.object({
+  enabled: z.boolean(),
+  sources: z.array(z.enum(["canvas", "library", "upload"])).min(1).max(3).optional(),
+  kinds: z.array(z.enum(["image", "video", "document", "all"])).min(1).max(4).optional(),
+  maxItems: z.number().int().min(1).max(8).optional(),
+  label: z.string().max(120).optional(),
+});
+export type AskAssetPicker = z.infer<typeof AskAssetPickerSchema>;
+
 export const MessageBlock = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), text: z.string() }),
   z.object({
@@ -177,15 +197,10 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     expired: z.literal(true).optional(),
     /** A login the user used for this run only instead of saving it. */
     remembered: z.literal(false).optional(),
-    actions: z
-      .array(
-        z.object({
-          id: z.string(),
-          label: z.string(),
-          outcome: z.enum(["created", "cancelled"]).optional(),
-        }),
-      )
-      .optional(),
+    actions: z.array(AskActionSchema).optional(),
+    allowMultiple: z.boolean().optional(),
+    assetPicker: AskAssetPickerSchema.optional(),
+    allowCustomInput: z.boolean().optional(),
   }),
   z.object({
     kind: z.literal("choice"),

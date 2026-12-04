@@ -238,12 +238,18 @@ export function modelsRoutes(ctx: RouterContext) {
           [...(primary ? [primary] : []), ...(backups ?? [])],
           reads,
         );
+        const sanitizeChoice = (choice: (typeof input)["primary"]) =>
+          choice?.credentialId?.startsWith("cli:")
+            ? { ...choice, credentialId: undefined }
+            : choice;
+        const sanitizedPrimary = sanitizeChoice(primary);
+        const sanitizedBackups = backups?.map((choice) => sanitizeChoice(choice)!);
         const deployment = await deploymentDefault(context.actor, role);
         const settings = await updateModelRole(
           deps.prisma,
           { userId: context.actor.userId, spaceId: context.actor.spaceId, scope },
           role,
-          { primary, backups },
+          { primary: sanitizedPrimary, backups: sanitizedBackups },
         );
         // The save may have replaced this Space's organization model.
         if (role === "main" && primary !== undefined)

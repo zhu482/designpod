@@ -38,4 +38,24 @@ describe("collaboration transcript markers", () => {
     expect(html).toContain("rakazo-mascot-avatar-body-working");
     expect(html).toContain('<span class="text-shimmer">Searching the web: injury news</span>');
   });
+
+  it("shows elapsed seconds once waiting crosses 2 seconds", () => {
+    const shortHtml = renderToString(
+      <ActiveBotGlyph
+        bots={[{ botId: "research", color: "#14B8A6", status: "running" }]}
+        label="正在连接模型…"
+        elapsedSeconds={1}
+      />,
+    );
+    expect(shortHtml).not.toContain("1s");
+
+    const longHtml = renderToString(
+      <ActiveBotGlyph
+        bots={[{ botId: "research", color: "#14B8A6", status: "running" }]}
+        label="正在构思回复…"
+        elapsedSeconds={4}
+      />,
+    );
+    expect(longHtml).toContain("4s");
+  });
 });

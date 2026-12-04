@@ -715,6 +715,48 @@
   display: block;
 }
 
+.loom-assets-thumb > .loom-static-html-thumb,
+.loom-assets-preview-media > .loom-static-html-thumb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--openbot-bg-surface);
+}
+
+.loom-assets-thumb > .loom-static-html-thumb > img,
+.loom-assets-preview-media > .loom-static-html-thumb > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.loom-assets-thumb > .loom-static-html-thumb > img[data-presentation="true"],
+.loom-assets-preview-media > .loom-static-html-thumb > img[data-presentation="true"] {
+  object-position: center center;
+}
+
+.loom-assets-thumb > .loom-mini-doc-thumb {
+  position: relative;
+  inset: auto;
+  padding: 8px 9px;
+  gap: 4px;
+}
+
+.loom-assets-thumb > .loom-mini-doc-thumb .loom-mini-doc-title {
+  font-size: 10.5px;
+}
+
+.loom-assets-thumb > .loom-mini-doc-thumb .loom-mini-doc-excerpt {
+  font-size: 9px;
+  -webkit-line-clamp: 3;
+}
+
 .loom-assets-thumb[data-kind="sketch"] {
   background: var(--openbot-bg-surface);
 }

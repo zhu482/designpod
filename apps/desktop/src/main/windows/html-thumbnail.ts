@@ -1,0 +1,264 @@
+import type {
+  RakazoDesktopHtmlThumbnailInput,
+  RakazoDesktopHtmlThumbnailResult,
+} from "@rakazo/contracts";
+import type { Session } from "electron";
+import { app, BrowserWindow } from "electron";
+
+const IDLE_DESTROY_MS = 20_000;
+const LOAD_TIMEOUT_MS = 3_600;
+const POST_LOAD_SETTLE_MS = 180;
+const MAX_INLINE_HTML_BYTES = 2 * 1024 * 1024;
+
+const PRESENTATION_SNAPSHOT_CSS = `
+html, body {
+  width: 1280px !important;
+  height: 720px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.loom-deck-stage {
+  width: 1280px !important;
+  height: 720px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+.loom-slide:first-of-type,
+section[data-loom-slide]:first-of-type {
+  display: block !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+  width: 1280px !important;
+  height: 720px !important;
+}
+.loom-deck-controls,
+.loom-deck-nav,
+[data-loom-deck-controls],
+.loom-slide-hud {
+  display: none !important;
+}
+::-webkit-scrollbar { display: none !important; }
+`;
+
+const WEBPAGE_SNAPSHOT_CSS = `
+html, body {
+  overflow: hidden !important;
+}
+::-webkit-scrollbar { display: none !important; }
+`;
+
+let captureWin: BrowserWindow | null = null;
+let captureSession: Session | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+let serialTail: Promise<void> = Promise.resolve();
+let quitHookInstalled = false;
+
+function destroyCaptureWindow(): void {
+  if (idleTimer) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+  if (captureWin && !captureWin.isDestroyed()) {
+    try {
+      captureWin.destroy();
+    } catch {
+      // Ignore already destroyed window.
+    }
+  }
+  captureWin = null;
+  captureSession = null;
+}
+
+function scheduleIdleDestroy(): void {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    destroyCaptureWindow();
+  }, IDLE_DESTROY_MS);
+}
+
+function ensureQuitHook(): void {
+  if (quitHookInstalled) return;
+  quitHookInstalled = true;
+  app.once("before-quit", () => {
+    destroyCaptureWindow();
+  });
+}
+
+function ensureCaptureWindow(targetSession: Session, width: number, height: number): BrowserWindow {
+  ensureQuitHook();
+  if (idleTimer) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+  if (captureWin && !captureWin.isDestroyed() && captureSession === targetSession) {
+    captureWin.setContentSize(width, height, false);
+    return captureWin;
+  }
+  destroyCaptureWindow();
+
+  const win = new BrowserWindow({
+    show: false,
+    frame: false,
+    transparent: false,
+    backgroundColor: "#ffffff",
+    width,
+    height,
+    useContentSize: true,
+    skipTaskbar: true,
+    focusable: false,
+    enableLargerThanScreen: true,
+    webPreferences: {
+      offscreen: true,
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      backgroundThrottling: false,
+      autoplayPolicy: "document-user-activation-required",
+      session: targetSession,
+    },
+  });
+
+  win.webContents.setAudioMuted(true);
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.on("closed", () => {
+    if (captureWin === win) {
+      captureWin = null;
+      captureSession = null;
+    }
+  });
+
+  captureWin = win;
+  captureSession = targetSession;
+  return win;
+}
+
+function isAllowedLoopbackHost(hostname: string): boolean {
+  return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1";
+}
+
+function resolveAllowedTargetUrl(rawUrl: string, senderOrigin: string | null): string | null {
+  try {
+    const parsed = new URL(rawUrl, senderOrigin ?? undefined);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    const allowedOrigin =
+      (senderOrigin && parsed.origin === senderOrigin) ||
+      (parsed.protocol === "http:" && isAllowedLoopbackHost(parsed.hostname));
+    if (!allowedOrigin) return null;
+    if (!parsed.pathname.startsWith("/api/loom/files/")) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+async function waitForPageReady(win: BrowserWindow, targetUrl: string): Promise<void> {
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      win.webContents.off("did-finish-load", onFinish);
+      win.webContents.off("did-fail-load", onFail);
+      resolve();
+    };
+    const onFinish = () => finish();
+    const onFail = () => finish();
+    const timer = setTimeout(finish, LOAD_TIMEOUT_MS);
+
+    win.webContents.once("did-finish-load", onFinish);
+    win.webContents.once("did-fail-load", onFail);
+    void win.loadURL(targetUrl).catch(() => finish());
+  });
+}
+
+async function runSingleCapture(
+  input: RakazoDesktopHtmlThumbnailInput,
+  callerSession: Session,
+  senderOrigin: string | null,
+): Promise<RakazoDesktopHtmlThumbnailResult> {
+  const isPresentation = Boolean(input.isPresentation);
+  const viewportWidth = isPresentation ? 1280 : 1280;
+  const viewportHeight = isPresentation ? 720 : 800;
+  const outputWidth = Math.max(240, Math.min(800, Math.round(input.outputWidth ?? 560)));
+
+  let targetUrl: string | null = null;
+  if (typeof input.url === "string" && input.url.trim()) {
+    targetUrl = resolveAllowedTargetUrl(input.url.trim(), senderOrigin);
+    if (!targetUrl) {
+      return { ok: false, error: "Unsupported thumbnail source URL" };
+    }
+  } else if (typeof input.html === "string" && input.html.trim()) {
+    if (Buffer.byteLength(input.html, "utf8") > MAX_INLINE_HTML_BYTES) {
+      return { ok: false, error: "HTML content too large for thumbnail" };
+    }
+    const baseHref =
+      typeof input.baseUrl === "string" && input.baseUrl.trim()
+        ? resolveAllowedTargetUrl(input.baseUrl.trim(), senderOrigin)
+        : null;
+    const htmlWithBase =
+      baseHref && !/<base\b/i.test(input.html)
+        ? input.html.replace(/<head([^>]*)>/i, `<head$1><base href="${baseHref.replace(/"/g, "&quot;")}">`)
+        : input.html;
+    targetUrl = `data:text/html;charset=utf-8,${encodeURIComponent(htmlWithBase)}`;
+  } else {
+    return { ok: false, error: "Missing url or html for thumbnail capture" };
+  }
+
+  try {
+    const win = ensureCaptureWindow(callerSession, viewportWidth, viewportHeight);
+    await waitForPageReady(win, targetUrl);
+    if (win.isDestroyed()) {
+      return { ok: false, error: "Capture window destroyed" };
+    }
+
+    await win.webContents
+      .insertCSS(isPresentation ? PRESENTATION_SNAPSHOT_CSS : WEBPAGE_SNAPSHOT_CSS)
+      .catch(() => undefined);
+
+    // Allow fonts, layout, and inline render scripts a brief frame to settle.
+    await new Promise<void>((resolve) => setTimeout(resolve, POST_LOAD_SETTLE_MS));
+    if (win.isDestroyed()) {
+      return { ok: false, error: "Capture window destroyed" };
+    }
+
+    const captured = await win.webContents.capturePage();
+    if (captured.isEmpty()) {
+      return { ok: false, error: "Empty snapshot" };
+    }
+    const resized = captured.resize({ width: outputWidth, quality: "good" });
+    const jpeg = resized.toJPEG(82);
+    const dataUrl = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+
+    // Release heavy page DOM/images immediately between captures.
+    if (!win.isDestroyed()) {
+      void win.loadURL("about:blank").catch(() => undefined);
+    }
+    scheduleIdleDestroy();
+    return { ok: true, dataUrl };
+  } catch (error) {
+    destroyCaptureWindow();
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Thumbnail capture failed",
+    };
+  }
+}
+
+export function captureHtmlThumbnail(
+  input: RakazoDesktopHtmlThumbnailInput,
+  callerSession: Session,
+  senderOrigin: string | null,
+): Promise<RakazoDesktopHtmlThumbnailResult> {
+  const resultPromise = serialTail.then(() => runSingleCapture(input, callerSession, senderOrigin));
+  serialTail = resultPromise.then(
+    () => undefined,
+    () => undefined,
+  );
+  return resultPromise;
+}

@@ -511,3 +511,35 @@ it.each(["input", "textarea", "contenteditable"])(
     expect(event.defaultPrevented).toBe(false);
   },
 );
+
+it("renders image/svg+xml artifacts inline as safe SVG preview and opens preview dialog", async () => {
+  const svgSource = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#141518"/></svg>';
+  mocks.fetch.mockResolvedValueOnce(new TextEncoder().encode(svgSource));
+
+  await act(async () =>
+    root?.render(
+      <ArtifactFileCard
+        target={{ botId: "bot-1" }}
+        artifactId="svg-1"
+        name="logo.svg"
+        mimeType="image/svg+xml"
+        size={svgSource.length}
+      />,
+    ),
+  );
+
+  await vi.waitFor(() =>
+    expect(container.querySelector<HTMLImageElement>('img[alt="logo.svg"]')).not.toBeNull(),
+  );
+  const inlineImg = container.querySelector<HTMLImageElement>('img[alt="logo.svg"]')!;
+  expect(inlineImg.getAttribute("src")).toContain("data:image/svg+xml;charset=utf-8,");
+
+  mocks.fetch.mockResolvedValueOnce(new TextEncoder().encode(svgSource));
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="Preview logo.svg"]')?.click(),
+  );
+
+  await vi.waitFor(() =>
+    expect(document.body.querySelector('[role="dialog"] img[alt="logo.svg"]')).not.toBeNull(),
+  );
+});

@@ -88,6 +88,9 @@ export function useCanvasWorkflowFlowRuns({
     });
   }, [bridge, flows.length, refreshFlow]);
 
+  const snapshotsRef = React.useRef(snapshots);
+  snapshotsRef.current = snapshots;
+
   const hasAnyActiveRun = flows.some(flow => {
     const st = snapshots[flow.id]?.runDetail?.run.status;
     return st === 'running' || st === 'approval' || st === 'stopping';
@@ -96,15 +99,16 @@ export function useCanvasWorkflowFlowRuns({
   React.useEffect(() => {
     if (!bridge || !hasAnyActiveRun) return;
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       for (const flow of flowsRef.current) {
-        const st = snapshots[flow.id]?.runDetail?.run.status;
+        const st = snapshotsRef.current[flow.id]?.runDetail?.run.status;
         if (st === 'running' || st === 'approval' || st === 'stopping') {
           void refreshFlow(flow);
         }
       }
     }, 1500);
     return () => window.clearInterval(timer);
-  }, [bridge, hasAnyActiveRun, snapshots, refreshFlow]);
+  }, [bridge, hasAnyActiveRun, refreshFlow]);
 
   // Apply completed step outputs IN-PLACE onto pre-laid-out native canvas cards!
   React.useEffect(() => {

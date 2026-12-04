@@ -16,6 +16,20 @@ export type CanvasCardRef = {
   cardId: string;
 };
 
+export type MarkdownCanvasPayload =
+  | { kind: "svg"; source: string; title?: string }
+  | { kind: "mermaid"; source: string; svg: string; title?: string }
+  | { kind: "html"; source: string; title?: string }
+  | { kind: "table"; columns: string[]; rows: string[][]; title?: string };
+
+export const MarkdownSendToCanvasContext = createContext<
+  ((payload: MarkdownCanvasPayload) => Promise<void> | void) | undefined
+>(undefined);
+
+export function useMarkdownSendToCanvas() {
+  return useContext(MarkdownSendToCanvasContext);
+}
+
 export type ChatMarkdownProps = {
   children: string;
   streaming?: boolean;
@@ -27,6 +41,8 @@ export type ChatMarkdownProps = {
   onOpenCanvasCard?: (ref: CanvasCardRef) => void;
   /** Optional custom renderer for Loom canvas card links inside messages. */
   renderCanvasCard?: (ref: CanvasCardRef, label: ReactNode) => ReactNode;
+  /** Optional handler to push generated SVG, Mermaid diagrams, HTML previews, or tables to Canvas. */
+  onSendToCanvas?: (payload: MarkdownCanvasPayload) => Promise<void> | void;
 };
 
 const PAGE_URL_PATTERN = /^page:([A-Za-z0-9_-]{1,64})$/;

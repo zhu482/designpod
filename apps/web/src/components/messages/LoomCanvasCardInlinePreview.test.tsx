@@ -280,4 +280,145 @@ describe("LoomCanvasCardInlinePreview", () => {
     act(() => retryBtn?.click());
     expect(onOpenCanvasCard).toHaveBeenCalledWith({ projectId: "proj-1", cardId: "img-fail" });
   });
+
+  it("invokes onRetryCanvasCard directly when provided and shows deleted state with restore for missing chat cards", async () => {
+    const onOpenCanvasCard = vi.fn();
+    const onRetryCanvasCard = vi.fn();
+    const onRestoreCanvasCard = vi.fn().mockResolvedValue(true);
+
+    vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
+      revision: 2,
+      state: {
+        workbenchImages: [
+          {
+            id: "img-fail-direct",
+            title: "海报草稿",
+            path: "",
+            status: "failed",
+            error: "429 Too Many Requests",
+          },
+        ],
+        workbenchBasicNodes: [
+          {
+            id: "tbl-1",
+            kind: "table",
+            title: "销售汇总",
+            tableData: {
+              columns: ["地区", "销售额"],
+              rows: [
+                ["华东", "100"],
+                ["华南", "80"],
+              ],
+            },
+          },
+          {
+            id: "pdf-1",
+            kind: "text",
+            title: "产品手册.pdf",
+            projectFilePath: "chat-sync/outputs/pdf-1.pdf",
+            sourceMime: "application/pdf",
+          },
+        ],
+      },
+    });
+
+    const tablePreview = resolveCanvasCardPreview(
+      {
+        workbenchBasicNodes: [
+          {
+            id: "tbl-1",
+            kind: "table",
+            title: "销售汇总",
+            tableData: { columns: ["地区", "销售额"], rows: [["华东", "100"]] },
+          },
+          {
+            id: "chart-1",
+            kind: "chart",
+            title: "趋势图",
+          },
+          {
+            id: "audio-1",
+            kind: "audio",
+            title: "配音.mp3",
+          },
+          {
+            id: "pdf-1",
+            kind: "text",
+            title: "产品手册",
+            projectFilePath: "docs/guide.pdf",
+            sourceMime: "application/pdf",
+          },
+        ],
+      },
+      "tbl-1",
+      "bot-chief",
+    );
+    expect(tablePreview).toMatchObject({ kind: "table", snippet: "1 行 · 2 列" });
+    expect(
+      resolveCanvasCardPreview(
+        { workbenchBasicNodes: [{ id: "pdf-1", kind: "text", sourceMime: "application/pdf" }] },
+        "pdf-1",
+        "bot-chief",
+      ),
+    ).toMatchObject({ kind: "text", snippet: "PDF 文档" });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={onOpenCanvasCard}
+            onRetryCanvasCard={onRetryCanvasCard}
+            onRestoreCanvasCard={onRestoreCanvasCard}
+          >
+            <div>
+              <LoomCanvasCardInlinePreview
+                cardRef={{ projectId: "proj-1", cardId: "img-fail-direct" }}
+                label="海报草稿"
+              />
+              <LoomCanvasCardInlinePreview
+                cardRef={{ projectId: "proj-1", cardId: "chat-text-deleted-1" }}
+                label="已删文档"
+              />
+            </div>
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+
+    const cards = await vi.waitFor(() => {
+      const els = [...container.querySelectorAll<HTMLElement>('[data-testid="loom-canvas-inline-card"]')];
+      if (els.length < 2) throw new Error("waiting for cards");
+      return els;
+    });
+
+    const failedCard = cards.find((el) => el.dataset.cardStatus === "failed")!;
+    const retryBtn = [...failedCard.querySelectorAll("button")].find((btn) =>
+      btn.textContent?.includes("重新生成"),
+    );
+    await act(async () => {
+      retryBtn?.click();
+    });
+    expect(onRetryCanvasCard).toHaveBeenCalledWith({
+      projectId: "proj-1",
+      cardId: "img-fail-direct",
+      title: "海报草稿",
+      kind: "image",
+    });
+
+    const deletedCard = cards.find((el) => el.dataset.cardStatus === "deleted")!;
+    expect(deletedCard.textContent).toContain("已从画布删除");
+    const restoreBtn = [...deletedCard.querySelectorAll("button")].find((btn) =>
+      btn.textContent?.includes("恢复到画布"),
+    );
+    await act(async () => {
+      restoreBtn?.click();
+    });
+    expect(onRestoreCanvasCard).toHaveBeenCalledWith({
+      projectId: "proj-1",
+      cardId: "chat-text-deleted-1",
+    });
+  });
 });

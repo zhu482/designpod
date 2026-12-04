@@ -119,6 +119,16 @@ async function click(label: string) {
   });
 }
 
+it("does not auto-open a blocking dialog on first entry when computerHost is unset", async () => {
+  macWith({});
+  const unset = { canChooseHostComputer: true, computerHost: null } as unknown as Me;
+  await act(async () => root.render(<HostComputerPrompt initialMe={unset} />));
+  await act(async () => {
+    await flush();
+  });
+  expect(dialogIsOpen()).toBe(false);
+});
+
 it("opens each time without the failure from the last attempt", async () => {
   macWith({
     revokeAccess: vi.fn(async () => {

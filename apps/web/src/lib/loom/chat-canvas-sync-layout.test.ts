@@ -20,7 +20,7 @@ import {
   MOODBOARD_RIGHT_EDGE,
   MOODBOARD_STRIDE_X,
 } from "./chat-canvas-sync-layout";
-import { extractMarkdownFromBytes } from "./chat-file-parser";
+import { extractMarkdownFromBytes, parseDelimitedTableData } from "./chat-file-parser";
 
 function makeMessage(
   partial: Partial<ThreadMessage> & Pick<ThreadMessage, "id" | "role" | "blocks">,
@@ -247,12 +247,46 @@ describe("chat-canvas-sync-layout", () => {
 
   it("classifies full-modality file types accurately", () => {
     expect(classifyChatFileSyncKind("", "brief.docx")).toBe("text");
-    expect(classifyChatFileSyncKind("text/csv", "metrics.csv")).toBe("text");
+    expect(classifyChatFileSyncKind("application/pdf", "spec.pdf")).toBe("text");
+    expect(classifyChatFileSyncKind("text/csv", "metrics.csv")).toBe("table");
+    expect(classifyChatFileSyncKind("", "metrics.tsv")).toBe("table");
+    expect(classifyChatFileSyncKind("image/svg+xml", "icon.svg")).toBe("image");
+    expect(classifyChatFileSyncKind("audio/mpeg", "voice.mp3")).toBe("audio");
     expect(classifyChatFileSyncKind("application/json", "data.json")).toBe("text");
     expect(classifyChatFileSyncKind("", "notes.md")).toBe("text");
     expect(classifyChatFileSyncKind("video/quicktime", "demo.mov")).toBe("video");
     expect(classifyChatFileSyncKind("text/html", "preview.html")).toBe("page");
     expect(classifyChatFileSyncKind("application/zip", "bundle.zip")).toBeNull();
+
+    const parsedTable = parseDelimitedTableData('Name,Note\nAlice,"Hello, world"\nBob,Plain\n');
+    expect(parsedTable).toEqual({
+      columns: ["Name", "Note"],
+      rows: [
+        ["Alice", "Hello, world"],
+        ["Bob", "Plain"],
+      ],
+    });
+  });
+
+  it("collects svg, pdf, audio, and csv file blocks into matching syncable items", () => {
+    const items = collectSyncableChatItems([
+      makeMessage({
+        id: "m-multi",
+        role: "bot",
+        blocks: [
+          { kind: "file", artifactId: "a-svg", name: "logo.svg", mimeType: "image/svg+xml", size: 100 },
+          { kind: "file", artifactId: "a-pdf", name: "deck.pdf", mimeType: "application/pdf", size: 100 },
+          { kind: "file", artifactId: "a-mp3", name: "voice.mp3", mimeType: "audio/mpeg", size: 100 },
+          { kind: "file", artifactId: "a-csv", name: "data.csv", mimeType: "text/csv", size: 100 },
+        ],
+      }),
+    ]);
+    expect(items.map((i) => ({ cardId: i.cardId, kind: i.kind }))).toEqual([
+      { cardId: "chat-img-a-svg", kind: "image" },
+      { cardId: "chat-text-a-pdf", kind: "text" },
+      { cardId: "chat-audio-a-mp3", kind: "audio" },
+      { cardId: "chat-table-a-csv", kind: "table" },
+    ]);
   });
 
   it("extracts Markdown cleanly from csv, json, and stored docx zip containers", async () => {

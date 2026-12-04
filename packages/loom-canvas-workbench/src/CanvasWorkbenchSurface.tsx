@@ -53,6 +53,8 @@ export type CanvasWorkbenchSurfaceProps = {
   nodeCreationRequest?: CanvasNodeCreationRequest | null;
   onNodeCreationConsumed?: (nonce: string, nodeId: string) => void;
   projectId: string;
+  /** Active Loom sub-project ID (e.g. 'default' or 'proj-xxx') used for SSE incremental delta routing. */
+  canvasProjectId?: string;
   /** Host-owned workflow projection. The canvas must not start a second poll. */
   workflowRuns?: import("@loom/contracts").WorkflowCanvasRun[];
   workflowRunsError?: string;
@@ -135,6 +137,7 @@ export type CanvasWorkflowPendingRequest = {
 
 export function CanvasWorkbenchSurface({
   projectId,
+  canvasProjectId,
   workflowRuns,
   workflowRunsError,
   workflowArtifacts,
@@ -182,10 +185,17 @@ export function CanvasWorkbenchSurface({
   // 立刻炸。上下文是按 projectId 幂等覆盖的模块级单例，读它的只有画布子树，
   // 留着不清不会污染任何人——留着才是对的。
   const canvasHostContext = useMemo(() => {
-    const context = { projectId, workspaceContext, businessModules, disabledMediaProviders, preview };
+    const context = {
+      projectId,
+      ...(canvasProjectId ? { canvasProjectId } : {}),
+      workspaceContext,
+      businessModules,
+      disabledMediaProviders,
+      preview,
+    };
     setCanvasHostContext(context);
     return context;
-  }, [projectId, workspaceContext, businessModules, disabledMediaProviders, preview]);
+  }, [projectId, canvasProjectId, workspaceContext, businessModules, disabledMediaProviders, preview]);
 
   useMemo(() => {
     setAgentTaskSubmitter(onSubmitAgentTask ?? null);

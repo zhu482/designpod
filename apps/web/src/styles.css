@@ -79,6 +79,66 @@ body,
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
+
+/* Loom local-first onboarding & auth — clean pure-white studio surface */
+.loom-onboarding-surface {
+  --background: #ffffff;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --secondary: #f5f5f7;
+  --muted: #f5f5f7;
+  --accent: #ececef;
+  --border: #e6e7eb;
+  --input: #e6e7eb;
+  --primary: #191b23;
+  --primary-hover: #2d3039;
+  --primary-foreground: #ffffff;
+  --foreground: #191b23;
+  --muted-foreground: #5c5e68;
+  --faint-foreground: #8e929b;
+  --success: #1e8e54;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.loom-onboarding-art {
+  background-color: #f2f2ee;
+}
+
+[data-theme="dark"] .loom-onboarding-surface {
+  --background: #10131b;
+  --card: #161821;
+  --popover: #161821;
+  --secondary: #191b23;
+  --muted: #1d1f28;
+  --accent: #272a32;
+  --border: #2e313d;
+  --input: #2e313d;
+  --primary: #f5f5f7;
+  --primary-hover: #e6e7eb;
+  --primary-foreground: #141518;
+  --foreground: #e1e2ed;
+  --muted-foreground: #a1a5ae;
+  --faint-foreground: #8c90a0;
+  --success: #2e9e5b;
+}
+
+[data-theme="dark"] .loom-onboarding-art {
+  background-color: #1d1f28;
+}
+
+@keyframes loom-onboarding-loading-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.loom-loading-bar {
+  animation: loom-onboarding-loading-slide 1.5s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
 .rk-scroll::-webkit-scrollbar {
   display: none;
   width: 0;

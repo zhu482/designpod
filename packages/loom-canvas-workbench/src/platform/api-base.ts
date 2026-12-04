@@ -47,6 +47,8 @@ function workspaceResourceUrl(
 /** 由宿主（CanvasWorkspace）在挂载时注入的运行时上下文。 */
 export type CanvasHostContext = {
   projectId: string;
+  /** Active Loom sub-project ID (e.g. 'default' or 'proj-xxx') used for SSE incremental delta routing. */
+  canvasProjectId?: string;
   preview?: { state: Record<string, unknown>; files: Record<string, string> };
   businessModules?: readonly string[];
   disabledMediaProviders?: readonly string[];

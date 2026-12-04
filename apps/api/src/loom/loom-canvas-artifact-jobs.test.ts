@@ -332,4 +332,43 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
     expect(body.job.phase).toBe("failed");
     expect(body.job.error).toContain("重启");
   });
+
+  it("injects bound DESIGN.md when designSystemId is passed for webpage or presentation generation", async () => {
+    const dataDir = makeDataDir();
+    const runPersonalAssetPrompt = vi.fn(
+      async (_scope: { userId: string; spaceId: string }, _prompt: string) =>
+        "<!DOCTYPE html><html><body><section class=\"slide\">Bound Deck</section></body></html>",
+    );
+    const app = new Hono();
+    mountLoomCanvasArtifactJobRoutes(app, {
+      dataDir,
+      sessionActor: async () => ACTOR_A,
+      runPersonalAssetPrompt,
+    });
+
+    const startRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        prompt: "做一个产品发布会 PPT",
+        format: "presentation",
+        outputPath: "outputs/presentations/canvas-ppt-ds.html",
+        designSystemId: "preset-ethereal-mist-obsidian",
+      }),
+    });
+    expect(startRes.status).toBe(202);
+    const { job } = (await startRes.json()) as { job: { id: string } };
+
+    await vi.waitFor(async () => {
+      const poll = await app.request(
+        `/api/loom/agents/chief/canvas/generate-artifact/jobs/${job.id}`,
+      );
+      const body = (await poll.json()) as { job: { status: string } };
+      expect(body.job.status).toBe("succeeded");
+    });
+
+    const passedPrompt = String(runPersonalAssetPrompt.mock.calls[0]?.[1] ?? "");
+    expect(passedPrompt).toContain("[必须严格遵循的设计规范：Ethereal Mist & Sculpted Obsidian Studio]");
+    expect(passedPrompt).toContain("## Materials & Surface Craft");
+  });
 });

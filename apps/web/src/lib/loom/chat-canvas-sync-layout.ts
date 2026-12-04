@@ -61,7 +61,8 @@ export function chatMoodboardHashCardId(hash16: string): string {
   return `chat-mb-${hash16}`;
 }
 
-export function chatFileCardId(artifactId: string, kind: "video" | "text" | "page"): string {
+export function chatFileCardId(artifactId: string, kind: ChatCanvasSyncKind): string {
+  if (kind === "image") return chatImageCardId(artifactId);
   return `chat-${kind}-${artifactId}`;
 }
 
@@ -128,10 +129,39 @@ export function computeCreationZonePosition(
 export function classifyChatFileSyncKind(
   mimeType: string,
   fileName = "",
-): "video" | "text" | "page" | null {
+): "image" | "video" | "text" | "page" | "table" | "audio" | null {
   const kind = classifyImportableFile(mimeType, fileName);
-  if (kind === "video" || kind === "text" || kind === "page") return kind;
+  if (
+    kind === "image" ||
+    kind === "video" ||
+    kind === "text" ||
+    kind === "page" ||
+    kind === "table" ||
+    kind === "audio"
+  ) {
+    return kind;
+  }
   return null;
+}
+
+function defaultChatSyncName(kind: ChatCanvasSyncKind): string {
+  switch (kind) {
+    case "image":
+      return "图片";
+    case "video":
+      return "视频";
+    case "page":
+      return "网页";
+    case "table":
+      return "表格";
+    case "chart":
+      return "图表";
+    case "audio":
+      return "音频";
+    case "text":
+    default:
+      return "文档";
+  }
 }
 
 export function collectSyncableChatItems(
@@ -162,14 +192,17 @@ export function collectSyncableChatItems(
       } else if (block.kind === "file") {
         const syncKind = classifyChatFileSyncKind(block.mimeType, block.name);
         if (!syncKind) continue;
-        const cardId = chatFileCardId(block.artifactId, syncKind);
+        const cardId =
+          syncKind === "image"
+            ? chatImageCardId(block.artifactId)
+            : chatFileCardId(block.artifactId, syncKind);
         if (seenCardIds.has(cardId)) continue;
         seenCardIds.add(cardId);
         items.push({
           cardId,
           artifactId: block.artifactId,
           kind: syncKind,
-          name: block.name || (syncKind === "video" ? "视频" : syncKind === "page" ? "网页" : "文档"),
+          name: block.name || defaultChatSyncName(syncKind),
           mimeType: block.mimeType,
           zone: isUser ? "moodboard" : "creation",
           messageId: message.id,

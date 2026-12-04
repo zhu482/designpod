@@ -4,6 +4,8 @@ import { translateRunError } from "@rakazo/i18n/run-error";
 import {
   BotAvatar,
   Button,
+  FailureStateCard,
+  humanizeUiError,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -670,26 +672,20 @@ export function LoomScheduleView({
         {/* Left/Center Main Calendar */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
           {isError ? (
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-[13px] text-destructive">
-              <span>读取自动化日程失败，请检查服务连接后重试。</span>
-              <Button type="button" size="xs" variant="outline" onClick={refresh}>
-                重试
-              </Button>
-            </div>
+            <FailureStateCard
+              variant="bar"
+              reason="读取自动化日程失败，请检查服务连接后重试。"
+              primaryAction={{ label: "重试", onClick: refresh }}
+            />
           ) : null}
 
           {actionError ? (
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-[12px] text-destructive">
-              <span>{actionError}</span>
-              <button
-                type="button"
-                aria-label="关闭错误提示"
-                onClick={() => setActionError(null)}
-                className="rounded-full p-0.5 hover:bg-destructive/15"
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </button>
-            </div>
+            <FailureStateCard
+              variant="bar"
+              error={actionError}
+              reason={humanizeUiError(actionError)}
+              onDismiss={() => setActionError(null)}
+            />
           ) : null}
 
           {isLoading && routines.length === 0 ? (

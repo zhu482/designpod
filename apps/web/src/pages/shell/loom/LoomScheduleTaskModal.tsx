@@ -21,6 +21,8 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  humanizeUiError,
+  InlineFieldError,
   Input,
   Switch,
   Textarea,
@@ -1959,14 +1961,7 @@ export function LoomScheduleTaskModal({
                 ) : null}
               </div>
 
-              {error ? (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-[12px] text-destructive"
-                >
-                  {error}
-                </p>
-              ) : null}
+              <InlineFieldError message={error ? humanizeUiError(error) : null} />
 
               {/* 7. Modal Footer */}
               <div className="flex items-center justify-between gap-2 pt-1">

@@ -60,6 +60,7 @@ async function computePreview(mimeType: string, file: File): Promise<PreviewCont
       return { kind: "html", html: await file.text() };
     case "markdown":
       return { kind: "markdown", text: await file.text() };
+    case "svg":
     case "text": {
       const text = await file.text();
       return {

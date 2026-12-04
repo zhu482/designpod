@@ -1,3 +1,4 @@
+import { dispatchLoomToast } from "@loom/contracts";
 import type {
   DailyReport,
   DailyReportKind,
@@ -138,7 +139,6 @@ export const DailyReportView: React.FC<DailyReportViewProps> = ({ bridge, theme 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [rowJobs, setRowJobs] = useState<Record<string, true>>({});
   const [genError, setGenError] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ text: string; tone: "ok" | "error" } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [lang, setLang] = useState<ReportLang>(readLang);
   const [folded, setFolded] = useState<boolean>(readFolded);
@@ -149,8 +149,7 @@ export const DailyReportView: React.FC<DailyReportViewProps> = ({ bridge, theme 
   const pollTimersRef = useRef<Map<string, number>>(new Map());
 
   const showToast = useCallback((text: string, tone: "ok" | "error" = "ok") => {
-    setToast({ text, tone });
-    window.setTimeout(() => setToast(null), 3200);
+    dispatchLoomToast({ tone: tone === "error" ? "error" : "success", message: text });
   }, []);
 
   const isKindEnabled = useCallback(
@@ -1167,17 +1166,6 @@ export const DailyReportView: React.FC<DailyReportViewProps> = ({ bridge, theme 
                     </button>
                   </div>
                 </div>
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
-
-      {toast && typeof document !== "undefined"
-        ? createPortal(
-            <div className="loom-insp-portal" data-loom-theme={theme}>
-              <div className="nd-toast" data-tone={toast.tone} role="status">
-                {toast.text}
               </div>
             </div>,
             document.body,

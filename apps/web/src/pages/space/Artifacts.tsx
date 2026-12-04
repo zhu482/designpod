@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
+import { buildSvgImageDataUrl } from "@rakazo/chat-ui/svg-preview";
 import type { Artifact, Bot } from "@rakazo/contracts";
 import { artifactPreviewKind } from "@rakazo/contracts";
 import { artifactTypeLabel } from "@rakazo/core";
@@ -47,7 +48,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { IconTooltip } from "../../components/IconTooltip";
 import { VideoPreview } from "../../components/messages/ArtifactFileCard";
@@ -66,6 +67,7 @@ import { createStoredPreference } from "../../lib/preferences/stored-preference"
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
 import { useRedrawAtMidnight } from "../shell/chat/use-redraw-at-midnight";
+import { LoomDesignAssetsView } from "./LoomDesignAssetsView";
 import { LoomPersonalAssetsView } from "./LoomPersonalAssetsView";
 
 type ViewMode = "grid" | "list";
@@ -119,6 +121,7 @@ function matchesCalendarDateFilter(
 
 export function ArtifactsPage() {
   const { artifactId } = useParams<{ artifactId?: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const today = useRedrawAtMidnight();
   const { t } = useLingui();
@@ -127,7 +130,10 @@ export function ArtifactsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
   const [madeByBots, setMadeByBots] = useState(false);
-  const [libraryTab, setLibraryTab] = useState<"artifacts" | "personal">("artifacts");
+  const initialTab = searchParams.get("tab");
+  const [libraryTab, setLibraryTab] = useState<"artifacts" | "personal" | "design-systems">(
+    initialTab === "personal" || initialTab === "design-systems" ? initialTab : "artifacts",
+  );
   const [maximized, setMaximized] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ArtifactSummary | null>(null);
 
@@ -305,6 +311,19 @@ export function ArtifactsPage() {
               >
                 Loom 个人素材库
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={libraryTab === "design-systems"}
+                onClick={() => setLibraryTab("design-systems")}
+                className={`h-7 rounded-full px-3 text-label font-medium transition-all ${
+                  libraryTab === "design-systems"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                设计资产
+              </button>
             </div>
           ) : null}
         </div>
@@ -377,6 +396,8 @@ export function ArtifactsPage() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {!artifactId && libraryTab === "personal" ? (
           <LoomPersonalAssetsView />
+        ) : !artifactId && libraryTab === "design-systems" ? (
+          <LoomDesignAssetsView />
         ) : artifactId ? (
           <>
             {!maximized ? (
@@ -1017,7 +1038,7 @@ function PreviewPane({
         ) : null}
         {state.status === "ready" ? (
           <>
-            {["markdown", "text"].includes(artifactPreviewKind(state.artifact.mimeType)) ? (
+            {["markdown", "text", "svg"].includes(artifactPreviewKind(state.artifact.mimeType)) ? (
               <IconTooltip label={copied ? t`Copied` : t`Copy ${state.artifact.name}`}>
                 <Button
                   variant="outline"
@@ -1132,6 +1153,37 @@ function ArtifactPreview({ artifact, bytes }: { artifact: Artifact; bytes: Uint8
       return <VideoPreview bytes={bytes} name={artifact.name} />;
     case "image":
       return <ImagePreview bytes={bytes} mimeType={artifact.mimeType} name={artifact.name} />;
+    case "svg": {
+      const text = new TextDecoder("utf-8").decode(bytes);
+      const dataUrl = buildSvgImageDataUrl(text);
+      if (!dataUrl) {
+        return (
+          <div className="h-full overflow-auto bg-background">
+            <pre className="px-8 py-10 font-mono text-body-sm leading-6 whitespace-pre-wrap break-words text-foreground">
+              {text}
+            </pre>
+          </div>
+        );
+      }
+      return (
+        <div
+          className="grid h-full place-items-center overflow-auto p-8"
+          style={{
+            backgroundColor: "#fafaf9",
+            backgroundImage:
+              "linear-gradient(45deg, rgba(20,21,24,0.05) 25%, transparent 25%), linear-gradient(-45deg, rgba(20,21,24,0.05) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(20,21,24,0.05) 75%), linear-gradient(-45deg, transparent 75%, rgba(20,21,24,0.05) 75%)",
+            backgroundSize: "16px 16px",
+            backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
+          }}
+        >
+          <img
+            src={dataUrl}
+            alt={artifact.name}
+            className="max-h-full max-w-full object-contain"
+          />
+        </div>
+      );
+    }
     case "none":
       return (
         <div className="grid h-full place-items-center px-6 text-center text-body text-muted-foreground/80">

@@ -1,4 +1,4 @@
-import { canvasTextPath, PROJECT_LAYOUT, projectLayoutPath } from '@loom/contracts';
+import { canvasTextPath, PROJECT_LAYOUT, projectLayoutPath, type CanvasTableData } from '@loom/contracts';
 import { storyboardPlanToText, type StoryboardPlan } from './storyboard-card';
 import { clipCompositionKey } from './clip-editor-session';
 import type { CanvasClipTimeline } from './clip-timeline';
@@ -21,9 +21,10 @@ export type CanvasLinkedAttachment = {
 
 type BasicArtifactSource = {
   id: string;
-  kind: 'text' | 'sketch' | 'page' | 'image' | 'artifact' | 'storyboard' | 'video' | 'clip' | 'browser';
+  kind: 'text' | 'sketch' | 'page' | 'image' | 'artifact' | 'storyboard' | 'video' | 'clip' | 'browser' | 'design-system' | 'table' | 'chart' | 'audio';
   title?: string;
   text?: string;
+  designSystemId?: string;
   browserUrl?: string;
   browserTitle?: string;
   storyboard?: StoryboardPlan;
@@ -34,6 +35,7 @@ type BasicArtifactSource = {
     previewPath?: string;
   };
   sourceMime?: string;
+  tableData?: CanvasTableData;
   artifactFormat?: 'html' | 'presentation';
 };
 
@@ -65,12 +67,13 @@ function defaultBasicPath(source: BasicArtifactSource): string | undefined {
   if (source.kind === 'text') return canvasTextPath(source.id);
   if (source.kind === 'sketch') return `canvas-${source.id}.reasoning.json`;
   if (source.kind === 'browser') return `inputs/collected/browser-${source.id}.md`;
+  if (source.kind === 'design-system') return `inputs/design-systems/${source.designSystemId || source.id}-DESIGN.md`;
   if (source.kind === 'storyboard') return projectLayoutPath(PROJECT_LAYOUT.storyboards, `${source.id}.md`);
   return undefined;
 }
 
 function basicInlineContent(source: BasicArtifactSource): string | undefined {
-  if (source.kind === 'text') return source.text;
+  if (source.kind === 'text' || source.kind === 'design-system') return source.text;
   if (source.kind === 'browser') {
     const url = (source as { browserUrl?: string }).browserUrl;
     const title = (source as { browserTitle?: string; title?: string }).browserTitle || source.title;
@@ -82,6 +85,15 @@ function basicInlineContent(source: BasicArtifactSource): string | undefined {
     return parts.length > 0 ? parts.join('\n\n') : undefined;
   }
   if (source.kind === 'storyboard' && source.storyboard) return storyboardPlanToText(source.storyboard);
+  if (source.kind === 'table' && !source.projectFilePath && source.tableData?.columns?.length) {
+    const cols = source.tableData.columns;
+    const rows = source.tableData.rows.slice(0, 40);
+    const esc = (v: string) => v.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+    const header = cols.map(esc).join(' | ');
+    const sep = cols.map(() => '---').join(' | ');
+    const body = rows.map(r => cols.map((_, i) => esc(r[i] ?? '')).join(' | '));
+    return [`| ${header} |`, `| ${sep} |`, ...body.map(line => `| ${line} |`)].join('\n');
+  }
   return undefined;
 }
 
@@ -97,8 +109,16 @@ function imageMime(path: string): string {
 function basicMime(source: BasicArtifactSource, path: string): string {
   if (source.kind === 'sketch') return 'application/json';
   if (source.sourceMime) return source.sourceMime;
-  if (source.kind === 'text' || source.kind === 'storyboard' || source.kind === 'browser') return 'text/markdown';
+  if (source.kind === 'text' || source.kind === 'storyboard' || source.kind === 'browser' || source.kind === 'design-system') return 'text/markdown';
   if (source.kind === 'page' || /\.html?$/i.test(path)) return 'text/html';
+  if (/\.csv$/i.test(path)) return 'text/csv';
+  if (/\.tsv$/i.test(path)) return 'text/tab-separated-values';
+  if (/\.xlsx$/i.test(path)) return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  if (/\.xlsm$/i.test(path)) return 'application/vnd.ms-excel.sheet.macroenabled.12';
+  if (/\.xls$/i.test(path)) return 'application/vnd.ms-excel';
+  if (/\.docx$/i.test(path)) return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  if (/\.doc$/i.test(path)) return 'application/msword';
+  if (/\.rtf$/i.test(path)) return 'application/rtf';
   if (/\.(mp4|mov|m4v|webm)$/i.test(path)) return path.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4';
   if (/\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(path)) return path.toLowerCase().endsWith('.wav') ? 'audio/wav' : 'audio/mpeg';
   if (/\.(png|jpe?g|gif|webp|svg)$/i.test(path)) return imageMime(path);

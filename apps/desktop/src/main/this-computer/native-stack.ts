@@ -15,6 +15,12 @@ import { bestEffort } from "@rakazo/logging";
 import { t } from "../i18n.js";
 import { readPrivateFile, writePrivateFile } from "../setup/setup-store.js";
 import type { RunDocker } from "./docker-cli.js";
+import type { EmbeddedPostgresBinary } from "./embedded-postgres.js";
+import {
+  embeddedPostgresArgs,
+  embeddedPostgresEnv,
+  ensureEmbeddedPgData,
+} from "./embedded-postgres.js";
 import type { StackAliasDeps } from "./local-stack.js";
 import {
   allocateLoopbackPort,
@@ -106,8 +112,8 @@ export function postgresAnswers(port: number, signal: AbortSignal): Promise<void
 interface NativePorts {
   postgres?: number;
   api?: number;
-  /** Which runtime holds the database's volume: our own copy, or one the person runs. */
-  database?: "ours" | "theirs";
+  /** Which runtime holds the database's volume: our own copy, one the person runs, or embedded native PG. */
+  database?: "ours" | "theirs" | "embedded";
 }
 
 export interface DockerImportTarget {
@@ -128,6 +134,8 @@ export interface NativeStackDeps extends StackAliasDeps {
   localWebUrl: string;
   imageTag: string;
   serverBundle: ServerBundle;
+  /** Bundled relocatable PostgreSQL binary tree; when present, skips container VM and image pulls. */
+  embeddedPostgres?: EmbeddedPostgresBinary | null;
   /** Runs the server's JavaScript: Electron's own binary as Node, or Node itself. */
   nodeBinary: string;
   env: NodeJS.ProcessEnv;
@@ -390,36 +398,51 @@ export class NativeStackController extends StackLifecycle {
     };
     const installers = this.deps.installers ?? {};
     const ports = await this.ports();
+    const embeddedPg = this.deps.embeddedPostgres ?? null;
     let server: { dir: string; manifest: ServerManifest };
-    let runtime: ContainerRuntime;
-    const installs = [
-      (installers.server ?? installServerBundle)(runtimeDeps, this.deps.serverBundle),
-      (installers.containerRuntime ?? resolveContainerRuntime)({
-        ...runtimeDeps,
-        uid: this.deps.uid,
-        exists: this.deps.exists,
-        appRoot: this.dir("vm"),
-        logRoot: this.dir("vm-logs"),
-        keepOurs: ports.database === "ours",
-      }).then(async (resolved) => {
-        await this.pullDatabaseImage(resolved.cli, runtimeDeps.signal);
-        return resolved;
-      }),
-    ] as const;
-    try {
-      [server, runtime] = await Promise.all(installs);
-    } catch (error) {
-      installing.abort();
-      await Promise.allSettled(installs);
-      if (signal.aborted) throw error;
-      const detail = error instanceof Error ? error.message : String(error);
-      if (error instanceof DownloadError) throw new StartFailure(downloadFailed(), [detail]);
-      if (error instanceof RuntimeTooOldError)
-        throw new StartFailure(
-          t("The computer runtime already running is too old. Update or quit it, then retry."),
-          [detail],
+    let runtime: ContainerRuntime | null = null;
+    if (embeddedPg !== null) {
+      try {
+        server = await (installers.server ?? installServerBundle)(
+          runtimeDeps,
+          this.deps.serverBundle,
         );
-      throw new StartFailure(servicesFailed(), [detail]);
+      } catch (error) {
+        if (signal.aborted) throw error;
+        const detail = error instanceof Error ? error.message : String(error);
+        if (error instanceof DownloadError) throw new StartFailure(downloadFailed(), [detail]);
+        throw new StartFailure(servicesFailed(), [detail]);
+      }
+    } else {
+      const installs = [
+        (installers.server ?? installServerBundle)(runtimeDeps, this.deps.serverBundle),
+        (installers.containerRuntime ?? resolveContainerRuntime)({
+          ...runtimeDeps,
+          uid: this.deps.uid,
+          exists: this.deps.exists,
+          appRoot: this.dir("vm"),
+          logRoot: this.dir("vm-logs"),
+          keepOurs: ports.database === "ours",
+        }).then(async (resolved) => {
+          await this.pullDatabaseImage(resolved.cli, runtimeDeps.signal);
+          return resolved;
+        }),
+      ] as const;
+      try {
+        [server, runtime] = await Promise.all(installs);
+      } catch (error) {
+        installing.abort();
+        await Promise.allSettled(installs);
+        if (signal.aborted) throw error;
+        const detail = error instanceof Error ? error.message : String(error);
+        if (error instanceof DownloadError) throw new StartFailure(downloadFailed(), [detail]);
+        if (error instanceof RuntimeTooOldError)
+          throw new StartFailure(
+            t("The computer runtime already running is too old. Update or quit it, then retry."),
+            [detail],
+          );
+        throw new StartFailure(servicesFailed(), [detail]);
+      }
     }
 
     this.push({ type: "up-start" });
@@ -428,7 +451,8 @@ export class NativeStackController extends StackLifecycle {
     const password = stackEnv.get("POSTGRES_PASSWORD") ?? "";
     const appPassword = stackEnv.get("POSTGRES_APP_PASSWORD") ?? "";
     const imported = this.dir(DOCKER_IMPORTED);
-    const moving = this.deps.importFromDocker !== undefined && !this.deps.exists(imported);
+    const moving =
+      runtime !== null && this.deps.importFromDocker !== undefined && !this.deps.exists(imported);
     if (moving) {
       // Without the marker, files copied by a move that was cut short are copied again.
       await rm(this.dir("data"), { recursive: true, force: true });
@@ -436,43 +460,86 @@ export class NativeStackController extends StackLifecycle {
     }
     const portFree = this.deps.portFree ?? portFreeOnLoopback;
     const allocate = this.deps.allocatePort ?? allocateLoopbackPort;
-    const databasePort = await this.ensureDatabase(
-      runtime,
-      ports,
-      password,
-      portFree,
-      allocate,
-      signal,
-    );
-    const postgres = this.service({
-      name: "postgres",
-      command: runtime.cli,
-      args: ["start", "--attach", DATABASE_CONTAINER],
-      cwd: this.deps.stackDir,
-      env: this.baseEnv(),
-      stopSignal: "SIGINT",
-    });
-    postgres.start();
-    // On first start the image initializes the database on a socket-only server, which reports
-    // ready too; the real server is the one that then listens on the network.
-    let listening = false;
-    await postgres
-      .waitForLine(
-        (line) => {
-          listening ||= line.includes(POSTGRES_LISTENING);
-          return listening && line.includes(POSTGRES_READY);
-        },
-        POSTGRES_READY_TIMEOUT_MS,
-        signal,
-      )
-      .catch((error: Error) => {
-        throw new StartFailure(servicesFailed(), [...postgres.tail, error.message]);
+    let databasePort: number;
+    if (embeddedPg !== null) {
+      databasePort = await choosePort(ports.postgres, portFree, allocate);
+      ports.postgres = databasePort;
+      ports.database = "embedded";
+      await writePrivateFile(this.dir(NATIVE_PORTS_FILE), JSON.stringify(ports));
+      const pgDataDir = this.dir("pgdata");
+      try {
+        await ensureEmbeddedPgData({
+          binary: embeddedPg,
+          pgDataDir,
+          runDir: this.dir("run"),
+          owner: user,
+          database,
+          password,
+          baseEnv: this.baseEnv(),
+          exists: this.deps.exists,
+          run: this.deps.run,
+          signal,
+          onLine: (line) => this.push({ type: "output", line }),
+        });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        throw new StartFailure(servicesFailed(), [
+          error instanceof Error ? error.message : String(error),
+        ]);
+      }
+      const postgres = this.service({
+        name: "postgres",
+        command: embeddedPg.postgres,
+        args: embeddedPostgresArgs({ pgDataDir, port: databasePort }),
+        cwd: this.deps.stackDir,
+        env: embeddedPostgresEnv(embeddedPg, this.baseEnv()),
+        stopSignal: "SIGINT",
       });
+      postgres.start();
+      await postgres
+        .waitForLine((line) => line.includes(POSTGRES_READY), POSTGRES_READY_TIMEOUT_MS, signal)
+        .catch((error: Error) => {
+          throw new StartFailure(servicesFailed(), [...postgres.tail, error.message]);
+        });
+    } else {
+      databasePort = await this.ensureDatabase(
+        runtime!,
+        ports,
+        password,
+        portFree,
+        allocate,
+        signal,
+      );
+      const postgres = this.service({
+        name: "postgres",
+        command: runtime!.cli,
+        args: ["start", "--attach", DATABASE_CONTAINER],
+        cwd: this.deps.stackDir,
+        env: this.baseEnv(),
+        stopSignal: "SIGINT",
+      });
+      postgres.start();
+      // On first start the image initializes the database on a socket-only server, which reports
+      // ready too; the real server is the one that then listens on the network.
+      let listening = false;
+      await postgres
+        .waitForLine(
+          (line) => {
+            listening ||= line.includes(POSTGRES_LISTENING);
+            return listening && line.includes(POSTGRES_READY);
+          },
+          POSTGRES_READY_TIMEOUT_MS,
+          signal,
+        )
+        .catch((error: Error) => {
+          throw new StartFailure(servicesFailed(), [...postgres.tail, error.message]);
+        });
+    }
     await this.waitForDatabasePort(databasePort, signal);
 
     const at = (login: string, secret: string) =>
       `postgres://${encodeURIComponent(login)}:${encodeURIComponent(secret)}@127.0.0.1:${databasePort}/${encodeURIComponent(database)}`;
-    if (moving && this.deps.importFromDocker) {
+    if (moving && runtime !== null && this.deps.importFromDocker) {
       try {
         // A retry restores into an empty database again; the Docker stack is untouched.
         await this.psql(
@@ -530,8 +597,15 @@ export class NativeStackController extends StackLifecycle {
     const computerImage = `${stackEnv.get("RAKAZO_COMPUTER_IMAGE") || COMPUTER_IMAGE}:${this.deps.imageTag}`;
     const appEnv = this.appEnv(stackEnv, {
       DATABASE_URL: databaseUrl,
-      LOCAL_VM_CLI: runtime.cli,
-      LOCAL_VM_COMPUTER_IMAGE: computerImage,
+      ...(runtime !== null
+        ? {
+            SANDBOX_PROVIDER: "local-vm",
+            LOCAL_VM_CLI: runtime.cli,
+            LOCAL_VM_COMPUTER_IMAGE: computerImage,
+          }
+        : {
+            SANDBOX_PROVIDER: "none",
+          }),
       RAKAZO_DESKTOP_STACK_TOKEN: stackToken,
     });
     const entry = (name: keyof ServerManifest["entrypoints"]) =>
@@ -577,7 +651,7 @@ export class NativeStackController extends StackLifecycle {
     const deadline = Date.now() + (this.deps.healthTimeoutMs ?? STACK_HEALTH_TIMEOUT_MS);
     const crashed = () => this.services.find((service) => !service.alive);
     let apiHealthy = false;
-    const runtimeRoot = await this.runtimeRoot(runtime.cli);
+    const runtimeRoot = runtime !== null ? await this.runtimeRoot(runtime.cli) : [];
     while (!signal.aborted) {
       const down = crashed();
       if (down)
@@ -598,7 +672,7 @@ export class NativeStackController extends StackLifecycle {
         // A prefetch in flight keeps its partial files; the next start prunes instead.
         if (this.prefetch === null) {
           this.pruning = pruneRuntimes(this.dir("runtime"), [
-            `container-${CONTAINER_RUNTIME_VERSION}`,
+            ...(runtime !== null ? [`container-${CONTAINER_RUNTIME_VERSION}`] : []),
             path.basename(path.dirname(server.dir)),
             ...(this.nextVersion === null ? [] : [`server-${this.nextVersion}`]),
             ...runtimeRoot,
@@ -606,7 +680,9 @@ export class NativeStackController extends StackLifecycle {
           await this.pruning;
         }
         this.startPrefetch();
-        this.pullComputerImage(runtime.cli, computerImage);
+        if (runtime !== null) {
+          this.pullComputerImage(runtime.cli, computerImage);
+        }
         return;
       }
       if (Date.now() >= deadline) break;
@@ -822,7 +898,11 @@ export class NativeStackController extends StackLifecycle {
         postgres: Number.isInteger(parsed.postgres) ? parsed.postgres : undefined,
         api: Number.isInteger(parsed.api) ? parsed.api : undefined,
         database:
-          parsed.database === "ours" || parsed.database === "theirs" ? parsed.database : undefined,
+          parsed.database === "ours" ||
+          parsed.database === "theirs" ||
+          parsed.database === "embedded"
+            ? parsed.database
+            : undefined,
       };
     } catch {
       return {};

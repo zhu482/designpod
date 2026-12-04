@@ -18,7 +18,8 @@ export type CanvasFailedKind =
   | "text"
   | "page"
   | "presentation"
-  | "sketch";
+  | "sketch"
+  | "generic";
 
 /**
  * Turns raw technical or gateway errors into calm, human-readable Chinese guidance
@@ -77,6 +78,7 @@ export function CanvasFailedState({
   onRetry,
   retryLabel = "重新生成",
   retryDisabled = false,
+  secondaryAction,
   compact = false,
 }: {
   kind: CanvasFailedKind;
@@ -85,6 +87,7 @@ export function CanvasFailedState({
   onRetry?: () => void;
   retryLabel?: string;
   retryDisabled?: boolean;
+  secondaryAction?: { label: string; onClick: () => void };
   compact?: boolean;
 }) {
   const rawError = error?.trim() || "";
@@ -104,6 +107,18 @@ export function CanvasFailedState({
         <span className="loom-canvas-failed-compact-text" title={rawError || undefined}>
           {reason}
         </span>
+        {secondaryAction ? (
+          <button
+            type="button"
+            className="loom-canvas-failed-compact-retry"
+            onClick={(event) => {
+              event.stopPropagation();
+              secondaryAction.onClick();
+            }}
+          >
+            <span>{secondaryAction.label}</span>
+          </button>
+        ) : null}
         {onRetry ? (
           <button
             type="button"
@@ -136,21 +151,39 @@ export function CanvasFailedState({
             {reason}
           </span>
         </div>
-        {onRetry ? (
-          <button
-            type="button"
-            className="loom-canvas-failed-retry nodrag nopan"
-            disabled={retryDisabled}
-            onPointerDown={(event) => event.stopPropagation()}
-            onDoubleClick={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              onRetry();
-            }}
-          >
-            <RefreshCw size={13.5} strokeWidth={2} aria-hidden="true" />
-            <span>{retryLabel}</span>
-          </button>
+        {(onRetry || secondaryAction) ? (
+          <div className="nodrag nopan flex flex-wrap items-center justify-center gap-2">
+            {onRetry ? (
+              <button
+                type="button"
+                className="loom-canvas-failed-retry nodrag nopan"
+                disabled={retryDisabled}
+                onPointerDown={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRetry();
+                }}
+              >
+                <RefreshCw size={13.5} strokeWidth={2} aria-hidden="true" />
+                <span>{retryLabel}</span>
+              </button>
+            ) : null}
+            {secondaryAction ? (
+              <button
+                type="button"
+                className="loom-canvas-failed-retry nodrag nopan"
+                onPointerDown={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  secondaryAction.onClick();
+                }}
+              >
+                <span>{secondaryAction.label}</span>
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </div>

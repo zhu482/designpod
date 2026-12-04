@@ -870,6 +870,10 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     encryptionKey: env.encryptionKey,
     cliManager: routerDeps.cliManager,
     sessionActor,
+    canManageLocalCli: (actor) =>
+      actor.isDeploymentOwner === true ||
+      Boolean(env.desktopStackToken) ||
+      isLocalhostOrLoopbackIp(env.apiHost),
     prisma,
     stopBotRun: async (scope, input) => {
       return runAsTenant(scope, async () => {

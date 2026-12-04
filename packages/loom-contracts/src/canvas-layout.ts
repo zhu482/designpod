@@ -7,7 +7,16 @@
 
 export type CanvasPlacementZone = "creation" | "moodboard";
 
-export type CanvasArtifactGroup = "image" | "video" | "page" | "text" | "storyboard" | "sketch";
+export type CanvasArtifactGroup =
+  | "image"
+  | "video"
+  | "page"
+  | "text"
+  | "storyboard"
+  | "sketch"
+  | "table"
+  | "chart"
+  | "audio";
 
 export interface ExistingCanvasEdgeLike {
   readonly source?: unknown;
@@ -81,6 +90,9 @@ export const MODALITY_LANE_WIDTHS: Record<CanvasArtifactGroup, number> = {
   sketch: 1080,
   storyboard: 1020,
   page: 1320,
+  table: 960,
+  chart: 960,
+  audio: 720,
 };
 
 export const MOODBOARD_COLS = 3;
@@ -107,6 +119,9 @@ export function inferArtifactGroupFromNodeKind(kind?: unknown): CanvasArtifactGr
   if (kind === "storyboard") return "storyboard";
   if (kind === "sketch") return "sketch";
   if (kind === "image") return "image";
+  if (kind === "table") return "table";
+  if (kind === "chart") return "chart";
+  if (kind === "audio") return "audio";
   return "text";
 }
 

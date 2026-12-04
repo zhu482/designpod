@@ -1,5 +1,6 @@
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
 import type { Artifact, Bot } from "@rakazo/contracts";
+import { humanizeUiError, InlineFieldError } from "@rakazo/ui-web";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,
@@ -40,17 +41,27 @@ import {
   LoomAssetPreviewModal,
 } from "./LoomAssetPreviewModal";
 
-export type LibraryModality = "image" | "audio" | "doc" | "table" | "code" | "video";
+export type LibraryModality =
+  | "image"
+  | "video"
+  | "webpage"
+  | "presentation"
+  | "whiteboard"
+  | "doc"
+  | "audio"
+  | "table"
+  | "code";
 
 export interface LibraryItem {
   readonly key: string;
-  readonly sourceType: "personal" | "artifact";
+  readonly sourceType: "personal" | "artifact" | "workspace";
   readonly id: string;
   readonly name: string;
   readonly description: string;
   readonly mimeType: string;
   readonly extLabel: string;
   readonly modality: LibraryModality;
+  readonly subkind?: "clip" | "storyboard" | undefined;
   readonly sizeBytes: number;
   readonly createdAtMs: number;
   readonly botId: string | null;
@@ -61,6 +72,10 @@ export interface LibraryItem {
   readonly usage?: string | undefined;
   readonly previewUrl?: string | undefined;
   readonly textExcerpt?: string | undefined;
+  readonly workspacePath?: string | undefined;
+  readonly projectId?: string | undefined;
+  readonly projectTitle?: string | undefined;
+  readonly nodeId?: string | undefined;
   readonly personalAsset?: LoomPersonalAsset | undefined;
   readonly artifact?: (Artifact & { versionCount: number }) | undefined;
 }
@@ -68,8 +83,11 @@ export interface LibraryItem {
 const MODALITY_LABELS: Record<LibraryModality, string> = {
   image: "图片",
   video: "视频",
-  audio: "音频",
+  webpage: "网页",
+  presentation: "演示文稿",
+  whiteboard: "白板",
   doc: "文档",
+  audio: "音频",
   table: "表格",
   code: "代码",
 };
@@ -166,16 +184,23 @@ export function LoomLibraryDetailModal({
     setPersonalText(item.textExcerpt ?? null);
 
     if (
-      item.sourceType === "personal" &&
+      (item.sourceType === "personal" || item.sourceType === "workspace") &&
       item.previewUrl &&
-      (item.modality === "code" || item.modality === "doc" || item.modality === "table") &&
+      (item.modality === "code" ||
+        item.modality === "doc" ||
+        item.modality === "table" ||
+        item.modality === "webpage" ||
+        item.modality === "presentation" ||
+        item.modality === "whiteboard" ||
+        item.subkind === "clip" ||
+        item.subkind === "storyboard") &&
       item.mimeType !== "application/pdf"
     ) {
       let cancelled = false;
       fetch(item.previewUrl, { credentials: "include" })
         .then((res) => (res.ok ? res.text() : ""))
         .then((text) => {
-          if (!cancelled && text) setPersonalText(text.slice(0, 40_000));
+          if (!cancelled && text) setPersonalText(text.slice(0, 120_000));
         })
         .catch(() => undefined);
       return () => {
@@ -211,12 +236,15 @@ export function LoomLibraryDetailModal({
 
   const bot = item.botId ? botsById.get(item.botId) : undefined;
   const mediaSrc =
-    item.sourceType === "personal"
+    item.sourceType === "personal" || item.sourceType === "workspace"
       ? item.previewUrl
       : artifactBytes
         ? artifactObjectUrl
         : undefined;
-  const textBody = item.sourceType === "personal" ? personalText : artifactText;
+  const textBody =
+    item.sourceType === "personal" || item.sourceType === "workspace"
+      ? personalText
+      : artifactText;
 
   const handleDownload = async () => {
     if (item.sourceType === "artifact") {
@@ -259,11 +287,19 @@ export function LoomLibraryDetailModal({
 
   const isLoadingArtifact = item.sourceType === "artifact" && artifactQuery.isLoading;
   const isImageReady = !isLoadingArtifact && item.modality === "image" && Boolean(mediaSrc);
+  const isHtmlPreview =
+    (item.modality === "webpage" ||
+      item.modality === "presentation" ||
+      item.mimeType === "text/html") &&
+    Boolean(textBody);
   const isRichDoc =
     !isLoadingArtifact &&
     ((item.mimeType === "application/pdf" && (Boolean(artifactBytes) || Boolean(mediaSrc))) ||
-      (item.mimeType === "text/html" && Boolean(textBody)) ||
-      Boolean(textBody));
+      isHtmlPreview ||
+      (Boolean(textBody) &&
+        item.modality !== "whiteboard" &&
+        item.subkind !== "clip" &&
+        item.subkind !== "storyboard"));
 
   const stageMode: AssetPreviewStageMode = isImageReady
     ? "image"
@@ -274,9 +310,13 @@ export function LoomLibraryDetailModal({
   const sourceTitle =
     item.sourceType === "personal"
       ? "个人素材库"
-      : bot
-        ? `智能体 · ${bot.name}`
-        : "会话产物";
+      : item.sourceType === "workspace"
+        ? bot
+          ? `${bot.name} · ${item.projectTitle || "画布创作"}`
+          : item.projectTitle || "画布创作"
+        : bot
+          ? `智能体 · ${bot.name}`
+          : "会话产物";
 
   const stageBadgeLeft = `${sourceTitle} · ${item.extLabel}`;
   const stageBadgeRight =
@@ -326,7 +366,7 @@ export function LoomLibraryDetailModal({
         />
       );
     }
-    if (item.modality === "video" && mediaSrc) {
+    if (item.modality === "video" && !item.subkind && mediaSrc) {
       return (
         <video
           src={mediaSrc}
@@ -337,6 +377,48 @@ export function LoomLibraryDetailModal({
               : "max-h-[min(520px,64vh)] max-w-full rounded-2xl bg-black shadow-[0_18px_48px_rgba(20,21,24,0.16)] ring-1 ring-border/40"
           }
         />
+      );
+    }
+    if (item.modality === "whiteboard" || item.subkind === "clip" || item.subkind === "storyboard") {
+      const badgeLabel =
+        item.modality === "whiteboard"
+          ? "思考白板"
+          : item.subkind === "clip"
+            ? "视频剪辑工程"
+            : "分镜脚本";
+      let summaryHint = "点击右侧「加入画布」即可在专业编辑器中继续创作";
+      if (textBody) {
+        try {
+          const parsed = JSON.parse(textBody) as Record<string, unknown>;
+          const nodesCount = Array.isArray(parsed.nodes)
+            ? parsed.nodes.length
+            : Array.isArray(parsed.elements)
+              ? parsed.elements.length
+              : null;
+          const tracksCount = Array.isArray(parsed.tracks)
+            ? parsed.tracks.length
+            : Array.isArray(parsed.scenes)
+              ? parsed.scenes.length
+              : null;
+          if (nodesCount !== null) {
+            summaryHint = `包含 ${nodesCount} 个白板元素 · 可直接加入画布继续编辑`;
+          } else if (tracksCount !== null) {
+            summaryHint = `包含 ${tracksCount} 条轨道 / 镜头 · 可直接加入画布继续剪辑`;
+          }
+        } catch {
+          // Keep default summary hint
+        }
+      }
+      return (
+        <div className="flex w-full max-w-md flex-col items-center gap-3.5 rounded-2xl border border-border/50 bg-card/95 px-8 py-9 text-center shadow-[0_16px_44px_rgba(20,21,24,0.08)] backdrop-blur-md">
+          <span className="inline-flex items-center rounded-full bg-[#C7BEDB]/30 px-3 py-1 text-[12px] font-medium text-foreground">
+            {badgeLabel}
+          </span>
+          <p className="max-w-xs break-words text-[15px] font-semibold text-foreground">
+            {item.name}
+          </p>
+          <p className="text-[12.5px] leading-relaxed text-muted-foreground">{summaryHint}</p>
+        </div>
       );
     }
     if (item.modality === "audio" && mediaSrc) {
@@ -365,7 +447,7 @@ export function LoomLibraryDetailModal({
     if (item.mimeType === "application/pdf" && mediaSrc) {
       return <iframe src={mediaSrc} title={item.name} className="h-full w-full border-0" />;
     }
-    if (item.mimeType === "text/html" && textBody) {
+    if (isHtmlPreview && textBody) {
       return (
         <div className="h-full w-full">
           <SandboxedHtmlViewer html={textBody} title={item.name} />
@@ -590,9 +672,9 @@ export function LoomLibraryDetailModal({
             }
           >
             {analysisState?.promptStatus === "failed" && analysisState.promptError ? (
-              <p className="rounded-xl bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
-                反推失败：{analysisState.promptError}
-              </p>
+              <InlineFieldError
+                message={`反推失败：${humanizeUiError(analysisState.promptError)}`}
+              />
             ) : null}
             {item.personalAsset?.prompt?.text ? (
               <p className="max-h-36 overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground text-pretty">
@@ -664,9 +746,9 @@ export function LoomLibraryDetailModal({
             }
           >
             {analysisState?.metadataStatus === "failed" && analysisState.metadataError ? (
-              <p className="rounded-xl bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
-                AI 总结失败：{analysisState.metadataError}
-              </p>
+              <InlineFieldError
+                message={`AI 总结失败：${humanizeUiError(analysisState.metadataError)}`}
+              />
             ) : null}
 
             <div className="flex flex-col gap-2.5">

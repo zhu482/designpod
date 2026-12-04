@@ -1,4 +1,4 @@
-import { canvasTextPath } from '@loom/contracts';
+import { canvasTextPath, isWordDocumentFile } from '@loom/contracts';
 import type { TextDocumentChange } from '../../platform/artifact-bridge';
 import type { CanvasBasicNode } from '../BasicCanvasNode';
 
@@ -10,9 +10,13 @@ export function canvasTextFallbackPath(nodeId: string): string {
   return canvasTextPath(nodeId);
 }
 
-/** The backing Markdown path is the text asset identity. */
+/** The backing Markdown path is the text asset identity. Binary Word files keep a .md shadow path for editing. */
 export function canvasTextDocumentPath(node: Pick<CanvasBasicNode, 'id' | 'projectFilePath'>): string {
-  return normalizeCanvasProjectFilePath(node.projectFilePath) || canvasTextFallbackPath(node.id);
+  const normalized = normalizeCanvasProjectFilePath(node.projectFilePath);
+  if (normalized && !isWordDocumentFile('', normalized)) {
+    return normalized;
+  }
+  return canvasTextFallbackPath(node.id);
 }
 
 /** A copied text card initially remains another reference to the same asset. */

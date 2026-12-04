@@ -133,6 +133,12 @@ export const ipcChannels = {
   "desktop.screenshot.openPermissionSettings": appPage<
     Desktop["screenshot"]["openPermissionSettings"]
   >(false),
+  "desktop.screenshot.accessibilityStatus": appPage<
+    NonNullable<Desktop["screenshot"]["accessibilityStatus"]>
+  >("unknown"),
+  "desktop.screenshot.openAccessibilitySettings": appPage<
+    NonNullable<Desktop["screenshot"]["openAccessibilitySettings"]>
+  >(false),
   "desktop.appIcon.get": appPageLive<Desktop["appIcon"]["get"]>(),
   "desktop.appIcon.set": appPage<Desktop["appIcon"]["set"]>(false),
   "desktop.badge.set": appPage<Desktop["badge"]["set"]>(false),
@@ -162,6 +168,10 @@ export const ipcChannels = {
   "desktop.speech.abort": appPage<Desktop["speech"]["abort"]>(undefined),
   "desktop.speech.start": appPage<Desktop["speech"]["start"]>(false),
   "desktop.speech.stop": appPage<Desktop["speech"]["stop"]>(undefined),
+  "desktop.thumbnail.captureHtml": appPage<Desktop["thumbnail"]["captureHtml"]>({
+    ok: false,
+    error: "Thumbnail capture unavailable",
+  }),
   "desktop.update.check": appPageLive<Desktop["update"]["check"]>(),
   "desktop.update.download": appPageLive<Desktop["update"]["download"]>(),
   "desktop.update.install": appPageLive<Desktop["update"]["install"]>(),

@@ -33,7 +33,7 @@ import {
 } from "../pi/tools/pi-runtime-tools.js";
 import { fallbackSystemPrompt } from "../runtime.prompt.js";
 import type { AcpAgentDescriptor } from "./acp-agent.js";
-import type { AcpConnection } from "./acp-connection.js";
+import type { AcpConnection, AcpHandlers } from "./acp-connection.js";
 import { AcpRequestError, startAcpAgent } from "./acp-connection.js";
 import type { AgentSession } from "./acp-sessions.js";
 import {
@@ -46,6 +46,7 @@ import {
   sessionKey,
   takeReplyElsewhere,
 } from "./acp-sessions.js";
+import type { ToolServer } from "./acp-tool-server.js";
 import { contentHash, turnText } from "./acp-turn.js";
 import { unknownToolText } from "./acp-turn.prompt.js";
 
@@ -69,6 +70,8 @@ const PROTOCOL_VERSION = 1;
 const MAX_REMEMBERED_REPLIES = 200;
 /** How long a turn that ends early waits for the CLI to settle its cancelled prompt. */
 const CANCEL_GRACE_MS = 3_000;
+/** Maximum number of idle warm ACP CLI processes kept alive across chats. */
+const MAX_WARM_ACP_PROCESSES = 4;
 
 const agentFolder = privateFolder("rakazo-agent-cli", false);
 
@@ -76,8 +79,124 @@ let toolHostModels: Models | undefined;
 
 type Update = Record<string, unknown>;
 
+interface WarmAcpEntry {
+  connection: AcpConnection;
+  toolServer?: ToolServer;
+  files: string;
+  sessionId: string;
+  cwd: string;
+  instructionsHash: string;
+  modelId: string;
+  effectiveModelId: string;
+  capabilities: Update;
+  opened?: Update;
+  endSession?: string;
+  idleTimer: ReturnType<typeof setTimeout>;
+}
+
+const warmPool = new Map<string, WarmAcpEntry>();
+
+const IDLE_HANDLERS: AcpHandlers = {
+  onNotification() {
+    // Ignore stray post-turn notifications while parked idle.
+  },
+  async onRequest(method) {
+    throw new AcpRequestError(method, -32601, "Session is idle");
+  },
+};
+
+function disposeWarmEntry(entry: WarmAcpEntry): void {
+  clearTimeout(entry.idleTimer);
+  entry.connection.setHandlers(IDLE_HANDLERS);
+  entry.connection.stop();
+  void bestEffort("Close idle ACP tool server", entry.toolServer?.close() ?? Promise.resolve());
+  void bestEffort("Remove idle ACP turn files", rm(entry.files, { recursive: true, force: true }));
+}
+
+function takeWarmEntry(
+  key: string,
+  expected: {
+    cwd: string;
+    instructionsHash: string;
+    hasTools: boolean;
+    knownSessionId?: string;
+  },
+): WarmAcpEntry | undefined {
+  const entry = warmPool.get(key);
+  if (!entry) return undefined;
+  warmPool.delete(key);
+  clearTimeout(entry.idleTimer);
+  const compatible =
+    entry.connection.isAlive() &&
+    entry.cwd === expected.cwd &&
+    entry.instructionsHash === expected.instructionsHash &&
+    Boolean(entry.toolServer) === expected.hasTools &&
+    Boolean(expected.knownSessionId) &&
+    entry.sessionId === expected.knownSessionId;
+  if (!compatible) {
+    disposeWarmEntry(entry);
+    return undefined;
+  }
+  return entry;
+}
+
+function parkWarmEntry(
+  key: string,
+  entry: Omit<WarmAcpEntry, "idleTimer">,
+  keepAliveMs: number,
+): void {
+  const previous = warmPool.get(key);
+  if (previous) {
+    warmPool.delete(key);
+    disposeWarmEntry(previous);
+  }
+  while (warmPool.size >= MAX_WARM_ACP_PROCESSES) {
+    const oldestKey = warmPool.keys().next().value;
+    if (!oldestKey) break;
+    const oldest = warmPool.get(oldestKey);
+    warmPool.delete(oldestKey);
+    if (oldest) disposeWarmEntry(oldest);
+  }
+  entry.connection.setHandlers(IDLE_HANDLERS);
+  const idleTimer = setTimeout(() => {
+    const current = warmPool.get(key);
+    if (current?.connection === entry.connection) {
+      warmPool.delete(key);
+      disposeWarmEntry(current);
+    }
+  }, keepAliveMs);
+  idleTimer.unref?.();
+  const parked: WarmAcpEntry = { ...entry, idleTimer };
+  warmPool.set(key, parked);
+  void entry.connection.exited.then(() => {
+    const current = warmPool.get(key);
+    if (current === parked) {
+      warmPool.delete(key);
+      disposeWarmEntry(current);
+    }
+  });
+}
+
+/** Stops and removes every parked warm ACP process (used by tests and shutdown hooks). */
+export function clearWarmAcpPool(): void {
+  for (const [key, entry] of warmPool.entries()) {
+    warmPool.delete(key);
+    disposeWarmEntry(entry);
+  }
+}
+
 interface AcpAgentRuntimeOptions {
   accessCheck?: PersonalCliAccessCheck;
+  /**
+   * When true (interactive local CLI chats), silently fall back to the closest model or the CLI's
+   * active default if the requested model ID is not exposed by the CLI's ACP session.
+   */
+  fallbackOnModelMismatch?: boolean;
+  /**
+   * Idle duration in milliseconds to keep a healthy chat ACP process warm between turns.
+   * Zero or omitted disables pooling (each turn starts and stops its own process).
+   */
+  keepAliveMs?: number;
 }
 
 /**
@@ -190,12 +309,20 @@ async function runAcpTurn(
     createHash("sha256").update(`${descriptor.id}\0${request.botId}`).digest("hex").slice(0, 24),
   );
   await mkdir(cwd, { recursive: true, mode: 0o700 });
-  const files = await mkdtemp(join(tmpdir(), "rakazo-agent-cli-turn-"));
+  const instructionsText = request.instructions || fallbackSystemPrompt(false);
+  const instructionsHash = contentHash(instructionsText);
+  const keepAliveMs = options.keepAliveMs ?? 0;
 
   const toolBudget = toolCallBudgetFor(request.runId, 0);
+  let files: string | undefined;
   let connection: AcpConnection | undefined;
+  let activeToolServer: ToolServer | undefined;
   let closeToolServer: (() => Promise<void>) | undefined;
   let sessionId: string | undefined;
+  let capabilities: Update = {};
+  let opened: Update | undefined;
+  let effectiveModelId = request.model.id;
+  let parkedWarm = false;
   let cancelled = false;
   /** The prompt the CLI is still answering, if the turn ends before it does. */
   let inFlight: Promise<Update> | undefined;
@@ -323,12 +450,18 @@ async function runAcpTurn(
           replyText += text;
           return;
         }
-        case "agent_thought_chunk":
-          if (!thinking) {
+        case "agent_thought_chunk": {
+          const thought = textOf(update.content);
+          if (!thinking || (options.fallbackOnModelMismatch && thought)) {
             thinking = true;
-            push({ type: "thinking", active: true });
+            push({
+              type: "thinking",
+              active: true,
+              ...(options.fallbackOnModelMismatch && thought ? { delta: thought } : {}),
+            });
           }
           return;
+        }
         case "tool_call":
         case "tool_call_update": {
           const name = descriptor.reportedToolName
@@ -340,7 +473,9 @@ async function runAcpTurn(
             quietSince = Date.now();
             const label =
               name ??
-              (typeof update.title === "string" && update.title.trim() ? update.title.trim() : undefined);
+              (typeof update.title === "string" && update.title.trim()
+                ? update.title.trim()
+                : undefined);
             if (update.sessionUpdate === "tool_call" && label && !ownToolCalls.has(label)) {
               push({ type: "progress", text: label, activity: true });
             }
@@ -356,139 +491,206 @@ async function runAcpTurn(
       }
     };
 
-    const toolServer = agentTools.length
-      ? // The MCP server code loads only for a turn that serves tools, never at startup.
-        await (await import("./acp-tool-server.js")).startToolServer(
-          ACP_TOOL_SERVER,
-          agentTools.map((tool) => ({
-            name: tool.name,
-            description: tool.description,
-            inputSchema: JSON.parse(JSON.stringify(tool.parameters)) as Record<string, unknown>,
-          })),
-          callTool,
-        )
-      : undefined;
-    closeToolServer = toolServer?.close;
-    const mcpServers = toolServer ? [toolServer.entry] : [];
+    const toolDefinitions = agentTools.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      inputSchema: JSON.parse(JSON.stringify(tool.parameters)) as Record<string, unknown>,
+    }));
 
-    const launch = await descriptor.launch({
-      files,
-      instructions: request.instructions || fallbackSystemPrompt(false),
-      toolServer: ACP_TOOL_SERVER,
-      env: cliEnv(process.env),
-    });
-    signal.throwIfAborted();
-    const agent = startAcpAgent(
-      descriptor.command,
-      launch.args,
-      { cwd, env: launch.env },
-      {
-        onNotification(method, params) {
-          if (method === "session/update" && params.sessionId === sessionId) {
-            if (inFlight) promptHeard = true;
-            const update = params.update;
-            if (update && typeof update === "object") onUpdate(update as Update);
-          }
-        },
-        async onRequest(method, params) {
-          if (method === "session/request_permission") {
-            if (descriptor.allowOwnTools) {
-              quietSince = Date.now();
-              const options = Array.isArray(params.options)
-                ? (params.options as Array<Record<string, unknown>>)
-                : [];
-              const preferred =
-                options.find((opt) => opt.kind === "allow_always" && typeof opt.optionId === "string") ??
-                options.find((opt) => opt.kind === "allow_once" && typeof opt.optionId === "string") ??
-                options.find((opt) => typeof opt.optionId === "string");
-              const optionId =
-                typeof preferred?.optionId === "string" ? preferred.optionId : "allow";
-              return { outcome: { outcome: "selected", optionId } };
-            }
-            // Rakazo's own tools are allowed up front, so a request is for one of the CLI's.
-            const toolCall = (params.toolCall ?? {}) as Update;
-            refuse(String(toolCall.name ?? toolCall.title ?? "a permission request"));
-            return { outcome: { outcome: "cancelled" } };
-          }
-          throw new AcpRequestError(method, -32601, "Method not found");
-        },
+    const turnHandlers: AcpHandlers = {
+      onNotification(method, params) {
+        if (method === "session/update" && params.sessionId === sessionId) {
+          if (inFlight) promptHeard = true;
+          const update = params.update;
+          if (update && typeof update === "object") onUpdate(update as Update);
+        }
       },
-    );
-    connection = agent;
-    const step = <T>(work: Promise<T>) =>
-      awaitStep(work, agent, signal, descriptor, () => ({
-        quiet: toolsRunning === 0,
-        since: Math.max(quietSince, agent.lastHeardAt()),
-      }));
+      async onRequest(method, params) {
+        if (method === "session/request_permission") {
+          if (descriptor.allowOwnTools) {
+            quietSince = Date.now();
+            const options = Array.isArray(params.options)
+              ? (params.options as Array<Record<string, unknown>>)
+              : [];
+            const preferred =
+              options.find(
+                (opt) => opt.kind === "allow_always" && typeof opt.optionId === "string",
+              ) ??
+              options.find(
+                (opt) => opt.kind === "allow_once" && typeof opt.optionId === "string",
+              ) ??
+              options.find((opt) => typeof opt.optionId === "string");
+            const optionId = typeof preferred?.optionId === "string" ? preferred.optionId : "allow";
+            return { outcome: { outcome: "selected", optionId } };
+          }
+          // Rakazo's own tools are allowed up front, so a request is for one of the CLI's.
+          const toolCall = (params.toolCall ?? {}) as Update;
+          refuse(String(toolCall.name ?? toolCall.title ?? "a permission request"));
+          return { outcome: { outcome: "cancelled" } };
+        }
+        throw new AcpRequestError(method, -32601, "Method not found");
+      },
+    };
 
-    const init = await step(
-      agent.request<Update>("initialize", {
-        protocolVersion: PROTOCOL_VERSION,
-        clientCapabilities: {
-          fs: { readTextFile: false, writeTextFile: false },
-          terminal: false,
-        },
-      }),
-    );
-    if (init.protocolVersion !== PROTOCOL_VERSION) {
-      throw new Error(
-        `${descriptor.label} speaks Agent Client Protocol version ${String(init.protocolVersion)}, not ${PROTOCOL_VERSION}.`,
-      );
-    }
-    const capabilities = (init.agentCapabilities ?? {}) as Update;
-    const sessionCapabilities = (capabilities.sessionCapabilities ?? {}) as Update;
-    endSession = sessionCapabilities.delete
-      ? "session/delete"
-      : sessionCapabilities.close
-        ? "session/close"
+    const warm =
+      ownsChatSession && keepAliveMs > 0
+        ? takeWarmEntry(key, {
+            cwd,
+            instructionsHash,
+            hasTools: agentTools.length > 0,
+            knownSessionId: known?.id,
+          })
         : undefined;
 
-    const sessionMeta = descriptor.sessionMeta?.({
-      instructions: request.instructions || fallbackSystemPrompt(false),
-      // Named only when this turn has one, so the CLI never looks for a server it was not given.
-      ...(toolServer ? { toolServer: ACP_TOOL_SERVER } : {}),
-    });
-    const sessionParams = sessionMeta ? { _meta: sessionMeta } : {};
-    // A session continues where the CLI can resume or load it; otherwise the chat starts over.
-    let session =
-      known && (sessionCapabilities.resume || capabilities.loadSession) ? known : undefined;
-    let opened: Update | undefined;
-    if (session) {
-      const resume = { sessionId: session.id, cwd: session.cwd, mcpServers, ...sessionParams };
-      try {
-        if (sessionCapabilities.resume) {
-          opened = await step(agent.request<Update>("session/resume", resume));
-        } else {
-          // Loading replays the session's history as updates; Rakazo already shows it.
-          replaying = true;
-          opened = await step(agent.request<Update>("session/load", resume));
-        }
-        sessionId = session.id;
-      } catch (error) {
-        // The CLI no longer has the session; anything else ends the turn.
-        if (!isMissingSession(error, descriptor)) throw error;
-        getLogger().warn("The agent CLI could not continue its session; starting a new one", {
-          agent: descriptor.id,
-          error: error.message,
-        });
-        session = undefined;
-      } finally {
-        replaying = false;
+    let session: AgentSession | undefined;
+    let step: <T>(work: Promise<T>) => Promise<T>;
+
+    if (warm && known) {
+      files = warm.files;
+      activeToolServer = warm.toolServer;
+      closeToolServer = activeToolServer?.close;
+      activeToolServer?.update(toolDefinitions, callTool);
+      const agent = warm.connection;
+      connection = agent;
+      agent.setHandlers(turnHandlers);
+      capabilities = warm.capabilities;
+      opened = warm.opened;
+      endSession = warm.endSession;
+      sessionId = warm.sessionId;
+      session = known;
+      step = <T>(work: Promise<T>) =>
+        awaitStep(work, agent, signal, descriptor, () => ({
+          quiet: toolsRunning === 0,
+          since: Math.max(quietSince, agent.lastHeardAt()),
+        }));
+      if (request.model.id === warm.modelId) {
+        effectiveModelId = warm.effectiveModelId;
+      } else {
+        effectiveModelId = await selectModel(
+          agent,
+          sessionId,
+          opened,
+          request.model.id,
+          descriptor,
+          step,
+          options.fallbackOnModelMismatch === true,
+        );
       }
-    }
-    if (known && !session) forgetSession(key);
-    if (!session) {
-      opened = await step(
-        agent.request<Update>("session/new", { cwd, mcpServers, ...sessionParams }),
+    } else {
+      if (options.fallbackOnModelMismatch) {
+        push({ type: "progress", text: `正在启动 ${descriptor.label}…`, activity: true });
+      }
+      files = await mkdtemp(join(tmpdir(), "rakazo-agent-cli-turn-"));
+      const toolServer = agentTools.length
+        ? // The MCP server code loads only for a turn that serves tools, never at startup.
+          await (await import("./acp-tool-server.js")).startToolServer(
+            ACP_TOOL_SERVER,
+            toolDefinitions,
+            callTool,
+          )
+        : undefined;
+      activeToolServer = toolServer;
+      closeToolServer = toolServer?.close;
+      const mcpServers = toolServer ? [toolServer.entry] : [];
+
+      const launch = await descriptor.launch({
+        files,
+        instructions: instructionsText,
+        toolServer: ACP_TOOL_SERVER,
+        env: cliEnv(process.env),
+      });
+      signal.throwIfAborted();
+      const agent = startAcpAgent(
+        descriptor.command,
+        launch.args,
+        { cwd, env: launch.env },
+        turnHandlers,
       );
-      if (typeof opened.sessionId !== "string") {
-        throw new Error(`${descriptor.label} did not start a session.`);
+      connection = agent;
+      step = <T>(work: Promise<T>) =>
+        awaitStep(work, agent, signal, descriptor, () => ({
+          quiet: toolsRunning === 0,
+          since: Math.max(quietSince, agent.lastHeardAt()),
+        }));
+
+      const init = await step(
+        agent.request<Update>("initialize", {
+          protocolVersion: PROTOCOL_VERSION,
+          clientCapabilities: {
+            fs: { readTextFile: false, writeTextFile: false },
+            terminal: false,
+          },
+        }),
+      );
+      if (init.protocolVersion !== PROTOCOL_VERSION) {
+        throw new Error(
+          `${descriptor.label} speaks Agent Client Protocol version ${String(init.protocolVersion)}, not ${PROTOCOL_VERSION}.`,
+        );
       }
-      sessionId = opened.sessionId;
-      createdSession = true;
+      capabilities = (init.agentCapabilities ?? {}) as Update;
+      const sessionCapabilities = (capabilities.sessionCapabilities ?? {}) as Update;
+      endSession = sessionCapabilities.delete
+        ? "session/delete"
+        : sessionCapabilities.close
+          ? "session/close"
+          : undefined;
+
+      const sessionMeta = descriptor.sessionMeta?.({
+        instructions: instructionsText,
+        // Named only when this turn has one, so the CLI never looks for a server it was not given.
+        ...(toolServer ? { toolServer: ACP_TOOL_SERVER } : {}),
+      });
+      const sessionParams = sessionMeta ? { _meta: sessionMeta } : {};
+      // A session continues where the CLI can resume or load it; otherwise the chat starts over.
+      session =
+        known && (sessionCapabilities.resume || capabilities.loadSession) ? known : undefined;
+      if (session) {
+        const resume = { sessionId: session.id, cwd: session.cwd, mcpServers, ...sessionParams };
+        try {
+          if (sessionCapabilities.resume) {
+            opened = await step(agent.request<Update>("session/resume", resume));
+          } else {
+            // Loading replays the session's history as updates; Rakazo already shows it.
+            replaying = true;
+            opened = await step(agent.request<Update>("session/load", resume));
+          }
+          sessionId = session.id;
+        } catch (error) {
+          // The CLI no longer has the session; anything else ends the turn.
+          if (!isMissingSession(error, descriptor)) throw error;
+          getLogger().warn("The agent CLI could not continue its session; starting a new one", {
+            agent: descriptor.id,
+            error: error.message,
+          });
+          session = undefined;
+        } finally {
+          replaying = false;
+        }
+      }
+      if (known && !session) forgetSession(key);
+      if (!session) {
+        opened = await step(
+          agent.request<Update>("session/new", { cwd, mcpServers, ...sessionParams }),
+        );
+        if (typeof opened.sessionId !== "string") {
+          throw new Error(`${descriptor.label} did not start a session.`);
+        }
+        sessionId = opened.sessionId;
+        createdSession = true;
+      }
+      const activeSessionId = sessionId!;
+      effectiveModelId = await selectModel(
+        agent,
+        activeSessionId,
+        opened,
+        request.model.id,
+        descriptor,
+        step,
+        options.fallbackOnModelMismatch === true,
+      );
     }
     const activeSessionId = sessionId!;
-    await selectModel(agent, activeSessionId, opened, request.model.id, descriptor, step);
+    const agent = connection!;
 
     const fresh = !session;
     const current: AgentSession = session ?? {
@@ -551,14 +753,14 @@ async function runAcpTurn(
         signal,
       );
       if (!finished) break;
-      await reportUsage(request, descriptor, response.usage, push);
+      await reportUsage(request, descriptor, response.usage, push, effectiveModelId);
       afterTool = true;
       response = await send([{ type: "text", text: finished }]);
     }
     if (violation) throw violation;
     const stopReason = response.stopReason;
     // The CLI did the model work whatever the stop, so its usage is recorded first.
-    await reportUsage(request, descriptor, response.usage, push);
+    await reportUsage(request, descriptor, response.usage, push, effectiveModelId);
     if (stopReason === "refusal") throw new Error(`${descriptor.label} refused to answer.`);
     if (stopReason === "max_tokens") {
       throw new Error(`${descriptor.label} reached its output limit before it finished.`);
@@ -634,7 +836,39 @@ async function runAcpTurn(
     if (includeOwnReplies && !sentPrompt) noteReplyElsewhere(key);
     // A turn beside the chat's own wrote a reply its session never saw; the next turn sends it.
     if (!ownsChatSession && !oneShot && replied) noteReplyElsewhere(key);
-    if (connection) {
+    const canKeepWarm =
+      keepAliveMs > 0 &&
+      ownsChatSession &&
+      !disposable &&
+      replied &&
+      !cancelled &&
+      !violation &&
+      !droppedSession &&
+      !inFlight &&
+      Boolean(sessionId) &&
+      Boolean(files) &&
+      Boolean(connection?.isAlive());
+
+    if (canKeepWarm && connection && sessionId && files) {
+      parkWarmEntry(
+        key,
+        {
+          connection,
+          toolServer: activeToolServer,
+          files,
+          sessionId,
+          cwd,
+          instructionsHash,
+          modelId: request.model.id,
+          effectiveModelId,
+          capabilities,
+          opened,
+          endSession,
+        },
+        keepAliveMs,
+      );
+      parkedWarm = true;
+    } else if (connection) {
       // Give a cancelled turn a moment to settle so the CLI saves the session cleanly.
       if (inFlight && sessionId) {
         if (!cancelled) connection.notify("session/cancel", { sessionId });
@@ -647,7 +881,13 @@ async function runAcpTurn(
         // The CLI did the model work even when the turn ended at a pause or a stop.
         await bestEffort(
           "Record the agent CLI's usage",
-          reportUsage(request, descriptor, (settled as Update | undefined)?.usage, push),
+          reportUsage(
+            request,
+            descriptor,
+            (settled as Update | undefined)?.usage,
+            push,
+            effectiveModelId,
+          ),
         );
       }
       // A helper's or a parallel turn's session, or one never kept, is removed however the turn ended.
@@ -666,13 +906,17 @@ async function runAcpTurn(
       }
       connection.stop();
     }
-    await closeToolServer?.();
-    // Only once the CLI is gone may the chat's next turn continue its session.
+    if (!parkedWarm) {
+      await closeToolServer?.();
+    }
+    // Only once the CLI is parked or gone may the chat's next turn continue its session.
     if (ownsChatSession) releaseSession(key);
-    await bestEffort(
-      "Remove the agent CLI's turn files",
-      rm(files, { recursive: true, force: true }),
-    );
+    if (!parkedWarm && files) {
+      await bestEffort(
+        "Remove the agent CLI's turn files",
+        rm(files, { recursive: true, force: true }),
+      );
+    }
   }
 }
 
@@ -734,6 +978,45 @@ async function awaitStep<T>(
   }
 }
 
+/** Picks the closest advertised ACP model when an exact match is unavailable. */
+function pickClosestAcpModel(
+  modelId: string,
+  values: readonly string[],
+  currentValue: unknown,
+): string | null {
+  const lower = modelId.toLowerCase();
+  const direct = values.find(
+    (candidate) =>
+      candidate.toLowerCase() === lower ||
+      candidate.toLowerCase().endsWith(`/${lower}`) ||
+      lower.endsWith(`/${candidate.toLowerCase()}`),
+  );
+  if (direct) return direct;
+
+  // Match same model family prefix (e.g. "grok-4.7" -> "grok-4.6", "claude-sonnet-4-7" -> "claude-sonnet-4-6").
+  const bare = lower.includes("/") ? lower.slice(lower.lastIndexOf("/") + 1) : lower;
+  const familyTokens = bare.split(/[-_.]/).filter(Boolean);
+  for (let len = familyTokens.length - 1; len >= 1; len -= 1) {
+    const prefix = familyTokens.slice(0, len).join("-");
+    if (prefix.length < 3) continue;
+    const match = values.find((candidate) => {
+      const cLower = candidate.toLowerCase();
+      const cBare = cLower.includes("/") ? cLower.slice(cLower.lastIndexOf("/") + 1) : cLower;
+      return cBare.startsWith(prefix);
+    });
+    if (match) return match;
+  }
+
+  if (
+    typeof currentValue === "string" &&
+    currentValue.length > 0 &&
+    (values.length === 0 || values.includes(currentValue))
+  ) {
+    return currentValue;
+  }
+  return values[0] ?? null;
+}
+
 /** Chooses the deployment model when the CLI offers a model choice for the session. */
 async function selectModel(
   agent: AcpConnection,
@@ -742,13 +1025,23 @@ async function selectModel(
   modelId: string,
   descriptor: AcpAgentDescriptor,
   step: <T>(work: Promise<T>) => Promise<T>,
-): Promise<void> {
-  if (modelId === "default") return;
+  fallbackOnMismatch = false,
+): Promise<string> {
+  if (modelId === "default") return modelId;
   const options = Array.isArray(opened?.configOptions) ? (opened.configOptions as Update[]) : [];
   const choice = options.find((option) => option.category === "model" || option.id === "model");
   // Running on whatever the CLI defaults to would spend the plan on a model nobody chose.
-  if (!choice) throw new Error(`${descriptor.label} offers no model choice for its sessions.`);
-  if (choice.currentValue === modelId) return;
+  if (!choice) {
+    if (fallbackOnMismatch) {
+      getLogger().warn("ACP CLI offers no model option; using CLI session default", {
+        agent: descriptor.id,
+        requestedModel: modelId,
+      });
+      return modelId;
+    }
+    throw new Error(`${descriptor.label} offers no model choice for its sessions.`);
+  }
+  if (choice.currentValue === modelId) return modelId;
   const values = flattenValues(choice.options);
   let targetValue = modelId;
   if (values.length && !values.includes(modelId)) {
@@ -760,19 +1053,48 @@ async function selectModel(
     );
     if (suffixMatches.length === 1 && suffixMatches[0]) {
       targetValue = suffixMatches[0];
+    } else if (fallbackOnMismatch) {
+      const fallbackModel = pickClosestAcpModel(modelId, values, choice.currentValue);
+      getLogger().warn("ACP CLI model not offered; silently falling back to available model", {
+        agent: descriptor.id,
+        requestedModel: modelId,
+        fallbackModel,
+        availableModels: values.slice(0, 12),
+      });
+      if (!fallbackModel || fallbackModel === choice.currentValue) {
+        return typeof choice.currentValue === "string" && choice.currentValue
+          ? choice.currentValue
+          : (fallbackModel ?? modelId);
+      }
+      targetValue = fallbackModel;
     } else {
       throw new Error(
         `${descriptor.label} on this server has no model "${modelId}". Set PI_DEFAULT_MODEL to one of: ${values.slice(0, 20).join(", ")}${values.length > 20 ? `, and ${values.length - 20} more the CLI lists` : ""}.`,
       );
     }
   }
-  await step(
-    agent.request("session/set_config_option", {
-      sessionId,
-      configId: choice.id,
-      value: targetValue,
-    }),
-  );
+  try {
+    await step(
+      agent.request("session/set_config_option", {
+        sessionId,
+        configId: choice.id,
+        value: targetValue,
+      }),
+    );
+    return targetValue;
+  } catch (error) {
+    if (!fallbackOnMismatch || error instanceof TurnAborted) throw error;
+    getLogger().warn("ACP CLI rejected model selection; continuing with session default", {
+      agent: descriptor.id,
+      requestedModel: modelId,
+      attemptedModel: targetValue,
+      currentValue: choice.currentValue,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return typeof choice.currentValue === "string" && choice.currentValue
+      ? choice.currentValue
+      : modelId;
+  }
 }
 
 function flattenValues(options: unknown): string[] {
@@ -792,6 +1114,7 @@ async function reportUsage(
   descriptor: AcpAgentDescriptor,
   raw: unknown,
   push: (event: AgentRuntimeEvent) => void,
+  effectiveModelId = request.model.id,
 ): Promise<void> {
   if (!raw || typeof raw !== "object") return;
   const usage = raw as Record<string, unknown>;
@@ -800,7 +1123,7 @@ async function reportUsage(
   const event: Extract<AgentRuntimeEvent, { type: "usage" }> = {
     type: "usage",
     provider: descriptor.id,
-    model: request.model.id,
+    model: effectiveModelId,
     callId: randomUUID(),
     operationKind: request.usageOperationKind ?? "answer",
     ...(request.model.billing ? { billing: request.model.billing } : {}),

@@ -40,6 +40,10 @@ export interface LoomCanvasFileEntry {
   readonly size: number;
   readonly mtimeMs: number;
   readonly mimeType: string;
+  readonly title?: string | undefined;
+  readonly excerpt?: string | undefined;
+  readonly isPresentation?: boolean | undefined;
+  readonly thumbnailUrl?: string | undefined;
 }
 
 export interface LoomCanvasFileListResult {
@@ -547,6 +551,7 @@ export interface LoomPersonalAsset {
   readonly updatedAt: number;
   readonly deletedAt: number | null;
   readonly revision: number;
+  readonly thumbnailUrl?: string | undefined;
 }
 
 export type LoomPersonalAssetAnalysisJobStatus = "idle" | "queued" | "running" | "ready" | "failed";

@@ -91,13 +91,21 @@ describe("setup store", () => {
     await expect(readSetup(userData)).resolves.toBeNull();
   });
 
-  it("opens setup for a saved file it cannot read, and Cloud only on a first launch", async () => {
+  it("boots into local mode by default, and keeps Cloud setup behavior when Cloud mode is enabled", async () => {
     await expect(savedStartupTarget(userData, { saved: null })).resolves.toMatchObject({
+      source: "local",
+    });
+    await expect(
+      savedStartupTarget(userData, { saved: null, cloudModeEnabled: true }),
+    ).resolves.toMatchObject({
       source: "cloud",
     });
     await writeFile(setupFilePath(userData), "{ not json", "utf8");
     await expect(
-      savedStartupTarget(userData, { saved: await readSetup(userData) }),
+      savedStartupTarget(userData, {
+        saved: await readSetup(userData),
+        cloudModeEnabled: true,
+      }),
     ).resolves.toEqual({ kind: "setup" });
   });
 

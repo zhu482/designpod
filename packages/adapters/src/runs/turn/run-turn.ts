@@ -34,6 +34,7 @@ import {
 import {
   cleanupUnresolvedPrecreatedCanvasCards,
   precreateLoomCanvasCardForStream,
+  streamLoomCanvasCardProgress,
 } from "../tools/run-tools-loom-shared.js";
 import { pauseForAnswer, pauseForTakeover } from "./run-turn-pause.js";
 import { onToolCalled } from "./run-turn-tools.js";
@@ -43,6 +44,29 @@ export type RuntimeEvent<T extends AgentRuntimeEvent["type"]> = Extract<
   AgentRuntimeEvent,
   { type: T }
 >;
+
+const STREAM_FLUSH_INTERVAL_MS = 65;
+const THINKING_PREVIEW_INTERVAL_MS = 220;
+const THINKING_PREVIEW_MAX_CHARS = 76;
+
+/** Extracts a concise single-line rolling thought preview for the live status bar. */
+function extractThinkingPreview(raw: string): string {
+  const lines = raw
+    .replace(/\r/g, "\n")
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/^[\s>#*\-\d.]+/, "")
+        .replace(/[`*_]+/g, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .filter((line) => line.length >= 2);
+  const latest = lines.at(-1);
+  if (!latest) return "";
+  if (latest.length <= THINKING_PREVIEW_MAX_CHARS) return latest;
+  return `${latest.slice(0, THINKING_PREVIEW_MAX_CHARS - 1).trimEnd()}…`;
+}
 
 /**
  * Stream the runtime's events into the thread. Returns true when the attempt stopped before
@@ -56,7 +80,14 @@ export async function consumeRunEvents(
   const { deps, run, runId, bot } = ctx;
   const { reply } = ctx.state;
   let thinking = false;
+  let thinkingBuffer = "";
+  let lastThinkingPreview = "";
+  let lastThinkingPreviewAt = 0;
   const publishThinking = async (active: boolean) => {
+    if (!active) {
+      thinkingBuffer = "";
+      lastThinkingPreview = "";
+    }
     if (thinking === active) return;
     thinking = active;
     if (ctx.scripted || isBackgroundRunTrigger(run.trigger)) return;
@@ -76,6 +107,36 @@ export async function consumeRunEvents(
       if (!(error instanceof RunHistoryWriteError)) throw error;
     }
   };
+  const publishThinkingPreview = async (delta: string) => {
+    if (
+      ctx.scripted ||
+      !delta ||
+      reply.hasStreamedText ||
+      reply.narrationStatusShowing ||
+      holdsTransientProgress(ctx) ||
+      isBackgroundRunTrigger(run.trigger)
+    ) {
+      return;
+    }
+    thinkingBuffer = (thinkingBuffer + delta).slice(-600);
+    const now = Date.now();
+    if (lastThinkingPreview && now - lastThinkingPreviewAt < THINKING_PREVIEW_INTERVAL_MS) return;
+    const preview = extractThinkingPreview(redactSecrets(thinkingBuffer, ctx.secrets));
+    if (!preview || preview === lastThinkingPreview) return;
+    lastThinkingPreview = preview;
+    lastThinkingPreviewAt = now;
+    await deps.events.append({
+      spaceId: run.spaceId,
+      threadId: run.threadId,
+      botId: bot.id,
+      type: "thread.progress",
+      runId,
+      payload: {
+        text: `思考：${preview}`,
+        activity: true,
+      },
+    });
+  };
   // A quiet model call or a long tool streams no events, so Stop would otherwise go unseen
   // until the next event or heartbeat.
   let watching = true;
@@ -93,6 +154,9 @@ export async function consumeRunEvents(
       }
       if (event.type === "thinking") {
         await publishThinking(event.active);
+        if (event.active && event.delta) {
+          await publishThinkingPreview(event.delta);
+        }
         continue;
       }
       if (
@@ -128,6 +192,8 @@ export async function consumeRunEvents(
         return true;
       } else if (event.type === "tool_preview") {
         await precreateLoomCanvasCardForStream(ctx, event);
+      } else if (event.type === "tool_preview_delta") {
+        await streamLoomCanvasCardProgress(ctx, event);
       } else if (event.type === "tool") {
         if (await onToolCalled(ctx, event)) return true;
       } else if (event.type === "yielded") {
@@ -272,7 +338,11 @@ async function streamText(ctx: RunContext, event: RuntimeEvent<"text">) {
   tryFlushPendingTools(reply);
   reply.pendingProgress += reply.redactor.push(event.text);
   const now = Date.now();
-  if (!ctx.scripted && reply.pendingProgress && now - reply.lastProgressAt >= 250) {
+  if (
+    !ctx.scripted &&
+    reply.pendingProgress &&
+    (!reply.hasStreamedText || now - reply.lastProgressAt >= STREAM_FLUSH_INTERVAL_MS)
+  ) {
     await flushProgress(ctx);
   }
 }

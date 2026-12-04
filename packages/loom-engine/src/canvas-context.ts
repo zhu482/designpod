@@ -525,7 +525,7 @@ export function buildLoomCanvasMapForPrompt(
     return [
       `<loom-workspace-mode mode="chat-only" projectsCount="${projects.length}" outputsCount="${totalOutputs}" deliverablesCount="${totalDeliverables}"${projectAttr ? ` projects="${projectAttr.replace(/"/g, "'")}"` : ""}>`,
       ...(portfolioLines.length > 0 ? ["【助手项目总盘】", ...portfolioLines] : []),
-      "当前用户在对话视图（后台已关联当前项目画布）。日常问答和简短回复留在对话即可；若产出明确的结构化创作成果（网页/原型、演示文稿 PPT、长文档/方案/PRD、生图/生视频、分镜脚本、思考白板），请直接选择对应卡片工具默默落到当前项目画布，并用 `[卡片标题](canvas:<projectId>/<cardId>)` 在对话中给出跳转链接（不要强迫用户手动切界面）。",
+      "当前用户在对话视图（后台已关联当前项目画布）。日常问答和简短回复留在对话即可；若产出明确的结构化创作成果（网页/原型、演示文稿 PPT、长文档/方案/PRD、数据表格、生图/生视频、分镜脚本、思考白板），请直接选择对应卡片工具默默落到当前项目画布，并用 `[卡片标题](canvas:<projectId>/<cardId>)` 在对话中给出跳转链接（不要强迫用户手动切界面）。",
       "</loom-workspace-mode>",
     ].join("\n");
   }

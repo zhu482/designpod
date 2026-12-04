@@ -5,7 +5,13 @@ import { inferAttachmentMimeType } from "@rakazo/core";
 import { toast } from "@rakazo/ui-web";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchArtifactBytes, type ArtifactTarget } from "../pages/artifact-open";
-import { extractMarkdownFromBytes } from "./chat-file-parser";
+import {
+  extractMarkdownFromBytes,
+  isBinarySpreadsheetFile,
+  isWordDocumentFile,
+  parseSpreadsheetBytes,
+  type CanvasTableData,
+} from "./chat-file-parser";
 import {
   chatFileCardId,
   chatMoodboardHashCardId,
@@ -45,6 +51,20 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+export type SendToCanvasPayload =
+  | { kind: "svg"; source: string; title?: string }
+  | { kind: "mermaid"; source: string; svg: string; title?: string }
+  | { kind: "html"; source: string; title?: string }
+  | { kind: "table"; columns: string[]; rows: string[][]; title?: string }
+  | {
+      kind: "chart";
+      title?: string;
+      svg?: string;
+      spec?: Record<string, unknown>;
+      data?: unknown[];
+    }
+  | { kind: "document"; title?: string; content: string; format?: "markdown" | "html" };
+
 function safeFileExt(
   name: string,
   mimeType: string | undefined,
@@ -57,10 +77,22 @@ function safeFileExt(
     if (ext.length >= 2 && ext.length <= 6) return ext;
   }
   const lowerMime = (mimeType ?? "").toLowerCase();
+  if (lowerMime.includes("svg")) return "svg";
   if (lowerMime.includes("png")) return "png";
   if (lowerMime.includes("jpeg") || lowerMime.includes("jpg")) return "jpg";
   if (lowerMime.includes("webp")) return "webp";
   if (lowerMime.includes("gif")) return "gif";
+  if (lowerMime.includes("pdf")) return "pdf";
+  if (lowerMime.includes("mpeg") || lowerMime.includes("mp3")) return "mp3";
+  if (lowerMime.includes("wav")) return "wav";
+  if (lowerMime.includes("ogg")) return "ogg";
+  if (lowerMime.includes("audio/mp4") || lowerMime.includes("m4a")) return "m4a";
+  if (lowerMime.includes("spreadsheetml")) return "xlsx";
+  if (lowerMime.includes("ms-excel")) return "xls";
+  if (lowerMime.includes("wordprocessingml")) return "docx";
+  if (lowerMime.includes("msword")) return "doc";
+  if (lowerMime.includes("rtf")) return "rtf";
+  if (lowerMime.includes("csv")) return "csv";
   if (lowerMime.includes("webm")) return "webm";
   if (lowerMime.includes("quicktime")) return "mov";
   switch (kind) {
@@ -70,6 +102,12 @@ function safeFileExt(
       return "mp4";
     case "page":
       return "html";
+    case "table":
+      return "csv";
+    case "chart":
+      return "svg";
+    case "audio":
+      return "mp3";
     case "text":
       return "md";
   }
@@ -124,6 +162,8 @@ type DirectSyncPayload = {
   readonly zone: ChatCanvasSyncZone;
   readonly bytes: Uint8Array;
   readonly hash16: string;
+  readonly tableData?: CanvasTableData | undefined;
+  readonly chartData?: { svg?: string; spec?: Record<string, unknown>; data?: unknown[] } | undefined;
 };
 
 function resolvePendingAttachmentKind(
@@ -196,16 +236,29 @@ export function useChatCanvasSync({
         bytes: Uint8Array;
         hash16: string;
         artifactId?: string | undefined;
+        tableData?: CanvasTableData | undefined;
+        chartData?: { svg?: string; spec?: Record<string, unknown>; data?: unknown[] } | undefined;
       },
       nextImages: Array<ExistingCanvasImageLike & Record<string, unknown>>,
       nextBasicNodes: Array<ExistingCanvasBasicNodeLike & Record<string, unknown>>,
     ) => {
       if (!agentId) return;
+      const isPdf =
+        spec.kind === "text" &&
+        (spec.mimeType?.toLowerCase() === "application/pdf" || /\.pdf$/i.test(spec.name));
+      const isWord =
+        spec.kind === "text" && isWordDocumentFile(spec.mimeType ?? "", spec.name);
       const ext = safeFileExt(spec.name, spec.mimeType, spec.kind);
       const folder = spec.zone === "moodboard" ? "chat-sync/moodboard" : "chat-sync/outputs";
       const stem = spec.artifactId ?? spec.hash16;
       const relPath =
-        spec.kind === "text" ? `${folder}/${stem}.md` : `${folder}/${stem}.${ext}`;
+        spec.kind === "text"
+          ? isPdf
+            ? `${folder}/${stem}.pdf`
+            : isWord
+              ? `${folder}/${stem}.${ext}`
+              : `${folder}/${stem}.md`
+          : `${folder}/${stem}.${ext}`;
 
       if (spec.kind === "image") {
         await backend.writeFile({
@@ -305,13 +358,160 @@ export function useChatCanvasSync({
           chatSyncHash: spec.hash16,
           ...(spec.artifactId ? { chatArtifactIds: [spec.artifactId] } : { chatArtifactIds: [] }),
         });
-      } else {
-        const text = await extractMarkdownFromBytes(spec.bytes, spec.name, spec.mimeType);
+      } else if (spec.kind === "table") {
+        if (isBinarySpreadsheetFile(spec.mimeType ?? "", spec.name)) {
+          await backend.writeFile({
+            agentId,
+            path: relPath,
+            base64: bytesToBase64(spec.bytes),
+          });
+        } else {
+          const text = new TextDecoder("utf-8", { fatal: false }).decode(spec.bytes);
+          await backend.writeFile({
+            agentId,
+            path: relPath,
+            text,
+          });
+        }
+        const tableData =
+          spec.tableData ??
+          (await parseSpreadsheetBytes(spec.bytes, spec.name, spec.mimeType)) ?? {
+            columns: ["提示"],
+            rows: [["未能从该表格中提取可展示的数据（可能已加密或为空），原文件已保存，可点击下载或发给 AI 分析。"]],
+          };
+        const wideTable = tableData.columns.length >= 4 || (tableData.sheets?.length ?? 0) > 1;
+        const width = wideTable ? 520 : 460;
+        const height = wideTable ? 360 : 320;
+        const pos =
+          spec.zone === "moodboard"
+            ? computeMoodboardPosition(nextImages, nextBasicNodes, { width, height })
+            : computeCreationZonePosition(nextImages, nextBasicNodes, { width, height }, {
+                artifactGroup: "table",
+              });
+        nextBasicNodes.push({
+          id: spec.cardId,
+          kind: "table",
+          x: pos.x,
+          y: pos.y,
+          width,
+          height,
+          title: stripExtension(spec.name) || "数据表格",
+          projectFilePath: relPath,
+          sourceMime: spec.mimeType || "text/csv",
+          tableData,
+          chatSyncZone: spec.zone,
+          chatSyncHash: spec.hash16,
+          ...(spec.artifactId ? { chatArtifactIds: [spec.artifactId] } : { chatArtifactIds: [] }),
+        });
+      } else if (spec.kind === "chart") {
+        const text =
+          spec.chartData?.svg ?? new TextDecoder("utf-8", { fatal: false }).decode(spec.bytes);
         await backend.writeFile({
           agentId,
           path: relPath,
           text,
         });
+        const chartData = spec.chartData
+          ? {
+              ...spec.chartData,
+              ...(spec.chartData.svg ? { svgMarkup: spec.chartData.svg } : {}),
+            }
+          : { svg: text, svgMarkup: text };
+        const width = 460;
+        const height = 320;
+        const pos =
+          spec.zone === "moodboard"
+            ? computeMoodboardPosition(nextImages, nextBasicNodes, { width, height })
+            : computeCreationZonePosition(nextImages, nextBasicNodes, { width, height }, {
+                artifactGroup: "chart",
+              });
+        nextBasicNodes.push({
+          id: spec.cardId,
+          kind: "chart",
+          x: pos.x,
+          y: pos.y,
+          width,
+          height,
+          title: stripExtension(spec.name) || "数据图表",
+          projectFilePath: relPath,
+          sourceMime: "image/svg+xml",
+          chartData,
+          chatSyncZone: spec.zone,
+          chatSyncHash: spec.hash16,
+          ...(spec.artifactId ? { chatArtifactIds: [spec.artifactId] } : { chatArtifactIds: [] }),
+        });
+      } else if (spec.kind === "audio") {
+        await backend.writeFile({
+          agentId,
+          path: relPath,
+          base64: bytesToBase64(spec.bytes),
+        });
+        const width = 340;
+        const height = 168;
+        const pos =
+          spec.zone === "moodboard"
+            ? computeMoodboardPosition(nextImages, nextBasicNodes, { width, height })
+            : computeCreationZonePosition(nextImages, nextBasicNodes, { width, height }, {
+                artifactGroup: "audio",
+              });
+        nextBasicNodes.push({
+          id: spec.cardId,
+          kind: "audio",
+          x: pos.x,
+          y: pos.y,
+          width,
+          height,
+          title: stripExtension(spec.name) || "音频",
+          projectFilePath: relPath,
+          sourceMime: spec.mimeType || "audio/mpeg",
+          chatSyncZone: spec.zone,
+          chatSyncHash: spec.hash16,
+          ...(spec.artifactId ? { chatArtifactIds: [spec.artifactId] } : { chatArtifactIds: [] }),
+        });
+      } else if (isPdf) {
+        await backend.writeFile({
+          agentId,
+          path: relPath,
+          base64: bytesToBase64(spec.bytes),
+        });
+        const width = 420;
+        const height = 520;
+        const pos =
+          spec.zone === "moodboard"
+            ? computeMoodboardPosition(nextImages, nextBasicNodes, { width, height })
+            : computeCreationZonePosition(nextImages, nextBasicNodes, { width, height }, {
+                artifactGroup: "text",
+              });
+        nextBasicNodes.push({
+          id: spec.cardId,
+          kind: "text",
+          x: pos.x,
+          y: pos.y,
+          width,
+          height,
+          title: stripExtension(spec.name) || "PDF 文档",
+          projectFilePath: relPath,
+          sourceMime: "application/pdf",
+          text: "",
+          chatSyncZone: spec.zone,
+          chatSyncHash: spec.hash16,
+          ...(spec.artifactId ? { chatArtifactIds: [spec.artifactId] } : { chatArtifactIds: [] }),
+        });
+      } else {
+        const text = await extractMarkdownFromBytes(spec.bytes, spec.name, spec.mimeType);
+        if (isWord) {
+          await backend.writeFile({
+            agentId,
+            path: relPath,
+            base64: bytesToBase64(spec.bytes),
+          });
+        } else {
+          await backend.writeFile({
+            agentId,
+            path: relPath,
+            text,
+          });
+        }
         const width = 420;
         const height = 380;
         const pos =
@@ -329,6 +529,7 @@ export function useChatCanvasSync({
           height,
           title: stripExtension(spec.name) || "文档",
           projectFilePath: relPath,
+          ...(isWord && spec.mimeType ? { sourceMime: spec.mimeType } : {}),
           text,
           chatSyncZone: spec.zone,
           chatSyncHash: spec.hash16,
@@ -874,9 +1075,122 @@ export function useChatCanvasSync({
     [agentId, onOpenCanvasCard, projectId, syncPayloadsDirect],
   );
 
+  const sendRichOutputToCanvas = useCallback(
+    async (payload: SendToCanvasPayload) => {
+      if (!agentId) return;
+      const encoder = new TextEncoder();
+      let kind: ChatCanvasSyncKind = "text";
+      let name = payload.title?.trim() || "内容";
+      let mimeType = "text/plain";
+      let bytes: Uint8Array;
+      let tableData: { columns: string[]; rows: string[][] } | undefined;
+      let chartData:
+        | { svg?: string; spec?: Record<string, unknown>; data?: unknown[] }
+        | undefined;
+
+      if (payload.kind === "svg") {
+        kind = "image";
+        name = payload.title?.trim() || "矢量图形.svg";
+        mimeType = "image/svg+xml";
+        bytes = encoder.encode(payload.source);
+      } else if (payload.kind === "mermaid") {
+        kind = "image";
+        name = payload.title?.trim() || "流程图.svg";
+        mimeType = "image/svg+xml";
+        bytes = encoder.encode(payload.svg);
+      } else if (payload.kind === "html") {
+        kind = "page";
+        name = payload.title?.trim() || "网页预览.html";
+        mimeType = "text/html";
+        bytes = encoder.encode(payload.source);
+      } else if (payload.kind === "table") {
+        kind = "table";
+        name = payload.title?.trim() || "数据表格.csv";
+        mimeType = "text/csv";
+        const escapeCell = (cell: string) =>
+          /[",\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
+        const csv = [
+          payload.columns.map(escapeCell).join(","),
+          ...payload.rows.map((r) => r.map(escapeCell).join(",")),
+        ].join("\n");
+        bytes = encoder.encode(csv);
+        tableData = { columns: payload.columns, rows: payload.rows };
+      } else if (payload.kind === "chart") {
+        kind = "chart";
+        name = payload.title?.trim() || "数据图表.svg";
+        mimeType = "image/svg+xml";
+        const serialized =
+          payload.svg ??
+          JSON.stringify({ spec: payload.spec ?? {}, data: payload.data ?? [] }, null, 2);
+        bytes = encoder.encode(serialized);
+        chartData = {
+          ...(payload.svg ? { svg: payload.svg } : {}),
+          ...(payload.spec ? { spec: payload.spec } : {}),
+          ...(payload.data ? { data: payload.data } : {}),
+        };
+      } else {
+        const isHtmlDoc = payload.format === "html";
+        kind = isHtmlDoc ? "page" : "text";
+        name = payload.title?.trim() || (isHtmlDoc ? "页面.html" : "文档.md");
+        mimeType = isHtmlDoc ? "text/html" : "text/markdown";
+        bytes = encoder.encode(payload.content);
+      }
+
+      try {
+        const hash16 = await computeBytesShortHash(bytes);
+        const cardId = `chat-out-${payload.kind}-${hash16}`;
+        const result = await syncPayloadsDirect(
+          [
+            {
+              cardId,
+              kind,
+              name,
+              mimeType,
+              zone: "creation",
+              bytes,
+              hash16,
+              ...(tableData ? { tableData } : {}),
+              ...(chartData ? { chartData } : {}),
+            },
+          ],
+          { forceRestore: true },
+        );
+        const resolvedId = result.resolvedCardIds[0] ?? cardId;
+        await onOpenCanvasCard({
+          projectId: projectId || "active",
+          cardId: resolvedId,
+        });
+        toast.success("已送到画布");
+      } catch {
+        toast.error("送到画布失败，请重试");
+      }
+    },
+    [agentId, onOpenCanvasCard, projectId, syncPayloadsDirect],
+  );
+
+  const restoreCanvasCard = useCallback(
+    async (cardId: string): Promise<boolean> => {
+      if (!agentId || !cardId) return false;
+      const match = syncableItems.find(
+        (item) =>
+          item.cardId === cardId || artifactCardIdMapRef.current.get(item.artifactId) === cardId,
+      );
+      if (!match) return false;
+      try {
+        const result = await syncItemsToCanvas([match], { forceRestore: true });
+        return result.resolvedCardIds.length > 0;
+      } catch {
+        return false;
+      }
+    },
+    [agentId, syncItemsToCanvas, syncableItems],
+  );
+
   return {
     unseenCanvasCount,
     locateChatArtifact,
     locatePendingAttachment,
+    sendRichOutputToCanvas,
+    restoreCanvasCard,
   };
 }

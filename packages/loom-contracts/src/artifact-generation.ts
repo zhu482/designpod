@@ -27,6 +27,8 @@ export type ArtifactPresentationOptions = ArtifactTemplateOptions & {
   length?: typeof PRESENTATION_LENGTH_OPTIONS[number]['value'];
   /** Preserve exact page counts in existing workflows. */
   pages?: number;
+  designSystemId?: string;
+  designSystemTitle?: string;
 };
 export type ArtifactPageOptions = ArtifactTemplateOptions & { designSystemId?: string; designSystemTitle?: string };
 export type ArtifactTextOptions = { length?: typeof TEXT_LENGTH_OPTIONS[number]['value']; templateId?: string; templateTitle?: string; templatePrompt?: string };

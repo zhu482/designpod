@@ -392,9 +392,33 @@ export function ComposerModelPicker({
   );
 }
 
+let thinkingSliderStylesInjected = false;
+function ensureThinkingSliderStyles() {
+  if (thinkingSliderStylesInjected || typeof document === "undefined") return;
+  thinkingSliderStylesInjected = true;
+  const style = document.createElement("style");
+  style.dataset.loomThinkingSlider = "true";
+  style.textContent = `
+    @keyframes loom-think-label-tick {
+      0% { opacity: 0.35; transform: translateY(3px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes loom-think-settle-sheen {
+      0% { transform: translate3d(-110%, 0, 0); opacity: 0; }
+      35% { opacity: 0.28; }
+      100% { transform: translate3d(220%, 0, 0); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .loom-think-tick, .loom-think-sheen-once { animation: none !important; }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
 /**
- * Quiet high-craft Ethereal Mist & Obsidian stepped slider for choosing a model's thinking depth.
- * Supports dragging/clicking along the track, keyboard arrows, and clicking any stop label.
+ * Compact Ethereal Mist & Obsidian pill slider for choosing a model's thinking depth.
+ * Drives fill & thumb directly via GPU translate3d during pointer drag (zero React re-renders
+ * and zero layout/reflow per frame) for locked 120fps smoothness, then magnetically snaps on release.
  */
 function ThinkingLevelProgressControl({
   levels,
@@ -409,64 +433,239 @@ function ThinkingLevelProgressControl({
   label: string;
   onSelect: (level: ThinkingLevel) => void;
 }) {
-  const [draftIndex, setDraftIndex] = useState<number | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const fillRef = useRef<HTMLDivElement | null>(null);
+  const thumbRef = useRef<HTMLSpanElement | null>(null);
+  const dotRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const draggingRef = useRef(false);
-  const draftIndexRef = useRef<number | null>(null);
+  const dragRectRef = useRef<{ left: number; width: number } | null>(null);
+  const dragIndexRef = useRef<number | null>(null);
+  const liveRatioRef = useRef<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const [pulseCount, setPulseCount] = useState(0);
+
+  useEffect(() => {
+    ensureThinkingSliderStyles();
+  }, []);
 
   const activeIndex = Math.max(0, levels.indexOf(value));
-  const displayIndex = draftIndex ?? activeIndex;
-  const displayLevel = levels[displayIndex] ?? value;
   const maxIndex = Math.max(0, levels.length - 1);
-  const fillPct = levels.length <= 1 ? 100 : (displayIndex / maxIndex) * 100;
+  const displayIndex = previewIndex ?? activeIndex;
+  const displayLevel = levels[displayIndex] ?? value;
+  const committedRatio = levels.length <= 1 ? 1 : activeIndex / maxIndex;
+  const renderRatio = dragging && liveRatioRef.current !== null ? liveRatioRef.current : committedRatio;
+
+  // Imperatively move fill + thumb via GPU transform (zero React state churn during drag)
+  const applyVisualRatio = (ratio: number, trackWidth: number) => {
+    const clamped = Math.min(1, Math.max(0, ratio));
+    liveRatioRef.current = clamped;
+    const pillH = 22;
+    const pad = pillH / 2;
+    const usable = Math.max(0, trackWidth - pillH);
+    const thumbCenter = pad + usable * clamped;
+    const fillRight = pillH + usable * clamped;
+
+    if (fillRef.current) {
+      fillRef.current.style.transform = `translate3d(${fillRight - trackWidth}px, 0, 0)`;
+    }
+    if (thumbRef.current) {
+      thumbRef.current.style.transform = `translate3d(${thumbCenter}px, -50%, 0) translateX(-50%)`;
+    }
+    for (let i = 0; i < levels.length; i += 1) {
+      const dot = dotRefs.current[i];
+      if (!dot) continue;
+      const stopRatio = levels.length <= 1 ? 1 : i / maxIndex;
+      const nearThumb = Math.abs(clamped - stopRatio) < 0.06;
+      const reached = stopRatio < clamped;
+      dot.style.opacity = nearThumb ? "0" : "1";
+      dot.style.backgroundColor = reached
+        ? "rgba(255, 255, 255, 0.45)"
+        : "rgba(20, 21, 24, 0.2)";
+    }
+  };
+
+  // Sync visual transform when committed value changes or track mounts/resizes
+  useEffect(() => {
+    if (draggingRef.current) return;
+    const el = trackRef.current;
+    if (!el) return;
+    const sync = () => {
+      if (draggingRef.current) return;
+      const w = el.clientWidth;
+      if (w > 0) applyVisualRatio(committedRatio, w);
+    };
+    sync();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [committedRatio, levels.length]);
+
+  const commitIndex = (idx: number) => {
+    const picked = levels[idx];
+    if (picked && picked !== value) onSelect(picked);
+  };
 
   return (
-    <div className="flex flex-col">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <span className="text-[11.5px] font-medium text-muted-foreground">{label}</span>
         <span
+          key={`${displayLevel}-${pulseCount}`}
           data-testid="thinking-level-badge"
-          className="text-[11px] font-medium tabular-nums text-foreground"
+          className="loom-think-tick text-[11.5px] font-semibold tabular-nums text-foreground"
+          style={{ animation: "loom-think-label-tick 150ms cubic-bezier(0.22, 1, 0.36, 1)" }}
         >
           {thinkingLevelLabel(displayLevel)}
         </span>
       </div>
 
-      <div className="relative mx-2 mt-2.5 flex h-5 items-center select-none">
-        <div className="h-[3px] w-full rounded-full bg-border/80" />
-        {fillPct > 0 ? (
+      <div
+        ref={trackRef}
+        onPointerDown={(event) => {
+          if (disabled || levels.length <= 1 || event.button !== 0) return;
+          event.preventDefault();
+          const rect = event.currentTarget.getBoundingClientRect();
+          dragRectRef.current = { left: rect.left, width: rect.width };
+          draggingRef.current = true;
+          setDragging(true);
+          event.currentTarget.setPointerCapture(event.pointerId);
+
+          const pad = 11;
+          const usable = Math.max(1, rect.width - pad * 2);
+          const nextRatio = Math.min(1, Math.max(0, (event.clientX - rect.left - pad) / usable));
+          const nextIdx = maxIndex === 0 ? 0 : Math.round(nextRatio * maxIndex);
+          dragIndexRef.current = nextIdx;
+          setPreviewIndex(nextIdx);
+          applyVisualRatio(nextRatio, rect.width);
+        }}
+        onPointerMove={(event) => {
+          if (!draggingRef.current || !dragRectRef.current) return;
+          const { left, width } = dragRectRef.current;
+          const pad = 11;
+          const usable = Math.max(1, width - pad * 2);
+          const nextRatio = Math.min(1, Math.max(0, (event.clientX - left - pad) / usable));
+          // Pure GPU DOM update — zero React setState unless crossing a discrete stop!
+          applyVisualRatio(nextRatio, width);
+          const nextIdx = maxIndex === 0 ? 0 : Math.round(nextRatio * maxIndex);
+          if (dragIndexRef.current !== nextIdx) {
+            dragIndexRef.current = nextIdx;
+            setPreviewIndex(nextIdx);
+            setPulseCount((c) => c + 1);
+          }
+        }}
+        onPointerUp={(event) => {
+          if (!draggingRef.current) return;
+          draggingRef.current = false;
+          const width = dragRectRef.current?.width ?? trackRef.current?.clientWidth ?? 0;
+          dragRectRef.current = null;
+          try {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+          } catch {
+            // Ignore capture release errors.
+          }
+          const finalIdx = dragIndexRef.current;
+          dragIndexRef.current = null;
+          liveRatioRef.current = null;
+          setDragging(false);
+          setPreviewIndex(null);
+          if (finalIdx !== null) {
+            const snappedRatio = levels.length <= 1 ? 1 : finalIdx / maxIndex;
+            if (width > 0) {
+              requestAnimationFrame(() => applyVisualRatio(snappedRatio, width));
+            }
+            setPulseCount((c) => c + 1);
+            commitIndex(finalIdx);
+          }
+        }}
+        onPointerCancel={() => {
+          draggingRef.current = false;
+          dragRectRef.current = null;
+          dragIndexRef.current = null;
+          liveRatioRef.current = null;
+          setDragging(false);
+          setPreviewIndex(null);
+          const w = trackRef.current?.clientWidth ?? 0;
+          if (w > 0) applyVisualRatio(committedRatio, w);
+        }}
+        className={`group/slider relative flex h-[22px] w-full touch-none items-center select-none ${
+          disabled || levels.length <= 1
+            ? "cursor-not-allowed opacity-50"
+            : dragging
+              ? "cursor-grabbing"
+              : "cursor-grab"
+        }`}
+      >
+        {/* Quiet Ethereal Mist pill track */}
+        <div className="relative h-[22px] w-full overflow-hidden rounded-full bg-black/[0.06] shadow-[inset_0_1px_2px_rgba(20,21,24,0.08)] dark:bg-white/[0.09]">
+          {/* Obsidian satin active fill — GPU translated via fillRef */}
           <div
+            ref={fillRef}
             aria-hidden="true"
-            className={`pointer-events-none absolute start-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-foreground ${
-              draftIndex === null ? "transition-[width] duration-150 ease-out" : ""
+            className={`pointer-events-none absolute inset-0 overflow-hidden rounded-full bg-gradient-to-r from-[#141518] to-[#272A31] will-change-transform shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] dark:from-[#E5E7EB] dark:to-[#FFFFFF] ${
+              dragging
+                ? ""
+                : "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
             }`}
-            style={{ width: `${fillPct}%` }}
+            style={{
+              transform: `translate3d(calc(-100% + 22px + (100% - 22px) * ${renderRatio}), 0, 0)`,
+            }}
+          >
+            {pulseCount > 0 ? (
+              <span
+                key={pulseCount}
+                className="loom-think-sheen-once pointer-events-none absolute inset-y-0 w-1/2"
+                style={{
+                  background:
+                    "linear-gradient(90deg, transparent 0%, rgba(199,190,219,0.48) 50%, transparent 100%)",
+                  animation: "loom-think-settle-sheen 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards",
+                }}
+              />
+            ) : null}
+          </div>
+
+          {/* Embedded detent stop dots inside the track */}
+          {levels.map((option, idx) => {
+            const stopRatio = levels.length <= 1 ? 1 : idx / maxIndex;
+            const isNearThumb = Math.abs(committedRatio - stopRatio) < 0.06;
+            const isReached = stopRatio < committedRatio;
+            return (
+              <span
+                key={option}
+                ref={(el) => {
+                  dotRefs.current[idx] = el;
+                }}
+                aria-hidden="true"
+                style={{
+                  left: `calc(11px + (100% - 22px) * ${stopRatio})`,
+                  opacity: isNearThumb ? 0 : 1,
+                  backgroundColor: isReached
+                    ? "rgba(255, 255, 255, 0.45)"
+                    : "rgba(20, 21, 24, 0.2)",
+                }}
+                className="pointer-events-none absolute top-1/2 size-[3.5px] -translate-x-1/2 -translate-y-1/2 rounded-full transition-opacity duration-120"
+              />
+            );
+          })}
+
+          {/* Tactile pure-white thumb — GPU translated via thumbRef */}
+          <span
+            ref={thumbRef}
+            aria-hidden="true"
+            style={{
+              left: 0,
+              transform: `translate3d(calc(11px + (100% - 22px) * ${renderRatio}), -50%, 0) translateX(-50%)`,
+            }}
+            className={`pointer-events-none absolute top-1/2 z-[2] h-[18px] rounded-full bg-white will-change-transform shadow-[0_1px_4px_rgba(20,21,24,0.24),0_0_0_0.5px_rgba(20,21,24,0.06)] dark:bg-[#141518] ${
+              dragging
+                ? "w-[22px] shadow-[0_2px_8px_rgba(20,21,24,0.28),0_0_0_2px_rgba(255,255,255,0.28)] transition-[width,box-shadow] duration-120 ease-out"
+                : "w-[18px] transition-[transform,width,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            }`}
           />
-        ) : null}
+        </div>
 
-        {levels.map((option, idx) => {
-          const leftPct = levels.length <= 1 ? 100 : (idx / maxIndex) * 100;
-          const isCurrent = idx === displayIndex;
-          const isReached = idx < displayIndex;
-          return (
-            <span
-              key={option}
-              aria-hidden="true"
-              style={{ left: `${leftPct}%` }}
-              className={`pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
-                isCurrent
-                  ? `z-1 size-[14px] border-[1.5px] border-foreground bg-card shadow-[0_1px_4px_rgba(20,21,24,0.18)] ${
-                      draftIndex !== null
-                        ? "scale-110 ring-4 ring-foreground/10"
-                        : "transition-all duration-150"
-                    }`
-                  : isReached
-                    ? "size-1 bg-foreground"
-                    : "size-1 bg-muted-foreground/35"
-              }`}
-            />
-          );
-        })}
-
+        {/* Hidden synced native range input for keyboard navigation & tests */}
         <input
           type="range"
           data-testid="thinking-level-slider"
@@ -477,81 +676,37 @@ function ThinkingLevelProgressControl({
           disabled={disabled || levels.length <= 1}
           aria-label={label}
           aria-valuetext={thinkingLevelLabel(displayLevel)}
-          onPointerDown={() => {
-            draggingRef.current = true;
-          }}
           onChange={(event) => {
             const nextIdx = Number(event.target.value);
             if (Number.isNaN(nextIdx)) return;
-            const picked = levels[nextIdx];
-            if (!picked) return;
-            if (draggingRef.current) {
-              draftIndexRef.current = nextIdx;
-              setDraftIndex(nextIdx);
-              return;
-            }
-            draftIndexRef.current = null;
-            setDraftIndex(null);
-            if (picked !== value) onSelect(picked);
+            setPulseCount((c) => c + 1);
+            commitIndex(nextIdx);
           }}
-          onPointerUp={() => {
-            if (!draggingRef.current) return;
-            draggingRef.current = false;
-            const pendingIdx = draftIndexRef.current;
-            draftIndexRef.current = null;
-            setDraftIndex(null);
-            if (pendingIdx === null) return;
-            const picked = levels[pendingIdx];
-            if (picked && picked !== value) onSelect(picked);
-          }}
-          onPointerCancel={() => {
-            draggingRef.current = false;
-            draftIndexRef.current = null;
-            setDraftIndex(null);
-          }}
-          className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+          className="sr-only"
         />
-      </div>
 
-      <div
-        role="listbox"
-        aria-label={label}
-        style={{ gridTemplateColumns: `repeat(${levels.length}, minmax(0, 1fr))` }}
-        className="mt-1.5 grid gap-1"
-      >
-        {levels.map((option, idx) => {
-          const isActive = option === displayLevel;
-          const alignClass =
-            levels.length === 1
-              ? "text-center"
-              : idx === 0
-                ? "text-left"
-                : idx === levels.length - 1
-                  ? "text-right"
-                  : "text-center";
-          return (
-            <button
-              key={option}
-              type="button"
-              role="option"
-              aria-selected={isActive}
-              data-checked={isActive ? "true" : "false"}
-              disabled={disabled}
-              onClick={() => {
-                draftIndexRef.current = null;
-                setDraftIndex(null);
-                onSelect(option);
-              }}
-              className={`cursor-pointer truncate rounded-md py-0.5 text-[11px] transition-colors disabled:opacity-40 ${alignClass} ${
-                isActive
-                  ? "font-medium text-foreground"
-                  : "text-muted-foreground/75 hover:text-foreground"
-              }`}
-            >
-              {thinkingLevelLabel(option)}
-            </button>
-          );
-        })}
+        {/* Accessible screen-reader & test option stops */}
+        <div role="listbox" aria-label={label} className="sr-only">
+          {levels.map((option) => {
+            const isActive = option === displayLevel;
+            return (
+              <button
+                key={option}
+                type="button"
+                role="option"
+                aria-selected={isActive}
+                data-checked={isActive ? "true" : "false"}
+                disabled={disabled}
+                onClick={() => {
+                  setPulseCount((c) => c + 1);
+                  onSelect(option);
+                }}
+              >
+                {thinkingLevelLabel(option)}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

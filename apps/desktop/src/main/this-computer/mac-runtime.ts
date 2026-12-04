@@ -57,11 +57,14 @@ export const SERVER_BUNDLE_FILE = "server-bundle.json";
 
 /**
  * Release builds for Apple silicon name the server bundle in their resources; others have none.
- * An unpackaged build may point `override` at a locally built archive instead.
+ * When `bundledFile` points at a packaged local archive beside `server-bundle.json`, it is used
+ * directly with zero network downloads. An unpackaged build may also point `override` at a local
+ * archive or load a locally staged bundle under `<appPath>/build/`.
  */
 export async function readServerBundle(input: {
   resourcesPath: string;
   packaged: boolean;
+  appPath?: string;
   override?: string;
 }): Promise<ServerBundle | null> {
   const override = input.override?.trim();
@@ -71,25 +74,47 @@ export async function readServerBundle(input: {
       ? { version: `local-${info.size}-${Math.trunc(info.mtimeMs)}`, file: path.resolve(override) }
       : null;
   }
-  const raw = await readFile(path.join(input.resourcesPath, SERVER_BUNDLE_FILE), "utf8").catch(
-    () => null,
-  );
-  return raw === null ? null : parseServerBundle(raw);
+  const searchRoots = [
+    input.resourcesPath,
+    ...(!input.packaged && input.appPath ? [path.join(input.appPath, "build")] : []),
+  ];
+  for (const baseDir of searchRoots) {
+    const raw = await readFile(path.join(baseDir, SERVER_BUNDLE_FILE), "utf8").catch(() => null);
+    if (raw === null) continue;
+    const parsed = await parseServerBundle(raw, baseDir);
+    if (parsed !== null) return parsed;
+  }
+  return null;
 }
 
-function parseServerBundle(raw: string): ServerBundle | null {
+async function parseServerBundle(raw: string, baseDir?: string): Promise<ServerBundle | null> {
   try {
-    const { url, sha256, size, version } = JSON.parse(raw) as Record<string, unknown>;
-    if (
+    const { url, sha256, size, version, bundledFile } = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof version !== "string" || !/^[\w.-]+$/.test(version)) {
+      return null;
+    }
+    const download =
       typeof url === "string" &&
       url.startsWith("https://") &&
       typeof sha256 === "string" &&
       /^[a-f0-9]{64}$/.test(sha256) &&
-      Number.isSafeInteger(size) &&
-      typeof version === "string" &&
-      /^[\w.-]+$/.test(version)
-    ) {
-      return { version, download: { url, sha256, size: size as number } };
+      Number.isSafeInteger(size)
+        ? { url, sha256, size: size as number }
+        : undefined;
+
+    if (typeof bundledFile === "string" && bundledFile.trim() && baseDir) {
+      const resolved = path.resolve(baseDir, bundledFile.trim());
+      const resolvedBase = path.resolve(baseDir);
+      if (resolved.startsWith(`${resolvedBase}${path.sep}`)) {
+        const info = await stat(resolved).catch(() => null);
+        if (info?.isFile()) {
+          return { version, file: resolved, ...(download ? { download } : {}) };
+        }
+      }
+    }
+
+    if (download) {
+      return { version, download };
     }
   } catch {
     // An unreadable descriptor means no bundle, like a build that has none.
@@ -116,7 +141,7 @@ export async function fetchServerBundle(
   if (!response.ok) {
     throw new DownloadError(`${SERVER_BUNDLE_FILE} answered HTTP ${response.status}`);
   }
-  const bundle = parseServerBundle(await response.text());
+  const bundle = await parseServerBundle(await response.text());
   return bundle?.version === version ? bundle : null;
 }
 
@@ -262,7 +287,7 @@ export async function installServerBundle(
   deps: RuntimeDeps,
   bundle: ServerBundle,
 ): Promise<{ dir: string; manifest: ServerManifest }> {
-  const source = bundle.download ?? (bundle.file ? { file: bundle.file } : null);
+  const source = bundle.file ? { file: bundle.file } : (bundle.download ?? null);
   if (source === null) throw new Error("No server bundle is configured");
   const root = await installVersion(deps, `server-${bundle.version}`, source, (archive, into) =>
     runChecked(deps, "/usr/bin/tar", ["-xJf", archive, "-C", into], RUNTIME_TIMEOUT_MS).then(

@@ -1715,6 +1715,34 @@ export class LoomAgentBrowserService {
     });
   }
 
+  async evaluateReadOnly<T = unknown>(
+    rawSessionId: string,
+    expression: string,
+  ): Promise<{ sessionId: string; url: string; title: string; result: T }> {
+    const session = this.#getOrCreateSession(rawSessionId);
+    return this.#enqueue(session, async () => {
+      if (!session.state.active || !session.state.url) {
+        throw new Error("当前浏览器还没有打开任何网页");
+      }
+      const data = await this.#execCliJson<{ result?: unknown }>(
+        session,
+        ["eval", expression],
+        { includeProfile: false, timeoutMs: 20_000 },
+      );
+      const raw = data && typeof data === "object" && "result" in data ? data.result : data;
+      const parsed =
+        typeof raw === "string" && (raw.startsWith("{") || raw.startsWith("["))
+          ? (JSON.parse(raw) as T)
+          : (raw as T);
+      return {
+        sessionId: session.sessionId,
+        url: session.state.url,
+        title: session.state.title,
+        result: parsed,
+      };
+    });
+  }
+
   async act(rawSessionId: string, action: LoomBrowserAiAction): Promise<LoomBrowserSessionState> {
     const session = this.#getOrCreateSession(rawSessionId);
     return this.#enqueue(session, async () => {

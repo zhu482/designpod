@@ -19,7 +19,6 @@ import { PageLoading } from "../components/PageLoading";
 import { PageViewHost } from "../components/pages/PageViewHost";
 import { authClient } from "../lib/auth/auth";
 import { toolActivityPreference } from "../lib/chat/tool-activity-preference";
-import { replaceComposerDraft } from "../lib/composer/composer-draft";
 import { composerEnterToSendPreference } from "../lib/composer/composer-enter-to-send-pref";
 import { useComposerQueue } from "../lib/composer/composer-queue";
 import {
@@ -260,11 +259,23 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     }
   }, [overlay]);
   const [canvasMounted, setCanvasMounted] = useState(() => workspaceMode === "canvas");
+  const [inspirationMounted, setInspirationMounted] = useState(() => inspirationOpen);
+  const [libraryMounted, setLibraryMounted] = useState(() => libraryOpen);
   useEffect(() => {
     if (workspaceMode === "canvas" && !canvasMounted) {
       setCanvasMounted(true);
     }
   }, [workspaceMode, canvasMounted]);
+  useEffect(() => {
+    if (inspirationOpen && !inspirationMounted) {
+      setInspirationMounted(true);
+    }
+  }, [inspirationOpen, inspirationMounted]);
+  useEffect(() => {
+    if (libraryOpen && !libraryMounted) {
+      setLibraryMounted(true);
+    }
+  }, [libraryOpen, libraryMounted]);
   const lastPanelBeforeCanvasRef = useRef<typeof panel>(workspaceMode === "canvas" ? null : panel);
   useEffect(() => {
     if (workspaceMode === "canvas" && panel !== null) {
@@ -812,7 +823,13 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const activeThreadId = activeSnapshot?.threadId;
   const activeChatKey = inGroup ? `group:${groupId}` : active?.id ? `bot:${active.id}` : undefined;
   const { items: activeQueuedMessages } = useComposerQueue(activeChatKey);
-  const { unseenCanvasCount, locateChatArtifact, locatePendingAttachment } = useChatCanvasSync({
+  const {
+    unseenCanvasCount,
+    locateChatArtifact,
+    locatePendingAttachment,
+    sendRichOutputToCanvas,
+    restoreCanvasCard,
+  } = useChatCanvasSync({
     agentId: activeGroup || active ? loomAgentId : undefined,
     projectId: loom.activeProjectId,
     artifactTarget: view.artifactTarget,
@@ -821,6 +838,46 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     workspaceMode,
     onOpenCanvasCard: handleOpenCanvasCard,
   });
+
+  const handleRetryCanvasCard = useCallback(
+    async (target: CanvasCardRef & { title?: string | undefined; kind?: string | undefined }) => {
+      const retryEvent = new CustomEvent<{ cardId: string; handled: boolean }>(
+        "loom:canvas-retry-card",
+        { detail: { cardId: target.cardId, handled: false } },
+      );
+      window.dispatchEvent(retryEvent);
+      if (retryEvent.detail.handled) {
+        toast.success("已提交重新生成");
+        return;
+      }
+      const label = target.title?.trim() || target.cardId;
+      const accepted = await composer.sendMessage(
+        `请重新生成画布卡片「${label}」（node_id: ${target.cardId}），沿用原卡片意图并更新到画布。`,
+        [],
+        crypto.randomUUID(),
+      );
+      if (accepted) {
+        toast.success("已发送重新生成请求");
+      } else {
+        toast.error("当前对话忙碌中，请稍后重试");
+      }
+    },
+    [composer],
+  );
+
+  const handleRestoreCanvasCard = useCallback(
+    async (ref: CanvasCardRef): Promise<boolean> => {
+      const ok = await restoreCanvasCard(ref.cardId);
+      if (ok) {
+        await handleOpenCanvasCard(ref);
+        toast.success("已恢复到画布");
+      } else {
+        toast.error("该卡片暂无可恢复的源文件");
+      }
+      return ok;
+    },
+    [handleOpenCanvasCard, restoreCanvasCard],
+  );
 
   useEffect(() => {
     const onSelectionChanged = (event: Event) => {
@@ -853,10 +910,68 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   }, []);
 
   useEffect(() => {
+    const onSendSelectionToChat = () => {
+      setCanvasChatOpen(true);
+      window.setTimeout(() => focusComposer(), 60);
+    };
+    const onStageContextOpenChat = (event: Event) => {
+      const detail = (event as CustomEvent<{ openChat?: boolean }>).detail;
+      if (!detail?.openChat) return;
+      handleWorkspaceModeChange("chat");
+      window.setTimeout(() => focusComposer(), 60);
+    };
+    window.addEventListener("loom:canvas-send-selection-to-chat", onSendSelectionToChat);
+    window.addEventListener("loom:stage-composer-context", onStageContextOpenChat);
+    return () => {
+      window.removeEventListener("loom:canvas-send-selection-to-chat", onSendSelectionToChat);
+      window.removeEventListener("loom:stage-composer-context", onStageContextOpenChat);
+    };
+  }, [focusComposer, handleWorkspaceModeChange]);
+
+  useEffect(() => {
     prevSelectedCardKeyRef.current = "";
     setSelectedCanvasCards([]);
     setDismissedCanvasCardIds([]);
   }, [loom.activeProjectId, loomAgentId]);
+
+  const composerRef = useRef(composer);
+  composerRef.current = composer;
+  const loomRefreshProjectsRef = useRef(loom.refreshProjects);
+  loomRefreshProjectsRef.current = loom.refreshProjects;
+  const handleCanvasProjectsMutated = useCallback(() => {
+    void loomRefreshProjectsRef.current();
+  }, []);
+  const handleCanvasSendMessage = useCallback(async (text: string, attachments?: File[]) => {
+    const accepted = await composerRef.current.sendMessage(
+      text,
+      [],
+      crypto.randomUUID(),
+      undefined,
+      attachments,
+    );
+    if (!accepted) {
+      throw new Error("当前对话正在运行中或未能发送指令，请稍后重试");
+    }
+  }, []);
+  const handleCanvasStageAttachments = useCallback((files: readonly File[]) => {
+    composerRef.current.onAttachmentPick(files);
+  }, []);
+  const handleCanvasSwitchToChat = useCallback(() => {
+    handleWorkspaceModeChange("chat");
+  }, [handleWorkspaceModeChange]);
+
+  // Avoid re-rendering hidden LoomCanvasStage on every streaming token while in Chat mode.
+  // Pending canvas text tasks still reconcile the moment streaming finishes or Canvas becomes active.
+  const stableCanvasTranscriptRef = useRef(activeSnapshot?.messages ?? []);
+  if (workspaceMode === "canvas" || !composerRunning) {
+    const nextMessages = activeSnapshot?.messages;
+    if (nextMessages && nextMessages !== stableCanvasTranscriptRef.current) {
+      stableCanvasTranscriptRef.current = nextMessages;
+    } else if (!nextMessages && stableCanvasTranscriptRef.current.length > 0) {
+      stableCanvasTranscriptRef.current = [];
+    }
+  }
+  const canvasTranscriptProp = stableCanvasTranscriptRef.current;
 
   const visibleFocusedCanvasCards =
     workspaceMode === "canvas" && !canvasDetailTabOpen && !canvasDetailScope
@@ -960,7 +1075,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             </button>
           </div>
         </div>
-        <div className="rk-canvas-mini-transcript relative flex h-[var(--floating-drawer-height,340px)] max-h-[78vh] min-h-0 flex-col overflow-hidden bg-muted/35 dark:bg-muted/15">
+        <div className="rk-canvas-mini-transcript relative flex h-[var(--floating-drawer-height,340px)] min-h-0 shrink flex-col overflow-hidden bg-muted/35 dark:bg-muted/15">
           {renderSharedTranscript(canvasTranscriptScrollRef)}
         </div>
       </>
@@ -1347,9 +1462,11 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 </Suspense>
               </div>
             ) : null}
-            {inspirationOpen ? (
-              <LoomInspirationView
-                initialTab={inspirationTab}
+            {inspirationMounted ? (
+              <div className={inspirationOpen ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
+                <LoomInspirationView
+                  active={inspirationOpen}
+                  initialTab={inspirationTab}
                 marketplaceProps={{
                   activeBotId: active?.id,
                   bots,
@@ -1392,21 +1509,28 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   }
                   setInspirationOpen(false);
                   handleWorkspaceModeChange("chat");
-                  const prefix =
-                    !projectFocusDismissed && loom.activeProject
-                      ? `[当前聚焦项目：${loom.activeProject.title} (project_id: ${loom.activeProject.id})]\n`
-                      : "";
-                  const canvasNote = stagedPath
-                    ? `\n（参考图与提示词已同步加入当前项目画布：${stagedPath}）`
-                    : "";
-                  const text = `${prefix}参考灵感「${payload.title}」（来源：${payload.sourceLabel}${payload.aspect ? `，比例：${payload.aspect}` : ""}），帮我做同款风格创作：${canvasNote}\n${payload.prompt || "请根据这张灵感的视觉氛围与构图风格帮我生成新的创作方案。"}`;
                   if (attachedFile) {
                     composer.onAttachmentPick([attachedFile]);
                   }
-                  const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
-                  replaceComposerDraft(chatKey, text, []);
-                  focusComposer();
-                  toast.success("已带入画布并填入对话框，可编辑后再发送");
+                  const hiddenDetails = [
+                    `参考灵感「${payload.title}」（来源：${payload.sourceLabel}${payload.aspect ? `，比例：${payload.aspect}` : ""}）`,
+                    stagedPath ? `工作区参考图路径：${stagedPath}` : "",
+                    payload.prompt ? `原始提示词：${payload.prompt}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join("\n");
+                  window.dispatchEvent(
+                    new CustomEvent("loom:stage-composer-context", {
+                      detail: {
+                        id: `inspiration:${payload.itemId || payload.title}`,
+                        kind: "canvas",
+                        label: `灵感 · ${payload.title.slice(0, 24)}`,
+                        hiddenContext: hiddenDetails,
+                      },
+                    }),
+                  );
+                  window.setTimeout(() => focusComposer(), 60);
+                  toast.success("已带入画布并附加到对话框，输入指令即可发送");
                 }}
                 onSaveToLibrary={async (payload) => {
                   const imgData = await loomInspirationApi.fetchOriginalImage({
@@ -1466,11 +1590,8 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 onChatAboutReportItem={(payload) => {
                   setInspirationOpen(false);
                   handleWorkspaceModeChange("chat");
-                  const prefix =
-                    !projectFocusDismissed && loom.activeProject
-                      ? `[当前聚焦项目：${loom.activeProject.title} (project_id: ${loom.activeProject.id})]\n`
-                      : "";
-                  let text: string;
+                  let chipLabel: string;
+                  let hiddenContext: string;
                   if (
                     payload.mode === "topic-summary" &&
                     payload.items &&
@@ -1479,7 +1600,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     const listLines = payload.items
                       .map((item, idx) =>
                         [
-                          `${idx + 1}. **${item.title}**（来源：${item.source}）`,
+                          `${idx + 1}. ${item.title}（来源：${item.source}）`,
                           item.summary ? `   摘要：${item.summary}` : "",
                           item.href ? `   原文：${item.href}` : "",
                         ]
@@ -1487,7 +1608,8 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                           .join("\n"),
                       )
                       .join("\n\n");
-                    text = `${prefix}请帮我把下面 ${payload.items.length} 条行业资讯整合成一份结构化的「专题总结」：\n\n${listLines}\n\n请重点提炼：\n1. 核心趋势与共同信号\n2. 值得跟进的产品 / 设计亮点\n3. 可直接应用到我们当前工作的动作建议`;
+                    chipLabel = `专题资讯 · ${payload.items.length} 条`;
+                    hiddenContext = `参考以下 ${payload.items.length} 条行业资讯：\n\n${listLines}`;
                   } else {
                     const kindLabel = payload.kind === "ai" ? "AI 与模型资讯" : "设计与创意资讯";
                     const metaLines = [
@@ -1496,12 +1618,21 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       payload.href ? `- 原文链接：${payload.href}` : "",
                       payload.summary ? `- 摘要：${payload.summary}` : "",
                     ].filter(Boolean);
-                    text = `${prefix}请帮我深度解读这篇来自「${kindLabel}」的报道：\n\n${metaLines.join("\n")}\n\n请结合内容帮我提炼：\n1. 核心观点与关键变化\n2. 对我们当前设计或产品工作流的可落地启发`;
+                    chipLabel = `资讯 · ${(payload.headline || kindLabel).slice(0, 24)}`;
+                    hiddenContext = `参考这篇来自「${kindLabel}」的报道：\n\n${metaLines.join("\n")}`;
                   }
-                  const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
-                  replaceComposerDraft(chatKey, text, []);
-                  focusComposer();
-                  toast.success("已填入对话框，可补充需求后再发送");
+                  window.dispatchEvent(
+                    new CustomEvent("loom:stage-composer-context", {
+                      detail: {
+                        id: `news:${chipLabel}`,
+                        kind: "canvas",
+                        label: chipLabel,
+                        hiddenContext,
+                      },
+                    }),
+                  );
+                  window.setTimeout(() => focusComposer(), 60);
+                  toast.success("已将资讯作为引用标签加入对话框，输入指令即可发送");
                 }}
                 onAddNewsToCanvas={async (items) => {
                   const { cardIds } = await appendNewsNotesToCanvas({
@@ -1569,21 +1700,28 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   );
                 }}
               />
-            ) : libraryOpen ? (
-              <LoomLibraryView
-                bots={bots}
+              </div>
+            ) : null}
+            {libraryMounted ? (
+              <div className={libraryOpen ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
+                <LoomLibraryView
+                  active={libraryOpen}
+                  bots={bots}
                 onUseInChat={async (selected) => {
                   setLibraryOpen(false);
                   handleWorkspaceModeChange("chat");
-                  const prefix =
-                    !projectFocusDismissed && loom.activeProject
-                      ? `[当前聚焦项目：${loom.activeProject.title} (project_id: ${loom.activeProject.id})]\n`
-                      : "";
                   const filesToAttach: File[] = [];
-                  const lines: string[] = [];
+                  const unattachedItems: Array<{
+                    id: string;
+                    name: string;
+                    extLabel: string;
+                    description: string;
+                    stagedPath?: string;
+                  }> = [];
 
                   for (const item of selected) {
                     let stagedPath: string | undefined;
+                    let attached = false;
                     if (item.sourceType === "personal") {
                       try {
                         const used = await loomPersonalAssetsApi.useInWorkspace({
@@ -1604,29 +1742,49 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                                 type: item.mimeType || blob.type || "application/octet-stream",
                               }),
                             );
+                            attached = true;
                           }
                         } catch {
                           // Ignore fetch error for individual attachment
                         }
                       }
                     }
-                    const tags = item.tags.length > 0 ? ` · 标签：${item.tags.join(", ")}` : "";
-                    const desc = item.description ? `（${item.description}）` : "";
-                    const workspaceNote = stagedPath ? ` · 工作区路径：${stagedPath}` : "";
-                    lines.push(`- ${item.name} [${item.extLabel}]${desc}${tags}${workspaceNote}`);
+                    if (!attached) {
+                      unattachedItems.push({
+                        id: item.id,
+                        name: item.name,
+                        extLabel: item.extLabel,
+                        description: item.description,
+                        stagedPath,
+                      });
+                    }
                   }
 
                   if (filesToAttach.length > 0) {
                     composer.onAttachmentPick(filesToAttach);
                   }
-                  const text = `${prefix}请结合资料库里的以下资料协助我推进创作：\n${lines.join("\n")}`;
-                  const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
-                  replaceComposerDraft(chatKey, text, []);
+                  for (const item of unattachedItems) {
+                    const contextLines = [
+                      `引用资料库文件：${item.name} [${item.extLabel}]`,
+                      item.description ? `说明：${item.description}` : "",
+                      item.stagedPath ? `工作区路径：${item.stagedPath}` : "",
+                    ].filter(Boolean);
+                    window.dispatchEvent(
+                      new CustomEvent("loom:stage-composer-context", {
+                        detail: {
+                          id: `library:${item.id}`,
+                          kind: "file",
+                          label: item.name,
+                          hiddenContext: contextLines.join("\n"),
+                        },
+                      }),
+                    );
+                  }
                   focusComposer();
                   toast.success(
                     filesToAttach.length > 0
-                      ? `已将 ${filesToAttach.length} 项资料作为真实附件并填入对话框`
-                      : "已将资料信息填入对话框",
+                      ? `已添加 ${filesToAttach.length} 项资料到对话框，输入指令即可发送`
+                      : "已将资料引用加入对话框，输入指令即可发送",
                   );
                 }}
                 onAddToCanvas={async (selected) => {
@@ -1638,7 +1796,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   void loom.refreshProjects();
                 }}
               />
-            ) : scheduleOpen ? (
+              </div>
+            ) : null}
+            {scheduleOpen ? (
               <LoomScheduleView
                 bots={bots}
                 groups={groups}
@@ -2010,27 +2170,14 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                         projectId={loom.activeProjectId}
                         projectTitle={loom.activeProject?.title ?? "默认项目"}
                         bots={bots}
-                        transcript={activeSnapshot?.messages ?? []}
+                        transcript={canvasTranscriptProp}
                         isAgentRunning={composerRunning}
                         isActive={workspaceMode === "canvas"}
                         locateCardRequest={locateCardRequest}
-                        onProjectsMutated={() => void loom.refreshProjects()}
-                        onSendMessage={async (text, attachments) => {
-                          const accepted = await composer.sendMessage(
-                            text,
-                            [],
-                            crypto.randomUUID(),
-                            undefined,
-                            attachments,
-                          );
-                          if (!accepted) {
-                            throw new Error("当前对话正在运行中或未能发送指令，请稍后重试");
-                          }
-                        }}
-                        onStageAttachments={(files) => {
-                          composer.onAttachmentPick(files);
-                        }}
-                        onSwitchToChat={() => handleWorkspaceModeChange("chat")}
+                        onProjectsMutated={handleCanvasProjectsMutated}
+                        onSendMessage={handleCanvasSendMessage}
+                        onStageAttachments={handleCanvasStageAttachments}
+                        onSwitchToChat={handleCanvasSwitchToChat}
                         onActiveTabChange={setCanvasDetailTabOpen}
                         onDetailComposerScopeChange={setCanvasDetailScope}
                       />
@@ -2217,12 +2364,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     }}
                     onStageFileResult={({ promptText, filename }) => {
                       setFigmaImportOpen(false);
-                      const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
-                      replaceComposerDraft(
-                        chatKey,
-                        `请参考已导入的 ${filename} 设计稿还原页面`,
-                        [],
-                      );
                       window.dispatchEvent(
                         new CustomEvent("loom:stage-composer-context", {
                           detail: {
@@ -2238,8 +2379,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     }}
                     onStageUrlPrompt={(promptText) => {
                       setFigmaImportOpen(false);
-                      const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
-                      replaceComposerDraft(chatKey, "请解析并参考这个 Figma 设计稿进行设计", []);
                       window.dispatchEvent(
                         new CustomEvent("loom:stage-composer-context", {
                           detail: {
@@ -2305,6 +2444,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             onOpenCanvasCard={handleOpenCanvasCard}
             onLocateChatArtifact={locateChatArtifact}
             onLocatePendingAttachment={locatePendingAttachment}
+            onSendToCanvas={sendRichOutputToCanvas}
+            onRetryCanvasCard={handleRetryCanvasCard}
+            onRestoreCanvasCard={handleRestoreCanvasCard}
           >
             <PagesProvider value={pages}>{shell}</PagesProvider>
           </LoomCanvasNavigationProvider>

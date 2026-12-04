@@ -306,6 +306,7 @@ function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
         <CanvasWorkbenchSurface
           key={surfaceKey}
           projectId={props.agentId}
+          canvasProjectId={props.projectId ?? "default"}
           activeAgentId={props.agentId}
           locale={props.locale ?? "zh-CN"}
           uiHost={uiHost}

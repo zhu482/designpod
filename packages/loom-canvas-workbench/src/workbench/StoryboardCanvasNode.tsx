@@ -1,5 +1,5 @@
 'use client';
-import { CanvasErrorNotice } from './CanvasErrorNotice';
+import { CanvasFailedState } from './CanvasFailedState';
 import { useCanvasLocale } from '../platform/canvas-locale';
 import { storyboardNodeCopy } from '../locales/storyboard-node';
 import {
@@ -703,7 +703,7 @@ function StoryboardShotImage({
               {submitting || pending ? <span className="basic-output-spinner" aria-hidden="true" /> : <><Icon name="image" size={14} />{image ? sb.labels.generateNewVersion : sb.labels.generateStoryboard}</>}
             </Button>
           </div>
-          {error && <CanvasErrorNotice error={error} />}
+          {error && <CanvasFailedState compact kind="storyboard" error={error} />}
           {submitted && !error && <p role="status">{sb.hints.submittedSeeCanvas}</p>}
         </form>
         {picker && (

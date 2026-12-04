@@ -6,6 +6,7 @@ import type {
   PresentationTemplateReference,
   ReferenceImageAsset,
 } from "@loom/canvas-workbench";
+import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import {
   PROJECT_FILE_ADD_TO_CANVAS_EVENT,
   type ProjectFileCanvasAddOptions,
@@ -27,6 +28,15 @@ import {
 } from "lucide-react";
 import React from "react";
 import { parseReasoningFileEnvelope, renderReasoningSnapshotFallbackDataUrl } from "./blocksuite";
+import {
+  formatMiniDocBadge,
+  formatWorkspaceFileTitle,
+  isMonospaceDocFile,
+  isPdfFile,
+  MiniDocumentThumb,
+  PdfPageThumb,
+  StaticHtmlThumb,
+} from "./html-thumbnail";
 import { buildLoomFileUrl } from "./ipc-transport";
 import {
   isWhiteboardPersonalAsset,
@@ -40,15 +50,11 @@ import type {
   LoomPersonalAssetItem,
 } from "./types";
 import {
-  BUILT_IN_DESIGN_SYSTEMS,
   classifyLibraryFileKind,
   classifyPersonalAssetKind,
   classifyWorkspaceFileKind,
-  type DesignSystemCatalogItem,
-  isDesignSystemAssetOrFile,
   matchesAcceptedKinds,
   matchesTemplateMode,
-  mergeDesignSystems,
   toProjectFileKindForCanvas,
   toSafeWorkspaceImportPath,
   type UnifiedResourceKind,
@@ -83,9 +89,18 @@ interface UnifiedGridCardItem {
   readonly name: string;
   readonly meta: string;
   readonly kind: UnifiedResourceKind;
+  readonly searchHint?: string;
   readonly previewUrl?: string | null;
   readonly whiteboardUrl?: string | null;
   readonly whiteboardFilename?: string;
+  readonly htmlSourceUrl?: string | null;
+  readonly htmlCacheKey?: string | null;
+  readonly cachedThumbnailUrl?: string | null;
+  readonly pdfUrl?: string | null;
+  readonly excerpt?: string | null;
+  readonly docBadge?: string | null;
+  readonly docMonospace?: boolean;
+  readonly onPersistThumb?: (dataUrl: string) => Promise<{ thumbnailUrl: string } | null>;
 }
 
 const whiteboardThumbCache = new Map<string, string | null>();
@@ -182,22 +197,6 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(binary);
 }
 
-function colorLuminance(color: string): number {
-  const normalized = color.trim().replace(/^#/, "");
-  const hex =
-    normalized.length === 3
-      ? normalized
-          .split("")
-          .map((value) => `${value}${value}`)
-          .join("")
-      : normalized;
-  if (!/^[0-9a-f]{6}$/i.test(hex)) return 0.5;
-  const channels = [0, 2, 4]
-    .map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255)
-    .map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
-  return channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722;
-}
-
 function extensionForMime(mime: string, fallbackName: string): string {
   const lowerName = fallbackName.toLowerCase();
   if (/\.[a-z0-9]{2,5}$/i.test(lowerName)) return "";
@@ -233,6 +232,7 @@ function isVisibleWorkspaceFile(filePath: string): boolean {
   if (segments.some((segment) => segment.startsWith("."))) return false;
   if (/\.reasoning\.preview(?:\.v\d+)?\.png$/i.test(filePath)) return false;
   if (/\.timeline\.json$/i.test(filePath)) return false;
+  if (/\.source\.json$/i.test(filePath)) return false;
   return true;
 }
 
@@ -406,6 +406,31 @@ function UnifiedGrid({
                 <video src={item.previewUrl} muted preload="metadata" playsInline />
               ) : item.kind === "whiteboard" && item.whiteboardUrl ? (
                 <WhiteboardPickerThumb url={item.whiteboardUrl} filename={item.whiteboardFilename || item.name} />
+              ) : (item.kind === "webpage" || item.kind === "slides") &&
+                (item.htmlSourceUrl || item.cachedThumbnailUrl) ? (
+                <StaticHtmlThumb
+                  cacheKey={item.htmlCacheKey || item.htmlSourceUrl || item.id}
+                  sourceUrl={item.htmlSourceUrl ?? null}
+                  cachedThumbnailUrl={item.cachedThumbnailUrl ?? null}
+                  isPresentation={item.kind === "slides"}
+                  onPersist={item.onPersistThumb}
+                  fallback={
+                    <MiniDocumentThumb
+                      title={item.name}
+                      excerpt={item.excerpt}
+                      badge={item.kind === "slides" ? "PPT" : "HTML"}
+                    />
+                  }
+                />
+              ) : item.pdfUrl ? (
+                <PdfPageThumb fileUrl={item.pdfUrl} title={item.name} />
+              ) : item.docBadge ? (
+                <MiniDocumentThumb
+                  title={item.name}
+                  excerpt={item.excerpt}
+                  badge={item.docBadge}
+                  monospace={item.docMonospace}
+                />
               ) : (
                 <KindCoverThumb kind={item.kind} isChinese={isChinese} />
               )}
@@ -606,6 +631,9 @@ function LoomUnifiedMediaPickerModal({
         const kind = classifyPersonalAssetKind(asset);
         const version = asset.versions.at(-1);
         const url = version ? personalAssetFileUrl(asset.id, version.id, asset.revision) : null;
+        const isHtmlLike = kind === "webpage" || kind === "slides";
+        const filename = version?.filename || asset.source?.filename || asset.name;
+        const isDocLike = kind === "text" || kind === "file";
         return {
           id: asset.id,
           name: asset.name,
@@ -614,9 +642,24 @@ function LoomUnifiedMediaPickerModal({
           previewUrl: kind === "image" || kind === "video" ? url : null,
           whiteboardUrl: kind === "whiteboard" ? url : null,
           whiteboardFilename: version?.filename,
+          htmlSourceUrl: isHtmlLike ? url : null,
+          htmlCacheKey: isHtmlLike ? `pa:${asset.id}@r${asset.revision}` : null,
+          cachedThumbnailUrl: isHtmlLike ? (asset.thumbnailUrl ?? null) : null,
+          excerpt: asset.description || null,
+          docBadge: isDocLike ? formatMiniDocBadge(filename, version?.mime) : null,
+          docMonospace: isDocLike ? isMonospaceDocFile(filename, version?.mime) : false,
+          onPersistThumb:
+            isHtmlLike && ctx.backend.savePersonalAssetThumbnail
+              ? (dataUrl) =>
+                  ctx.backend.savePersonalAssetThumbnail!({
+                    assetId: asset.id,
+                    revision: asset.revision,
+                    dataUrl,
+                  })
+              : undefined,
         };
       });
-  }, [acceptedKinds, agentFilter, isChinese, personalAssets]);
+  }, [acceptedKinds, agentFilter, ctx.backend, isChinese, personalAssets]);
 
   const personalTotalCount = React.useMemo(
     () => personalAssets.filter((asset) => matchesAcceptedKinds(classifyPersonalAssetKind(asset), acceptedKinds)).length,
@@ -666,7 +709,7 @@ function LoomUnifiedMediaPickerModal({
     return activeRawItems.filter((item) => {
       if (kindFilter !== "all" && item.kind !== kindFilter) return false;
       if (!normalizedQuery) return true;
-      return `${item.name} ${item.meta}`.toLocaleLowerCase().includes(normalizedQuery);
+      return `${item.name} ${item.meta} ${item.searchHint ?? ""}`.toLocaleLowerCase().includes(normalizedQuery);
     });
   }, [activeRawItems, kindFilter, normalizedQuery]);
 
@@ -1035,14 +1078,33 @@ function LoomArtifactTemplateModal({
       })
       .map((asset) => {
         const kind = classifyPersonalAssetKind(asset);
+        const version = asset.versions.at(-1);
+        const url = version ? personalAssetFileUrl(asset.id, version.id, asset.revision) : null;
+        const isHtmlLike = kind === "webpage" || kind === "slides";
+        const filename = version?.filename || asset.source?.filename || asset.name;
         return {
           id: asset.id,
           name: asset.name,
           meta: [unifiedResourceKindLabel(kind, isChinese), ...asset.tags.slice(0, 2)].filter(Boolean).join(" · "),
           kind,
+          htmlSourceUrl: isHtmlLike ? url : null,
+          htmlCacheKey: isHtmlLike ? `pa:${asset.id}@r${asset.revision}` : null,
+          cachedThumbnailUrl: isHtmlLike ? (asset.thumbnailUrl ?? null) : null,
+          excerpt: asset.description || null,
+          docBadge: kind === "text" ? formatMiniDocBadge(filename, version?.mime) : null,
+          docMonospace: kind === "text" ? isMonospaceDocFile(filename, version?.mime) : false,
+          onPersistThumb:
+            isHtmlLike && ctx.backend.savePersonalAssetThumbnail
+              ? (dataUrl) =>
+                  ctx.backend.savePersonalAssetThumbnail!({
+                    assetId: asset.id,
+                    revision: asset.revision,
+                    dataUrl,
+                  })
+              : undefined,
         };
       });
-  }, [agentFilter, isChinese, personalAssets, props.mode]);
+  }, [agentFilter, ctx.backend, isChinese, personalAssets, props.mode]);
 
   const personalCount = React.useMemo(
     () => personalAssets.filter((asset) => matchesTemplateMode(classifyPersonalAssetKind(asset), props.mode)).length,
@@ -1274,103 +1336,158 @@ function LoomDesignSystemPickerModal({
 }) {
   const isChinese = (ctx.locale ?? "zh-CN").toLowerCase().startsWith("zh");
   const [query, setQuery] = React.useState("");
+  const [sourceTab, setSourceTab] = React.useState<"all" | "custom" | "preset">("all");
+  const [toneFilter, setToneFilter] = React.useState<"all" | "light" | "dark">("all");
+  const [visibleLimit, setVisibleLimit] = React.useState(36);
   const [pendingId, setPendingId] = React.useState(props.selectedId ?? "");
-  const [customBodyMap, setCustomBodyMap] = React.useState<Record<string, string>>({});
-
-  const { personalAssets, libraryFiles } = useCatalogData(props.open, ctx.backend, { loadWorkspace: false });
+  const [assets, setAssets] = React.useState<readonly DesignSystemAssetSummary[]>([]);
+  const [loading, setLoading] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState("");
+  const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const sentinelRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     if (!props.open) return;
     setQuery("");
+    setSourceTab("all");
+    setToneFilter("all");
+    setVisibleLimit(36);
     setPendingId(props.selectedId ?? "");
   }, [props.open, props.selectedId]);
 
-  const systems = React.useMemo<DesignSystemCatalogItem[]>(() => {
-    const custom: DesignSystemCatalogItem[] = [];
-    for (const asset of personalAssets) {
-      const latest = asset.versions.at(-1);
-      if (!isDesignSystemAssetOrFile(asset.name, asset.tags, latest?.filename || asset.source?.filename)) continue;
-      custom.push({
-        id: `asset:${asset.id}`,
-        title: asset.name,
-        category: isChinese ? "我的规范 · 资料库" : "My System · Library",
-        summary: asset.description || (isChinese ? "来自资料库的自定义设计规范" : "Custom design system from library"),
-        swatches: ["#FFFFFF", "#F4F4F1", "#171717", "#6B5CFF"],
-        visualStyle: asset.description || (isChinese ? "按自定义 DESIGN.md 规则生成页面视觉与组件层次。" : "Follows custom DESIGN.md rules."),
-        source: "personal",
-        assetId: asset.id,
-        previewUrl: latest ? personalAssetFileUrl(asset.id, latest.id, asset.revision) : null,
-      });
-    }
-    for (const file of buildUnlinkedLibraryFiles(personalAssets, libraryFiles)) {
-      if (!isDesignSystemAssetOrFile(file.name)) continue;
-      custom.push({
-        id: `library:${file.id}`,
-        title: file.name.replace(/\.md$/i, ""),
-        category: isChinese ? "我的规范 · 资料库" : "My System · Library",
-        summary: file.conversationTitle || (isChinese ? "来自资料库的设计规范文档" : "Design system doc from library"),
-        swatches: ["#FFFFFF", "#F3F4F6", "#111827", "#2563EB"],
-        visualStyle: isChinese ? "按资料库中的设计规范文档控制配色、字体和组件样式。" : "Follows library design system document.",
-        source: "library",
-        previewUrl: file.previewUrl,
-      });
-    }
-    return mergeDesignSystems(custom, BUILT_IN_DESIGN_SYSTEMS);
-  }, [isChinese, libraryFiles, personalAssets]);
-
-  const selectedSystem = systems.find((item) => item.id === pendingId) ?? null;
-
   React.useEffect(() => {
-    if (!props.open || !selectedSystem?.previewUrl || customBodyMap[selectedSystem.id] !== undefined) return;
+    if (!props.open) return;
     let active = true;
-    void fetch(selectedSystem.previewUrl, { cache: "no-store" })
-      .then((res) => (res.ok ? res.text() : ""))
-      .then((text) => {
-        if (!active || !text) return;
-        setCustomBodyMap((current) => ({ ...current, [selectedSystem.id]: text.slice(0, 600) }));
+    setLoading(true);
+    setErrorMessage("");
+    void fetch("/api/loom/design-systems", { cache: "no-store", credentials: "include" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(isChinese ? "设计资产库加载失败" : "Could not load design assets");
+        const payload = (await res.json()) as {
+          ok?: boolean;
+          assets?: DesignSystemAssetSummary[];
+        };
+        if (!active) return;
+        setAssets(Array.isArray(payload.assets) ? payload.assets : []);
       })
-      .catch(() => undefined);
+      .catch((err) => {
+        if (active) {
+          setErrorMessage(
+            err instanceof Error
+              ? err.message
+              : isChinese
+                ? "设计资产库加载失败"
+                : "Could not load design assets",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
-  }, [customBodyMap, props.open, selectedSystem]);
+  }, [isChinese, props.open]);
+
+  const counts = React.useMemo(() => {
+    let custom = 0;
+    let preset = 0;
+    for (const item of assets) {
+      if (item.isPreset) preset += 1;
+      else custom += 1;
+    }
+    return { all: assets.length, custom, preset };
+  }, [assets]);
 
   const normalizedQuery = query.trim().toLocaleLowerCase();
-  const filteredSystems = systems.filter(
-    (item) =>
-      !normalizedQuery ||
-      `${item.title} ${item.category} ${item.summary} ${item.visualStyle}`.toLocaleLowerCase().includes(normalizedQuery),
+  const filteredAssets = React.useMemo(
+    () =>
+      assets.filter((item) => {
+        if (sourceTab === "custom" && item.isPreset) return false;
+        if (sourceTab === "preset" && !item.isPreset) return false;
+        const isDark =
+          item.previewTheme?.isDark ??
+          /dark|暗黑/i.test(`${item.materialArchetype} ${item.tags.join(" ")}`);
+        if (toneFilter === "dark" && !isDark) return false;
+        if (toneFilter === "light" && isDark) return false;
+        if (!normalizedQuery) return true;
+        return `${item.name} ${item.description} ${item.displayFont} ${item.materialArchetype} ${item.tags.join(" ")}`
+          .toLocaleLowerCase()
+          .includes(normalizedQuery);
+      }),
+    [assets, normalizedQuery, sourceTab, toneFilter],
   );
 
-  const palette = (selectedSystem?.swatches?.length
-    ? selectedSystem.swatches
-    : ["#FFFFFF", "#F4F4F1", "#171717", "#6B5CFF"]
-  ).slice(0, 4);
-  const byLightness = [...palette].sort((a, b) => colorLuminance(a) - colorLuminance(b));
-  const previewBg = byLightness.at(-1) || "#FFFFFF";
-  const previewSurface = byLightness.at(-2) || "#F4F4F1";
-  const darkest = byLightness[0] || "#171717";
-  const previewText = colorLuminance(darkest) < 0.28 ? darkest : "#171717";
-  const previewAccent = palette.at(-1) || darkest || "#6B5CFF";
+  React.useEffect(() => {
+    setVisibleLimit(36);
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [normalizedQuery, sourceTab, toneFilter]);
 
-  const handleConfirm = () => {
-    if (!selectedSystem) {
+  const visibleAssets = React.useMemo(
+    () => filteredAssets.slice(0, visibleLimit),
+    [filteredAssets, visibleLimit],
+  );
+  const hasMore = visibleAssets.length < filteredAssets.length;
+
+  React.useEffect(() => {
+    if (!props.open || !hasMore) return;
+    const root = scrollContainerRef.current;
+    const sentinel = sentinelRef.current;
+    if (!root || !sentinel || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleLimit((prev) => Math.min(filteredAssets.length, prev + 36));
+        }
+      },
+      { root, rootMargin: "320px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [filteredAssets.length, hasMore, props.open, visibleLimit]);
+
+  const selectedAsset = React.useMemo(
+    () => assets.find((item) => item.id === pendingId) ?? null,
+    [assets, pendingId],
+  );
+
+  const swatchesOf = (item: DesignSystemAssetSummary): string[] => {
+    const raw =
+      item.previewTheme?.dots && item.previewTheme.dots.length > 0
+        ? item.previewTheme.dots
+        : item.previewSwatches.map((s) => s.value);
+    const clean = raw.filter((v) => /^#[0-9a-f]{3,8}$/i.test(v));
+    return clean.length > 0 ? clean.slice(0, 4) : ["#141518", "#6C727B", "#F5F5F7", "#FFFFFF"];
+  };
+
+  const commitSelection = (asset: DesignSystemAssetSummary | null) => {
+    if (!asset) {
       props.onSelect(null);
       props.onClose();
       return;
     }
     const chosen: CanvasDesignSystemReference = {
-      id: selectedSystem.id,
-      title: selectedSystem.title,
-      category: selectedSystem.category,
-      summary: selectedSystem.summary,
-      swatches: [...selectedSystem.swatches],
+      id: asset.id,
+      title: asset.name,
+      category: asset.isPreset
+        ? isChinese
+          ? "官方精选"
+          : "Curated"
+        : isChinese
+          ? "我的提取"
+          : "My Extracted",
+      summary: asset.description,
+      swatches: swatchesOf(asset),
     };
     props.onSelect(chosen);
     props.onClose();
   };
 
   const dialogRenderer = props.renderDialog ?? ctx.renderDialog;
+  const tabsRenderer = ctx.renderTabs;
+  const hadSelection = Boolean(props.selectedId);
 
   return (
     <>
@@ -1379,7 +1496,7 @@ function LoomDesignSystemPickerModal({
         onOpenChange: (next) => {
           if (!next) props.onClose();
         },
-        className: "canvas-workbench minimax-resource-dialog canvas-design-system-dialog",
+        className: "canvas-workbench minimax-resource-dialog",
         ariaLabelledBy: "loom-design-system-title",
         children: (
           <>
@@ -1390,170 +1507,175 @@ function LoomDesignSystemPickerModal({
               </button>
             </header>
 
-            <div className="canvas-design-system-layout">
-              <aside className="canvas-design-system-sidebar">
-                <label className="minimax-resource-search canvas-design-system-search">
-                  <Search size={15} aria-hidden="true" />
-                  <input
-                    type="text"
-                    value={query}
-                    onChange={(event) => setQuery(event.currentTarget.value)}
-                    placeholder={isChinese ? "搜索风格或规范..." : "Search design systems..."}
-                  />
-                </label>
-
-                <div className="canvas-design-system-list" role="listbox" aria-label={isChinese ? "网页设计规范" : "Design systems"}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={!pendingId}
-                    className={`canvas-design-system-item is-default${!pendingId ? " is-selected" : ""}`}
-                    onClick={() => setPendingId("")}
-                  >
-                    <span className="canvas-design-system-default-icon" aria-hidden="true">
-                      ◌
-                    </span>
-                    <span className="canvas-design-system-item-copy">
-                      <strong>{isChinese ? "跟随项目默认" : "Follow project default"}</strong>
-                      <small>{isChinese ? "按内容自由匹配视觉风格" : "Match style automatically"}</small>
-                    </span>
-                    {!pendingId ? (
-                      <span className="canvas-design-system-check" aria-hidden="true">
-                        ✓
-                      </span>
-                    ) : null}
-                  </button>
-
-                  {filteredSystems.map((system) => {
-                    const selected = pendingId === system.id;
-                    return (
-                      <button
-                        key={system.id}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        className={`canvas-design-system-item${selected ? " is-selected" : ""}`}
-                        onClick={() => setPendingId(system.id)}
-                      >
-                        <span className="canvas-design-system-item-swatches" aria-hidden="true">
-                          {system.swatches.slice(0, 4).map((color, idx) => (
-                            <i key={`${system.id}:${idx}`} style={{ background: color }} />
-                          ))}
-                        </span>
-                        <span className="canvas-design-system-item-copy">
-                          <strong>{system.title}</strong>
-                          <small>{system.category}</small>
-                        </span>
-                        {selected ? (
-                          <span className="canvas-design-system-check" aria-hidden="true">
-                            ✓
-                          </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-
-                  {filteredSystems.length === 0 ? (
-                    <div className="canvas-design-system-list-empty">
-                      {isChinese ? "没有匹配的设计规范" : "No matching design systems"}
-                    </div>
-                  ) : null}
-                </div>
-              </aside>
-
-              <main className="canvas-design-system-preview" aria-live="polite">
-                {!selectedSystem ? (
-                  <div className="canvas-design-system-project-default">
-                    <span className="canvas-design-system-default-mark" aria-hidden="true">
-                      ◌
-                    </span>
-                    <strong>{isChinese ? "跟随项目默认" : "Follow project default"}</strong>
-                    <p>
-                      {isChinese
-                        ? "未指定固定规范时，AI 会根据网页主题和已选参考图自动确定配色、字号与版面节奏。"
-                        : "Without a fixed system, AI adapts colors, typography, and layout to your topic."}
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="canvas-design-system-preview-head">
-                      <div>
-                        <span>{selectedSystem.category}</span>
-                        <h3>{selectedSystem.title}</h3>
-                      </div>
-                      <div className="canvas-design-system-preview-palette" aria-label={isChinese ? "色板" : "Palette"}>
-                        {palette.map((color, idx) => (
-                          <i key={`${color}:${idx}`} style={{ background: color }} title={color} />
-                        ))}
-                      </div>
-                    </div>
-
-                    <div
-                      className="canvas-design-system-specimen"
-                      style={
-                        {
-                          "--ds-preview-bg": previewBg,
-                          "--ds-preview-surface": previewSurface,
-                          "--ds-preview-text": previewText,
-                          "--ds-preview-accent": previewAccent,
-                        } as React.CSSProperties
-                      }
-                    >
-                      <div className="canvas-design-system-specimen-nav">
-                        <span>{selectedSystem.title}</span>
-                        <i />
-                        <i />
-                        <i />
-                      </div>
-                      <div className="canvas-design-system-specimen-hero">
-                        <span>DESIGN SYSTEM</span>
-                        <strong>
-                          {isChinese ? "让视觉规范" : "Turn visual rules"}
-                          <br />
-                          {isChinese ? "直接落到每一页" : "into real pages"}
-                        </strong>
-                        <p>{selectedSystem.visualStyle}</p>
-                        <div>
-                          <span className="canvas-design-system-specimen-action">
-                            {isChinese ? "主按钮样式" : "Primary"}
-                          </span>
-                          <span className="canvas-design-system-specimen-action">
-                            {isChinese ? "次级操作" : "Secondary"}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="canvas-design-system-specimen-cards">
-                        <section>
-                          <small>01 / HIERARCHY</small>
-                          <b>{isChinese ? "清晰的阅读层级" : "Clear hierarchy"}</b>
-                        </section>
-                        <section>
-                          <small>02 / CONSISTENCY</small>
-                          <b>{isChinese ? "统一的组件手感" : "Consistent craft"}</b>
-                        </section>
-                      </div>
-                    </div>
-
-                    <p className="canvas-design-system-preview-summary">
-                      {customBodyMap[selectedSystem.id] || selectedSystem.summary}
-                    </p>
-                  </>
-                )}
-              </main>
+            <div className="minimax-resource-sourcebar">
+              {tabsRenderer({
+                value: sourceTab,
+                onValueChange: (next) => {
+                  setSourceTab((next as "all" | "custom" | "preset") || "all");
+                },
+                ariaLabel: isChinese ? "设计规范来源" : "Design system source",
+                className: "minimax-resource-tabs",
+                items: [
+                  {
+                    value: "all",
+                    label: (
+                      <>
+                        {isChinese ? "全部" : "All"} <span>({counts.all})</span>
+                      </>
+                    ),
+                  },
+                  {
+                    value: "custom",
+                    label: (
+                      <>
+                        {isChinese ? "我的提取" : "My Extracted"} <span>({counts.custom})</span>
+                      </>
+                    ),
+                  },
+                  {
+                    value: "preset",
+                    label: (
+                      <>
+                        {isChinese ? "官方精选" : "Curated"} <span>({counts.preset})</span>
+                      </>
+                    ),
+                  },
+                ],
+              })}
+              <label className="minimax-resource-search">
+                <Search size={15} aria-hidden="true" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(event) => setQuery(event.currentTarget.value)}
+                  placeholder={isChinese ? "搜索设计规范…" : "Search design systems…"}
+                />
+              </label>
             </div>
 
+            <FilterChipBar
+              ariaLabel={isChinese ? "按明暗筛选" : "Filter by tone"}
+              value={toneFilter}
+              onChange={(next) => setToneFilter((next as "all" | "light" | "dark") || "all")}
+              items={[
+                { value: "all", label: isChinese ? "全部" : "All" },
+                { value: "light", label: isChinese ? "浅色" : "Light" },
+                { value: "dark", label: isChinese ? "暗黑" : "Dark" },
+              ]}
+            />
+
+            {visibleAssets.length === 0 ? (
+              <div className="minimax-resource-results is-grid is-library">
+                <div className="minimax-resource-empty">
+                  {loading
+                    ? isChinese
+                      ? "正在读取设计资产库…"
+                      : "Loading design assets…"
+                    : errorMessage || (isChinese ? "没有匹配的设计规范" : "No matching design systems")}
+                </div>
+              </div>
+            ) : (
+              <div
+                ref={scrollContainerRef}
+                onScroll={(event) => {
+                  if (!hasMore) return;
+                  const el = event.currentTarget;
+                  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 360) {
+                    setVisibleLimit((prev) => Math.min(filteredAssets.length, prev + 36));
+                  }
+                }}
+                className="minimax-resource-results is-grid is-library"
+                role="listbox"
+                aria-label={isChinese ? "设计规范列表" : "Design systems"}
+              >
+                {visibleAssets.map((item) => {
+                  const checked = pendingId === item.id;
+                  const dots = swatchesOf(item);
+                  const bg = item.previewTheme?.background || "#F5F5F7";
+                  const ink = item.previewTheme?.ink || "#141518";
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={checked}
+                      className={checked ? "is-selected" : undefined}
+                      onClick={() => setPendingId((cur) => (cur === item.id ? "" : item.id))}
+                      onDoubleClick={() => commitSelection(item)}
+                    >
+                      <span
+                        className="minimax-resource-thumb is-artifact-template"
+                        style={{ backgroundColor: bg }}
+                      >
+                        {item.coverImageUrl ? (
+                          <img
+                            src={item.coverImageUrl}
+                            alt=""
+                            draggable={false}
+                            loading="lazy"
+                            decoding="async"
+                            style={{ objectPosition: "top" }}
+                          />
+                        ) : (
+                          <span
+                            className="loom-ds-picker-aa"
+                            style={{
+                              alignItems: "center",
+                              justifyContent: "center",
+                              fontSize: 30,
+                              fontWeight: 600,
+                              letterSpacing: "-0.04em",
+                              color: ink,
+                              fontFamily: `"${item.displayFont}", sans-serif`,
+                            }}
+                          >
+                            Aa
+                          </span>
+                        )}
+                        {checked ? (
+                          <i aria-hidden="true">
+                            <Check size={12} strokeWidth={2.6} />
+                          </i>
+                        ) : null}
+                      </span>
+                      <span className="minimax-resource-label" title={item.name}>
+                        <b>{item.name}</b>
+                        <span className="loom-ds-picker-meta-row">
+                          <small>{item.displayFont}</small>
+                          <span className="loom-ds-picker-dots" aria-hidden="true">
+                            {dots.map((hex, idx) => (
+                              <span key={`${item.id}:dot:${idx}`} style={{ background: hex }} />
+                            ))}
+                          </span>
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+                {hasMore ? <div ref={sentinelRef} className="loom-picker-sentinel" aria-hidden="true" /> : null}
+              </div>
+            )}
+
             <footer className="minimax-resource-actions">
+              {hadSelection ? (
+                <button
+                  type="button"
+                  onClick={() => commitSelection(null)}
+                  style={{ marginRight: "auto" }}
+                >
+                  {isChinese ? "清除规范" : "Clear"}
+                </button>
+              ) : null}
               <button type="button" onClick={props.onClose}>
                 {isChinese ? "取消" : "Cancel"}
               </button>
-              <button type="button" className="is-primary" onClick={handleConfirm}>
-                {selectedSystem
-                  ? isChinese
-                    ? "使用此规范"
-                    : "Use system"
-                  : isChinese
-                    ? "使用项目默认"
-                    : "Use default"}
+              <button
+                type="button"
+                className="is-primary"
+                disabled={!selectedAsset}
+                onClick={() => commitSelection(selectedAsset)}
+              >
+                {isChinese ? "使用规范" : "Use system"}
               </button>
             </footer>
           </>
@@ -1623,20 +1745,41 @@ export function LoomTextReferenceModal({
 
   const canvasItems = React.useMemo<UnifiedGridCardItem[]>(() => {
     return workspaceFiles.map((file) => {
-      const kind = classifyWorkspaceFileKind(file.path, file.mimeType);
-      const name = file.path.split("/").pop() || file.path;
+      const kind = classifyWorkspaceFileKind(file.path, file.mimeType, Boolean(file.isPresentation));
+      const name = formatWorkspaceFileTitle(file);
       const url = `${buildLoomFileUrl(ctx.agentId, file.path, ctx.serverId)}?v=${Math.floor(file.mtimeMs)}`;
+      const isHtmlLike = kind === "webpage" || kind === "slides";
+      const pdf = isPdfFile(file.path, file.mimeType);
+      const isDocLike = !pdf && (kind === "text" || kind === "file");
       return {
         id: file.path,
         name,
+        searchHint: file.path,
         meta: unifiedResourceKindLabel(kind, isChinese),
         kind,
         previewUrl: kind === "image" || kind === "video" ? url : null,
         whiteboardUrl: kind === "whiteboard" ? url : null,
         whiteboardFilename: name,
+        htmlSourceUrl: isHtmlLike ? url : null,
+        htmlCacheKey: isHtmlLike ? `ws:${ctx.agentId}:${file.path}@${Math.floor(file.mtimeMs)}` : null,
+        cachedThumbnailUrl: isHtmlLike ? (file.thumbnailUrl ?? null) : null,
+        pdfUrl: pdf ? url : null,
+        excerpt: file.excerpt ?? null,
+        docBadge: isDocLike ? formatMiniDocBadge(file.path, file.mimeType) : null,
+        docMonospace: isDocLike ? isMonospaceDocFile(file.path, file.mimeType) : false,
+        onPersistThumb:
+          isHtmlLike && ctx.backend.saveWorkspaceThumbnail
+            ? (dataUrl) =>
+                ctx.backend.saveWorkspaceThumbnail!({
+                  agentId: ctx.agentId,
+                  path: file.path,
+                  mtimeMs: file.mtimeMs,
+                  dataUrl,
+                })
+            : undefined,
       };
     });
-  }, [ctx.agentId, ctx.serverId, isChinese, workspaceFiles]);
+  }, [ctx.agentId, ctx.backend, ctx.serverId, isChinese, workspaceFiles]);
 
   const unlinkedLibraryFiles = React.useMemo(
     () => buildUnlinkedLibraryFiles(personalAssets, libraryFiles),
@@ -1650,6 +1793,9 @@ export function LoomTextReferenceModal({
         const kind = classifyPersonalAssetKind(asset);
         const version = asset.versions.at(-1);
         const url = version ? personalAssetFileUrl(asset.id, version.id, asset.revision) : null;
+        const isHtmlLike = kind === "webpage" || kind === "slides";
+        const filename = version?.filename || asset.source?.filename || asset.name;
+        const isDocLike = kind === "text" || kind === "file";
         return {
           id: asset.id,
           name: asset.name,
@@ -1658,9 +1804,24 @@ export function LoomTextReferenceModal({
           previewUrl: kind === "image" || kind === "video" ? url : null,
           whiteboardUrl: kind === "whiteboard" ? url : null,
           whiteboardFilename: version?.filename,
+          htmlSourceUrl: isHtmlLike ? url : null,
+          htmlCacheKey: isHtmlLike ? `pa:${asset.id}@r${asset.revision}` : null,
+          cachedThumbnailUrl: isHtmlLike ? (asset.thumbnailUrl ?? null) : null,
+          excerpt: asset.description || null,
+          docBadge: isDocLike ? formatMiniDocBadge(filename, version?.mime) : null,
+          docMonospace: isDocLike ? isMonospaceDocFile(filename, version?.mime) : false,
+          onPersistThumb:
+            isHtmlLike && ctx.backend.savePersonalAssetThumbnail
+              ? (dataUrl) =>
+                  ctx.backend.savePersonalAssetThumbnail!({
+                    assetId: asset.id,
+                    revision: asset.revision,
+                    dataUrl,
+                  })
+              : undefined,
         };
       });
-  }, [agentFilter, isChinese, personalAssets]);
+  }, [agentFilter, ctx.backend, isChinese, personalAssets]);
 
   const libraryItems = React.useMemo<UnifiedGridCardItem[]>(() => {
     return unlinkedLibraryFiles
@@ -1707,7 +1868,7 @@ export function LoomTextReferenceModal({
     return activeRawItems.filter((item) => {
       if (kindFilter !== "all" && item.kind !== kindFilter) return false;
       if (!normalizedQuery) return true;
-      return `${item.name} ${item.meta}`.toLocaleLowerCase().includes(normalizedQuery);
+      return `${item.name} ${item.meta} ${item.searchHint ?? ""}`.toLocaleLowerCase().includes(normalizedQuery);
     });
   }, [activeRawItems, kindFilter, normalizedQuery]);
 
@@ -1734,10 +1895,11 @@ export function LoomTextReferenceModal({
       if (tab === "canvas") {
         const chosen = workspaceFiles.filter((file) => selectedIds.includes(file.path));
         for (const file of chosen) {
-          const kind = classifyWorkspaceFileKind(file.path, file.mimeType);
+          const kind = classifyWorkspaceFileKind(file.path, file.mimeType, Boolean(file.isPresentation));
           await dispatchReferenceLink({
             projectId: ctx.agentId,
             name: file.path,
+            title: formatWorkspaceFileTitle(file),
             size: file.size,
             mtime: file.mtimeMs,
             kind: toProjectFileKindForCanvas(kind),

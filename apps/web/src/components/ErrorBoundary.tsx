@@ -1,12 +1,10 @@
 import { Trans } from "@lingui/react/macro";
 import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  FailureStateCard,
+  PageCrashFallback,
 } from "@rakazo/ui-web";
 import type { ComponentType, ReactNode } from "react";
 import { Component } from "react";
@@ -30,20 +28,25 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, { failed: boole
   }
 }
 
-/** Inline fallback for a lazily loaded section inside an otherwise working panel. */
+/** L3 inline fallback for a lazily loaded section inside an otherwise working panel. */
 export function SectionLoadFailed() {
   return (
-    <div className="px-2.5 pb-2 text-body-sm text-destructive">
-      <Trans>Could not load</Trans>
+    <div className="px-2.5 pb-2">
+      <FailureStateCard
+        variant="bar"
+        reason={<Trans>Could not load</Trans>}
+        primaryAction={{
+          label: <Trans>Refresh</Trans>,
+          onClick: () => window.location.reload(),
+        }}
+      />
     </div>
   );
 }
 
 /**
  * Lazy-loads an overlay. If its chunk fails to load (network blip, missing
- * chunk) or it throws while rendering, the shell and the composer draft stay
- * up. Browsers keep a failed module import for the page's lifetime, so loading
- * the chunk again takes a page refresh.
+ * chunk) or it throws while rendering, renders the unified L4 PageCrashFallback.
  */
 export function lazyOverlay<Props extends { onClose: () => void }>(
   load: () => Promise<ComponentType<Props>>,
@@ -54,28 +57,25 @@ export function lazyOverlay<Props extends { onClose: () => void }>(
     return (
       <ErrorBoundary
         fallback={
-          <AlertDialog
+          <Dialog
             open
             onOpenChange={(open) => {
               if (!open) props.onClose();
             }}
           >
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>
-                  <Trans>Could not load</Trans>
-                </AlertDialogTitle>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>
-                  <Trans>Close</Trans>
-                </AlertDialogCancel>
-                <Button onClick={() => window.location.reload()}>
-                  <Trans>Refresh</Trans>
-                </Button>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+            <DialogContent className="border-0 bg-transparent p-0 shadow-none sm:max-w-md">
+              <DialogTitle className="sr-only">
+                <Trans>Could not load</Trans>
+              </DialogTitle>
+              <PageCrashFallback
+                title={<Trans>Could not load</Trans>}
+                primaryLabel={<Trans>Refresh</Trans>}
+                onPrimary={() => window.location.reload()}
+                secondaryLabel={<Trans>Close</Trans>}
+                onSecondary={props.onClose}
+              />
+            </DialogContent>
+          </Dialog>
         }
       >
         <Overlay {...props} />

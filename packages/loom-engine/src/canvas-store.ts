@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   chmod,
   mkdir,
@@ -39,6 +39,14 @@ import {
   summarizeProjectMeta,
   writeProjectMetaFile,
 } from "./project-meta.js";
+import {
+  cleanDisplayFileName,
+  enrichWorkspaceFiles,
+  extractFileTitleAndExcerpt,
+  isGenericOrInternalTitle,
+} from "./workspace-file-meta.js";
+
+export { cleanDisplayFileName, extractFileTitleAndExcerpt, isGenericOrInternalTitle };
 
 const LOOM_DIR = ".loom";
 const CANVAS_STATE_FILE = "canvas-state.json";
@@ -1805,6 +1813,138 @@ function enqueueAiCanvasAction(
   };
 }
 
+function parseDelimitedTextToTableData(raw: string): LoomCanvasRecord {
+  const text = raw.replace(/^\uFEFF/, "").trim();
+  if (!text) return { columns: ["列 1", "列 2"], rows: [["", ""]] };
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const tabCount = (firstLine.match(/\t/g) ?? []).length;
+  const commaCount = (firstLine.match(/,/g) ?? []).length;
+  const delimiter = tabCount > commaCount ? "\t" : ",";
+
+  const parsedRows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+  const maxRows = 501;
+  const maxCols = 50;
+
+  for (let i = 0; i < text.length && parsedRows.length < maxRows; i += 1) {
+    const ch = text[i]!;
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      if (row.length < maxCols) row.push(field.trim());
+      field = "";
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && text[i + 1] === "\n") i += 1;
+      if (row.length < maxCols) row.push(field.trim());
+      if (row.some((cell) => cell.length > 0)) parsedRows.push(row);
+      row = [];
+      field = "";
+    } else {
+      field += ch;
+    }
+  }
+  if (parsedRows.length < maxRows) {
+    if (row.length < maxCols) row.push(field.trim());
+    if (row.some((cell) => cell.length > 0)) parsedRows.push(row);
+  }
+
+  if (parsedRows.length === 0) return { columns: ["列 1", "列 2"], rows: [["", ""]] };
+  const colCount = Math.min(maxCols, Math.max(1, ...parsedRows.map((r) => r.length)));
+  const header = parsedRows[0]!;
+  const columns = Array.from({ length: colCount }, (_, idx) => header[idx] || `列 ${idx + 1}`);
+  const rows = parsedRows.slice(1).map((r) => Array.from({ length: colCount }, (_, idx) => r[idx] ?? ""));
+  return {
+    columns,
+    rows: rows.length > 0 ? rows : [Array.from({ length: colCount }, () => "")],
+  };
+}
+
+function normalizeStoryboardPlan(rawPlan: Record<string, unknown>): LoomCanvasRecord {
+  const aspectRatio =
+    typeof rawPlan.aspectRatio === "string" &&
+    ["16:9", "9:16", "1:1", "4:3", "3:4"].includes(rawPlan.aspectRatio)
+      ? rawPlan.aspectRatio
+      : "16:9";
+  const visualStyle = typeof rawPlan.visualStyle === "string" ? rawPlan.visualStyle : "";
+  const rawShots = Array.isArray(rawPlan.shots) ? rawPlan.shots : [];
+  const shots: LoomCanvasJsonValue[] = rawShots
+    .filter((item) => isDynamicRecord(item))
+    .map((item) => ({
+      id: typeof item.id === "string" && item.id ? item.id : `shot-${randomUUID().slice(0, 8)}`,
+      description: typeof item.description === "string" ? item.description : "",
+      shotSize: typeof item.shotSize === "string" && item.shotSize ? item.shotSize : "中景",
+      cameraMovement:
+        typeof item.cameraMovement === "string" && item.cameraMovement
+          ? item.cameraMovement
+          : "固定",
+      durationSec:
+        typeof item.durationSec === "number" && item.durationSec > 0 ? item.durationSec : 4,
+      dialogue: typeof item.dialogue === "string" ? item.dialogue : "",
+      lighting: typeof item.lighting === "string" ? item.lighting : "",
+      sound: typeof item.sound === "string" ? item.sound : "",
+    }));
+  if (shots.length === 0) {
+    shots.push({
+      id: `shot-${randomUUID().slice(0, 8)}`,
+      description: "",
+      shotSize: "中景",
+      cameraMovement: "固定",
+      durationSec: 4,
+      dialogue: "",
+    });
+  }
+  const rawAssets = Array.isArray(rawPlan.assets) ? rawPlan.assets : [];
+  const assets: LoomCanvasRecord[] = [];
+  for (const item of rawAssets) {
+    if (!isDynamicRecord(item) || typeof item.name !== "string" || !item.name.trim()) continue;
+    const assetId =
+      typeof item.id === "string" && item.id ? item.id : `asset-${randomUUID().slice(0, 8)}`;
+    const kind = item.kind === "scene" ? "scene" : "character";
+    const desc = typeof item.description === "string" ? item.description : "";
+    const variants =
+      Array.isArray(item.variants) && item.variants.length > 0
+        ? item.variants
+        : [{ id: `var-${randomUUID().slice(0, 6)}`, name: "默认造型", description: desc }];
+    assets.push({ id: assetId, kind, name: item.name.trim(), description: desc, variants });
+  }
+  return {
+    version: 1,
+    aspectRatio,
+    visualStyle,
+    referenceRoles: {},
+    assets,
+    shots,
+  };
+}
+
+function parseClipTimelineJson(raw: string): LoomCanvasRecord {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (isDynamicRecord(parsed)) {
+      if (isDynamicRecord(parsed.clipTimeline)) return toCanvasRecord(parsed.clipTimeline);
+      if (Array.isArray(parsed.clips)) return toCanvasRecord(parsed);
+    }
+  } catch {
+    // Non-JSON fallback
+  }
+  return { version: 1, clips: [] };
+}
+
 export function applyQueuedOp(
   state: LoomCanvasRecord,
   rawOp: LoomCanvasRecord,
@@ -1991,6 +2131,30 @@ export function applyQueuedOp(
           }
         }
         return updated;
+      }
+
+      if (item.kind === "table") {
+        const parsedTable = isDynamicRecord(rawOp.tableData)
+          ? toCanvasRecord(rawOp.tableData)
+          : typeof rawOp.text === "string" && rawOp.text.trim()
+            ? parseDelimitedTextToTableData(rawOp.text)
+            : null;
+        if (parsedTable) {
+          updated.tableData = parsedTable;
+        }
+      } else if (item.kind === "storyboard" && isDynamicRecord(rawOp.plan)) {
+        const plan = normalizeStoryboardPlan(rawOp.plan);
+        updated.storyboardEntryMode = "edit";
+        updated.storyboard = plan;
+      } else if (item.kind === "clip") {
+        const parsedClip = isDynamicRecord(rawOp.clipTimeline)
+          ? toCanvasRecord(rawOp.clipTimeline)
+          : typeof rawOp.text === "string" && rawOp.text.trim()
+            ? parseClipTimelineJson(rawOp.text)
+            : null;
+        if (parsedClip) {
+          updated.clipTimeline = parsedClip;
+        }
       }
 
       if (status === "generating") {
@@ -2233,11 +2397,14 @@ export function applyQueuedOp(
         upstreamNodeId,
       },
     );
+    const linkedFile =
+      typeof rawOp.file === "string" ? sanitizeWorkspaceRelativePath(rawOp.file) : null;
     const node: LoomCanvasRecord = {
       id,
       kind: "storyboard",
       chatSyncZone: "creation",
       title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "分镜脚本",
+      ...(linkedFile ? { projectFilePath: linkedFile, sourceMime: "application/json" } : {}),
       storyboardEntryMode: isGeneratingPlaceholder ? "generate" : "edit",
       ...(!isGeneratingPlaceholder
         ? {
@@ -2652,6 +2819,164 @@ export function applyQueuedOp(
       title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "思考白板",
       ...(file ? { projectFilePath: file } : {}),
       sourceMime: "application/json",
+      ...(status === "generating"
+        ? { generation: buildGenerationRecord(id, "generating", { previewPath: file, statusText }) }
+        : status === "failed"
+          ? { generation: buildGenerationRecord(id, "failed", { error: errorText }) }
+          : {}),
+      x: finiteNumber(rawOp.x, fallback.x),
+      y: finiteNumber(rawOp.y, fallback.y),
+      width,
+      height,
+    };
+    const filtered = basicNodes.filter((item) => item.id !== id);
+    const nextEdges = withOptionalUpstreamEdge(edges, upstreamNodeId, id);
+    return stampAiTouched(
+      {
+        ...state,
+        workbenchBasicNodes: [...filtered, node],
+        ...(nextEdges ? { workbenchEdges: nextEdges } : {}),
+      },
+      [id],
+      resolveAiPhase(rawOp, status === "failed" ? "failed" : "creating"),
+    );
+  }
+
+  if (opType === "add-table") {
+    const status = resolveOpCardStatus(rawOp);
+    const file = typeof rawOp.file === "string" ? sanitizeWorkspaceRelativePath(rawOp.file) : null;
+    const parsedTable = isDynamicRecord(rawOp.tableData)
+      ? toCanvasRecord(rawOp.tableData)
+      : typeof rawOp.text === "string" && rawOp.text.trim()
+        ? parseDelimitedTextToTableData(rawOp.text)
+        : { columns: ["列 1", "列 2"], rows: [["", ""]] };
+    const colCount = Array.isArray(parsedTable.columns) ? parsedTable.columns.length : 2;
+    const id =
+      typeof rawOp.id === "string" && rawOp.id
+        ? rawOp.id
+        : `basic-table-${randomUUID().slice(0, 8)}`;
+    const width = finiteNumber(rawOp.width, colCount >= 4 ? 520 : 460);
+    const height = finiteNumber(rawOp.height, colCount >= 4 ? 360 : 320);
+    const upstreamNodeId = resolveUpstreamNodeId(rawOp);
+    const fallback = computeNextGridPosition(
+      basicNodes,
+      images,
+      instances,
+      { width, height },
+      { edges, artifactGroup: "text", upstreamNodeId },
+    );
+    const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
+    const errorText = typeof rawOp.error === "string" ? rawOp.error : undefined;
+    const node: LoomCanvasRecord = {
+      id,
+      kind: "table",
+      chatSyncZone: "creation",
+      title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "数据表格",
+      ...(file ? { projectFilePath: file, sourceMime: inferMimeType(file) } : { sourceMime: "text/csv" }),
+      tableData: parsedTable,
+      ...(status === "generating"
+        ? { generation: buildGenerationRecord(id, "generating", { previewPath: file, statusText }) }
+        : status === "failed"
+          ? { generation: buildGenerationRecord(id, "failed", { error: errorText }) }
+          : {}),
+      x: finiteNumber(rawOp.x, fallback.x),
+      y: finiteNumber(rawOp.y, fallback.y),
+      width,
+      height,
+    };
+    const filtered = basicNodes.filter((item) => item.id !== id);
+    const nextEdges = withOptionalUpstreamEdge(edges, upstreamNodeId, id);
+    return stampAiTouched(
+      {
+        ...state,
+        workbenchBasicNodes: [...filtered, node],
+        ...(nextEdges ? { workbenchEdges: nextEdges } : {}),
+      },
+      [id],
+      resolveAiPhase(rawOp, status === "failed" ? "failed" : "creating"),
+    );
+  }
+
+  if (opType === "add-audio") {
+    const status = resolveOpCardStatus(rawOp);
+    const file = typeof rawOp.file === "string" ? sanitizeWorkspaceRelativePath(rawOp.file) : null;
+    if (!file && status !== "generating") return null;
+    const id =
+      typeof rawOp.id === "string" && rawOp.id
+        ? rawOp.id
+        : `basic-audio-${randomUUID().slice(0, 8)}`;
+    const width = finiteNumber(rawOp.width, 340);
+    const height = finiteNumber(rawOp.height, 168);
+    const upstreamNodeId = resolveUpstreamNodeId(rawOp);
+    const fallback = computeNextGridPosition(
+      basicNodes,
+      images,
+      instances,
+      { width, height },
+      { edges, artifactGroup: "video", upstreamNodeId },
+    );
+    const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
+    const errorText = typeof rawOp.error === "string" ? rawOp.error : undefined;
+    const node: LoomCanvasRecord = {
+      id,
+      kind: "audio",
+      chatSyncZone: "creation",
+      title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "音频素材",
+      ...(file ? { projectFilePath: file, sourceMime: inferMimeType(file) } : { sourceMime: "audio/mpeg" }),
+      ...(status === "generating"
+        ? { generation: buildGenerationRecord(id, "generating", { previewPath: file, statusText }) }
+        : status === "failed"
+          ? { generation: buildGenerationRecord(id, "failed", { error: errorText }) }
+          : {}),
+      x: finiteNumber(rawOp.x, fallback.x),
+      y: finiteNumber(rawOp.y, fallback.y),
+      width,
+      height,
+    };
+    const filtered = basicNodes.filter((item) => item.id !== id);
+    const nextEdges = withOptionalUpstreamEdge(edges, upstreamNodeId, id);
+    return stampAiTouched(
+      {
+        ...state,
+        workbenchBasicNodes: [...filtered, node],
+        ...(nextEdges ? { workbenchEdges: nextEdges } : {}),
+      },
+      [id],
+      resolveAiPhase(rawOp, status === "failed" ? "failed" : "creating"),
+    );
+  }
+
+  if (opType === "add-clip") {
+    const status = resolveOpCardStatus(rawOp);
+    const file = typeof rawOp.file === "string" ? sanitizeWorkspaceRelativePath(rawOp.file) : null;
+    const clipTimeline = isDynamicRecord(rawOp.clipTimeline)
+      ? toCanvasRecord(rawOp.clipTimeline)
+      : typeof rawOp.text === "string" && rawOp.text.trim()
+        ? parseClipTimelineJson(rawOp.text)
+        : { version: 1, clips: [] };
+    const id =
+      typeof rawOp.id === "string" && rawOp.id
+        ? rawOp.id
+        : `basic-clip-${randomUUID().slice(0, 8)}`;
+    const width = finiteNumber(rawOp.width, 760);
+    const height = finiteNumber(rawOp.height, 156);
+    const upstreamNodeId = resolveUpstreamNodeId(rawOp);
+    const fallback = computeNextGridPosition(
+      basicNodes,
+      images,
+      instances,
+      { width, height },
+      { edges, artifactGroup: "video", upstreamNodeId },
+    );
+    const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
+    const errorText = typeof rawOp.error === "string" ? rawOp.error : undefined;
+    const node: LoomCanvasRecord = {
+      id,
+      kind: "clip",
+      chatSyncZone: "creation",
+      title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "剪辑工程",
+      ...(file ? { projectFilePath: file, sourceMime: "application/json" } : {}),
+      clipTimeline,
       ...(status === "generating"
         ? { generation: buildGenerationRecord(id, "generating", { previewPath: file, statusText }) }
         : status === "failed"
@@ -3224,6 +3549,10 @@ export function applyQueuedOp(
 
 export class LoomCanvasStore {
   private readonly queues = new Map<string, Promise<void>>();
+  private readonly revisionCache = new Map<
+    string,
+    { revision: number; mtimeMs: number; size: number }
+  >();
   private readonly changeListeners = new Set<
     (event: { agentId: string; projectId?: string }) => void
   >();
@@ -3308,6 +3637,31 @@ export class LoomCanvasStore {
     return this.withLock(agentId, async () => {
       const root = this.workspaceRoot(agentId);
       const { projectId: targetProjectId } = await this.resolveTargetProjectLocked(root, projectId);
+      const cacheKey = `${root}::${targetProjectId}`;
+      const cached = this.revisionCache.get(cacheKey);
+      if (cached) {
+        const { stateFile, opsDir } = this.projectDirPaths(root, targetProjectId);
+        let hasPendingOps = false;
+        try {
+          const names = await readdir(opsDir);
+          hasPendingOps = names.some((name) => name.endsWith(".json"));
+        } catch {
+          hasPendingOps = false;
+        }
+        if (!hasPendingOps) {
+          const info = await stat(stateFile).catch(() => null);
+          if (
+            info &&
+            info.mtimeMs === cached.mtimeMs &&
+            info.size === cached.size
+          ) {
+            return cached.revision;
+          }
+          if (!info && cached.mtimeMs === 0 && cached.size === 0) {
+            return cached.revision;
+          }
+        }
+      }
       const doc = await this.readAndDrainLocked(root, targetProjectId);
       return doc.revision;
     });
@@ -3653,7 +4007,72 @@ export class LoomCanvasStore {
     };
 
     await walk(realRoot);
-    return results;
+    return enrichWorkspaceFiles(realRoot, results);
+  }
+
+  getThumbnailFileName(relPath: string, mtimeMs: number): string {
+    const clean = sanitizeWorkspaceRelativePath(relPath) ?? relPath.replaceAll("\\", "/");
+    const hash = createHash("sha1").update(clean).digest("hex").slice(0, 16);
+    const stamp = Math.max(0, Math.floor(Number.isFinite(mtimeMs) ? mtimeMs : 0));
+    return `${hash}-${stamp}.jpg`;
+  }
+
+  async listThumbnailFileNames(agentId: string): Promise<Set<string>> {
+    const root = this.workspaceRoot(agentId);
+    const realRoot = await realpath(root).catch(() => root);
+    const thumbsDir = join(realRoot, LOOM_DIR, "thumbs");
+    try {
+      const names = await readdir(thumbsDir);
+      return new Set(names.filter((name) => /^[a-f0-9]{16}-\d+\.jpg$/.test(name)));
+    } catch {
+      return new Set();
+    }
+  }
+
+  async writeThumbnail(
+    agentId: string,
+    relPath: string,
+    mtimeMs: number,
+    jpegBytes: Buffer,
+  ): Promise<string> {
+    const cleanRel = sanitizeWorkspaceRelativePath(relPath);
+    if (!cleanRel) throw new LoomPathForbiddenError();
+    const root = this.workspaceRoot(agentId);
+    const realRoot = await realpath(root).catch(() => root);
+    const thumbsDir = join(realRoot, LOOM_DIR, "thumbs");
+    await mkdir(thumbsDir, { recursive: true });
+    const fileName = this.getThumbnailFileName(cleanRel, mtimeMs);
+    const hashPrefix = `${fileName.slice(0, 16)}-`;
+    const target = join(thumbsDir, fileName);
+    const tmp = join(thumbsDir, `.${fileName}.${randomUUID().slice(0, 8)}.tmp`);
+    await writeFile(tmp, jpegBytes);
+    await rename(tmp, target);
+    // Prune older cached versions for the same file path.
+    try {
+      const existing = await readdir(thumbsDir);
+      for (const other of existing) {
+        if (other !== fileName && other.startsWith(hashPrefix) && other.endsWith(".jpg")) {
+          await unlink(join(thumbsDir, other)).catch(() => undefined);
+        }
+      }
+    } catch {
+      // Ignore cleanup errors.
+    }
+    return fileName;
+  }
+
+  async readThumbnail(agentId: string, filename: string): Promise<Buffer | null> {
+    if (!/^[a-f0-9]{16}-\d+\.jpg$/.test(filename)) return null;
+    const root = this.workspaceRoot(agentId);
+    const realRoot = await realpath(root).catch(() => root);
+    const target = join(realRoot, LOOM_DIR, "thumbs", filename);
+    if (!isPathInside(realRoot, target)) return null;
+    try {
+      return await readFile(target);
+    } catch (error) {
+      if (isMissingFileError(error)) return null;
+      throw error;
+    }
   }
 
   async statFile(agentId: string, rawPath: string): Promise<LoomCanvasFileStatResult> {
@@ -3931,7 +4350,15 @@ export class LoomCanvasStore {
       opFiles = [];
     }
 
-    if (opFiles.length === 0) return doc;
+    if (opFiles.length === 0) {
+      const info = await stat(stateFile).catch(() => null);
+      this.revisionCache.set(`${root}::${projectId}`, {
+        revision: doc.revision,
+        mtimeMs: info?.mtimeMs ?? 0,
+        size: info?.size ?? 0,
+      });
+      return doc;
+    }
 
     let nextState = { ...doc.state };
     let mutated = false;
@@ -3977,5 +4404,15 @@ export class LoomCanvasStore {
     const tmp = join(dir, `.canvas-state.${randomUUID().slice(0, 8)}.tmp`);
     await writeFile(tmp, `${JSON.stringify(doc, null, 2)}\n`, "utf8");
     await rename(tmp, stateFile);
+    const info = await stat(stateFile).catch(() => null);
+    if (info) {
+      this.revisionCache.set(`${root}::${projectId}`, {
+        revision: doc.revision,
+        mtimeMs: info.mtimeMs,
+        size: info.size,
+      });
+    } else {
+      this.revisionCache.delete(`${root}::${projectId}`);
+    }
   }
 }

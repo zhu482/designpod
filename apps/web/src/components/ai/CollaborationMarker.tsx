@@ -41,8 +41,17 @@ export function CollaborationMarker({
   );
 }
 
-/** The working bot with what it is doing right now, such as its current tool call. */
-export function ActiveBotGlyph({ bots, label }: { bots: GroupAvatarMember[]; label: string }) {
+/** The working bot with what it is doing right now, such as its current tool call or live thinking summary. */
+export function ActiveBotGlyph({
+  bots,
+  label,
+  elapsedSeconds,
+}: {
+  bots: GroupAvatarMember[];
+  label: string;
+  elapsedSeconds?: number;
+}) {
+  const showElapsed = typeof elapsedSeconds === "number" && elapsedSeconds >= 2;
   return (
     <div role="status" className="flex min-h-10 min-w-0 items-center gap-2.5 px-1">
       <GroupAvatar members={bots} size={28} />
@@ -53,6 +62,14 @@ export function ActiveBotGlyph({ bots, label }: { bots: GroupAvatarMember[]; lab
       >
         <span className="text-shimmer">{label}</span>
       </span>
+      {showElapsed ? (
+        <span
+          aria-hidden="true"
+          className="shrink-0 font-mono text-label tabular-nums text-faint-foreground"
+        >
+          {`${elapsedSeconds}s`}
+        </span>
+      ) : null}
     </div>
   );
 }

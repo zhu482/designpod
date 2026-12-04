@@ -11,12 +11,13 @@
   "scripts": {
     "dev": "pnpm build && electron .",
     "build": "node scripts/build.mjs && node scripts/copy-static.mjs && node scripts/build-speech.mjs",
-    "pack": "pnpm --filter @rakazo/web build && pnpm build && electron-builder --mac --win --linux",
-    "pack:dir": "pnpm --filter @rakazo/web build && pnpm build && electron-builder --dir",
+    "prepare:local": "node scripts/prepare-local-bundle.mjs",
+    "pack": "pnpm --filter @rakazo/web build && pnpm build && pnpm prepare:local && electron-builder --mac --win --linux",
+    "pack:dir": "pnpm --filter @rakazo/web build && pnpm build && pnpm prepare:local && electron-builder --dir",
     "check": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p tsconfig.jsdom.json && tsrs --noEmit -p e2e/tsconfig.json && tsrs --noEmit -p scripts/tsconfig.json",
     "test": "vitest run --root ../.. apps/desktop/src",
     "test:e2e": "pnpm build && playwright test --config e2e/playwright.config.ts",
-    "release": "pnpm --filter @rakazo/web build && pnpm build && electron-builder --publish never"
+    "release": "pnpm --filter @rakazo/web build && pnpm build && pnpm prepare:local && electron-builder --publish never"
   },
   "dependencies": {
     "@sentry/electron": "8.3.0",
@@ -103,6 +104,17 @@
         {
           "from": "build/server-bundle.json",
           "to": "server-bundle.json"
+        },
+        {
+          "from": "build/server-bundle",
+          "to": "server-bundle",
+          "filter": [
+            "*.tar.xz"
+          ]
+        },
+        {
+          "from": "build/postgres",
+          "to": "postgres"
         }
       ],
       "target": [

@@ -235,27 +235,48 @@ describe("server request headers", () => {
 });
 
 describe("startup target", () => {
-  const saved = { mode: "existing", serverUrl: "https://rakazo.example.com" } as const;
+  const savedLocal = { mode: "new", serverUrl: DEFAULT_LOCAL_WEB_URL } as const;
+  const savedRemote = { mode: "existing", serverUrl: "https://rakazo.example.com" } as const;
 
-  it("opens Rakazo Cloud on a first launch", () => {
+  it("boots directly into local mode on first launch while Cloud mode is disabled", () => {
     expect(resolveStartupTarget({})).toEqual({
       kind: "app",
-      url: RAKAZO_CLOUD_URL,
-      source: "cloud",
+      url: DEFAULT_LOCAL_WEB_URL,
+      source: "local",
     });
-    expect(resolveStartupTarget({ saved: null })).toMatchObject({ source: "cloud" });
+    expect(resolveStartupTarget({ saved: null })).toMatchObject({ source: "local" });
+    expect(resolveStartupTarget({ saved: savedRemote })).toMatchObject({ source: "local" });
   });
 
-  it("opens the saved instance on later launches", () => {
-    expect(resolveStartupTarget({ saved })).toEqual({
+  it("opens the saved local instance on later launches", () => {
+    expect(resolveStartupTarget({ saved: savedLocal })).toEqual({
       kind: "app",
-      url: "https://rakazo.example.com",
+      url: DEFAULT_LOCAL_WEB_URL,
       source: "saved",
     });
   });
 
+  it("keeps Cloud and remote server resolution available when Cloud mode is enabled", () => {
+    expect(resolveStartupTarget({ cloudModeEnabled: true })).toEqual({
+      kind: "app",
+      url: RAKAZO_CLOUD_URL,
+      source: "cloud",
+    });
+    expect(resolveStartupTarget({ saved: savedRemote, cloudModeEnabled: true })).toEqual({
+      kind: "app",
+      url: "https://rakazo.example.com",
+      source: "saved",
+    });
+    expect(
+      resolveStartupTarget({
+        saved: { mode: "new", serverUrl: "nope://x" },
+        cloudModeEnabled: true,
+      }),
+    ).toEqual({ kind: "setup" });
+  });
+
   it("lets RAKAZO_WEB_URL point the shell anywhere without touching saved setup", () => {
-    expect(resolveStartupTarget({ envUrl: "http://127.0.0.1:4321", saved })).toEqual({
+    expect(resolveStartupTarget({ envUrl: "http://127.0.0.1:4321", saved: savedLocal })).toEqual({
       kind: "app",
       url: "http://127.0.0.1:4321",
       source: "env",
@@ -263,23 +284,33 @@ describe("startup target", () => {
   });
 
   it("ignores an empty RAKAZO_WEB_URL", () => {
-    expect(resolveStartupTarget({ envUrl: "   ", saved }).kind).toBe("app");
-    expect(resolveStartupTarget({ envUrl: "   ", saved })).toMatchObject({ source: "saved" });
+    expect(resolveStartupTarget({ envUrl: "   ", saved: savedLocal }).kind).toBe("app");
+    expect(resolveStartupTarget({ envUrl: "   ", saved: savedLocal })).toMatchObject({
+      source: "saved",
+    });
   });
 
   it("re-runs setup when forced, even with saved configuration", () => {
-    expect(resolveStartupTarget({ saved, forceSetup: true })).toEqual({ kind: "setup" });
+    expect(resolveStartupTarget({ saved: savedLocal, forceSetup: true })).toEqual({
+      kind: "setup",
+    });
   });
 
-  it("re-runs setup when the saved address is unusable", () => {
+  it("falls back to managed local mode when a saved local address is unusable", () => {
     expect(resolveStartupTarget({ saved: { mode: "new", serverUrl: "nope://x" } })).toEqual({
-      kind: "setup",
+      kind: "app",
+      url: DEFAULT_LOCAL_WEB_URL,
+      source: "local",
     });
     expect(
       resolveStartupTarget({
         saved: { mode: "new", serverUrl: "http://192.168.1.20:3100" },
       }),
-    ).toEqual({ kind: "setup" });
+    ).toEqual({
+      kind: "app",
+      url: DEFAULT_LOCAL_WEB_URL,
+      source: "local",
+    });
   });
 });
 

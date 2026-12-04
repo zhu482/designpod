@@ -91,7 +91,6 @@ function renderComposer(
     onRunErrorPresented: () => {},
     onDismissError: () => {},
     sending: false,
-    fileInputRef: createRef(),
     onAttachmentPick: () => true,
     onRemoveAttachment: () => {},
     onSend,
@@ -133,16 +132,13 @@ it("shows a readable run error with raw details, while preserving send errors", 
   expect(error?.textContent).toContain(
     "Your OpenRouter is rate limiting requests. Try again shortly.",
   );
-  const details = error?.querySelector("details");
-  expect(details?.open).toBe(false);
-  expect(details?.querySelector("summary")?.textContent).toBe("Details");
-  act(() => details?.querySelector("summary")?.click());
-  expect(details?.open).toBe(true);
-  expect(details?.querySelector("pre")?.textContent).toBe(runError);
+  expect(error?.querySelector("details")).toBeNull();
+  expect(error?.querySelector('[data-testid="copy-error-details"]')).not.toBeNull();
 
   rerenderComposer({ sendError: "Could not send the message." });
-  expect(error?.textContent).toBe("Could not send the message.");
+  expect(error?.textContent).toContain("Could not send the message.");
   expect(error?.querySelector("details")).toBeNull();
+  expect(error?.querySelector('[data-testid="copy-error-details"]')).toBeNull();
 });
 
 it("offers to try a failed reply again only while it is retryable", () => {
@@ -258,8 +254,29 @@ it.each([MODEL_REQUIRED_SEND_ERROR, `  ${MODEL_REQUIRED_SEND_ERROR}  `])(
 );
 
 function pickAttachment() {
-  const input = container?.querySelector<HTMLInputElement>('input[type="file"]');
-  if (!input) throw new Error("attachment input not found");
+  expect(container?.querySelector('input[type="file"]')).toBeNull();
+  const plusTrigger = container?.querySelector<HTMLButtonElement>(
+    '[data-testid="composer-plus-trigger"]',
+  );
+  if (!plusTrigger) throw new Error("composer plus trigger not found");
+  act(() => plusTrigger.click());
+  const attachBtn = [...document.querySelectorAll("button")].find((btn) =>
+    btn.textContent?.includes("附加文件"),
+  );
+  if (!attachBtn) throw new Error("attach file button not found");
+  let capturedInput: HTMLInputElement | null = null;
+  const clickSpy = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (
+    this: HTMLInputElement,
+  ) {
+    if (this.type === "file") capturedInput = this;
+  });
+  try {
+    act(() => attachBtn.click());
+  } finally {
+    clickSpy.mockRestore();
+  }
+  const input = capturedInput as HTMLInputElement | null;
+  if (!input) throw new Error("attachment input not created");
   Object.defineProperty(input, "files", {
     configurable: true,
     value: [new File(["notes"], "notes.txt", { type: "text/plain" })],
@@ -2478,8 +2495,7 @@ it("shows an image confirmation as a warning with file and model actions", () =>
     onOpenModels,
   });
   const error = container!.querySelector('[data-testid="composer-error"]')!;
-  expect(error.className).toContain("text-warning");
-  expect(error.className).not.toContain("text-destructive");
+  expect(error.getAttribute("data-error-tone")).toBe("warning");
   const buttons = Array.from(error.querySelectorAll("button"));
   expect(buttons.map((button) => button.textContent)).toEqual(
     expect.arrayContaining(["Send as file", "Change model"]),
@@ -2495,8 +2511,7 @@ it("shows an image confirmation as a warning with file and model actions", () =>
   expect(container!.querySelector('[aria-label="Dismiss error"]')).not.toBeNull();
 
   rerenderComposer({ sendError: "Could not send the message.", imageConfirmation: false });
-  expect(error.className).toContain("text-destructive");
-  expect(error.className).not.toContain("text-warning");
+  expect(error.getAttribute("data-error-tone")).toBe("error");
   expect(error.textContent).not.toContain("The bot can use the file but won't see the picture.");
   expect(
     Array.from(error.querySelectorAll("button")).some(

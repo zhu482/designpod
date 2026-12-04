@@ -337,7 +337,6 @@ export function LoomDockChatPopover({
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -690,25 +689,27 @@ export function LoomDockChatPopover({
           {sendError ? <p className="mb-2 text-caption text-destructive">{sendError}</p> : null}
 
           <div className="flex items-end gap-2 rounded-2xl border border-border/60 bg-secondary/45 px-3 py-2 transition-all focus-within:border-foreground/25 focus-within:bg-background focus-within:shadow-[0_2px_12px_rgba(20,21,24,0.06)]">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                if (e.target.files) {
-                  const err = onAddImages(e.target.files);
-                  if (err) setSendError(err);
-                }
-                e.target.value = "";
-              }}
-            />
             <button
               type="button"
               aria-label="添加图片"
               title="上传图片（也支持 Ctrl/Cmd+V 粘贴截图）"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => {
+                const input = document.createElement("input");
+                input.type = "file";
+                input.accept = "image/*";
+                input.multiple = true;
+                input.addEventListener(
+                  "change",
+                  () => {
+                    if (input.files) {
+                      const err = onAddImages(input.files);
+                      if (err) setSendError(err);
+                    }
+                  },
+                  { once: true },
+                );
+                input.click();
+              }}
               className="mb-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               <ImagePlus className="size-4" strokeWidth={1.8} />

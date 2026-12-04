@@ -1,9 +1,6 @@
 import type {
   DailyReportKind,
   DailyReportSourceInfo,
-  PromptGallerySafetyResponse,
-  PromptGallerySourceId,
-  PromptGallerySourceInfo,
 } from "@loom/contracts/inspiration";
 import { Check, Loader2, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -51,20 +48,16 @@ function saveSchedulePref(pref: SchedulePref): void {
 
 export function LoomInspirationConfigModal({
   open,
-  mode,
   onClose,
   onUpdated,
 }: {
   open: boolean;
-  mode: "gallery" | "daily";
   reportKind?: DailyReportKind | undefined;
   onClose: () => void;
   onUpdated: () => void;
 }) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [gallerySources, setGallerySources] = useState<readonly PromptGallerySourceInfo[]>([]);
-  const [safety, setSafety] = useState<PromptGallerySafetyResponse | null>(null);
 
   // Unified Daily Report config state (aligned with ai_ethereal_mist.html)
   const [autoEnabled, setAutoEnabled] = useState(true);
@@ -79,42 +72,30 @@ export function LoomInspirationConfigModal({
     let cancelled = false;
     setLoading(true);
     setSourceFilter("");
-    if (mode === "gallery") {
-      Promise.all([loomInspirationApi.getGallerySources(), loomInspirationApi.getSafety()])
-        .then(([srcRes, safetyRes]) => {
-          if (cancelled) return;
-          setGallerySources(srcRes.sources);
-          setSafety(safetyRes);
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-    } else {
-      Promise.all([
-        loomInspirationApi.getDailyReportSettings().catch(() => ({ enabled: true, byKind: {} })),
-        loomInspirationApi.getDailyReportSources("design"),
-        loomInspirationApi.getDailyReportSources("ai"),
-      ])
-        .then(([settings, designRes, aiRes]) => {
-          if (cancelled) return;
-          setAutoEnabled(settings.enabled !== false);
-          setSchedulePref(loadSchedulePref());
-          const combined = [...designRes.sources, ...aiRes.sources];
-          setAllDailySources(combined);
-          const map: Record<string, boolean> = {};
-          for (const src of combined) {
-            map[src.id] = src.enabled;
-          }
-          setDraftEnabledMap(map);
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-    }
+    Promise.all([
+      loomInspirationApi.getDailyReportSettings().catch(() => ({ enabled: true, byKind: {} })),
+      loomInspirationApi.getDailyReportSources("design"),
+      loomInspirationApi.getDailyReportSources("ai"),
+    ])
+      .then(([settings, designRes, aiRes]) => {
+        if (cancelled) return;
+        setAutoEnabled(settings.enabled !== false);
+        setSchedulePref(loadSchedulePref());
+        const combined = [...designRes.sources, ...aiRes.sources];
+        setAllDailySources(combined);
+        const map: Record<string, boolean> = {};
+        for (const src of combined) {
+          map[src.id] = src.enabled;
+        }
+        setDraftEnabledMap(map);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [mode, open]);
+  }, [open]);
 
   const filteredSources = useMemo(() => {
     const q = sourceFilter.trim().toLowerCase();
@@ -135,28 +116,6 @@ export function LoomInspirationConfigModal({
   );
 
   if (!open) return null;
-
-  const toggleGallerySource = async (source: PromptGallerySourceId, enabled: boolean) => {
-    setSaving(true);
-    try {
-      const res = await loomInspirationApi.setGallerySources({ sources: { [source]: enabled } });
-      setGallerySources(res.sources);
-      onUpdated();
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const toggleShowSensitive = async (next: boolean) => {
-    setSaving(true);
-    try {
-      const res = await loomInspirationApi.updateSafety({ showSensitive: next });
-      setSafety(res);
-      onUpdated();
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const handleSelectVisibleSources = (checked: boolean) => {
     setDraftEnabledMap((prev) => {
@@ -196,7 +155,7 @@ export function LoomInspirationConfigModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={mode === "gallery" ? "画廊内容与来源配置" : "日报内容与来源配置"}
+      aria-label="日报内容与来源配置"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -214,14 +173,12 @@ export function LoomInspirationConfigModal({
           <div className="flex flex-col gap-0.5">
             <div className="flex items-center gap-2">
               <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-foreground">
-                {mode === "gallery" ? "画廊内容与来源配置" : "日报内容与来源配置"}
+                日报内容与来源配置
               </h2>
               {saving ? <Loader2 className="size-3.5 animate-spin text-muted-foreground" /> : null}
             </div>
             <p className="text-[12px] text-muted-foreground">
-              {mode === "gallery"
-                ? "管理灵感画廊图库来源与内容展示偏好"
-                : "统一管理每日日报定时生成计划及设计与 AI 订阅源"}
+              统一管理每日日报定时生成计划及设计与 AI 订阅源
             </p>
           </div>
           <button
@@ -240,59 +197,6 @@ export function LoomInspirationConfigModal({
             <div className="flex items-center justify-center py-14 text-body-sm text-muted-foreground">
               <Loader2 className="mr-2 size-4 animate-spin" />
               <span>正在加载来源配置…</span>
-            </div>
-          ) : mode === "gallery" ? (
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <div className="text-label font-medium text-muted-foreground">启用的图库来源</div>
-                {gallerySources.map((src) => (
-                  <label
-                    key={src.source}
-                    className="flex cursor-pointer items-center justify-between rounded-xl border border-border/60 bg-muted/35 px-3.5 py-2.5 transition-colors hover:bg-muted/60"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2 text-body-sm font-medium text-foreground">
-                        <span>{src.label}</span>
-                        {src.live ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[11px] text-[#2E9E5B]">
-                            <span className="size-1.5 rounded-full bg-[#2E9E5B]" />
-                            实时
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="text-[11px] tabular-nums text-muted-foreground">
-                        本地已收录 {src.count} 条
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={src.enabled}
-                      onChange={(e) => void toggleGallerySource(src.source, e.target.checked)}
-                      className="size-4 rounded border-border accent-primary"
-                    />
-                  </label>
-                ))}
-              </div>
-
-              {safety ? (
-                <div className="space-y-2 border-t border-border/50 pt-4">
-                  <div className="text-label font-medium text-muted-foreground">安全与过滤</div>
-                  <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border/60 bg-muted/35 px-3.5 py-2.5">
-                    <div>
-                      <div className="text-body-sm font-medium text-foreground">显示敏感内容</div>
-                      <div className="text-[11px] text-muted-foreground">
-                        已手动隐藏 {safety.hidden.length} 条灵感
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={safety.showSensitive}
-                      onChange={(e) => void toggleShowSensitive(e.target.checked)}
-                      className="size-4 rounded border-border accent-primary"
-                    />
-                  </label>
-                </div>
-              ) : null}
             </div>
           ) : (
             <div className="flex flex-col gap-6">
@@ -510,27 +414,25 @@ export function LoomInspirationConfigModal({
           )}
         </div>
 
-        {/* Modal Footer (Daily Mode) */}
-        {mode === "daily" ? (
-          <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border/60 bg-muted/25 px-6 py-3.5">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full border border-border/80 bg-card px-4 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted/50"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              disabled={saving || loading}
-              onClick={() => void handleSaveDailyConfig()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-1.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-            >
-              {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
-              <span>保存配置</span>
-            </button>
-          </footer>
-        ) : null}
+        {/* Modal Footer */}
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border/60 bg-muted/25 px-6 py-3.5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full border border-border/80 bg-card px-4 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted/50"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            disabled={saving || loading}
+            onClick={() => void handleSaveDailyConfig()}
+            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-1.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+          >
+            {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
+            <span>保存配置</span>
+          </button>
+        </footer>
       </section>
     </div>
   );

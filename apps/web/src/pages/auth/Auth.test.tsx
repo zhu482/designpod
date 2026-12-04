@@ -174,7 +174,7 @@ it.each(["in", "up"] as const)("offers providers before the email form on %s", a
   expect(provider.className).toContain("w-full");
   expect(emailChoice.dataset.variant).toBe("outline");
   expect(emailChoice.className).toContain("w-full");
-  expect(host.querySelector("[data-rakazo-logo]")).not.toBeNull();
+  expect(host.querySelector("[data-rakazo-logo]")).toBeNull();
   expect(
     provider.compareDocumentPosition(emailChoice) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
@@ -210,8 +210,8 @@ it("shows a configured provider beside the password form and hides the rest", as
   expect(apple.querySelector("svg")).not.toBeNull();
   expect(emailChoice.dataset.variant).toBe("outline");
   expect(emailChoice.className).toContain("w-full");
-  expect(host.textContent).toContain("Welcome back");
-  expect(host.querySelector("[data-rakazo-logo]")).not.toBeNull();
+  expect(host.textContent).toContain("欢迎回来");
+  expect(host.querySelector("[data-rakazo-logo]")).toBeNull();
   await act(async () => google.click());
   expect(authClient.signIn.social).toHaveBeenCalledWith(
     expect.objectContaining({ provider: "google" }),
@@ -275,16 +275,13 @@ it("selects a non-redirecting SSO request on desktop", async () => {
   );
 });
 
-it("lets the desktop app change its server from sign in", async () => {
+it("hides Change server on desktop while running in local-only mode", async () => {
   const change = vi.fn(async () => undefined);
   window.rakazoDesktop = { server: { change } } as unknown as NonNullable<Window["rakazoDesktop"]>;
   vi.mocked(fetchAuthCapabilities).mockResolvedValue(capabilities);
   await render();
-  const button = Array.from(host.querySelectorAll("button")).find(
-    (button) => button.textContent === "Change server",
-  )!;
-  await act(async () => button.click());
-  expect(change).toHaveBeenCalledOnce();
+  expect(host.textContent).not.toContain("Change server");
+  expect(change).not.toHaveBeenCalled();
 });
 
 it("offers no server change in a browser", async () => {
@@ -372,7 +369,7 @@ it("signs in with an emailed code when the password is blank", async () => {
   vi.mocked(authClient.signIn.emailOtp).mockResolvedValue({ data: {}, error: null } as never);
   await render();
   await enter(host.querySelector('input[name="email"]'), " person@example.com ");
-  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("Continue");
+  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("继续");
   await submit();
   expect(authClient.emailOtp.sendVerificationOtp).toHaveBeenCalledWith({
     email: "person@example.com",
@@ -389,7 +386,7 @@ it("signs in with an emailed code when the password is blank", async () => {
   });
   // The session refetch moves a signed-in user on; until then the form stays busy.
   expect(clearSpaceSelection).toHaveBeenCalled();
-  expect(button("Working…").disabled).toBe(true);
+  expect(button("处理中…").disabled).toBe(true);
 });
 
 it("keeps an invite as the destination when switching to sign-in", async () => {
@@ -432,7 +429,7 @@ it("names a new account and keeps the email when going back from the code", asyn
   });
   // The session refetch moves a signed-in user on; until then the form stays busy.
   expect(clearSpaceSelection).toHaveBeenCalled();
-  expect(button("Working…").disabled).toBe(true);
+  expect(button("处理中…").disabled).toBe(true);
 });
 
 it("sends the code on the first Continue but never submits an unfinished code", async () => {
@@ -462,11 +459,11 @@ it("signs in with a typed password and emails a code when it is blank", async ()
   await render();
   const password = host.querySelector<HTMLInputElement>('input[type="password"]')!;
   expect(password.required).toBe(false);
-  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("Continue");
+  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("继续");
   expect(host.textContent).not.toContain("Use password");
   await enter(host.querySelector('input[name="email"]'), "person@example.com");
   await enter(password, "example-password");
-  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("Sign in");
+  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("登录并进入");
   await submit();
   expect(authClient.signIn.email).toHaveBeenCalledWith({
     email: "person@example.com",
@@ -480,7 +477,7 @@ it("leaves the password form unchanged without email codes", async () => {
   await render();
   expect(host.querySelector('input[type="password"]')).not.toBeNull();
   expect(host.querySelector<HTMLInputElement>('input[type="password"]')!.required).toBe(true);
-  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("Sign in");
+  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("登录并进入");
 });
 
 it.each(["in", "up"] as const)(

@@ -50,6 +50,7 @@ interface CliDescriptor {
   readonly name: string;
   readonly binary: string;
   readonly npmPackage?: string;
+  readonly installScript?: string;
   readonly category: LoomCliProviderCategory;
   readonly description: string;
   readonly managedInstallSupported: boolean;
@@ -113,9 +114,10 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     id: "cursor-agent",
     name: "Cursor Agent CLI",
     binary: "cursor-agent",
+    installScript: "curl https://cursor.com/install -fsS | bash",
     category: "chat",
     description: "Cursor 终端智能编程代理 CLI，支持 Sonnet / GPT / Auto 多模型切换。",
-    managedInstallSupported: false,
+    managedInstallSupported: true,
     runtimeSupported: false,
     models: [],
     loginArgs: ["login"],
@@ -208,9 +210,10 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     id: "kimi",
     name: "Kimi CLI",
     binary: "kimi",
+    installScript: "curl -fsSL https://code.kimi.com/install.sh | bash",
     category: "chat",
     description: "月之暗面 Kimi Code CLI，支持 Kimi K2 与 ACP 协作对话。",
-    managedInstallSupported: false,
+    managedInstallSupported: true,
     runtimeSupported: true,
     adapterProviderId: "kimi-cli",
     models: [
@@ -1622,11 +1625,11 @@ export class LoomCliRuntimeManager {
       throw new Error(`Unsupported CLI provider: ${providerId}`);
     }
     const descriptor = CLI_DESCRIPTORS.find((item) => item.id === providerId)!;
-    if (
-      (action === "install" || action === "update" || action === "uninstall") &&
-      !descriptor.managedInstallSupported
-    ) {
-      throw new Error(`${descriptor.name} 随桌面端分发，不支持通过 npm 安装或卸载`);
+    if ((action === "install" || action === "update") && !descriptor.managedInstallSupported) {
+      throw new Error(`${descriptor.name} 随桌面端分发，不支持应用内一键下载安装`);
+    }
+    if (action === "uninstall" && !descriptor.npmPackage) {
+      throw new Error(`${descriptor.name} 不支持通过 npm 自动卸载`);
     }
 
     for (const entry of this.#jobs.values()) {
@@ -1645,8 +1648,15 @@ export class LoomCliRuntimeManager {
     let args: readonly string[];
     let commandLabel: string;
     if (action === "install" || action === "update") {
-      command = "npm";
-      args = ["install", "-g", `${descriptor.npmPackage!}@latest`];
+      if (descriptor.npmPackage) {
+        command = "npm";
+        args = ["install", "-g", `${descriptor.npmPackage}@latest`];
+      } else if (descriptor.installScript) {
+        command = "/bin/bash";
+        args = ["-lc", descriptor.installScript];
+      } else {
+        throw new Error(`${descriptor.name} 暂不支持应用内自动安装`);
+      }
       commandLabel = descriptor.installCommand;
     } else if (action === "uninstall") {
       command = "npm";

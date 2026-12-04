@@ -24,6 +24,7 @@ import type {
   LoomPersonalAssetVersion,
 } from "@loom/contracts/ipc";
 import type { LoomCanvasStore } from "./canvas-store.js";
+import { cleanDisplayFileName, extractFileTitleAndExcerpt } from "./workspace-file-meta.js";
 
 export const DEFAULT_PERSONAL_ASSET_SPACE_ID = "default";
 export const DEFAULT_PERSONAL_ASSET_SPACE_NAME = "默认空间";
@@ -96,14 +97,23 @@ export function inferPersonalAssetKind(filename: string, mime: string): LoomPers
   const lower = filename.toLowerCase();
   const m = mime.toLowerCase();
   if (m.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(lower)) return "image";
-  if (m.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(lower)) return "video";
-  if (m.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|flac)$/i.test(lower)) return "audio";
-  if (/\.(pptx?|odp)$/i.test(lower) || (/\.html?$/i.test(lower) && /(ppt|deck|slide|presentation)/i.test(lower))) {
+  if (
+    m.startsWith("video/") ||
+    /\.(mp4|webm|mov|m4v)$/i.test(lower) ||
+    /\.(timeline|opencut)\.json$/i.test(lower)
+  ) {
+    return "video";
+  }
+  if (m.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|flac|aac)$/i.test(lower)) return "audio";
+  if (
+    /\.(pptx?|key|odp|ppt\.html)$/i.test(lower) ||
+    (/\.html?$/i.test(lower) && /(ppt|deck|slide|presentation)/i.test(lower))
+  ) {
     return "slides";
   }
   if (/\.html?$/i.test(lower) || m === "text/html") return "webpage";
-  if (/\.(txt|md|markdown)$/i.test(lower) || m.startsWith("text/")) return "text";
   if (/\.storyboard\.json$/i.test(lower)) return "script";
+  if (/\.(txt|md|markdown)$/i.test(lower) || m.startsWith("text/")) return "text";
   return "file";
 }
 
@@ -618,8 +628,20 @@ export class LoomPersonalAssetStore {
     const baseName =
       input.filename?.trim() || input.filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) || "asset";
     const mime = input.mimeType?.trim() || "application/octet-stream";
-    const kind = inferPersonalAssetKind(baseName, mime);
-    const displayName = input.name?.trim() || baseName.replace(/\.[^.]+$/, "") || baseName;
+    let kind = inferPersonalAssetKind(baseName, mime);
+    const head =
+      kind === "webpage" || kind === "slides" || kind === "text" || /\.(?:html?|md|markdown|txt|(?:reasoning|sketch|storyboard)\.json)$/i.test(baseName)
+        ? bytes.subarray(0, 8192).toString("utf8")
+        : "";
+    if (kind === "webpage" && /data-loom-slide|class=["'][^"']*\bloom-slide\b/i.test(head)) {
+      kind = "slides";
+    }
+    const extracted = head ? extractFileTitleAndExcerpt(baseName, head, mime) : {};
+    const displayName =
+      input.name?.trim() ||
+      extracted.title?.trim() ||
+      cleanDisplayFileName(baseName, { isPresentation: kind === "slides" || extracted.isPresentation }) ||
+      baseName;
     return this.create(
       {
         name: displayName,
@@ -958,8 +980,21 @@ export class LoomPersonalAssetStore {
       return { asset: updated, contentChanged: true };
     }
 
-    const kind = inferPersonalAssetKind(baseName, mime);
-    const displayName = input.name?.trim() || baseName.replace(/\.[^.]+$/, "") || baseName;
+    let kind = inferPersonalAssetKind(baseName, mime);
+    const head =
+      kind === "webpage" || kind === "slides" || kind === "text" || /\.(?:html?|md|markdown|txt|(?:reasoning|sketch|storyboard)\.json)$/i.test(baseName)
+        ? bytes.subarray(0, 8192).toString("utf8")
+        : "";
+    if (kind === "webpage" && /data-loom-slide|class=["'][^"']*\bloom-slide\b/i.test(head)) {
+      kind = "slides";
+    }
+    const extracted = head ? extractFileTitleAndExcerpt(baseName, head, mime) : {};
+    const displayName =
+      input.name?.trim() ||
+      matched?.title?.trim() ||
+      extracted.title?.trim() ||
+      cleanDisplayFileName(baseName, { isPresentation: kind === "slides" || extracted.isPresentation }) ||
+      baseName;
     const cleanNodeId = input.nodeId?.trim();
     const created = this.create(
       {

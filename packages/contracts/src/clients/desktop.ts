@@ -150,6 +150,20 @@ export interface RakazoDesktopScreenshotCaptureResult {
   permissionDenied?: boolean;
 }
 
+export interface RakazoDesktopHtmlThumbnailInput {
+  url?: string;
+  html?: string;
+  baseUrl?: string;
+  isPresentation?: boolean;
+  outputWidth?: number;
+}
+
+export interface RakazoDesktopHtmlThumbnailResult {
+  ok: boolean;
+  dataUrl?: string;
+  error?: string;
+}
+
 export interface RakazoDesktopAgentDockConfig {
   enabled: boolean;
   side: "left" | "right";
@@ -243,7 +257,7 @@ export interface RakazoDesktop {
       action: "load" | "back" | "forward" | "reload" | "home";
       url?: string;
     }) => Promise<RakazoDesktopBrowserState | null>;
-    setGrid: (sessionId: string, enabled: boolean) => Promise<boolean>;
+    setGrid: (sessionId: string, mode: boolean | "off" | "columns" | "baseline8") => Promise<boolean>;
     extract: (sessionId: string) => Promise<RakazoDesktopBrowserExtractResult | null>;
     capture: (
       sessionId: string,
@@ -270,8 +284,16 @@ export interface RakazoDesktop {
     copyImage: (dataUrl: string) => Promise<boolean>;
     permissionStatus: () => Promise<RakazoDesktopScreenshotPermissionStatus>;
     openPermissionSettings: () => Promise<boolean>;
+    accessibilityStatus?: () => Promise<RakazoDesktopScreenshotPermissionStatus>;
+    openAccessibilitySettings?: () => Promise<boolean>;
     onCaptured: (listener: (result: RakazoDesktopScreenshotCaptureResult) => void) => () => void;
     onAction?: (listener: (payload: RakazoDesktopScreenshotActionPayload) => void) => () => void;
+  };
+  /** Absent on older desktop releases. */
+  thumbnail?: {
+    captureHtml: (
+      input: RakazoDesktopHtmlThumbnailInput,
+    ) => Promise<RakazoDesktopHtmlThumbnailResult>;
   };
   /** Absent on older desktop releases. */
   appIcon?: {

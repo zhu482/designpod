@@ -1,4 +1,4 @@
-import { toast } from "@rakazo/ui-web";
+import { humanizeUiError, InlineFieldError, toast } from "@rakazo/ui-web";
 import { BookmarkPlus, Loader2, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
@@ -253,11 +253,7 @@ export function LoomScreenshotSaveLibraryModal({
           </div>
         </AssetEditorialCard>
 
-        {error ? (
-          <p className="rounded-xl bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
-            {error}
-          </p>
-        ) : null}
+        <InlineFieldError message={error ? humanizeUiError(error) : null} />
 
         <div className="flex flex-col gap-2">
           <AssetPrimaryButton type="submit" disabled={saving}>

@@ -6,8 +6,14 @@ import { t } from "../i18n.js";
 
 /** Managed desktop origin; development keeps its usual web/API ports. */
 export const DEFAULT_LOCAL_WEB_URL = "http://127.0.0.1:45173";
-/** Hosted Rakazo; setup saves it as an `existing` server so it opens like any other. */
+/** Hosted Rakazo; kept behind CLOUD_MODE_ENABLED so Cloud mode can be re-enabled later. */
 export const RAKAZO_CLOUD_URL = "https://app.rakazo.com";
+/**
+ * Local-only mode switch.
+ * While false, first launch boots directly into the local studio runtime without
+ * showing Cloud or multi-server setup screens. Flip to true when re-enabling Cloud.
+ */
+export const CLOUD_MODE_ENABLED = false;
 export const PROBE_RESPONSE_LIMIT_BYTES = 64 * 1024;
 
 export { normalizeServerUrl } from "@rakazo/contracts/network-host";
@@ -15,7 +21,7 @@ export { normalizeServerUrl } from "@rakazo/contracts/network-host";
 export const SETUP_FILE_NAME = "setup.json";
 
 export type StartupTarget =
-  | { kind: "app"; url: string; source: "env" | "saved" | "cloud" }
+  | { kind: "app"; url: string; source: "env" | "saved" | "cloud" | "local" }
   | { kind: "setup" };
 
 /**
@@ -116,10 +122,10 @@ export function serializeSetup(setup: DesktopSetup): string {
 }
 
 /**
- * Decides between the setup window and the app window. A first launch opens Rakazo
- * Cloud; other servers are a choice made from setup later. An explicit
- * `RAKAZO_WEB_URL` still wins over saved configuration so test and performance
- * harnesses can point the shell anywhere without touching a user's real setup.
+ * Decides between the setup/splash window and the app window.
+ * When `CLOUD_MODE_ENABLED` is false (local-only builds), desktop always boots
+ * directly into the managed local runtime unless an explicit `RAKAZO_WEB_URL`
+ * or `forceSetup` overrides it.
  */
 export function resolveStartupTarget(input: {
   envUrl?: string;
@@ -127,11 +133,25 @@ export function resolveStartupTarget(input: {
   /** A setup file exists, whether or not it could be read into `saved`. */
   hasSetupFile?: boolean;
   forceSetup?: boolean;
+  /** Explicit override for tests; defaults to `CLOUD_MODE_ENABLED`. */
+  cloudModeEnabled?: boolean;
 }): StartupTarget {
   if (input.forceSetup === true) return { kind: "setup" };
 
   const envUrl = input.envUrl?.trim();
   if (envUrl !== undefined && envUrl !== "") return { kind: "app", url: envUrl, source: "env" };
+
+  const cloudEnabled = input.cloudModeEnabled ?? CLOUD_MODE_ENABLED;
+
+  if (!cloudEnabled) {
+    if (input.saved != null) {
+      const saved = parseSetupInput(input.saved);
+      if (saved !== null && saved.mode === "new") {
+        return { kind: "app", url: saved.serverUrl, source: "saved" };
+      }
+    }
+    return { kind: "app", url: DEFAULT_LOCAL_WEB_URL, source: "local" };
+  }
 
   if (input.saved != null) {
     const saved = parseSetupInput(input.saved);

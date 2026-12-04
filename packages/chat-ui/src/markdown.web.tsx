@@ -21,6 +21,12 @@ import remarkParse from "remark-parse";
 import type { PluggableList } from "unified";
 import { unified } from "unified";
 import { buildPreviewSrcDoc, isHtmlPreviewFence, isPreviewableHtmlDocument } from "./html-preview";
+import {
+  buildSvgImageDataUrl,
+  isPreviewableSvgDocument,
+  isSvgPreviewFence,
+  svgToPngBlob,
+} from "./svg-preview";
 import type { HastNode } from "./table-utils";
 import "./markdown.web.css";
 import "./markdown-table.css";
@@ -39,7 +45,7 @@ import {
   useCopyText,
 } from "@rakazo/ui-web";
 import { CheckIcon, CopyIcon, GlobeIcon, ImageIcon } from "./icons";
-import type { CanvasCardRef, ChatMarkdownProps } from "./markdown";
+import type { CanvasCardRef, ChatMarkdownProps, MarkdownCanvasPayload } from "./markdown";
 import {
   closeUnterminatedFence,
   inlineMarkdownImageSrc,
@@ -53,6 +59,7 @@ import {
   markdownMentionAdded,
   markdownMentionId,
   markdownPageId,
+  MarkdownSendToCanvasContext,
   markRemoteImageLoaded,
   normalizeCanvasCardSyntax,
   plainTextLinkParts,
@@ -62,6 +69,7 @@ import {
   withBlockMentions as rewriteBlockMentions,
   sanitizeMarkdownUrl,
   useLinkFavicon,
+  useMarkdownSendToCanvas,
 } from "./markdown";
 import { useMarkdownCopy } from "./markdown-copy";
 import { useMarkdownLinkCopy, useMarkdownLinkTrust } from "./markdown-link-prompt";
@@ -171,6 +179,15 @@ function htmlPreviewFenceSource(node: MarkdownHast | undefined): string | undefi
   return isPreviewableHtmlDocument(source) ? source : undefined;
 }
 
+/** The source of a previewable ```svg fence, or undefined for incomplete/non-SVG blocks. */
+function svgFenceSource(node: MarkdownHast | undefined): string | undefined {
+  if (!isSvgPreviewFence(fenceLanguage(node))) {
+    return undefined;
+  }
+  const source = codeText(codeElement(node)).trimEnd();
+  return isPreviewableSvgDocument(source) ? source : undefined;
+}
+
 /** True when a fenced block is closed in the original streaming source (never triggered on display-only closing fences). */
 function isCompleteStreamingFence(
   node: MarkdownHast | undefined,
@@ -189,6 +206,194 @@ function isCompleteStreamingFence(
     !closing?.[1] ||
     opening[1][0] !== closing[1][0] ||
     closing[1].length < opening[1].length
+  );
+}
+
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
+type SvgStageBackdrop = "checker" | "light" | "dark";
+
+function SendToCanvasButton({
+  payload,
+  isZh,
+}: {
+  payload: MarkdownCanvasPayload;
+  isZh: boolean;
+}) {
+  const onSendToCanvas = useMarkdownSendToCanvas();
+  const [sending, setSending] = useState(false);
+  if (!onSendToCanvas) return null;
+  const label = isZh ? (sending ? "发送中…" : "送上画布") : sending ? "Sending..." : "Send to Canvas";
+  const handleClick = async () => {
+    if (sending) return;
+    setSending(true);
+    try {
+      await onSendToCanvas(payload);
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      data-testid="chat-send-to-canvas-btn"
+      className="rk-chat-markdown-svg-action"
+      disabled={sending}
+      onClick={() => void handleClick()}
+    >
+      {label}
+    </button>
+  );
+}
+
+function SvgPreviewBlock({ source, fallback }: { source: string; fallback: ReactNode }) {
+  const copy = useMarkdownCopy();
+  const [mode, setMode] = useState<"preview" | "code">("preview");
+  const [backdrop, setBackdrop] = useState<SvgStageBackdrop>("checker");
+  const [zoomed, setZoomed] = useState(false);
+  const [exportingPng, setExportingPng] = useState(false);
+  const isZh = /[\u4e00-\u9fff]/.test(copy.copyCode);
+  const readSource = useCallback(() => source, [source]);
+  const dataUrl = useMemo(() => buildSvgImageDataUrl(source), [source]);
+
+  if (!dataUrl) return fallback;
+
+  const downloadSvg = () => {
+    triggerBlobDownload(new Blob([source], { type: "image/svg+xml;charset=utf-8" }), "graphic.svg");
+  };
+
+  const downloadPng = async () => {
+    if (exportingPng) return;
+    setExportingPng(true);
+    try {
+      const png = await svgToPngBlob(source, 2);
+      if (png) triggerBlobDownload(png, "graphic.png");
+    } finally {
+      setExportingPng(false);
+    }
+  };
+
+  return (
+    <div className="rk-chat-markdown-html-preview rk-chat-markdown-svg-preview" data-testid="chat-svg-preview">
+      <div className="rk-chat-markdown-html-toolbar">
+        <div className="rk-chat-markdown-svg-toolbar-left">
+          <fieldset
+            className="rk-chat-markdown-html-tabs"
+            aria-label={isZh ? "SVG 视图切换" : "SVG view mode"}
+          >
+            <button
+              type="button"
+              className="rk-chat-markdown-html-tab"
+              aria-pressed={mode === "preview"}
+              onClick={() => setMode("preview")}
+            >
+              {isZh ? "预览" : "Preview"}
+            </button>
+            <button
+              type="button"
+              className="rk-chat-markdown-html-tab"
+              aria-pressed={mode === "code"}
+              onClick={() => setMode("code")}
+            >
+              {isZh ? "代码" : "Code"}
+            </button>
+          </fieldset>
+          {mode === "preview" ? (
+            <fieldset
+              className="rk-chat-markdown-svg-backdrops"
+              aria-label={isZh ? "SVG 背景底色" : "SVG backdrop"}
+            >
+              {(
+                [
+                  { id: "checker", label: isZh ? "透明" : "Grid" },
+                  { id: "light", label: isZh ? "浅底" : "Light" },
+                  { id: "dark", label: isZh ? "深底" : "Dark" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="rk-chat-markdown-svg-backdrop-btn"
+                  aria-pressed={backdrop === item.id}
+                  onClick={() => setBackdrop(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </fieldset>
+          ) : null}
+        </div>
+        <div className="rk-chat-markdown-svg-actions">
+          <SendToCanvasButton payload={{ kind: "svg", source }} isZh={isZh} />
+          <button
+            type="button"
+            className="rk-chat-markdown-svg-action"
+            onClick={downloadSvg}
+          >
+            {isZh ? "下载 SVG" : "SVG"}
+          </button>
+          <button
+            type="button"
+            className="rk-chat-markdown-svg-action"
+            disabled={exportingPng}
+            onClick={() => void downloadPng()}
+          >
+            {isZh ? "导出 PNG" : "PNG"}
+          </button>
+          <CopyButton read={readSource} label={copy.copyCode} />
+        </div>
+      </div>
+      {mode === "preview" ? (
+        <>
+          <div className="rk-chat-markdown-svg-stage" data-bg={backdrop}>
+            <button
+              type="button"
+              className="rk-chat-markdown-svg-zoom-btn"
+              aria-label={isZh ? "放大查看 SVG" : "Zoom SVG preview"}
+              onClick={() => setZoomed(true)}
+            >
+              <img
+                src={dataUrl}
+                alt={isZh ? "SVG 矢量图预览" : "SVG preview"}
+                className="rk-chat-markdown-svg-img"
+              />
+            </button>
+          </div>
+          <AlertDialog open={zoomed} onOpenChange={setZoomed}>
+            <AlertDialogContent className="max-w-[min(920px,92vw)]">
+              <AlertDialogHeader>
+                <AlertDialogTitle>{isZh ? "SVG 预览" : "SVG Preview"}</AlertDialogTitle>
+              </AlertDialogHeader>
+              <div className="rk-chat-markdown-svg-stage rk-chat-markdown-svg-stage-lg" data-bg={backdrop}>
+                <img
+                  src={dataUrl}
+                  alt={isZh ? "SVG 大图预览" : "Expanded SVG preview"}
+                  className="rk-chat-markdown-svg-img rk-chat-markdown-svg-img-lg"
+                />
+              </div>
+              <AlertDialogFooter>
+                <AlertDialogAction variant="outline" onClick={downloadSvg}>
+                  {isZh ? "下载 SVG" : "Download SVG"}
+                </AlertDialogAction>
+                <AlertDialogAction variant="outline" onClick={() => void downloadPng()}>
+                  {isZh ? "导出 PNG" : "Export PNG"}
+                </AlertDialogAction>
+                <AlertDialogCancel>{isZh ? "关闭" : "Close"}</AlertDialogCancel>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
+      ) : (
+        <div className="rk-chat-markdown-html-code">{fallback}</div>
+      )}
+    </div>
   );
 }
 
@@ -223,7 +428,10 @@ function HtmlPreviewBlock({ source, fallback }: { source: string; fallback: Reac
             {isZh ? "代码" : "Code"}
           </button>
         </fieldset>
-        <CopyButton read={readSource} label={copy.copyCode} />
+        <div className="rk-chat-markdown-svg-actions">
+          <SendToCanvasButton payload={{ kind: "html", source }} isZh={isZh} />
+          <CopyButton read={readSource} label={copy.copyCode} />
+        </div>
       </div>
       {mode === "preview" ? (
         <iframe
@@ -243,6 +451,8 @@ function HtmlPreviewBlock({ source, fallback }: { source: string; fallback: Reac
 
 function MermaidDiagram({ source, fallback }: { source: string; fallback: ReactNode }) {
   const copy = useMarkdownCopy();
+  const hasSendToCanvas = Boolean(useMarkdownSendToCanvas());
+  const isZh = /[\u4e00-\u9fff]/.test(copy.copyCode);
   const svg = useMermaidSvg(source);
   const readSource = useCallback(() => source, [source]);
   const image = svg ? mermaidSvgImage(svg) : undefined;
@@ -250,6 +460,17 @@ function MermaidDiagram({ source, fallback }: { source: string; fallback: ReactN
   if (!image) return fallback;
   return (
     <div className="rk-chat-markdown-pre-wrap">
+      {hasSendToCanvas && svg ? (
+        <div className="rk-chat-markdown-html-toolbar">
+          <span className="rk-chat-markdown-svg-action">{isZh ? "流程图" : "Diagram"}</span>
+          <div className="rk-chat-markdown-svg-actions">
+            <SendToCanvasButton payload={{ kind: "mermaid", source, svg }} isZh={isZh} />
+            <CopyButton read={readSource} label={copy.copyDiagramSource} />
+          </div>
+        </div>
+      ) : (
+        <CopyButton read={readSource} label={copy.copyDiagramSource} />
+      )}
       <figure className="rk-chat-markdown-diagram" data-testid="chat-diagram">
         {/* An image, not inline SVG: nothing in a diagram can script or style the page. */}
         <img
@@ -260,7 +481,6 @@ function MermaidDiagram({ source, fallback }: { source: string; fallback: ReactN
           style={{ "--rk-diagram-width": `${image.width}px` } as CSSProperties}
         />
       </figure>
-      <CopyButton read={readSource} label={copy.copyDiagramSource} />
     </div>
   );
 }
@@ -272,14 +492,21 @@ function MarkdownPre({
   const streamingSource = useContext(StreamingSourceContext);
   const diagram = mermaidFenceSource(node);
   const htmlPreview = diagram === undefined ? htmlPreviewFenceSource(node) : undefined;
+  const svgPreview =
+    diagram === undefined && htmlPreview === undefined ? svgFenceSource(node) : undefined;
   const prose =
-    diagram === undefined && htmlPreview === undefined && isProseFence(fenceLanguage(node));
+    diagram === undefined &&
+    htmlPreview === undefined &&
+    svgPreview === undefined &&
+    isProseFence(fenceLanguage(node));
   const codeBlock = (
     <CodeBlock {...props} copyable={/\S/.test(codeText(codeElement(node)))} prose={prose} />
   );
-  if (diagram === undefined && htmlPreview === undefined) return codeBlock;
+  if (diagram === undefined && htmlPreview === undefined && svgPreview === undefined) {
+    return codeBlock;
+  }
   // Parser offsets identify the fence inside quotes and lists too. Inspect the original source,
-  // since a display-only closing fence must never trigger a diagram or HTML preview render.
+  // since a display-only closing fence must never trigger a diagram, SVG, or HTML preview render.
   if (!isCompleteStreamingFence(node, streamingSource)) {
     return codeBlock;
   }
@@ -288,6 +515,9 @@ function MarkdownPre({
   }
   if (htmlPreview !== undefined) {
     return <HtmlPreviewBlock source={htmlPreview} fallback={codeBlock} />;
+  }
+  if (svgPreview !== undefined) {
+    return <SvgPreviewBlock source={svgPreview} fallback={codeBlock} />;
   }
   return codeBlock;
 }
@@ -1233,6 +1463,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   onOpenPage,
   onOpenCanvasCard,
   renderCanvasCard,
+  onSendToCanvas,
 }: ChatMarkdownProps) {
   const { request, dialog } = useExternalLinkConfirm();
   const normalized = useMemo(() => normalizeCanvasCardSyntax(children), [children]);
@@ -1251,43 +1482,53 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     [renderMention, onOpenPage, onOpenCanvasCard, renderCanvasCard],
   );
   return (
-    <ConfirmLinkContext.Provider value={request}>
-      <InlineChipsContext.Provider value={inlineChips}>
-        <div
-          className={streaming ? "rk-chat-markdown rk-chat-markdown-streaming" : "rk-chat-markdown"}
-        >
-          <LinkFaviconsPausedContext.Provider value={streaming}>
-            <PlainTextOnFailure text={normalized}>
-              {blocks ? (
-                blocks.map((block, index) => (
-                  <Fragment key={block.key}>
-                    {/* The line break react-markdown puts between blocks, so the DOM matches. */}
-                    {index > 0 ? "\n" : null}
-                    <MarkdownBlock
-                      source={block.source}
-                      streaming={streaming && index === blocks.length - 1}
-                    />
-                  </Fragment>
-                ))
-              ) : (
-                <MarkdownBlock source={normalized} streaming={streaming} />
-              )}
-            </PlainTextOnFailure>
-          </LinkFaviconsPausedContext.Provider>
-          {streaming ? <span aria-hidden="true" className="rk-chat-markdown-cursor" /> : null}
-        </div>
-      </InlineChipsContext.Provider>
-      {dialog}
-    </ConfirmLinkContext.Provider>
+    <MarkdownSendToCanvasContext.Provider value={onSendToCanvas}>
+      <ConfirmLinkContext.Provider value={request}>
+        <InlineChipsContext.Provider value={inlineChips}>
+          <div
+            className={streaming ? "rk-chat-markdown rk-chat-markdown-streaming" : "rk-chat-markdown"}
+          >
+            <LinkFaviconsPausedContext.Provider value={streaming}>
+              <PlainTextOnFailure text={normalized}>
+                {blocks ? (
+                  blocks.map((block, index) => (
+                    <Fragment key={block.key}>
+                      {/* The line break react-markdown puts between blocks, so the DOM matches. */}
+                      {index > 0 ? "\n" : null}
+                      <MarkdownBlock
+                        source={block.source}
+                        streaming={streaming && index === blocks.length - 1}
+                      />
+                    </Fragment>
+                  ))
+                ) : (
+                  <MarkdownBlock source={normalized} streaming={streaming} />
+                )}
+              </PlainTextOnFailure>
+            </LinkFaviconsPausedContext.Provider>
+            {streaming ? <span aria-hidden="true" className="rk-chat-markdown-cursor" /> : null}
+          </div>
+        </InlineChipsContext.Provider>
+        {dialog}
+      </ConfirmLinkContext.Provider>
+    </MarkdownSendToCanvasContext.Provider>
   );
 });
 
-export type { CanvasCardRef, ChatMarkdownProps, LinkFavicons } from "./markdown";
+export type { CanvasCardRef, ChatMarkdownProps, LinkFavicons, MarkdownCanvasPayload } from "./markdown";
 export {
   LinkFaviconsContext,
   RemoteImagesContext,
   useLinkFavicon,
+  useMarkdownSendToCanvas,
 } from "./markdown";
 export type { MarkdownCopy } from "./markdown-copy";
 export { defaultMarkdownCopy, MarkdownCopyProvider } from "./markdown-copy";
 export { MarkdownLinkPromptProvider } from "./markdown-link-prompt";
+export {
+  buildSvgImageDataUrl,
+  isPreviewableSvgDocument,
+  isSvgPreviewFence,
+  normalizeAndSanitizeSvg,
+  svgToPngBlob,
+} from "./svg-preview";

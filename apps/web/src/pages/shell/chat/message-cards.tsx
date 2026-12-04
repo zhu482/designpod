@@ -12,7 +12,10 @@ import { IconTooltip } from "../../../components/IconTooltip";
 import { OptionRow } from "../../../components/messages/OptionRow";
 import { connectMcpOauth } from "../../../lib/integrations/mcp-connect";
 import { chatImageCardId } from "../../../lib/loom/chat-canvas-sync-layout";
-import { useLocateChatArtifact } from "../../../lib/loom/loom-canvas-navigation";
+import {
+  useLocateChatArtifact,
+  useSendToCanvas,
+} from "../../../lib/loom/loom-canvas-navigation";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { chartViewport } from "../../../lib/pages/chart-viewport";
 import { useArtifactImage } from "../../../lib/pages/use-artifact-image";
@@ -486,6 +489,9 @@ export function ChartBlockView({
   data: unknown[];
 }) {
   const { t } = useLingui();
+  const sendToCanvas = useSendToCanvas();
+  const chartBoxRef = useRef<HTMLDivElement>(null);
+  const [sending, setSending] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [viewport, setViewport] = useState(() => ({
     width: window.innerWidth,
@@ -498,18 +504,46 @@ export function ChartBlockView({
   }, [expanded]);
   useEventListener(expanded ? window : null, "resize", measureViewport);
   const expandedViewport = chartViewport(viewport.width, viewport.height);
+  const handleSendToCanvas = async () => {
+    if (!sendToCanvas || sending) return;
+    setSending(true);
+    try {
+      const svgEl = chartBoxRef.current?.querySelector("svg");
+      const svg = svgEl ? new XMLSerializer().serializeToString(svgEl) : undefined;
+      await sendToCanvas({
+        kind: "chart",
+        title: name,
+        ...(svg ? { svg } : {}),
+        spec,
+        data,
+      });
+    } finally {
+      setSending(false);
+    }
+  };
   return (
     <>
-      <div className="group relative w-[552px] max-w-full rounded-2xl bg-muted p-4">
+      <div
+        ref={chartBoxRef}
+        className="group relative w-[552px] max-w-full rounded-2xl bg-muted p-4"
+      >
         <ChartCanvas spec={spec} data={data} width={520} />
-        <Button
-          variant="outline"
-          size="xs"
-          onClick={() => setExpanded(true)}
-          className="absolute end-3 top-3 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-        >
-          <Trans>Expand</Trans>
-        </Button>
+        <div className="absolute end-3 top-3 flex items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          {sendToCanvas ? (
+            <Button
+              variant="outline"
+              size="xs"
+              disabled={sending}
+              data-testid="chart-send-to-canvas-btn"
+              onClick={() => void handleSendToCanvas()}
+            >
+              {sending ? "发送中…" : "送上画布"}
+            </Button>
+          ) : null}
+          <Button variant="outline" size="xs" onClick={() => setExpanded(true)}>
+            <Trans>Expand</Trans>
+          </Button>
+        </div>
       </div>
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent

@@ -37,6 +37,12 @@ import {
 } from "./blocksuite";
 import { buildPersonalAssetFileUrl } from "./loom-file-url";
 import { FilterDropdown } from "./FilterDropdown";
+import {
+  formatMiniDocBadge,
+  isMonospaceDocFile,
+  MiniDocumentThumb,
+  StaticHtmlThumb,
+} from "./html-thumbnail";
 import type {
   LoomBrowserCaptureBridgeStatus,
   LoomCanvasBackend,
@@ -686,6 +692,41 @@ export function PersonalAssetsTab({
                     <video src={url} muted preload="metadata" />
                   ) : isWhiteboardPersonalAsset(asset) ? (
                     <WhiteboardAssetThumb url={url} filename={latest?.filename || asset.name} />
+                  ) : (asset.kind === "webpage" || asset.kind === "slides") && (url || asset.thumbnailUrl) ? (
+                    <StaticHtmlThumb
+                      cacheKey={`pa:${asset.id}@r${asset.revision}`}
+                      sourceUrl={url}
+                      cachedThumbnailUrl={asset.thumbnailUrl ?? null}
+                      isPresentation={asset.kind === "slides"}
+                      onPersist={
+                        backend.savePersonalAssetThumbnail
+                          ? (dataUrl) =>
+                              backend.savePersonalAssetThumbnail!({
+                                assetId: asset.id,
+                                revision: asset.revision,
+                                dataUrl,
+                              })
+                          : undefined
+                      }
+                      fallback={
+                        viewMode === "list" ? (
+                          <AssetGlyph kind={asset.kind} />
+                        ) : (
+                          <MiniDocumentThumb
+                            title={asset.name}
+                            excerpt={asset.description}
+                            badge={asset.kind === "slides" ? "PPT" : "HTML"}
+                          />
+                        )
+                      }
+                    />
+                  ) : viewMode === "grid" && (asset.kind === "text" || asset.kind === "script" || asset.kind === "file") ? (
+                    <MiniDocumentThumb
+                      title={asset.name}
+                      excerpt={asset.description}
+                      badge={formatMiniDocBadge(latest?.filename || asset.name, latest?.mime)}
+                      monospace={isMonospaceDocFile(latest?.filename || asset.name, latest?.mime)}
+                    />
                   ) : (
                     <AssetGlyph kind={asset.kind} />
                   )}
@@ -908,6 +949,30 @@ export function PersonalAssetsTab({
                       <video src={url} muted autoPlay loop playsInline preload="metadata" />
                     ) : isWhiteboardPersonalAsset(asset) ? (
                       <WhiteboardAssetThumb url={url} filename={latest?.filename || asset.name} size={24} />
+                    ) : (asset.kind === "webpage" || asset.kind === "slides") && (url || asset.thumbnailUrl) ? (
+                      <StaticHtmlThumb
+                        cacheKey={`pa:${asset.id}@r${asset.revision}`}
+                        sourceUrl={url}
+                        cachedThumbnailUrl={asset.thumbnailUrl ?? null}
+                        isPresentation={asset.kind === "slides"}
+                        onPersist={
+                          backend.savePersonalAssetThumbnail
+                            ? (dataUrl) =>
+                                backend.savePersonalAssetThumbnail!({
+                                  assetId: asset.id,
+                                  revision: asset.revision,
+                                  dataUrl,
+                                })
+                            : undefined
+                        }
+                        fallback={
+                          <MiniDocumentThumb
+                            title={asset.name}
+                            excerpt={asset.description}
+                            badge={asset.kind === "slides" ? "PPT" : "HTML"}
+                          />
+                        }
+                      />
                     ) : asset.kind === "text" || asset.kind === "script" ? (
                       <pre>{previewText ?? "正在读取内容…"}</pre>
                     ) : (

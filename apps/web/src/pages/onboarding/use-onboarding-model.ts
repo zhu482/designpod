@@ -170,10 +170,31 @@ export function useOnboardingModel({
     );
     return { main, rest };
   }, [billingEnabled, providers, t]);
+  // API-only options for the dedicated "配置 API" tab (excludes OAuth-only subscription and local CLI entries).
+  const apiProviderOptions = useMemo(() => {
+    const byId = new Map(providers.map((entry) => [entry.provider, entry]));
+    const isExcludedApiOption = (value: string) => {
+      if (value === CREDITS_OPTION) return true;
+      if (value.endsWith(":sign-in")) return true;
+      const entry = byId.get(value);
+      if (entry?.auth === "oauth") return true;
+      if (entry?.billing === "本机 CLI") return true;
+      if (entry?.credentialIds?.every((id) => id.startsWith("cli:"))) return true;
+      return false;
+    };
+    return {
+      main: providerOptions.main.filter((opt) => !isExcludedApiOption(opt.value)),
+      rest: providerOptions.rest.filter((opt) => !isExcludedApiOption(opt.value)),
+    };
+  }, [providerOptions, providers]);
   // Base UI Select.Value only resolves labels when Root gets `items`.
   const providerItems = useMemo(
     () => [...providerOptions.main, ...providerOptions.rest],
     [providerOptions],
+  );
+  const apiProviderItems = useMemo(
+    () => [...apiProviderOptions.main, ...apiProviderOptions.rest],
+    [apiProviderOptions],
   );
   const modelItems = useMemo(
     () => modelsForProvider.map((entry) => ({ value: entry.id, label: entry.label })),
@@ -227,8 +248,8 @@ export function useOnboardingModel({
     );
   }
 
-  async function saveModel() {
-    if (!canSaveModel) return;
+  async function saveModel(): Promise<boolean> {
+    if (!canSaveModel) return false;
     setError(null);
     try {
       if (isOpenAiCompatible) {
@@ -258,8 +279,10 @@ export function useOnboardingModel({
         });
       }
       onConnected();
+      return true;
     } catch (err) {
       setError(connectionErrorText(err, t`Could not save model`));
+      return false;
     }
   }
 
@@ -278,13 +301,39 @@ export function useOnboardingModel({
     void startSubscriptionSignIn({
       provider: selected.provider,
       modelId: selected.id,
+      makeDefault: true,
       label: selected.providerName ?? selected.provider,
+    });
+  }
+
+  /**
+   * Selects a subscription provider and synchronously begins OAuth using the
+   * live catalog entry so the first click immediately starts authorization
+   * instead of waiting for a second React render.
+   */
+  function startSubscriptionProvider(optionValue: string, fallbackLabel?: string) {
+    const [nextProvider = optionValue] = optionValue.split(":") as [string, ProviderAuth?];
+    const nextModelId = pickCatalogModelId(catalog, nextProvider);
+    const entry = catalog.find(
+      (item) => item.provider === nextProvider && (!nextModelId || item.id === nextModelId),
+    );
+    chooseProvider(optionValue);
+    if (!entry?.id) {
+      setError("当前服务目录未启用该订阅服务，请检查本地服务配置或改用本机 CLI / API Key。");
+      return;
+    }
+    void startSubscriptionSignIn({
+      provider: entry.provider,
+      modelId: entry.id,
+      makeDefault: true,
+      label: entry.providerName ?? fallbackLabel ?? entry.provider,
     });
   }
 
   return {
     ...form,
     ...signIn,
+    catalog,
     codeCopied,
     copyOAuthCode,
     credits,
@@ -297,11 +346,14 @@ export function useOnboardingModel({
     canSaveModel,
     providerOptions,
     providerItems,
+    apiProviderOptions,
+    apiProviderItems,
     modelItems,
     providerValue,
     chooseProvider,
     saveModel,
     fundWithCredits,
     beginSelectedSubscriptionSignIn,
+    startSubscriptionProvider,
   };
 }

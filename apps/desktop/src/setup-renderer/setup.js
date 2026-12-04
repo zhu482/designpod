@@ -1,69 +1,36 @@
 (() => {
   const bridge = window.rakazoSetup;
   document.documentElement.dataset.platform = bridge?.platform ?? "browser";
-  const lang = bridge?.locale?.lang ?? "en";
-  const messages = bridge?.locale?.messages ?? {};
+  const lang = bridge?.locale?.lang ?? "zh-CN";
+  document.documentElement.lang = lang;
+  document.documentElement.dir = bridge?.locale?.dir ?? "ltr";
 
-  /** Core's `translate`, which this plain page cannot import: English-keyed, `{name}` placeholders. */
-  function t(message, values) {
-    const template = Object.hasOwn(messages, message) ? messages[message] : message;
-    if (!values) return template;
-    return template.replace(/\{([A-Za-z0-9_]+)\}/g, (match, key) =>
-      Object.hasOwn(values, key) ? String(values[key]) : match,
-    );
-  }
-
-  /** The page is written in English; it switches to the app's language before it first paints. */
-  function translatePage() {
-    document.documentElement.lang = lang;
-    document.documentElement.dir = bridge?.locale?.dir ?? "ltr";
-    document.title = t(document.title);
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-      const text = node.nodeValue.trim();
-      if (text !== "") node.nodeValue = node.nodeValue.replace(text, () => t(text));
-    }
-    for (const element of document.querySelectorAll("[title], [aria-label], [placeholder]")) {
-      for (const name of ["title", "aria-label", "placeholder"]) {
-        const value = element.getAttribute(name);
-        if (value !== null) element.setAttribute(name, t(value));
-      }
-    }
-  }
-  translatePage();
-
-  const form = document.getElementById("setup");
-  const serverUrl = document.getElementById("server-url");
-  const serverHeaders = document.getElementById("server-headers");
-  const serverHeadersSection = document.getElementById("server-headers-section");
-  const panelNew = document.getElementById("panel-new");
-  const panelExisting = document.getElementById("panel-existing");
-  const stackSection = document.getElementById("stack");
   const stackPhase = document.getElementById("stack-phase");
-  const stackOutput = document.getElementById("stack-output");
   const stackDetail = document.getElementById("stack-detail");
-  const stackDetails = document.getElementById("stack-details");
   const stackProgress = document.getElementById("stack-progress");
   const stackProgressFill = document.getElementById("stack-progress-fill");
-  const stackHint = document.getElementById("stack-hint");
+  const recoveryPanel = document.getElementById("recovery-panel");
   const status = document.getElementById("status");
-  const checkButton = document.getElementById("check");
-  const continueButton = document.getElementById("continue");
+  const stackHint = document.getElementById("stack-hint");
+  const retryButton = document.getElementById("retry");
+  const stackDetails = document.getElementById("stack-details");
+  const stackOutput = document.getElementById("stack-output");
   const quitButton = document.getElementById("quit");
 
   const STACK_POLL_MS = 1000;
-  /** How often setup looks for Docker again while it waits for the person to install or open it. */
   const DOCKER_RECHECK_MS = 3000;
-  // Linux has Docker Engine and no single installer; macOS and Windows get Docker Desktop.
   const dockerDesktop = bridge?.platform !== "linux";
+
   const PHASE_LABELS = {
-    "checking-docker": t("Getting ready…"),
-    preparing: t("Getting ready…"),
-    pulling: t("Downloading Rakazo…"),
-    starting: t("Starting Rakazo…"),
-    "waiting-healthy": t("Almost ready…"),
-    ready: t("Rakazo is ready."),
+    idle: "正在启动本地创意工作室…",
+    "checking-docker": "正在检测本地运行环境…",
+    preparing: "正在准备本地创意工作室…",
+    pulling: "正在初始化本地运行组件…",
+    starting: "正在启动本地创意工作室…",
+    "waiting-healthy": "即将进入工作室…",
+    ready: "本地工作室已就绪，正在进入…",
   };
+
   const TERMINAL_PHASES = new Set([
     "idle",
     "docker-missing",
@@ -71,77 +38,39 @@
     "ready",
     "failed",
   ]);
+
   const PHASE_PROGRESS = {
-    "checking-docker": 0.06,
-    preparing: 0.12,
-    pulling: 0.2,
+    "checking-docker": 0.12,
+    preparing: 0.24,
+    pulling: 0.3,
     starting: 0.82,
-    "waiting-healthy": 0.92,
+    "waiting-healthy": 0.94,
     ready: 1,
   };
-  const PULL_SPAN = 0.6;
-  /** Docker reports bytes pulled but never a total, so its pulls approach the next phase without reaching it. */
+
+  const PULL_SPAN = 0.5;
   const PULL_SCALE_BYTES = 1.2e9;
 
   let defaultLocalUrl = "";
-  let cloudUrl = "";
-  /** Bumped on user edits, mode switches, and new async runs; a run left behind is stale. */
-  let requestGeneration = 0;
-  /** Generation of the check in flight; an edit or mode switch retires it and releases its lock. */
-  let activeCheck = 0;
-  let showingCheckStatus = false;
   let stackPolling = false;
+  let saving = false;
   let lastStack = null;
   let lastProgress = 0;
   let detailsOpen = false;
-  /** Set when a failure opened the output; a retry closes it again, a person's own click does not. */
-  let detailsOpenedByFailure = false;
-  /** Resolves the poll wait early when the main process pushes a new state. */
   let wakePoll = null;
   let dockerRecheckTimer = null;
-  /** True from a background look for Docker until it reports something other than its own check. */
   let dockerRechecking = false;
 
-  function selectedMode() {
-    const checked = form.querySelector('input[name="mode"]:checked');
-    return checked === null ? "cloud" : checked.value;
-  }
-
-  function setStatus(message, tone, fromCheck = false) {
-    showingCheckStatus = fromCheck;
-    status.textContent = message;
-    if (tone === undefined) status.removeAttribute("data-tone");
-    else status.setAttribute("data-tone", tone);
-  }
-
-  function setBusy(busy) {
-    checkButton.disabled = busy;
-    continueButton.disabled = busy;
-  }
-
-  /** A save in flight cannot be cancelled, so the choice it commits must not change under it. */
-  function lockChoice(locked) {
-    for (const input of form.querySelectorAll('input[name="mode"]')) input.disabled = locked;
-    serverUrl.disabled = locked;
-    serverHeaders.disabled = locked;
-  }
-
-  function syncPanels() {
-    const mode = selectedMode();
-    panelNew.hidden = mode !== "new";
-    panelExisting.hidden = mode !== "existing";
-    checkButton.hidden = mode !== "existing";
-    // Only This computer can be waiting on Docker, where setup looks again on its own.
-    continueButton.hidden = false;
-    if (mode !== "new") continueButton.textContent = t("Continue");
-    setStatus("");
-  }
+  const wholeSize = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
+  const gigabytes = new Intl.NumberFormat(lang, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
 
   function isDockerPhase(phase) {
     return phase === "docker-missing" || phase === "docker-not-running";
   }
 
-  /** Downloads with a known size are measured against it; the rest count only while none has one. */
   function downloadProgress(stack) {
     const totals = stack.layerTotals ?? {};
     let done = 0;
@@ -154,17 +83,17 @@
     return { done, total, unsized };
   }
 
-  const wholeSize = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
-  const gigabytes = new Intl.NumberFormat(lang, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
-
   function formatBytes(bytes) {
     if (bytes >= 1e9) return `${gigabytes.format(bytes / 1e9)} GB`;
     if (bytes >= 1e6) return `${wholeSize.format(bytes / 1e6)} MB`;
     if (bytes >= 1e3) return `${wholeSize.format(bytes / 1e3)} kB`;
     return `${wholeSize.format(bytes)} B`;
+  }
+
+  function downloadDetail(stack) {
+    const { done, total, unsized } = downloadProgress(stack);
+    if (total > 0) return `${formatBytes(done)} / ${formatBytes(total)}`;
+    return unsized > 0 ? `已下载 ${formatBytes(unsized)}` : "";
   }
 
   function progressFor(stack) {
@@ -176,153 +105,117 @@
   }
 
   function renderProgress(stack) {
-    const running = stack.phase in PHASE_PROGRESS;
-    stackProgress.hidden = !running;
-    if (!running) {
-      lastProgress = 0;
-      stackProgressFill.style.width = "0%";
+    if (stack.phase === "failed" || isDockerPhase(stack.phase)) {
+      stackProgress.hidden = true;
       return;
     }
-    // A retry restarts at its phase, and a download whose size arrives late grows the total, so
-    // measured bytes are shown as they are; otherwise the bar only ever moves forward.
-    const exact =
-      stack.phase === "checking-docker" ||
-      (stack.phase === "pulling" && downloadProgress(stack).total > 0);
-    lastProgress = exact ? progressFor(stack) : Math.max(lastProgress, progressFor(stack));
-    const percent = (lastProgress * 100).toFixed(1);
-    stackProgressFill.style.width = `${percent}%`;
-    stackProgress.setAttribute("aria-valuenow", percent);
-  }
-
-  function downloadDetail(stack) {
-    const { done, total, unsized } = downloadProgress(stack);
-    if (total > 0)
-      return t("{done} of {total}", { done: formatBytes(done), total: formatBytes(total) });
-    return unsized > 0 ? t("{size} downloaded", { size: formatBytes(unsized) }) : "";
+    stackProgress.hidden = false;
+    if (stack.phase === "pulling") {
+      stackProgressFill.classList.remove("is-indeterminate");
+      const exact = downloadProgress(stack).total > 0;
+      lastProgress = exact ? progressFor(stack) : Math.max(lastProgress, progressFor(stack));
+      const percent = (lastProgress * 100).toFixed(1);
+      stackProgressFill.style.width = `${percent}%`;
+      stackProgress.setAttribute("aria-valuenow", percent);
+    } else if (stack.phase === "ready") {
+      stackProgressFill.classList.remove("is-indeterminate");
+      stackProgressFill.style.width = "100%";
+      stackProgress.setAttribute("aria-valuenow", "100");
+    } else {
+      stackProgressFill.style.width = "";
+      stackProgressFill.classList.add("is-indeterminate");
+      stackProgress.setAttribute("aria-valuenow", "0");
+    }
   }
 
   function renderDetails(stack) {
-    stackDetail.textContent = stack.phase === "pulling" ? downloadDetail(stack) : "";
-
-    // A new attempt clears the output, so drop an expansion the person did not ask for.
-    if (stack.phase === "checking-docker" && detailsOpenedByFailure) {
-      detailsOpen = false;
-      detailsOpenedByFailure = false;
-    }
-    const hasOutput = stack.output.length > 0;
-    // A failure asks the person to read the output, so open it for them.
-    if (stack.phase === "failed" && hasOutput && !detailsOpen) {
-      detailsOpen = true;
-      detailsOpenedByFailure = true;
-    }
+    const output = stack.output ?? [];
+    const hasOutput = output.length > 0;
     stackDetails.hidden = !hasOutput;
     stackDetails.setAttribute("aria-expanded", String(detailsOpen && hasOutput));
     stackOutput.hidden = !(detailsOpen && hasOutput);
     if (!stackOutput.hidden) {
-      stackOutput.textContent = stack.output.join("\n");
+      stackOutput.textContent = output.join("\n");
       stackOutput.scrollTop = stackOutput.scrollHeight;
     }
   }
 
+  function showRecovery(message, hint = "", retryLabel = "重试启动") {
+    recoveryPanel.hidden = false;
+    status.textContent = message;
+    stackHint.hidden = !hint;
+    stackHint.textContent = hint;
+    retryButton.hidden = retryLabel === "";
+    retryButton.disabled = false;
+    retryButton.textContent = retryLabel;
+  }
+
+  function hideRecovery() {
+    recoveryPanel.hidden = true;
+    status.textContent = "";
+    stackHint.hidden = true;
+    stackHint.textContent = "";
+  }
+
   function renderStack(stack) {
     const { phase } = stack;
-    // A background re-check for Docker would flash "Getting ready…"; keep the waiting view until it
-    // either finds Docker (and moves on) or settles back on a Docker phase.
     if (phase === "checking-docker" && dockerRechecking) return;
     dockerRechecking = false;
     lastStack = stack;
-    stackSection.hidden = phase === "idle";
-    continueButton.hidden = phase === "docker-not-running";
-    if (phase === "idle") {
-      continueButton.textContent = t("Continue");
-      return;
+
+    const detail = phase === "pulling" ? downloadDetail(stack) : "";
+    stackDetail.hidden = !detail;
+    stackDetail.textContent = detail;
+
+    if (phase === "failed") {
+      stackPhase.textContent = "本地工作室启动遇到问题";
+      stackPhase.setAttribute("data-tone", "error");
+      showRecovery(stack.message || "本地服务未能正常启动，请点击重试。", "", "重试启动");
+    } else if (phase === "docker-missing") {
+      stackPhase.textContent = "需要本地运行环境";
+      stackPhase.removeAttribute("data-tone");
+      showRecovery(
+        stack.message || "尚未检测到 Docker 运行环境。",
+        dockerDesktop
+          ? "安装并打开 Docker Desktop 后，Loom 会自动继续启动。"
+          : "安装并启动 Docker Engine 后，Loom 会自动继续启动。",
+        dockerDesktop ? "下载 Docker Desktop" : "安装 Docker",
+      );
+      scheduleDockerRecheck();
+    } else if (phase === "docker-not-running") {
+      stackPhase.textContent = "正在等待本地运行环境就绪…";
+      stackPhase.removeAttribute("data-tone");
+      showRecovery(stack.message || "请先启动 Docker，启动后 Loom 会自动进入工作室。", "", "");
+      scheduleDockerRecheck();
+    } else {
+      stackPhase.textContent = PHASE_LABELS[phase] ?? PHASE_LABELS.starting;
+      if (phase === "ready") stackPhase.setAttribute("data-tone", "ok");
+      else stackPhase.removeAttribute("data-tone");
+      hideRecovery();
     }
-    const waitingForDocker = isDockerPhase(phase);
-    stackPhase.textContent =
-      (waitingForDocker || phase === "failed" ? stack.message : PHASE_LABELS[phase]) ?? "";
-    // Waiting for Docker is a step the person takes, not an error.
-    if (phase === "failed") stackPhase.setAttribute("data-tone", "error");
-    else if (phase === "ready") stackPhase.setAttribute("data-tone", "ok");
-    else stackPhase.removeAttribute("data-tone");
 
     renderProgress(stack);
     renderDetails(stack);
-    renderDockerHelp(phase);
-
-    if (phase === "docker-missing")
-      continueButton.textContent = dockerDesktop
-        ? t("Download Docker Desktop")
-        : t("Install Docker");
-    else if (phase === "failed") continueButton.textContent = t("Retry");
-    else continueButton.textContent = t("Continue");
-    setBusy(!TERMINAL_PHASES.has(phase));
-    if (waitingForDocker) scheduleDockerRecheck();
   }
 
-  function renderDockerHelp(phase) {
-    stackHint.hidden = phase !== "docker-missing";
-    stackHint.textContent = dockerDesktop
-      ? t(
-          "Docker Desktop is a free app that runs Rakazo in the background. Install it and open it once.",
-        )
-      : t("Install Docker Engine and start it.");
-  }
-
-  /** Looks for Docker again on a timer, so installing or opening it is all the person has to do. */
   function scheduleDockerRecheck() {
     if (dockerRecheckTimer !== null) return;
     dockerRecheckTimer = setTimeout(() => {
       dockerRecheckTimer = null;
-      if (selectedMode() !== "new" || !isDockerPhase(lastStack?.phase)) return;
+      if (!isDockerPhase(lastStack?.phase)) return;
       dockerRechecking = true;
-      // Rendering the settled phase schedules the next look while Docker is still unavailable;
-      // a look whose start or state read failed schedules its own, so polling never just stops.
       bridge.stack
         .start()
         .then(() => followStack())
         .catch(() => undefined)
         .finally(() => {
-          if (stackPolling || selectedMode() !== "new" || !isDockerPhase(lastStack?.phase)) return;
+          if (stackPolling || !isDockerPhase(lastStack?.phase)) return;
           dockerRechecking = false;
           scheduleDockerRecheck();
         });
     }, DOCKER_RECHECK_MS);
   }
 
-  /** One "Name: value" per line; null when a line has no name. The main process validates the rest. */
-  function readHeaders() {
-    const headers = {};
-    for (const line of serverHeaders.value.split("\n")) {
-      if (line.trim() === "") continue;
-      const colon = line.indexOf(":");
-      if (colon <= 0) return null;
-      headers[line.slice(0, colon).trim()] = line.slice(colon + 1).trim();
-    }
-    return headers;
-  }
-
-  async function save(mode, url, headers) {
-    const generation = ++requestGeneration;
-    // Locking the address blurs it; a failed save hands focus back so Enter can retry.
-    const focused = document.activeElement;
-    setBusy(true);
-    lockChoice(true);
-    setStatus(t("Connecting…"));
-    try {
-      const saved = await bridge.save({ mode, serverUrl: url, ...(headers ? { headers } : {}) });
-      if (!saved.ok) setStatus(saved.error ?? t("Could not save that address."), "error");
-    } catch {
-      setStatus(t("Could not save that address. Try again."), "error");
-    } finally {
-      lockChoice(false);
-      if (focused instanceof HTMLElement && document.activeElement === document.body)
-        focused.focus();
-      // A newer run may own the controls by now; only their owner unlocks them.
-      if (generation === requestGeneration) setBusy(false);
-    }
-  }
-
-  /** Wakes on the next pushed state, and on the timer if a push is ever missed. */
   function waitForStackChange() {
     return new Promise((resolve) => {
       let done = false;
@@ -337,10 +230,27 @@
     });
   }
 
-  /**
-   * Follows a start already in flight until it settles. Leaving "This computer"
-   * ends the follow so the stack becoming ready never saves over that choice.
-   */
+  async function openLocalApp() {
+    if (saving) return;
+    saving = true;
+    try {
+      const current = await bridge.state();
+      if (current?.defaultLocalUrl) defaultLocalUrl = current.defaultLocalUrl;
+      const saved = await bridge.save({ mode: "new", serverUrl: defaultLocalUrl });
+      if (!saved.ok) {
+        stackPhase.textContent = "无法连接到本地工作室";
+        stackPhase.setAttribute("data-tone", "error");
+        showRecovery(saved.error || "连接本地工作室失败，请重试。", "", "重试启动");
+      }
+    } catch {
+      stackPhase.textContent = "无法连接到本地工作室";
+      stackPhase.setAttribute("data-tone", "error");
+      showRecovery("连接本地工作室失败，请重试。", "", "重试启动");
+    } finally {
+      saving = false;
+    }
+  }
+
   async function followStack() {
     if (stackPolling) return;
     stackPolling = true;
@@ -348,132 +258,51 @@
       while (true) {
         const stack = await bridge.stack.state();
         if (stack === null) throw new Error("Setup is not active");
-        // Checked after the await: a mode change during it hands the form to the change
-        // handler, and a save it started must stay busy and must not be re-rendered over.
-        if (selectedMode() !== "new") return;
         renderStack(stack);
         if (TERMINAL_PHASES.has(stack.phase)) {
-          if (stack.phase === "ready" && selectedMode() === "new") {
-            const current = await bridge.state();
-            if (selectedMode() !== "new") return;
-            defaultLocalUrl = current.defaultLocalUrl;
-            await save("new", defaultLocalUrl);
+          if (stack.phase === "ready") {
+            await openLocalApp();
           }
           return;
         }
         await waitForStackChange();
       }
     } catch {
-      // Only report a follow the person still sees; leaving "new" already handed the form back.
-      if (selectedMode() === "new") {
-        setStatus(t("Could not follow the local stack. Try again."), "error");
-        setBusy(false);
-      }
+      stackPhase.textContent = "本地服务状态检查中断";
+      stackPhase.setAttribute("data-tone", "error");
+      showRecovery("无法获取本地服务状态，请点击重试。", "", "重试启动");
     } finally {
       stackPolling = false;
     }
   }
 
-  async function runStack() {
-    const generation = ++requestGeneration;
-    setStatus("");
-    setBusy(true);
+  async function startLocalStack() {
+    hideRecovery();
+    stackPhase.removeAttribute("data-tone");
+    stackPhase.textContent = PHASE_LABELS.starting;
+    retryButton.disabled = true;
     try {
-      // A queued start still reads `idle`; leave the panel as it is and let the follow render it.
       const started = await bridge.stack.start();
-      // The person left "This computer" mid-start; the next pushed state re-attaches the follow.
-      if (generation !== requestGeneration) return;
       if (started !== null && started.phase !== "idle") renderStack(started);
     } catch {
-      if (generation === requestGeneration) {
-        setStatus(t("Could not start the local stack. Try again."), "error");
-        setBusy(false);
-      }
+      stackPhase.textContent = "本地工作室启动遇到问题";
+      stackPhase.setAttribute("data-tone", "error");
+      showRecovery("无法启动本地服务，请点击重试。", "", "重试启动");
       return;
     }
     await followStack();
   }
 
-  function setCheckStatus(message, tone) {
-    setStatus(message, tone, true);
-  }
-
-  async function check() {
-    const value = serverUrl.value;
-    if (value.trim() === "") {
-      setCheckStatus(t("Enter a server address first."), "error");
-      return null;
+  retryButton.addEventListener("click", () => {
+    if (lastStack?.phase === "docker-missing") {
+      void bridge.openLink("docker-download");
+      return;
     }
-    const headers = readHeaders();
-    if (headers === null) {
-      setCheckStatus(t("Invalid custom headers"), "error");
-      return null;
-    }
-
-    const generation = ++requestGeneration;
-    activeCheck = generation;
-    setBusy(true);
-    setCheckStatus(t("Checking…"));
-    try {
-      const result = await bridge.test(value, headers);
-      // The address or the mode changed under the test, so its result speaks for neither.
-      if (generation !== requestGeneration) return result;
-      if (result.ok) {
-        serverUrl.value = result.url;
-        setCheckStatus(t("Rakazo answered at {url}.", { url: result.url }), "ok");
-      } else {
-        setCheckStatus(result.error ?? t("Could not reach that address."), "error");
-      }
-      return result;
-    } catch {
-      if (generation === requestGeneration) {
-        setCheckStatus(t("Could not run the connection check. Try again."), "error");
-      }
-      return null;
-    } finally {
-      if (activeCheck === generation) activeCheck = 0;
-      // Only the run that still owns the controls may unlock them.
-      if (generation === requestGeneration) setBusy(false);
-    }
-  }
-
-  form.addEventListener("change", (event) => {
-    if (event.target instanceof HTMLInputElement && event.target.name === "mode") {
-      requestGeneration++;
-      // The interrupted check completes stale and stays silent, so retire its lock here.
-      const interruptedCheck = activeCheck !== 0;
-      activeCheck = 0;
-      syncPanels();
-      // Unlock immediately when nothing on this mode owns the controls; followStack exits on its
-      // next poll.
-      if (selectedMode() !== "new" || interruptedCheck) setBusy(false);
-      // Coming back to a stack still waiting for Docker resumes the look for it. Any other stack
-      // waits for Continue, which follows it again and saves it once it is ready.
-      if (selectedMode() === "new" && lastStack !== null && isDockerPhase(lastStack.phase)) {
-        renderStack(lastStack);
-      }
-    }
-  });
-
-  function retireCheck() {
-    // A check result (including a completed result) describes the previous inputs.
-    if (showingCheckStatus) setStatus("");
-    // Retire a pending check without unlocking controls held by a different operation.
-    if (activeCheck === 0) return;
-    requestGeneration++;
-    activeCheck = 0;
-    setBusy(false);
-  }
-  serverUrl.addEventListener("input", retireCheck);
-  serverHeaders.addEventListener("input", retireCheck);
-
-  checkButton.addEventListener("click", () => {
-    void check();
+    void startLocalStack();
   });
 
   stackDetails.addEventListener("click", () => {
     detailsOpen = !detailsOpen;
-    detailsOpenedByFailure = false;
     if (lastStack !== null) renderDetails(lastStack);
   });
 
@@ -485,83 +314,43 @@
     void bridge.quit();
   });
 
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const mode = selectedMode();
-    // Without Docker the main button is the download; setup keeps looking for Docker meanwhile.
-    if (mode === "new" && lastStack?.phase === "docker-missing")
-      void bridge.openLink("docker-download");
-    else if (mode === "new") void runStack();
-    // Cloud is an existing server at a fixed address.
-    else if (mode === "cloud") void save("existing", cloudUrl);
-    else {
-      const headers = readHeaders();
-      if (headers === null) setStatus(t("Invalid custom headers"), "error");
-      else void save("existing", serverUrl.value, headers);
-    }
-  });
-
-  /** Pushed state keeps progress moving even when the OS throttles this window's timers. */
-  function watchStack() {
-    bridge.stack.onChange(() => {
-      wakePoll?.();
-      // A follow that ended on an error restarts here instead of leaving the panel frozen;
-      // hold the controls until it has rendered the state it is restarting on.
-      if (!stackPolling && selectedMode() === "new") {
-        // A background look for Docker keeps the download button usable.
-        if (!dockerRechecking) setBusy(true);
-        void followStack();
-      }
-    });
-  }
-
   async function init() {
     if (bridge === undefined) {
-      setStatus(t("Setup bridge unavailable."), "error");
-      setBusy(true);
+      showRecovery("启动桥接未就绪，请重新打开 Loom。", "", "");
       return;
     }
 
-    watchStack();
-    // Continue needs the Cloud address and any saved choice before it can submit.
-    setBusy(true);
+    bridge.stack.onChange(() => {
+      wakePoll?.();
+      if (!stackPolling) void followStack();
+    });
+
     try {
       const state = await bridge.state();
       if (state === null) throw new Error("Setup is not active");
       defaultLocalUrl = state.defaultLocalUrl;
-      cloudUrl = state.cloudUrl;
-      if (state.saved !== null) {
-        const savedCloud = state.saved.mode === "existing" && state.saved.serverUrl === cloudUrl;
-        const mode = savedCloud ? "cloud" : state.saved.mode;
-        const modeInput = document.querySelector(`input[name="mode"][value="${mode}"]`);
-        if (modeInput !== null) modeInput.checked = true;
-        if (mode === "existing") serverUrl.value = state.saved.serverUrl;
-        if (mode === "existing" && state.saved.headers) {
-          serverHeaders.value = Object.entries(state.saved.headers)
-            .map(([name, value]) => `${name}: ${value}`)
-            .join("\n");
-          serverHeadersSection.open = true;
-        }
+      if (state.error) {
+        stackPhase.textContent = "本地工作室连接异常";
+        stackPhase.setAttribute("data-tone", "error");
+        showRecovery(state.error, "", "重试启动");
+        return;
       }
-      // A relaunch with the stack down starts it before this window opens; show that
-      // attempt instead of the saved mode, and follow it while it is still running.
+
       const stack = await bridge.stack.state();
-      const attached = stack !== null && stack.phase !== "idle";
-      if (attached) document.getElementById("mode-new").checked = true;
-      syncPanels();
-      setBusy(false);
-      if (state.error) setStatus(state.error, "error");
-      if (attached) {
-        renderStack(stack);
-        if (!TERMINAL_PHASES.has(stack.phase)) void followStack();
-      } else if (selectedMode() === "existing") {
-        serverUrl.focus();
-      } else {
-        continueButton.focus();
+      if (stack === null || stack.phase === "idle") {
+        await startLocalStack();
+        return;
+      }
+      renderStack(stack);
+      if (stack.phase === "ready") {
+        await openLocalApp();
+      } else if (!TERMINAL_PHASES.has(stack.phase)) {
+        await followStack();
       }
     } catch {
-      setStatus(t("Setup could not start. Quit Rakazo and try again."), "error");
-      setBusy(true);
+      stackPhase.textContent = "本地工作室初始化失败";
+      stackPhase.setAttribute("data-tone", "error");
+      showRecovery("无法初始化本地工作室，请退出后重新打开 Loom。", "", "重试启动");
     }
   }
 

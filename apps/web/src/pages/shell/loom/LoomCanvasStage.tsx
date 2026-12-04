@@ -15,6 +15,7 @@ import {
   isTimelineManifestPath,
   LoomCanvasHost,
   LoomFigmaImportModalView,
+  LoomTableDetailWorkspace,
 } from "@loom/canvas-host/canvas";
 import type { LoomWebSelectionContext } from "@loom/canvas-host/panels/webpage";
 import { formatWebSelectionChipLabel } from "@loom/canvas-host/panels/webpage";
@@ -34,7 +35,13 @@ import {
   writePersistedPendingTexts,
 } from "@loom/canvas-host/workspace";
 import { extractReadableCanvasAttachmentText } from "@loom/canvas-workbench";
+import {
+  type CanvasTableData,
+  isBinarySpreadsheetFile,
+  isSpreadsheetFile,
+} from "@loom/contracts";
 import type { Bot, ThreadMessage } from "@rakazo/contracts";
+import { humanizeUiError, PageCrashFallback, toast } from "@rakazo/ui-web";
 import {
   Clapperboard,
   Eye,
@@ -59,6 +66,7 @@ import {
   Scissors,
   SlidersHorizontal,
   Sparkles,
+  Table2,
   Undo2,
   Video,
   Workflow,
@@ -68,6 +76,7 @@ import type { ReactNode } from "react";
 import {
   Component,
   lazy,
+  memo,
   Suspense,
   useCallback,
   useEffect,
@@ -143,22 +152,13 @@ class LoomStageErrorBoundary extends Component<
   override render() {
     if (this.state.error) {
       return (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-          <div className="max-w-md rounded-3xl border border-white/80 bg-card/95 p-6 shadow-[0_8px_32px_rgba(20,21,24,0.06)] backdrop-blur-md dark:border-border">
-            <div className="text-body font-semibold text-foreground">画布渲染遇到异常</div>
-            <p className="mt-2 break-all text-label text-muted-foreground">
-              {this.state.error.message || String(this.state.error)}
-            </p>
-            <button
-              type="button"
-              onClick={() => this.setState({ error: null })}
-              className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-body-sm font-medium text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.14)] hover:bg-primary-hover"
-            >
-              <RotateCcw className="size-3.5" />
-              <span>重新加载</span>
-            </button>
-          </div>
-        </div>
+        <PageCrashFallback
+          title="画布渲染遇到异常"
+          description="请重新加载画布，已有卡片和内容不会丢失。"
+          error={this.state.error}
+          primaryLabel="重新加载"
+          onPrimary={() => this.setState({ error: null })}
+        />
       );
     }
     return this.props.children;
@@ -172,6 +172,7 @@ type OpenFileTabKind =
   | "webpage"
   | "storyboard"
   | "video"
+  | "table"
   | "image"
   | "browser"
   | "raw";
@@ -182,6 +183,7 @@ interface OpenFileTab {
   readonly kind: OpenFileTabKind;
   readonly content: string;
   readonly mimeType: string;
+  readonly tableData?: CanvasTableData;
   readonly browserSessionId?: string;
   readonly browserNodeId?: string;
   readonly browserInitialUrl?: string;
@@ -205,32 +207,102 @@ export interface LoomCanvasStageProps {
   onDetailComposerScopeChange?: (scope: CanvasDetailComposerScope | null) => void;
 }
 
-const INTERNAL_CARD_STEM_RE = /^(canvas-)?basic-(text|sketch|page|storyboard|video)-[a-z0-9-]+$/i;
+const INTERNAL_CARD_STEM_RE =
+  /^(?:canvas-)?(?:basic-(?:text|sketch|page|storyboard|video|audio|table)|ppt|webpage|page|doc|clip|sketch)-[a-z0-9_-]+$/i;
+const TAB_LEADING_TIMESTAMP_RE = /^\d{10,14}[-_]+/;
+const TAB_GENERIC_TITLES = new Set([
+  "未命名",
+  "未命名文档",
+  "未命名网页",
+  "未命名演示",
+  "未命名演示文稿",
+  "未命名白板",
+  "document",
+  "untitled",
+  "index",
+]);
+
+function extractHtmlFriendlyTitle(html: string, isPresentation: boolean): string | null {
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  const candidateTitle = titleMatch?.[1]?.replace(/\s+/g, " ").trim() ?? "";
+  if (candidateTitle && !INTERNAL_CARD_STEM_RE.test(candidateTitle) && !TAB_GENERIC_TITLES.has(candidateTitle.toLowerCase())) {
+    return candidateTitle.slice(0, 32);
+  }
+  if (isPresentation) {
+    const slideTitle = /data-slide-title=["']([^"']+)["']/i.exec(html)?.[1]?.trim() ?? "";
+    if (slideTitle && !INTERNAL_CARD_STEM_RE.test(slideTitle) && !TAB_GENERIC_TITLES.has(slideTitle.toLowerCase())) {
+      return slideTitle.slice(0, 32);
+    }
+  }
+  const heading = /<h[12][^>]*>([\s\S]*?)<\/h[12]>/i
+    .exec(html)?.[1]
+    ?.replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (heading && !INTERNAL_CARD_STEM_RE.test(heading) && !TAB_GENERIC_TITLES.has(heading.toLowerCase())) {
+    return heading.slice(0, 32);
+  }
+  return null;
+}
+
+function extractJsonFriendlyTitle(raw: string): string | null {
+  if (!raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw) as { title?: unknown; name?: unknown };
+    const candidate =
+      (typeof parsed.title === "string" && parsed.title.trim()) ||
+      (typeof parsed.name === "string" && parsed.name.trim()) ||
+      "";
+    if (candidate && !INTERNAL_CARD_STEM_RE.test(candidate) && !TAB_GENERIC_TITLES.has(candidate.toLowerCase())) {
+      return candidate.slice(0, 32);
+    }
+  } catch {
+    // Ignore malformed JSON.
+  }
+  return null;
+}
 
 function friendlyTabName(filePath: string, content: string, kind: OpenFileTabKind): string {
-  const leaf = filePath.split("/").at(-1) || filePath;
+  const rawLeaf = filePath.split("/").at(-1) || filePath;
+  const leaf = rawLeaf.replace(TAB_LEADING_TIMESTAMP_RE, "").replace(TAB_LEADING_TIMESTAMP_RE, "") || rawLeaf;
   const stem = leaf.replace(
-    /\.(md|markdown|reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|ppt\.html|html)$/i,
+    /\.(md|markdown|txt|reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|deck\.html?|slides\.html?|ppt\.html?|html?)$/i,
     "",
   );
-  if (!INTERNAL_CARD_STEM_RE.test(stem)) {
-    return isTimelineManifestPath(filePath) ? stem || leaf : leaf;
+  if (kind === "webpage" || kind === "presentation") {
+    const htmlTitle = extractHtmlFriendlyTitle(content, kind === "presentation");
+    if (htmlTitle) return htmlTitle;
+  }
+  if (kind === "reasoning" || kind === "storyboard" || isTimelineManifestPath(filePath)) {
+    const jsonTitle = extractJsonFriendlyTitle(content);
+    if (jsonTitle) return jsonTitle;
+  }
+  if (kind === "document" && content.trim()) {
+    const leadingH1 = /^#{1,2}\s+([^\n]+)/m.exec(content.trim())?.[1]?.trim();
+    if (leadingH1 && !INTERNAL_CARD_STEM_RE.test(leadingH1) && !TAB_GENERIC_TITLES.has(leadingH1.toLowerCase())) {
+      return leadingH1.slice(0, 32);
+    }
+  }
+  if (stem && !INTERNAL_CARD_STEM_RE.test(stem)) {
+    if (/\.(?:md|markdown|txt|html?|reasoning\.json|sketch\.json|storyboard\.json|timeline\.json)$/i.test(leaf)) {
+      return stem;
+    }
+    return leaf;
   }
   if (kind === "document") {
-    const leadingH1 = /^#\s+([^\n]+)/.exec(content.trim())?.[1]?.trim();
-    if (leadingH1 && !INTERNAL_CARD_STEM_RE.test(leadingH1)) return leadingH1.slice(0, 28);
     const firstLine = content
       .split(/\r?\n/)
       .map((l) => l.replace(/^#+\s*/, "").trim())
       .find((l) => l.length > 0 && !l.startsWith("![") && !INTERNAL_CARD_STEM_RE.test(l));
-    if (firstLine) return firstLine.slice(0, 20);
+    if (firstLine) return firstLine.slice(0, 24);
     return "未命名文档";
   }
   if (kind === "reasoning") return "思考白板";
-  if (kind === "webpage") return "网页";
-  if (kind === "presentation") return "演示文稿";
+  if (kind === "webpage") return "未命名网页";
+  if (kind === "presentation") return "未命名演示文稿";
   if (kind === "storyboard") return "分镜脚本";
   if (kind === "video") return "视频";
+  if (kind === "table") return "数据表";
   return "未命名文件";
 }
 
@@ -268,8 +340,11 @@ function inferTabKind(filePath: string, content: string, mimeType?: string): Ope
     }
     return "webpage";
   }
-  if (/\.(md|markdown|txt)$/i.test(lower) || mimeType?.startsWith("text/markdown")) {
+  if (/\.(md|markdown|txt|pdf)$/i.test(lower) || mimeType?.startsWith("text/markdown") || mimeType === "application/pdf") {
     return "document";
+  }
+  if (isSpreadsheetFile(mimeType ?? "", filePath)) {
+    return "table";
   }
   return "raw";
 }
@@ -325,6 +400,8 @@ function tabIcon(kind: OpenFileTabKind) {
     case "storyboard":
     case "video":
       return <Film className="size-3.5" />;
+    case "table":
+      return <Table2 className="size-3.5" />;
     case "image":
       return <ImageIcon className="size-3.5" />;
     case "browser":
@@ -584,7 +661,7 @@ async function encodeImageFilesForBackgroundJob(
   );
 }
 
-export function LoomCanvasStage({
+export const LoomCanvasStage = memo(function LoomCanvasStage({
   agentId,
   projectId,
   projectTitle,
@@ -600,11 +677,25 @@ export function LoomCanvasStage({
   onActiveTabChange,
   onDetailComposerScopeChange,
 }: LoomCanvasStageProps) {
-  const [notice, setNotice] = useState<string | null>(null);
   const [openTabs, setOpenTabs] = useState<OpenFileTab[]>([]);
   const openTabsRef = useRef(openTabs);
   openTabsRef.current = openTabs;
   const [activeTabPath, setActiveTabPath] = useState<string | null>(null);
+
+  // Auto-upgrade any previously opened spreadsheet raw tab after HMR or session restore.
+  useEffect(() => {
+    setOpenTabs((prev) => {
+      let changed = false;
+      const next = prev.map((tab) => {
+        if (tab.kind === "raw" && isSpreadsheetFile(tab.mimeType, tab.path)) {
+          changed = true;
+          return { ...tab, kind: "table" as const };
+        }
+        return tab;
+      });
+      return changed ? next : prev;
+    });
+  }, []);
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [detailSelections, setDetailSelections] = useState<CanvasDetailComposerSelection[]>([]);
   const [presentationPresentMode, setPresentationPresentMode] = useState(false);
@@ -695,21 +786,21 @@ export function LoomCanvasStage({
   const ports = useMemo(() => createRakazoLoomPorts(backend), [backend]);
 
   const showToast = useCallback((msg: string) => {
-    setNotice(msg);
+    if (/失败|错误|异常|未能|超时|无法|不可用/.test(msg)) {
+      toast.error(humanizeUiError(msg));
+    } else if (/请在设置|先配置/.test(msg)) {
+      toast.warning(msg);
+    } else {
+      toast.success(msg);
+    }
   }, []);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
 
   const toastAdapter = useMemo(
     () => ({
-      success: (message: string) => showToast(message),
-      error: (message: string) => showToast(message),
+      success: (message: string) => toast.success(message),
+      error: (message: string) => toast.error(humanizeUiError(message)),
     }),
-    [showToast],
+    [],
   );
 
   // Live theme observer so editors & canvas stay 100% in sync with Rakazo appearance
@@ -1090,7 +1181,13 @@ export function LoomCanvasStage({
   useEffect(() => {
     let disposed = false;
     const timer = window.setInterval(() => {
-      if (disposed || pendingArtifactTasksRef.current.length === 0) return;
+      if (
+        disposed ||
+        pendingArtifactTasksRef.current.length === 0 ||
+        (typeof document !== "undefined" && document.hidden)
+      ) {
+        return;
+      }
       void pollPendingArtifactTasks({
         tasks: pendingArtifactTasksRef.current,
         working: isAgentRunning,
@@ -1137,8 +1234,16 @@ export function LoomCanvasStage({
       }
       const fileName = filePath.split("/").at(-1) || filePath;
       const isBinary =
-        /\.(mp4|webm|mov|m4v|png|jpe?g|webp|gif|avif|svg)$/i.test(filePath) ||
-        Boolean(resource.mimeType?.startsWith("video/") || resource.mimeType?.startsWith("image/"));
+        /\.(mp4|webm|mov|m4v|png|jpe?g|webp|gif|avif|svg|pdf|mp3|wav|ogg|m4a|xlsx|xlsm|xls)$/i.test(
+          filePath,
+        ) ||
+        isBinarySpreadsheetFile(resource.mimeType ?? "", filePath) ||
+        Boolean(
+          resource.mimeType?.startsWith("video/") ||
+            resource.mimeType?.startsWith("image/") ||
+            resource.mimeType?.startsWith("audio/") ||
+            resource.mimeType === "application/pdf",
+        );
       let content = "";
       if (!isBinary) {
         try {
@@ -1289,6 +1394,38 @@ export function LoomCanvasStage({
     return () => window.removeEventListener("loom:open-browser-tab", onOpenBrowserTab);
   }, [handleOpenBrowserTab]);
 
+  useEffect(() => {
+    const onOpenTableDetail = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          nodeId?: string;
+          title?: string;
+          tableData?: CanvasTableData;
+        }>
+      ).detail;
+      if (!detail?.nodeId) return;
+      const tabPath = `table://${detail.nodeId}`;
+      const tabName = detail.title?.trim() || "数据表";
+      setOpenTabs((prev) => {
+        const nextTab: OpenFileTab = {
+          path: tabPath,
+          name: tabName,
+          kind: "table",
+          content: "",
+          mimeType: "text/csv",
+          ...(detail.tableData ? { tableData: detail.tableData } : {}),
+        };
+        const exists = prev.some((t) => t.path === tabPath);
+        return exists
+          ? prev.map((t) => (t.path === tabPath ? nextTab : t))
+          : [...prev, nextTab];
+      });
+      setActiveTabPath(tabPath);
+    };
+    window.addEventListener("loom:open-table-detail", onOpenTableDetail);
+    return () => window.removeEventListener("loom:open-table-detail", onOpenTableDetail);
+  }, []);
+
   const handleCloseTab = useCallback((path: string) => {
     const closing = openTabsRef.current.find((t) => t.path === path);
     if (closing?.kind === "browser" && closing.browserSessionId) {
@@ -1398,7 +1535,12 @@ export function LoomCanvasStage({
               20_000,
             );
             if (readable) {
-              inlineTextSections.push(`【上游附件：${file.name}】\n${readable}`);
+              const isDesignSpec = /-DESIGN\.md$/i.test(file.name);
+              inlineTextSections.push(
+                isDesignSpec
+                  ? `【连线设计规范 DESIGN.md（请严格遵循其色彩、字体、圆角与材质规范）：${file.name}】\n${readable}`
+                  : `【上游附件：${file.name}】\n${readable}`,
+              );
             }
           } else if (
             file.type.startsWith("image/") &&
@@ -1502,6 +1644,7 @@ export function LoomCanvasStage({
             format: artifactBinding.format,
             outputPath: targetOutputPath,
             ...(artifactBinding.sourcePath ? { sourcePath: artifactBinding.sourcePath } : {}),
+            ...(display?.designSystemId ? { designSystemId: display.designSystemId } : {}),
             ...(encodedImages.length > 0 ? { images: encodedImages } : {}),
           })
           .then(({ job }) => {
@@ -2225,13 +2368,6 @@ export function LoomCanvasStage({
         </div>
       ) : null}
 
-      {/* Floating Toast Notice */}
-      {notice ? (
-        <div className="pointer-events-none absolute bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-primary px-4 py-1.5 text-label font-medium text-primary-foreground shadow-[0_8px_24px_rgba(20,21,24,0.2)]">
-          {notice}
-        </div>
-      ) : null}
-
       {/* ================= INFINITE CANVAS HOST (Preserves existing card rendering) ================= */}
       <div className="rk-loom-canvas-host" hidden={Boolean(activeTab)}>
         <LoomStageErrorBoundary resetKey={`${agentId}:${projectId}`}>
@@ -2386,6 +2522,19 @@ export function LoomCanvasStage({
                     onSaved={handleEditorSaved}
                     toast={toastAdapter}
                   />
+                ) : activeTab.kind === "table" ? (
+                  <LoomTableDetailWorkspace
+                    agentId={agentId}
+                    filePath={activeTab.path}
+                    fileName={activeTab.name}
+                    mimeType={activeTab.mimeType}
+                    initialContent={activeTab.content}
+                    initialTableData={activeTab.tableData}
+                    locale="zh-CN"
+                    fileSyncPort={ports.fileSyncPort}
+                    onStageText={handleStageText}
+                    toast={toastAdapter}
+                  />
                 ) : activeTab.kind === "browser" ? (
                   <LoomBrowserDetailWorkspace
                     agentId={agentId}
@@ -2436,6 +2585,7 @@ export function LoomCanvasStage({
                   </div>
                 ) : rawModeByPath[activeTab.path] &&
                   activeTab.kind !== "image" &&
+                  activeTab.kind !== "table" &&
                   activeTab.kind !== "browser" ? (
                   <div className="rk-scroll flex-1 overflow-auto px-6 py-8">
                     <pre className="mx-auto w-full max-w-3xl whitespace-pre-wrap rounded-2xl border border-black/[0.08] bg-[#F5F5F7] p-5 font-mono text-xs leading-relaxed text-foreground dark:border-border dark:bg-muted/40">
@@ -2473,7 +2623,6 @@ export function LoomCanvasStage({
                 kind: "figma",
                 label: `Figma · ${filename}`,
                 hiddenContext: promptText,
-                suggestedInput: `请参考已导入的 ${filename} 设计稿还原页面`,
               },
             }),
           );
@@ -2489,7 +2638,6 @@ export function LoomCanvasStage({
                 kind: "figma",
                 label: "Figma 链接",
                 hiddenContext: promptText,
-                suggestedInput: "请解析并参考这个 Figma 设计稿进行设计",
               },
             }),
           );
@@ -2503,6 +2651,6 @@ export function LoomCanvasStage({
       />
     </div>
   );
-}
+});
 
 export default LoomCanvasStage;

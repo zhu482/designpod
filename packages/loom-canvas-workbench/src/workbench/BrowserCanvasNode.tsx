@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@loom/components";
+import { dispatchLoomToast } from "@loom/contracts";
 import { useReactFlow } from "@xyflow/react";
 import {
   ArrowLeft,
@@ -20,12 +21,13 @@ import {
   Smartphone,
 } from "lucide-react";
 import type React from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { getCanvasHostContext } from "../platform/api-base";
 import type { BasicCanvasNodeData, CanvasBasicNode } from "./BasicCanvasNode";
 import { CanvasSendToChatButton } from "./BasicCanvasNode";
 import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
 import { CanvasOutputNode } from "./CanvasOutputNode";
+import { useCanvasRenderDetail } from "./CanvasRenderPolicy";
 import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
 
 export const BROWSER_CARD_DEFAULT_WIDTH = 640;
@@ -109,10 +111,67 @@ interface ExtractedDesignSpecs {
   viewportHeight: number;
 }
 
-function specFontRoleLabel(role: "display" | "body" | "mono"): string {
-  if (role === "display") return "标题";
-  if (role === "mono") return "等宽";
-  return "正文";
+interface DesktopNativeBrowserState {
+  sessionId: string;
+  url: string;
+  title: string;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  loadError: string | null;
+}
+
+interface DesktopNativeBrowser {
+  sync: (input: { sessionId: string; visible: boolean }) => Promise<DesktopNativeBrowserState | null>;
+  navigate: (input: {
+    sessionId: string;
+    action: "load" | "back" | "forward" | "reload" | "home";
+    url?: string;
+  }) => Promise<DesktopNativeBrowserState | null>;
+  extract: (sessionId: string) => Promise<{
+    url: string;
+    title: string;
+    designSpecs?: ExtractedDesignSpecs;
+  } | null>;
+  capture: (
+    sessionId: string,
+    fullPage?: boolean,
+  ) => Promise<{ base64: string; title: string; url: string } | null>;
+  onState: (listener: (state: DesktopNativeBrowserState) => void) => () => void;
+}
+
+interface BrowserSyncPayload {
+  sessionId: string;
+  nodeId?: string;
+  url: string;
+  title?: string;
+  canGoBack?: boolean;
+  canGoForward?: boolean;
+  frameDataUrl?: string;
+  source: "card" | "detail";
+  updatedAt: number;
+}
+
+function getDesktopNativeBrowser(): DesktopNativeBrowser | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as unknown as { rakazoDesktop?: { browser?: DesktopNativeBrowser } })
+    .rakazoDesktop?.browser;
+}
+
+function getBrowserSyncCache(): Record<string, BrowserSyncPayload> {
+  const w = window as unknown as { __loomBrowserSyncCache?: Record<string, BrowserSyncPayload> };
+  if (!w.__loomBrowserSyncCache) w.__loomBrowserSyncCache = {};
+  return w.__loomBrowserSyncCache;
+}
+
+function normalizeUrlForCompare(raw: string | undefined): string {
+  if (!raw) return "";
+  try {
+    const u = new URL(raw);
+    return `${u.origin}${u.pathname.replace(/\/+$/, "")}${u.search}`;
+  } catch {
+    return raw.trim().replace(/\/+$/, "");
+  }
 }
 
 function browserSessionIdForNode(nodeId: string): string {
@@ -131,7 +190,7 @@ function formatCompactUrl(raw: string): string {
   }
 }
 
-export function BrowserCanvasNode({
+export const BrowserCanvasNode = memo(function BrowserCanvasNode({
   data,
   selected,
 }: {
@@ -139,6 +198,16 @@ export function BrowserCanvasNode({
   selected?: boolean;
 }) {
   const item: CanvasBasicNode = data.node;
+  const { nearby } = useCanvasRenderDetail();
+  const [pageVisible, setPageVisible] = useState(() =>
+    typeof document === "undefined" ? true : document.visibilityState === "visible",
+  );
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const onVisibility = () => setPageVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
   const { setNodes } = useReactFlow();
   const sessionId = browserSessionIdForNode(item.id);
   const initialMode: "desktop" | "mobile" = item.browserMode === "mobile" ? "mobile" : "desktop";
@@ -180,7 +249,6 @@ export function BrowserCanvasNode({
   const [capturing, setCapturing] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [takingOver, setTakingOver] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -188,20 +256,15 @@ export function BrowserCanvasNode({
   const editingAddressRef = useRef(false);
   editingAddressRef.current = editingAddress;
   const autoLoadedUrlRef = useRef<string>("");
-  const noticeTimerRef = useRef<number | null>(null);
+  const pinnedFrameUrlRef = useRef<string>("");
+  const serverUrlRef = useRef<string>("");
+  const lastServerSyncUrlRef = useRef<string>("");
+  const nativeBrowser = getDesktopNativeBrowser();
 
   const flashNotice = useCallback((msg: string) => {
-    setNotice(msg);
-    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
-    noticeTimerRef.current = window.setTimeout(() => setNotice(null), 2600);
+    const isError = /失败|错误|异常|未能|超时|无法|不可用/.test(msg);
+    dispatchLoomToast({ tone: isError ? "error" : "success", message: msg });
   }, []);
-
-  useEffect(
-    () => () => {
-      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
-    },
-    [],
-  );
 
   const syncNodeMetaRef = useRef<(next: BrowserSessionState) => void>(() => {});
   const syncNodeMeta = useCallback(
@@ -230,15 +293,30 @@ export function BrowserCanvasNode({
   const navigate = useCallback(
     async (
       action: "load" | "back" | "forward" | "reload" | "home" | "set-mode",
-      options?: { url?: string; mode?: "desktop" | "mobile" },
+      options?: { url?: string; mode?: "desktop" | "mobile"; silentSyncOnly?: boolean },
     ) => {
-      if (action === "load") {
+      if (action === "load" && !options?.silentSyncOnly) {
+        // Explicit navigation from canvas card unpins any previous detail screenshot so new frames render immediately.
+        pinnedFrameUrlRef.current = "";
         setState((prev) => ({
           ...prev,
           loading: true,
           loadError: null,
           url: options?.url || prev.url,
+          active: true,
         }));
+      } else if (action === "reload" && !options?.silentSyncOnly) {
+        pinnedFrameUrlRef.current = "";
+        setState((prev) => ({ ...prev, loading: true, loadError: null }));
+      }
+      if (!options?.silentSyncOnly && nativeBrowser && action !== "set-mode") {
+        void nativeBrowser
+          .navigate({
+            sessionId,
+            action,
+            ...(options?.url ? { url: options.url } : {}),
+          })
+          .catch(() => undefined);
       }
       try {
         const res = await fetch(
@@ -258,23 +336,131 @@ export function BrowserCanvasNode({
         if (!res.ok) {
           throw new Error(payload.error || "浏览器导航失败");
         }
+        serverUrlRef.current = payload.url || "";
+        if (
+          pinnedFrameUrlRef.current &&
+          normalizeUrlForCompare(payload.url) === normalizeUrlForCompare(pinnedFrameUrlRef.current)
+        ) {
+          pinnedFrameUrlRef.current = "";
+        }
+        if (options?.silentSyncOnly) return;
         setState(payload);
         if (!editingAddressRef.current) {
           setAddressDraft(formatCompactUrl(payload.url));
         }
         syncNodeMetaRef.current(payload);
+        if (payload.url) {
+          const syncDetail: BrowserSyncPayload = {
+            sessionId,
+            nodeId: item.id,
+            url: payload.url,
+            title: payload.title,
+            canGoBack: payload.canGoBack,
+            canGoForward: payload.canGoForward,
+            source: "card",
+            updatedAt: Date.now(),
+          };
+          getBrowserSyncCache()[sessionId] = syncDetail;
+          window.dispatchEvent(new CustomEvent("loom:browser-sync", { detail: syncDetail }));
+        }
       } catch (err) {
+        if (options?.silentSyncOnly) return;
         const msg = err instanceof Error ? err.message : "浏览器加载失败";
         setState((prev) => ({ ...prev, loading: false, loadError: msg }));
       }
     },
-    [sessionId],
+    [item.id, nativeBrowser, sessionId],
   );
+
+  // Apply external sync from Detail Tab (URL + title + real Electron WebContentsView screenshot!)
+  const applyDetailSync = useCallback(
+    (detail: BrowserSyncPayload) => {
+      if (detail.sessionId !== sessionId || detail.source !== "detail" || !detail.url) return;
+      setState((prev) => {
+        const next: BrowserSessionState = {
+          ...prev,
+          url: detail.url,
+          title: detail.title || prev.title,
+          canGoBack: detail.canGoBack ?? prev.canGoBack,
+          canGoForward: detail.canGoForward ?? prev.canGoForward,
+          loading: false,
+          loadError: null,
+          active: true,
+        };
+        syncNodeMetaRef.current(next);
+        return next;
+      });
+      if (!editingAddressRef.current) {
+        setAddressDraft(formatCompactUrl(detail.url));
+      }
+      autoLoadedUrlRef.current = detail.url;
+      if (detail.frameDataUrl) {
+        pinnedFrameUrlRef.current = detail.url;
+        setLiveFrame((prev) => ({
+          src: detail.frameDataUrl!,
+          width: prev?.width || (initialMode === "mobile" ? 430 : 1280),
+          height: prev?.height || (initialMode === "mobile" ? 844 : 800),
+        }));
+      }
+      // Keep headless server session aligned in background so in-card clicks/scrolls act on the same page
+      if (
+        normalizeUrlForCompare(serverUrlRef.current) !== normalizeUrlForCompare(detail.url) &&
+        normalizeUrlForCompare(lastServerSyncUrlRef.current) !== normalizeUrlForCompare(detail.url)
+      ) {
+        lastServerSyncUrlRef.current = detail.url;
+        void navigate("load", { url: detail.url, silentSyncOnly: true });
+      }
+    },
+    [initialMode, navigate, sessionId],
+  );
+
+  useEffect(() => {
+    const cached = getBrowserSyncCache()[sessionId];
+    if (cached && cached.source === "detail" && cached.url) {
+      applyDetailSync(cached);
+    }
+    const onSync = (event: Event) => {
+      const detail = (event as CustomEvent<BrowserSyncPayload>).detail;
+      if (detail) applyDetailSync(detail);
+    };
+    window.addEventListener("loom:browser-sync", onSync);
+    return () => window.removeEventListener("loom:browser-sync", onSync);
+  }, [applyDetailSync, sessionId]);
+
+  // Also subscribe to Electron nativeBrowser state changes directly for this sessionId
+  useEffect(() => {
+    if (!nativeBrowser) return;
+    return nativeBrowser.onState((next) => {
+      if (next.sessionId !== sessionId || !next.url) return;
+      setState((prev) => {
+        const merged: BrowserSessionState = {
+          ...prev,
+          url: next.url,
+          title: next.title || prev.title,
+          loading: next.loading,
+          canGoBack: next.canGoBack,
+          canGoForward: next.canGoForward,
+          loadError: next.loadError,
+          active: true,
+        };
+        syncNodeMetaRef.current(merged);
+        return merged;
+      });
+      if (!editingAddressRef.current) {
+        setAddressDraft(formatCompactUrl(next.url));
+      }
+    });
+  }, [nativeBrowser, sessionId]);
 
   // Hydrate live session state and auto-open persisted browserUrl on mount
   useEffect(() => {
     let cancelled = false;
     void (async () => {
+      const cachedDetail = getBrowserSyncCache()[sessionId];
+      if (cachedDetail && cachedDetail.source === "detail" && cachedDetail.url) {
+        applyDetailSync(cachedDetail);
+        return;
+      }
       try {
         const res = await fetch(
           `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/state?mode=${initialMode}`,
@@ -283,6 +469,17 @@ export function BrowserCanvasNode({
         if (!res.ok || cancelled) return;
         const remote = (await res.json()) as BrowserSessionState;
         if (cancelled) return;
+        serverUrlRef.current = remote.url || "";
+        if (
+          item.browserUrl &&
+          normalizeUrlForCompare(remote.url) !== normalizeUrlForCompare(item.browserUrl) &&
+          autoLoadedUrlRef.current !== item.browserUrl &&
+          remote.controlMode !== "ai"
+        ) {
+          autoLoadedUrlRef.current = item.browserUrl;
+          await navigate("load", { url: item.browserUrl });
+          return;
+        }
         if (remote.controlMode === "ai" || (remote.active && remote.url)) {
           setState(remote);
           if (!editingAddressRef.current) setAddressDraft(formatCompactUrl(remote.url));
@@ -301,11 +498,21 @@ export function BrowserCanvasNode({
     return () => {
       cancelled = true;
     };
-  }, [initialMode, item.browserUrl, navigate, sessionId]);
+  }, [applyDetailSync, initialMode, item.browserUrl, navigate, sessionId]);
 
-  // Subscribe once per sessionId to SSE live frame stream (never tear down on canvas re-renders)
+  const selectedRef = useRef(Boolean(selected));
+  selectedRef.current = Boolean(selected);
+  const controlModeRef = useRef(state.controlMode);
+  controlModeRef.current = state.controlMode;
+  const streamActive = pageVisible && (nearby || state.controlMode === "ai");
+
+  // Subscribe once per active session to SSE live frame stream (paused offscreen or in detail tabs)
   useEffect(() => {
+    if (!streamActive) return undefined;
     let closed = false;
+    let rafId = 0;
+    let pendingFrame: { src: string; width: number; height: number } | null = null;
+    let lastFrameAppliedAt = 0;
     const source = new EventSource(
       `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/stream?mode=${initialMode}`,
       { withCredentials: true },
@@ -318,6 +525,14 @@ export function BrowserCanvasNode({
         .then((res) => (res.ok ? (res.json() as Promise<BrowserSessionState>) : null))
         .then((remote) => {
           if (closed || !remote || (!remote.active && !remote.url && remote.controlMode !== "ai")) {
+            return;
+          }
+          serverUrlRef.current = remote.url || "";
+          // Never overwrite a newer pinned Detail Tab URL/screenshot with a stale server session state!
+          if (
+            pinnedFrameUrlRef.current &&
+            normalizeUrlForCompare(remote.url) !== normalizeUrlForCompare(pinnedFrameUrlRef.current)
+          ) {
             return;
           }
           setState(remote);
@@ -334,14 +549,41 @@ export function BrowserCanvasNode({
           data?: string;
           metadata?: { deviceWidth?: number; deviceHeight?: number };
         };
+        if (
+          pinnedFrameUrlRef.current &&
+          normalizeUrlForCompare(serverUrlRef.current) !==
+            normalizeUrlForCompare(pinnedFrameUrlRef.current)
+        ) {
+          // Ignore stale server frames from old URL while Detail Tab frame is pinned
+          return;
+        }
         if (msg.data) {
-          setLiveFrame((prev) => ({
+          const nextW = msg.metadata?.deviceWidth ?? (initialMode === "mobile" ? 430 : 1280);
+          const nextH = msg.metadata?.deviceHeight ?? (initialMode === "mobile" ? 844 : 800);
+          pendingFrame = {
             src: `data:image/jpeg;base64,${msg.data}`,
-            width:
-              msg.metadata?.deviceWidth ?? prev?.width ?? (initialMode === "mobile" ? 430 : 1280),
-            height:
-              msg.metadata?.deviceHeight ?? prev?.height ?? (initialMode === "mobile" ? 844 : 800),
-          }));
+            width: nextW,
+            height: nextH,
+          };
+          const now = performance.now();
+          const minInterval = !selectedRef.current && controlModeRef.current !== "ai" ? 160 : 0;
+          if (minInterval > 0 && now - lastFrameAppliedAt < minInterval) {
+            return;
+          }
+          if (rafId === 0) {
+            rafId = window.requestAnimationFrame(() => {
+              rafId = 0;
+              if (closed || !pendingFrame) return;
+              lastFrameAppliedAt = performance.now();
+              const frame = pendingFrame;
+              pendingFrame = null;
+              setLiveFrame((prev) => ({
+                src: frame.src,
+                width: frame.width || prev?.width || (initialMode === "mobile" ? 430 : 1280),
+                height: frame.height || prev?.height || (initialMode === "mobile" ? 844 : 800),
+              }));
+            });
+          }
         }
       } catch {
         // Ignore malformed frame
@@ -356,6 +598,14 @@ export function BrowserCanvasNode({
             msg.state.url ||
             (msg.state.controlMode && msg.state.controlMode !== "idle"))
         ) {
+          serverUrlRef.current = msg.state.url || "";
+          if (
+            pinnedFrameUrlRef.current &&
+            normalizeUrlForCompare(msg.state.url) !==
+              normalizeUrlForCompare(pinnedFrameUrlRef.current)
+          ) {
+            return;
+          }
           setState(msg.state);
           if (!editingAddressRef.current) {
             setAddressDraft(formatCompactUrl(msg.state.url));
@@ -368,9 +618,10 @@ export function BrowserCanvasNode({
     });
     return () => {
       closed = true;
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
       source.close();
     };
-  }, [initialMode, sessionId]);
+  }, [initialMode, sessionId, streamActive]);
 
   const mapCoords = useCallback(
     (clientX: number, clientY: number): { x: number; y: number } | null => {
@@ -400,13 +651,18 @@ export function BrowserCanvasNode({
     [sessionId],
   );
 
-  const handleSubmitUrl = (event: React.FormEvent) => {
-    event.preventDefault();
+  const submitAddress = (inputEl?: HTMLInputElement | null) => {
     if (isAiControlling) return;
     const raw = addressDraft.trim();
     if (!raw) return;
     setEditingAddress(false);
+    inputEl?.blur();
     void navigate("load", { url: raw });
+  };
+
+  const handleSubmitUrl = (event: React.FormEvent) => {
+    event.preventDefault();
+    submitAddress();
   };
 
   const handleCaptureToCanvas = async () => {
@@ -452,51 +708,161 @@ export function BrowserCanvasNode({
     if (!state.url || extracting) return;
     setExtracting(true);
     try {
-      const res = await fetch(
-        `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/extract`,
-        {
+      const extractAsset = async () => {
+        // 0. Electron desktop nativeBrowser path: reuse the exact logged-in WebContentsView!
+        if (nativeBrowser) {
+          try {
+            const [nativePayload, nativeShot] = await Promise.all([
+              nativeBrowser.extract(sessionId),
+              nativeBrowser.capture(sessionId, false).catch(() => null),
+            ]);
+            if (nativePayload?.url) {
+              const snapRes = await fetch("/api/loom/design-systems/extract", {
+                method: "POST",
+                credentials: "include",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  mode: "browser-snapshot",
+                  captureMode: "quick",
+                  ...(nativeShot?.base64 ? { coverBase64: nativeShot.base64 } : {}),
+                  snapshot: {
+                    url: nativePayload.url,
+                    title: nativePayload.title || state.title || formatCompactUrl(nativePayload.url),
+                    viewportWidth: nativePayload.designSpecs?.viewportWidth || state.viewportWidth,
+                    colors: nativePayload.designSpecs?.colors || [],
+                    fonts: nativePayload.designSpecs?.fonts || [],
+                    layoutSummary: nativePayload.designSpecs?.layoutSummary || "",
+                  },
+                }),
+              });
+              if (snapRes.ok) {
+                const snapPayload = (await snapRes.json()) as {
+                  ok?: boolean;
+                  asset?: import("@loom/contracts/design-system").DesignSystemAsset;
+                };
+                if (snapPayload.ok && snapPayload.asset) return snapPayload.asset;
+              }
+            }
+          } catch {
+            // Fall through to server browser-session
+          }
+        }
+
+        // 1. Primary server path: live browser session DOM + cover capture
+        const res = await fetch("/api/loom/design-systems/extract", {
+          method: "POST",
           credentials: "include",
-        },
-      );
-      const payload = (await res.json()) as {
-        ok?: boolean;
-        title?: string;
-        url?: string;
-        designSpecs?: ExtractedDesignSpecs;
-        error?: string;
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            mode: "browser-session",
+            sessionId,
+            captureMode: "quick",
+          }),
+        });
+        if (res.ok) {
+          const payload = (await res.json()) as {
+            ok?: boolean;
+            asset?: import("@loom/contracts/design-system").DesignSystemAsset;
+            error?: string;
+          };
+          if (payload.ok && payload.asset) return payload.asset;
+        }
+
+        // 2. Fallback path: extract lightweight snapshot from browser session and compile via v2.4 pipeline
+        const sniffRes = await fetch(
+          `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/extract`,
+          { credentials: "include" },
+        );
+        const sniffPayload = (await sniffRes.json()) as {
+          ok?: boolean;
+          title?: string;
+          url?: string;
+          designSpecs?: ExtractedDesignSpecs;
+          error?: string;
+        };
+        if (!sniffRes.ok || !sniffPayload.ok) {
+          throw new Error(sniffPayload.error || "提取规范失败");
+        }
+        const snapRes = await fetch("/api/loom/design-systems/extract", {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            mode: "browser-snapshot",
+            captureMode: "quick",
+            snapshot: {
+              url: sniffPayload.url || state.url,
+              title: sniffPayload.title || state.title || formatCompactUrl(state.url),
+              viewportWidth: sniffPayload.designSpecs?.viewportWidth || state.viewportWidth,
+              colors: sniffPayload.designSpecs?.colors || [],
+              fonts: sniffPayload.designSpecs?.fonts || [],
+              layoutSummary: sniffPayload.designSpecs?.layoutSummary || "",
+            },
+          }),
+        });
+        const snapPayload = (await snapRes.json()) as {
+          ok?: boolean;
+          asset?: import("@loom/contracts/design-system").DesignSystemAsset;
+          error?: string;
+        };
+        if (!snapRes.ok || !snapPayload.ok || !snapPayload.asset) {
+          throw new Error(snapPayload.error || "提取规范失败");
+        }
+        return snapPayload.asset;
       };
-      if (!res.ok || !payload.ok) throw new Error(payload.error || "提取规范失败");
-      const pageUrl = payload.url || state.url;
-      const pageTitle = payload.title || state.title || formatCompactUrl(pageUrl) || "网页设计规范";
-      const specs = payload.designSpecs;
-      const vw = specs?.viewportWidth || state.viewportWidth;
-      const colorsLine =
-        specs && specs.colors.length > 0
-          ? specs.colors.map((c) => `- \`${c.hex}\`（${c.role} · 出现 ${c.count} 处）`).join("\n")
-          : "- 暂未检测到显式色值";
-      const fontsLine =
-        specs && specs.fonts.length > 0
-          ? specs.fonts
-              .map(
-                (f) =>
-                  `- **${specFontRoleLabel(f.role)}**：\`${f.family}\` · ${f.sizePx}px / ${f.weight}`,
-              )
-              .join("\n")
-          : "- 暂未检测到字体信息";
-      const summary =
-        specs?.layoutSummary || "已完成网页视觉规范采集，可用于参考布局、配色与字体层级。";
-      const md = `# ${pageTitle} · 设计规范\n\n来源：${pageUrl}\n视口：${vw}px\n\n## 配色提取\n${colorsLine}\n\n## 字体与字阶\n${fontsLine}\n\n## 布局特征\n${summary}`;
-      data.onPatch(item.id, { text: md.slice(0, 6000) });
+
+      const asset = await extractAsset();
+      const light = asset.parsed.colors.light;
+      const dark = asset.parsed.colors.dark;
+      const topAccents = Object.values(asset.parsed.colors.topLevel).filter((v) =>
+        /^#[0-9A-Fa-f]{6}$/.test(v),
+      );
+      const isDark =
+        /dark|obsidian-beam|metal-beams/i.test(String(asset.parsed.materials.archetype || "")) ||
+        /dark|暗黑/i.test(`${asset.name} ${asset.tags.join(" ")}`);
+      const active = isDark ? dark : light;
+      const dots = Array.from(
+        new Set(
+          [active.primary, ...topAccents, active.secondary, active.surface, active.background].filter(
+            (v): v is string => Boolean(v && /^#[0-9A-Fa-f]{6}$/.test(v)),
+          ),
+        ),
+      ).slice(0, 5);
+
+      data.onPatch(item.id, { text: asset.markdown.slice(0, 8000) });
       window.dispatchEvent(
-        new CustomEvent("loom:browser-spawn-text", {
+        new CustomEvent("loom:browser-spawn-design-system", {
           detail: {
             sourceNodeId: item.id,
-            title: `${pageTitle.slice(0, 18)} · 设计规范`,
-            text: md.slice(0, 6000),
+            designSystemId: asset.id,
+            title: asset.name,
+            markdown: asset.markdown,
+            snapshot: {
+              id: asset.id,
+              name: asset.name,
+              description: asset.description,
+              source: asset.source,
+              ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
+              ...(asset.brandIconUrl ? { brandIconUrl: asset.brandIconUrl } : {}),
+              displayFont: asset.parsed.typography["display-md"]?.fontFamily || "Inter",
+              bodyFont: asset.parsed.typography["body-md"]?.fontFamily || "Inter",
+              auditScore: asset.audit.totalScore,
+              previewTheme: {
+                isDark,
+                background: active.background || (isDark ? "#0C0D10" : "#F5F5F7"),
+                surface: active.surface || (isDark ? "#17181E" : "#FFFFFF"),
+                ink: active["on-background"] || (isDark ? "#F5F5F7" : "#141518"),
+                mutedInk: active["on-surface-variant"] || (isDark ? "#9EA3B0" : "#6C727B"),
+                primary: active.primary || (isDark ? "#FFFFFF" : "#141518"),
+                onPrimary: active["on-primary"] || (isDark ? "#0C0D10" : "#FFFFFF"),
+                border: active["outline-variant"] || (isDark ? "rgba(255,255,255,0.14)" : "rgba(12,18,24,0.10)"),
+                dots,
+              },
+            },
           },
         }),
       );
-      flashNotice("已提取页面设计规范并生成画布卡片");
+      flashNotice("已提取设计规范、存入「我的提取」并打开画布卡片");
     } catch (err) {
       flashNotice(err instanceof Error ? err.message : "提取规范失败");
     } finally {
@@ -776,6 +1142,19 @@ export function BrowserCanvasNode({
               disabled={isAiControlling}
               placeholder="输入网址或关键词，回车直达…"
               aria-label="浏览器地址栏"
+              onKeyDown={(e) => {
+                // Prevent React Flow / canvas shortcuts from swallowing Enter, Backspace, Delete, or arrows
+                e.stopPropagation();
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  submitAddress(e.currentTarget);
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  setEditingAddress(false);
+                  setAddressDraft(formatCompactUrl(state.url));
+                  e.currentTarget.blur();
+                }
+              }}
               onFocus={(e) => {
                 if (isAiControlling) {
                   e.currentTarget.blur();
@@ -787,7 +1166,7 @@ export function BrowserCanvasNode({
               }}
               onBlur={() => {
                 setEditingAddress(false);
-                setAddressDraft(formatCompactUrl(state.url));
+                if (state.url) setAddressDraft(formatCompactUrl(state.url));
               }}
               onChange={(e) => setAddressDraft(e.target.value)}
             />
@@ -852,8 +1231,6 @@ export function BrowserCanvasNode({
             });
           }}
         >
-          {notice ? <div className="basic-browser-toast">{notice}</div> : null}
-
           {!hasPage ? (
             <div
               className="basic-browser-empty nodrag nopan"
@@ -1056,4 +1433,4 @@ export function BrowserCanvasNode({
       </div>
     </CanvasOutputNode>
   );
-}
+});

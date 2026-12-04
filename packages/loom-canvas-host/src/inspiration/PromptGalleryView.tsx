@@ -1,24 +1,20 @@
+import { dispatchLoomToast } from "@loom/contracts";
 import type {
   PromptGalleryCollectStatus,
   PromptGalleryFacetsResponse,
   PromptGalleryFacetValue,
   PromptGalleryListItem,
-  PromptGallerySafetyResponse,
-  PromptGallerySourceInfo,
 } from "@loom/contracts";
 import {
-  ArrowLeft,
   Check,
   Clock,
   Copy,
   Image as ImageIcon,
   Loader2,
   Pause,
-  Play,
   RefreshCw,
   Search,
   Shuffle,
-  SlidersHorizontal,
   Sparkles,
   X,
 } from "lucide-react";
@@ -31,7 +27,6 @@ import {
   displayTitle,
   distribute,
   EMPTY_FILTERS,
-  formatLastCollected,
   type GalleryFilters,
   gallerySourceName,
   isJimengItem,
@@ -39,7 +34,6 @@ import {
   PAGE_SIZE,
   PROMPT_GALLERY_PURPOSE_BUCKETS,
   PROMPT_GALLERY_STYLE_BUCKETS,
-  SOURCE_DOMAIN,
   tagLabel,
   thumbSrc,
 } from "./gallery-helpers";
@@ -154,7 +148,6 @@ const Tile: React.FC<{
 };
 
 export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, theme = "light", topBarLeft }) => {
-  const [subPage, setSubPage] = useState<"grid" | "sources">("grid");
   const [filters, setFilters] = useState<GalleryFilters>(EMPTY_FILTERS);
   const [searchDraft, setSearchDraft] = useState("");
   const [items, setItems] = useState<readonly PromptGalleryListItem[]>([]);
@@ -170,17 +163,11 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
     styles: [],
     aspects: [],
   });
-  const [sources, setSources] = useState<readonly PromptGallerySourceInfo[]>([]);
-  const [sourcesLoading, setSourcesLoading] = useState(false);
-  const [savingSource, setSavingSource] = useState<string | null>(null);
   const [collect, setCollect] = useState<PromptGalleryCollectStatus | null>(null);
   const [collectBusy, setCollectBusy] = useState(false);
-  const [safety, setSafety] = useState<PromptGallerySafetyResponse>({ showSensitive: false, hidden: [] });
-  const [safetyBusy, setSafetyBusy] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [quickSimilarId, setQuickSimilarId] = useState<string | null>(null);
   const [quickCopiedId, setQuickCopiedId] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ text: string; tone: "ok" | "error" } | null>(null);
 
   const mainScrollRef = useRef<HTMLElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -189,8 +176,7 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
   const cols = useColumns(gridRef);
 
   const showToast = useCallback((text: string, tone: "ok" | "error" = "ok") => {
-    setToast({ text, tone });
-    window.setTimeout(() => setToast(null), 2600);
+    dispatchLoomToast({ tone: tone === "error" ? "error" : "success", message: text });
   }, []);
 
   const buildSearchPayload = useCallback(
@@ -267,19 +253,12 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
     }
   }, [bridge, buildSearchPayload, filters, loading, loadingMore, nextCursor]);
 
-  const loadSourcesAndSafety = useCallback(async () => {
-    setSourcesLoading(true);
+  const loadCollectStatus = useCallback(async () => {
     try {
-      const [srcRes, safeRes, colRes] = await Promise.all([
-        bridge.getGallerySources(),
-        bridge.getGallerySafety(),
-        bridge.getGalleryCollectStatus(),
-      ]);
-      setSources(srcRes.sources);
-      setSafety(safeRes);
+      const colRes = await bridge.getGalleryCollectStatus();
       setCollect(colRes);
-    } finally {
-      setSourcesLoading(false);
+    } catch {
+      // non-fatal
     }
   }, [bridge]);
 
@@ -307,8 +286,8 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
   }, [facetFilterSignature, loadFacets]);
 
   useEffect(() => {
-    void loadSourcesAndSafety();
-  }, [loadSourcesAndSafety]);
+    void loadCollectStatus();
+  }, [loadCollectStatus]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -327,18 +306,17 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
           if (st.state !== "running") {
             void runSearch(filters);
             void loadFacets(filters);
-            void loadSourcesAndSafety();
           }
         })
         .catch(() => undefined);
     }, 2500);
     return () => window.clearInterval(t);
-  }, [bridge, collect?.state, filters, loadFacets, loadSourcesAndSafety, runSearch]);
+  }, [bridge, collect?.state, filters, loadFacets, runSearch]);
 
   useEffect(() => {
     const el = sentinelRef.current;
     const root = mainScrollRef.current;
-    if (!el || !nextCursor || loading || loadingMore || subPage !== "grid") return undefined;
+    if (!el || !nextCursor || loading || loadingMore) return undefined;
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) void loadMore();
@@ -347,10 +325,9 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [loadMore, loading, loadingMore, nextCursor, subPage]);
+  }, [loadMore, loading, loadingMore, nextCursor]);
 
   const handleToggleStyle = (st: string) => {
-    setSubPage("grid");
     setFilters((prev) => ({
       ...prev,
       styles: prev.styles.includes(st) ? prev.styles.filter((x) => x !== st) : [...prev.styles, st],
@@ -358,7 +335,6 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
   };
 
   const handleToggleSort = (sort: "latest" | "random") => {
-    setSubPage("grid");
     setFilters((prev) => ({
       ...prev,
       sort,
@@ -368,8 +344,7 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
 
   const handleHideItem = async (id: string) => {
     try {
-      const nextSafety = await bridge.updateGallerySafety({ hide: [id] });
-      setSafety(nextSafety);
+      await bridge.updateGallerySafety({ hide: [id] });
       setItems((prev) => prev.filter((x) => x.id !== id));
       void loadFacets(filters);
     } catch {
@@ -409,43 +384,6 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
       showToast("已复制提示词");
       window.setTimeout(() => setQuickCopiedId((cur) => (cur === item.id ? null : cur)), 1500);
     });
-  };
-
-  const handleToggleSensitive = async (showSensitive: boolean) => {
-    setSafetyBusy(true);
-    try {
-      const next = await bridge.updateGallerySafety({ showSensitive });
-      setSafety(next);
-      void runSearch(filters);
-      void loadFacets(filters);
-    } finally {
-      setSafetyBusy(false);
-    }
-  };
-
-  const handleUnhideAll = async () => {
-    if (!safety.hidden.length) return;
-    setSafetyBusy(true);
-    try {
-      const next = await bridge.updateGallerySafety({ unhide: [...safety.hidden] });
-      setSafety(next);
-      void runSearch(filters);
-      void loadFacets(filters);
-    } finally {
-      setSafetyBusy(false);
-    }
-  };
-
-  const handleToggleSource = async (id: string, enabled: boolean) => {
-    setSavingSource(id);
-    try {
-      const res = await bridge.setGallerySources({ sources: { [id]: enabled } });
-      setSources(res.sources);
-      void runSearch(filters);
-      void loadFacets(filters);
-    } finally {
-      setSavingSource(null);
-    }
   };
 
   const handleCollectAction = async () => {
@@ -507,12 +445,6 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
       <header className="insp-topbar">
         <div className="insp-topbar__left">
           {topBarLeft}
-          {subPage === "sources" ? (
-            <button type="button" className="insp-top-btn" onClick={() => setSubPage("grid")}>
-              <ArrowLeft size={13} />
-              <span>返回画廊</span>
-            </button>
-          ) : null}
         </div>
         <div className="insp-topbar__drag" />
         <div className="insp-topbar__right">
@@ -523,7 +455,6 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
               value={searchDraft}
               placeholder="搜关键词、中文或 --sref"
               onChange={(e) => {
-                if (subPage !== "grid") setSubPage("grid");
                 setSearchDraft(e.currentTarget.value);
               }}
             />
@@ -554,16 +485,6 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
             {collectRunning ? <Pause size={13} /> : <RefreshCw size={13} className={collectBusy ? "insp-spin" : ""} />}
             <span>{collectRunning ? `采集中 +${collectAdded}` : "采集"}</span>
           </button>
-          <button
-            type="button"
-            className="insp-top-icon"
-            data-active={subPage === "sources" ? "1" : undefined}
-            title="内容与来源配置"
-            aria-label="内容与来源配置"
-            onClick={() => setSubPage((p) => (p === "sources" ? "grid" : "sources"))}
-          >
-            <SlidersHorizontal size={14} />
-          </button>
         </div>
       </header>
 
@@ -576,9 +497,8 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
                 <button
                   type="button"
                   className="pg-side__row"
-                  data-active={!filters.purpose && !filters.source && subPage === "grid" ? "1" : undefined}
+                  data-active={!filters.purpose && !filters.source ? "1" : undefined}
                   onClick={() => {
-                    setSubPage("grid");
                     setFilters((prev) => ({ ...prev, purpose: "", source: "", tag: "" }));
                   }}
                 >
@@ -593,9 +513,8 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
                     <button
                       type="button"
                       className="pg-side__row"
-                      data-active={filters.purpose === p && subPage === "grid" ? "1" : undefined}
+                      data-active={filters.purpose === p ? "1" : undefined}
                       onClick={() => {
-                        setSubPage("grid");
                         setFilters((prev) => ({ ...prev, purpose: prev.purpose === p ? "" : p }));
                       }}
                     >
@@ -614,9 +533,8 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
                   key={asp}
                   type="button"
                   className="pg-pill"
-                  data-active={filters.aspect === asp && subPage === "grid" ? "1" : undefined}
+                  data-active={filters.aspect === asp ? "1" : undefined}
                   onClick={() => {
-                    setSubPage("grid");
                     setFilters((prev) => ({ ...prev, aspect: prev.aspect === asp ? "" : asp }));
                   }}
                 >
@@ -624,156 +542,11 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
                 </button>
               ))}
             </div>
-
-            <div className="pg-side__label">来源</div>
-            <ul>
-              {sources.map((src) => (
-                <li key={src.source}>
-                  <button
-                    type="button"
-                    className="pg-side__row"
-                    data-active={filters.source === src.source && subPage === "grid" ? "1" : undefined}
-                    onClick={() => {
-                      setSubPage("grid");
-                      setFilters((prev) => ({ ...prev, source: prev.source === src.source ? "" : src.source }));
-                    }}
-                  >
-                    <span>{src.label}</span>
-                    <em className="pg-tnum">{src.live ? "实时" : src.count}</em>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="pg-side__foot">
-            <button
-              type="button"
-              className="pg-side__set"
-              data-active={subPage === "sources" ? "1" : undefined}
-              onClick={() => setSubPage((p) => (p === "sources" ? "grid" : "sources"))}
-            >
-              <SlidersHorizontal size={14} />
-              <span>内容与来源配置</span>
-            </button>
           </div>
         </aside>
 
         <main className="insp-main" ref={mainScrollRef}>
-          {subPage === "sources" ? (
-            <div className="pg-root pg-root--sources">
-              <div className="src-page">
-                <div className="pg-srchead__row">
-                  <h1>内容与来源</h1>
-                  <button type="button" className="pg-back" onClick={() => setSubPage("grid")}>
-                    <ArrowLeft size={14} /> 返回画廊
-                  </button>
-                </div>
-                <p className="pg-srchead__meta">关闭的来源不会出现在画廊推荐里，也不会参与本地扩展采集。</p>
-
-                <div className="src-page__section">
-                  <div className="src-page__sec-head">
-                    <h2>灵感数据源</h2>
-                    <button
-                      type="button"
-                      className="pg-btn pg-btn--ghost pg-btn--sm"
-                      disabled={collectBusy}
-                      onClick={() => void handleCollectAction()}
-                    >
-                      {collectRunning ? <Pause size={13} /> : <Play size={13} />}
-                      <span>{collectRunning ? `暂停采集 (+${collectAdded})` : "立即采集更新"}</span>
-                    </button>
-                  </div>
-                  {collect?.state === "error" && collect.error ? (
-                    <p className="pg-collect__err" role="alert">
-                      采集失败：{collect.error}
-                    </p>
-                  ) : null}
-                  {sourcesLoading && !sources.length ? (
-                    <p className="src-page__note">正在读取来源配置…</p>
-                  ) : (
-                    <div className="pg-srclist">
-                      {sources.map((src) => {
-                        const domain = SOURCE_DOMAIN[src.source] ?? "";
-                        return (
-                          <div className="pg-srcrow" key={src.source}>
-                            <div className="pg-srcrow__info">
-                              <div className="pg-srcrow__name">
-                                <strong>{src.label}</strong>
-                                {domain ? <span>{domain}</span> : null}
-                              </div>
-                              <div className="pg-srcrow__hint pg-tnum">
-                                {src.live ? (
-                                  <span>实时流 · 打开即更新</span>
-                                ) : (
-                                  <>
-                                    <span>{src.count.toLocaleString()} 条</span>
-                                    <span className="pg-dot" />
-                                    <span>{formatLastCollected(src.lastCollectedAt)}</span>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                            <label className="insp-switch">
-                              <input
-                                type="checkbox"
-                                checked={src.enabled}
-                                disabled={savingSource === src.source}
-                                onChange={(e) => void handleToggleSource(src.source, e.currentTarget.checked)}
-                              />
-                              <span className="insp-switch__track" />
-                            </label>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                <div className="src-page__section">
-                  <div className="src-page__sec-head">
-                    <h2>内容过滤</h2>
-                  </div>
-                  <div className="pg-srcrow">
-                    <div className="pg-srcrow__info">
-                      <div className="pg-srcrow__name">
-                        <strong>显示敏感内容</strong>
-                      </div>
-                      <div className="pg-srcrow__hint">默认自动隐藏敏感作品；也可以在任意卡片右上角手动屏蔽。</div>
-                    </div>
-                    <label className="insp-switch">
-                      <input
-                        type="checkbox"
-                        checked={safety.showSensitive}
-                        disabled={safetyBusy}
-                        onChange={(e) => void handleToggleSensitive(e.currentTarget.checked)}
-                      />
-                      <span className="insp-switch__track" />
-                    </label>
-                  </div>
-                  {safety.hidden.length > 0 ? (
-                    <div className="pg-srcrow">
-                      <div className="pg-srcrow__info">
-                        <div className="pg-srcrow__name">
-                          <strong>已隐藏作品 ({safety.hidden.length})</strong>
-                        </div>
-                        <div className="pg-srcrow__hint">恢复全部已手动隐藏的作品卡片。</div>
-                      </div>
-                      <button
-                        type="button"
-                        className="pg-btn pg-btn--ghost pg-btn--sm"
-                        disabled={safetyBusy}
-                        onClick={() => void handleUnhideAll()}
-                      >
-                        全部恢复
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="pg-root">
+          <div className="pg-root">
               <div className="pg-sticky-bar">
                 <div className="pg-facets">
                   <div className="pg-style-rail">
@@ -895,7 +668,6 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
                 </>
               )}
             </div>
-          )}
         </main>
       </div>
 
@@ -916,21 +688,9 @@ export const PromptGalleryView: React.FC<PromptGalleryViewProps> = ({ bridge, th
                 onClose={() => setActiveId(null)}
                 onHide={handleHideItem}
                 onSelectTag={(tag) => {
-                  setSubPage("grid");
                   setFilters((prev) => ({ ...prev, tag }));
                 }}
               />
-            </div>,
-            document.body,
-          )
-        : null}
-
-      {toast && typeof document !== "undefined"
-        ? createPortal(
-            <div className="loom-insp-portal" data-loom-theme={theme}>
-              <div className="nd-toast" data-tone={toast.tone} role="status">
-                {toast.text}
-              </div>
             </div>,
             document.body,
           )

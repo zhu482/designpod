@@ -3,8 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const fakeAgentState = vi.hoisted(() => ({
   question: "Which city should I use?" as string,
-  options: ["Berlin", "Seoul", "Toronto"],
+  options: ["Berlin", "Seoul", "Toronto"] as unknown[],
   detail: undefined as string | undefined,
+  allowMultiple: undefined as boolean | undefined,
+  allowCustomInput: undefined as boolean | undefined,
+  assetPicker: undefined as Record<string, unknown> | undefined,
   tools: [] as Array<{
     name: string;
     prepareArguments?: (args: unknown) => Record<string, unknown>;
@@ -30,8 +33,17 @@ vi.mock("@earendil-works/pi-agent-core", () => ({
       // The real agent prepares the model's arguments before executing them.
       const raw = {
         question: fakeAgentState.question,
-        options: fakeAgentState.options,
+        ...(fakeAgentState.options === undefined ? {} : { options: fakeAgentState.options }),
         ...(fakeAgentState.detail === undefined ? {} : { detail: fakeAgentState.detail }),
+        ...(fakeAgentState.allowMultiple === undefined
+          ? {}
+          : { allowMultiple: fakeAgentState.allowMultiple }),
+        ...(fakeAgentState.allowCustomInput === undefined
+          ? {}
+          : { allowCustomInput: fakeAgentState.allowCustomInput }),
+        ...(fakeAgentState.assetPicker === undefined
+          ? {}
+          : { assetPicker: fakeAgentState.assetPicker }),
       };
       const args = askUser.prepareArguments?.(raw) ?? raw;
       await askUser.execute("call-choice-1", args);
@@ -102,6 +114,9 @@ describe("Pi choice asks", () => {
     fakeAgentState.tools = [];
     fakeAgentState.options = ["Berlin", "Seoul", "Toronto"];
     fakeAgentState.detail = undefined;
+    fakeAgentState.allowMultiple = undefined;
+    fakeAgentState.allowCustomInput = undefined;
+    fakeAgentState.assetPicker = undefined;
     fakeAgentState.question = "Which city should I use?";
   });
 
@@ -177,5 +192,77 @@ describe("Pi choice asks", () => {
       for await (const event of runtime.run(runRequest, runContext)) events.push(event);
     }).rejects.toThrow("ask_user requires two to four unique, non-empty options");
     expect(events.some((event) => event.type === "ask")).toBe(false);
+  });
+
+  it("supports rich visual options, multi-select, and sanitizes unsafe URLs/colors", async () => {
+    fakeAgentState.question = "Which visual direction fits best?";
+    fakeAgentState.allowMultiple = true;
+    fakeAgentState.allowCustomInput = true;
+    fakeAgentState.options = [
+      {
+        label: "Warm Editorial",
+        description: "Crisp white cards with warm sand accents",
+        imageUrl: "https://example.test/editorial.png",
+        colors: ["#FAF7F2", "#141518", "expression(alert(1))"],
+      },
+      {
+        label: "Unsafe Check",
+        imageUrl: "javascript:alert(1)",
+        canvasCardId: "card-123",
+      },
+    ];
+
+    const runtime = new PiAgentRuntime();
+    const events: AgentRuntimeEvent[] = [];
+    for await (const event of runtime.run(runRequest, runContext)) events.push(event);
+
+    expect(events).toContainEqual({
+      type: "ask",
+      text: "Which visual direction fits best?",
+      allowMultiple: true,
+      allowCustomInput: true,
+      actions: [
+        {
+          id: "choice-1",
+          label: "Warm Editorial",
+          description: "Crisp white cards with warm sand accents",
+          imageUrl: "https://example.test/editorial.png",
+          colors: ["#FAF7F2", "#141518"],
+        },
+        {
+          id: "choice-2",
+          label: "Unsafe Check",
+          canvasCardId: "card-123",
+        },
+      ],
+    });
+  });
+
+  it("allows empty options when assetPicker is enabled", async () => {
+    fakeAgentState.question = "Pick reference images from your canvas or library";
+    fakeAgentState.options = [];
+    fakeAgentState.assetPicker = {
+      enabled: true,
+      sources: ["canvas", "library"],
+      kinds: ["image"],
+      maxItems: 3,
+      label: "Select moodboard references",
+    };
+
+    const runtime = new PiAgentRuntime();
+    const events: AgentRuntimeEvent[] = [];
+    for await (const event of runtime.run(runRequest, runContext)) events.push(event);
+
+    expect(events).toContainEqual({
+      type: "ask",
+      text: "Pick reference images from your canvas or library",
+      assetPicker: {
+        enabled: true,
+        sources: ["canvas", "library"],
+        kinds: ["image"],
+        maxItems: 3,
+        label: "Select moodboard references",
+      },
+    });
   });
 });

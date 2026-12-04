@@ -3,7 +3,6 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   PROMPT_GALLERY_COLLECT_SOURCES,
-  PROMPT_GALLERY_LIVE_SOURCE,
   type PromptGalleryCollectSource,
   type PromptGalleryCollectStatus,
 } from "@loom/contracts/inspiration";
@@ -28,45 +27,6 @@ export const PROMPT_GALLERY_SOURCE_LABEL: Record<PromptGalleryCollectSource, str
 
 export function isCollectSource(v: unknown): v is PromptGalleryCollectSource {
   return typeof v === "string" && (PROMPT_GALLERY_COLLECT_SOURCES as readonly string[]).includes(v);
-}
-
-export function sourceConfigPath(inspirationDir: string): string {
-  return path.join(inspirationDir, "source-config.json");
-}
-
-export function loadDisabledSources(inspirationDir: string): PromptGalleryCollectSource[] {
-  try {
-    const raw = JSON.parse(fs.readFileSync(sourceConfigPath(inspirationDir), "utf8")) as { disabled?: unknown };
-    return Array.isArray(raw.disabled) ? raw.disabled.filter(isCollectSource) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function isJimengDisabled(inspirationDir: string): boolean {
-  try {
-    const raw = JSON.parse(fs.readFileSync(sourceConfigPath(inspirationDir), "utf8")) as { disabled?: unknown };
-    return Array.isArray(raw.disabled) && raw.disabled.includes(PROMPT_GALLERY_LIVE_SOURCE);
-  } catch {
-    return false;
-  }
-}
-
-export function saveDisabledSources(
-  inspirationDir: string,
-  disabled: PromptGalleryCollectSource[],
-  jimengDisabled = isJimengDisabled(inspirationDir),
-): PromptGalleryCollectSource[] {
-  const uniq = PROMPT_GALLERY_COLLECT_SOURCES.filter((s) => disabled.includes(s));
-  const file = sourceConfigPath(inspirationDir);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(
-    tmp,
-    `${JSON.stringify({ version: 1, disabled: jimengDisabled ? [...uniq, PROMPT_GALLERY_LIVE_SOURCE] : uniq }, null, 2)}\n`,
-  );
-  fs.renameSync(tmp, file);
-  return uniq;
 }
 
 export function resolveNsfwScript(resourcesDir?: string | null): string | null {
@@ -213,11 +173,7 @@ export class PromptGalleryCollector {
         `未找到 ${python}：采集器需要 Python 3（macOS 可安装 Xcode Command Line Tools 或 Python 3）`,
       );
     }
-    const disabled = loadDisabledSources(this.deps.inspirationDir);
-    const queue = PROMPT_GALLERY_COLLECT_SOURCES.filter((s) => !disabled.includes(s));
-    if (!queue.length) {
-      throw new PromptGalleryCollectorError("NO_SOURCES", "所有来源都已关闭，请先在「调整内容与来源」中开启");
-    }
+    const queue = [...PROMPT_GALLERY_COLLECT_SOURCES];
     const now = (this.deps.now ?? (() => new Date()))();
     this.status = {
       state: "running",
@@ -259,7 +215,6 @@ export class PromptGalleryCollector {
         let lastNotes: string[] = [];
         active.add(source);
         for (let round = 0; round < rounds; round++) {
-          if (loadDisabledSources(this.deps.inspirationDir).includes(source)) break;
           const before = { stored: entry.stored, errors: entry.errors, skipped: entry.skipped };
           const e = await this.runOne(script, source, (c) => {
             entry.stored = before.stored + c.stored;

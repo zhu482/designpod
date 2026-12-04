@@ -50,7 +50,10 @@ import {
 } from "../../../lib/chat/tool-activity-view";
 import { messageProviderLabel } from "../../../lib/integrations/messaging";
 import { parseUserMessageDisplay } from "../../../lib/loom/chat-message-display";
-import { useLoomCanvasContext } from "../../../lib/loom/loom-canvas-navigation";
+import {
+  useLoomCanvasContext,
+  useSendToCanvas,
+} from "../../../lib/loom/loom-canvas-navigation";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { PageBlock } from "../../../lib/pages/page-cards";
 import { useOpenPage } from "../../../lib/pages/pages";
@@ -189,6 +192,7 @@ export const MessageView = memo(function MessageView({
   );
   const openPage = useOpenPage();
   const { agentId: loomAgentId, onOpenCanvasCard: openCanvasCard } = useLoomCanvasContext();
+  const sendToCanvas = useSendToCanvas();
   const renderCanvasCard = useMemo(
     () =>
       loomAgentId && openCanvasCard
@@ -350,6 +354,7 @@ export const MessageView = memo(function MessageView({
                         onOpenPage={openPage}
                         onOpenCanvasCard={openCanvasCard}
                         renderCanvasCard={renderCanvasCard}
+                        onSendToCanvas={sendToCanvas}
                       >
                         {block.text}
                       </ChatMarkdown>
@@ -479,6 +484,7 @@ export const MessageView = memo(function MessageView({
                     onOpenPage={openPage}
                     onOpenCanvasCard={openCanvasCard}
                     renderCanvasCard={renderCanvasCard}
+                    onSendToCanvas={sendToCanvas}
                   >
                     {block.text}
                   </ChatMarkdown>
@@ -741,6 +747,7 @@ export const MessageView = memo(function MessageView({
                       onOpenPage={openPage}
                       onOpenCanvasCard={openCanvasCard}
                       renderCanvasCard={renderCanvasCard}
+                      onSendToCanvas={sendToCanvas}
                     >
                       {block.text}
                     </ChatMarkdown>

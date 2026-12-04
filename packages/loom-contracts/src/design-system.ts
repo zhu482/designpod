@@ -1,0 +1,321 @@
+export type DesignSystemModality = "web" | "image" | "video" | "markdown" | "preset";
+export type DesignSystemDensity = "compact" | "comfortable" | "airy";
+export type DesignSystemCaptureMode = "quick" | "deep";
+
+export const DESIGN_SYSTEM_REQUIRED_THEME_KEYS = [
+  "primary",
+  "on-primary",
+  "primary-container",
+  "on-primary-container",
+  "secondary",
+  "on-secondary",
+  "secondary-container",
+  "on-secondary-container",
+  "success",
+  "on-success",
+  "success-container",
+  "on-success-container",
+  "warning",
+  "on-warning",
+  "warning-container",
+  "on-warning-container",
+  "error",
+  "on-error",
+  "error-container",
+  "on-error-container",
+  "background",
+  "on-background",
+  "surface",
+  "surface-container-lowest",
+  "surface-container-low",
+  "surface-container",
+  "surface-container-high",
+  "on-surface",
+  "on-surface-variant",
+  "outline",
+  "outline-variant",
+] as const;
+
+export type DesignSystemThemeKey = (typeof DESIGN_SYSTEM_REQUIRED_THEME_KEYS)[number];
+export type DesignSystemThemeColors = Record<DesignSystemThemeKey, string>;
+
+export interface DesignSystemTypographyTier {
+  readonly fontFamily: string;
+  readonly substitute: string;
+  readonly fallback: string;
+  readonly fontSize: string;
+  readonly fontWeight: number;
+  readonly lineHeight: string;
+  readonly letterSpacing: string;
+}
+
+export interface DesignSystemSurfaceLevel {
+  readonly level: number;
+  readonly name: string;
+  readonly value: string;
+  readonly purpose: string;
+}
+
+export interface DesignSystemMotionToken {
+  readonly duration: string;
+  readonly delay?: string;
+  readonly timingFunction: string;
+}
+
+export interface DesignSystemPatternRecipe {
+  readonly name: string;
+  readonly role: string;
+  readonly recipe: string;
+}
+
+export interface DesignSystemMaterialsCraft {
+  readonly archetype: string;
+  readonly "ground-texture": string;
+  readonly "glass-optics": Readonly<Record<string, string>>;
+  readonly "edge-specular": Readonly<Record<string, string>>;
+  readonly "shadow-craft": Readonly<Record<string, string>>;
+  readonly "asset-icon-finish": Readonly<Record<string, string>>;
+}
+
+export interface DesignSystemCraftRules {
+  readonly "focal-hierarchy": Readonly<Record<string, string | number | boolean>>;
+  readonly "proximity-rhythm": Readonly<Record<string, string | number | boolean>>;
+  readonly "element-radii": Readonly<Record<string, string>>;
+  readonly "icon-craft": Readonly<Record<string, string | boolean>>;
+  readonly "asset-generation-boundary": Readonly<Record<string, string | boolean>>;
+}
+
+export interface DesignSystemSpecIR {
+  readonly name: string;
+  readonly description: string;
+  readonly source: string;
+  readonly modality: DesignSystemModality;
+  readonly captureMode: DesignSystemCaptureMode;
+  readonly density: DesignSystemDensity;
+  readonly confidence: number;
+  readonly overview: string;
+  readonly colorsSummary: string;
+  readonly colors: {
+    readonly accents?: Readonly<Record<string, string>>;
+    readonly gradients?: Readonly<Record<string, string>>;
+    readonly light: Partial<DesignSystemThemeColors>;
+    readonly dark: Partial<DesignSystemThemeColors>;
+  };
+  readonly typographySummary: string;
+  readonly typography: Readonly<Record<string, Partial<DesignSystemTypographyTier>>>;
+  readonly layoutSummary: string;
+  readonly spacing: Readonly<Record<string, string>>;
+  readonly elevationSummary: string;
+  readonly surfaceLevels: readonly DesignSystemSurfaceLevel[];
+  readonly elevation: Readonly<Record<string, string>>;
+  readonly materialsSummary: string;
+  readonly materials: DesignSystemMaterialsCraft;
+  readonly shapesSummary: string;
+  readonly rounded: Readonly<Record<string, string>>;
+  readonly craftSummary: string;
+  readonly craft: DesignSystemCraftRules;
+  readonly signatureComponents: readonly DesignSystemPatternRecipe[];
+  readonly motionSummary: string;
+  readonly motion: Readonly<Record<string, DesignSystemMotionToken>>;
+  readonly imagerySummary: string;
+  readonly voiceSummary: string;
+  readonly dos: readonly string[];
+  readonly donts: readonly string[];
+  readonly componentsIndex?: readonly string[];
+  readonly provenanceNote: string;
+  readonly preprocessMs?: number;
+  readonly colorFidelityScore?: number;
+}
+
+export interface DesignSystemContrastAuditSummary {
+  readonly total: number;
+  readonly beforePass: number;
+  readonly afterPass: number;
+  readonly fixes: readonly string[];
+}
+
+export interface DesignSystemAuditGates {
+  readonly yamlParsedOk: boolean;
+  readonly yamlError: string | null;
+  readonly frontmatterOk: boolean;
+  readonly symmetryOk: boolean;
+  readonly contrastOk: boolean;
+  readonly typoCompleteOk: boolean;
+  readonly motionCleanOk: boolean;
+  readonly sigComponentsOk: boolean;
+  readonly dosDontsOk: boolean;
+  readonly elementRadiiOk: boolean;
+  readonly proseYamlConsistentOk: boolean;
+  readonly materialsCraftOk: boolean;
+  readonly visualizerFlatCoreOk: boolean;
+  readonly strayProseHexes: readonly string[];
+  readonly allPassed: boolean;
+}
+
+export interface DesignSystemAuditReport {
+  readonly gates: DesignSystemAuditGates;
+  readonly lightAudit: DesignSystemContrastAuditSummary;
+  readonly darkAudit: DesignSystemContrastAuditSummary;
+  readonly scoreBreakdown: {
+    readonly schemaAndYaml: number;
+    readonly contrastAndSymmetry: number;
+    readonly typographyAndFallback: number;
+    readonly componentsAndMotion: number;
+    readonly guardrailsAndProvenance: number;
+    readonly colorFidelity: number;
+  };
+  readonly totalScore: number;
+}
+
+/**
+ * Normalized visualizer-ready data parsed directly from a v2.4 flat-core DESIGN.md.
+ * Drives both the Design Assets Library page and the Interactive Canvas Design Asset Card.
+ */
+export interface DesignSystemParsedView {
+  readonly frontmatter: Readonly<Record<string, string | number | boolean>>;
+  readonly overview: string;
+  readonly colors: {
+    readonly topLevel: Readonly<Record<string, string>>;
+    readonly light: Readonly<Record<string, string>>;
+    readonly dark: Readonly<Record<string, string>>;
+  };
+  readonly typography: Readonly<Record<string, DesignSystemTypographyTier>>;
+  readonly spacing: Readonly<Record<string, string>>;
+  readonly elevation: Readonly<Record<string, string>>;
+  readonly materials: Readonly<Record<string, unknown>>;
+  readonly rounded: Readonly<Record<string, string>>;
+  readonly craft: Readonly<Record<string, unknown>>;
+  readonly motion: Readonly<Record<string, DesignSystemMotionToken>>;
+  readonly components: readonly string[];
+}
+
+export interface DesignSystemVersionSnapshot {
+  readonly versionId: string;
+  readonly createdAt: string;
+  readonly note: string;
+  readonly markdown: string;
+  readonly tokensCss: string;
+  readonly audit: DesignSystemAuditReport;
+}
+
+export interface DesignSystemAsset {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly source: string;
+  readonly modality: DesignSystemModality;
+  readonly density: DesignSystemDensity;
+  readonly confidence: number;
+  readonly tags: readonly string[];
+  readonly isPreset: boolean;
+  readonly currentVersionId: string;
+  readonly versionCount: number;
+  readonly versions: readonly DesignSystemVersionSnapshot[];
+  readonly coverImageUrl?: string;
+  readonly brandIconUrl?: string;
+  readonly previewImages?: readonly string[];
+  readonly markdown: string;
+  readonly tokensCss: string;
+  readonly parsed: DesignSystemParsedView;
+  readonly audit: DesignSystemAuditReport;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface DesignSystemAssetSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly source: string;
+  readonly modality: DesignSystemModality;
+  readonly density: DesignSystemDensity;
+  readonly confidence: number;
+  readonly tags: readonly string[];
+  readonly isPreset: boolean;
+  readonly currentVersionId: string;
+  readonly versionCount: number;
+  readonly coverImageUrl?: string;
+  readonly brandIconUrl?: string;
+  readonly previewSwatches: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly value: string;
+  }[];
+  readonly previewTheme?: {
+    readonly isDark: boolean;
+    readonly background: string;
+    readonly surface: string;
+    readonly ink: string;
+    readonly mutedInk: string;
+    readonly primary: string;
+    readonly onPrimary: string;
+    readonly border: string;
+    readonly dots: readonly string[];
+  };
+  readonly displayFont: string;
+  readonly bodyFont: string;
+  readonly materialArchetype: string;
+  readonly auditScore: number;
+  readonly auditPassed: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface DesignSystemListResponse {
+  readonly ok: true;
+  readonly assets: readonly DesignSystemAssetSummary[];
+}
+
+export interface DesignSystemBrowserSnapshotInput {
+  readonly url: string;
+  readonly title?: string;
+  readonly viewportWidth?: number;
+  readonly colors?: readonly { readonly hex: string; readonly role: string; readonly count: number }[];
+  readonly fonts?: readonly {
+    readonly role: string;
+    readonly family: string;
+    readonly sizePx: number;
+    readonly weight: string;
+  }[];
+  readonly layoutSummary?: string;
+}
+
+export interface DesignSystemExtractInput {
+  readonly mode: "url" | "browser-session" | "browser-snapshot" | "image" | "video";
+  readonly url?: string;
+  readonly sessionId?: string;
+  readonly snapshot?: DesignSystemBrowserSnapshotInput;
+  readonly coverBase64?: string;
+  readonly base64?: string;
+  readonly mime?: string;
+  readonly filename?: string;
+  readonly name?: string;
+  readonly captureMode?: DesignSystemCaptureMode;
+  readonly tags?: readonly string[];
+}
+
+export interface DesignSystemImportInput {
+  readonly markdown: string;
+  readonly name?: string;
+  readonly source?: string;
+  readonly tags?: readonly string[];
+}
+
+export interface DesignSystemPatchInput {
+  readonly name?: string;
+  readonly description?: string;
+  readonly tags?: readonly string[];
+  readonly markdown?: string;
+  readonly note?: string;
+}
+
+export interface DesignSystemExportBundle {
+  readonly id: string;
+  readonly name: string;
+  readonly versionId: string;
+  readonly files: {
+    readonly "DESIGN.md": string;
+    readonly "tokens.css": string;
+    readonly "design-tokens.json": string;
+  };
+}

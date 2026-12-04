@@ -21,6 +21,11 @@ export interface ToolServer {
     url: string;
     headers: Array<{ name: string; value: string }>;
   };
+  /** Updates active tool definitions and handler when a warm ACP process handles a new turn. */
+  update(
+    nextTools: readonly ToolServerTool[],
+    nextCall: (tool: string, args: Record<string, unknown>) => Promise<CallToolResult>,
+  ): void;
   close(): Promise<void>;
 }
 
@@ -34,6 +39,8 @@ export async function startToolServer(
   tools: readonly ToolServerTool[],
   call: (tool: string, args: Record<string, unknown>) => Promise<CallToolResult>,
 ): Promise<ToolServer> {
+  let activeTools: readonly ToolServerTool[] = tools;
+  let activeCall = call;
   const token = randomBytes(32).toString("base64url");
   const expected = Buffer.from(`Bearer ${token}`);
   const authorized = (header: string | undefined) => {
@@ -42,9 +49,9 @@ export async function startToolServer(
   };
   const protocol = () => {
     const server = new Server({ name, version: "1.0.0" }, { capabilities: { tools: {} } });
-    server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [...tools] }));
+    server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [...activeTools] }));
     server.setRequestHandler(CallToolRequestSchema, (request) =>
-      call(request.params.name, request.params.arguments ?? {}),
+      activeCall(request.params.name, request.params.arguments ?? {}),
     );
     return server;
   };
@@ -89,6 +96,10 @@ export async function startToolServer(
       name,
       url: `http://127.0.0.1:${port}/mcp`,
       headers: [{ name: "Authorization", value: `Bearer ${token}` }],
+    },
+    update(nextTools, nextCall) {
+      activeTools = nextTools;
+      activeCall = nextCall;
     },
     close: () =>
       new Promise<void>((resolve) => {

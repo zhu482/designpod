@@ -6,6 +6,7 @@ import {
   findConnectedModelCredential,
   hasHostedModelCredits,
   hostCredentialSource,
+  isLocalCliProvider,
   mcpStdioAvailable,
   resolveMemberMainModel,
   sandboxKindCapabilities,
@@ -145,10 +146,19 @@ export async function modelSetup(deps: RouterDeps, actor: Actor) {
     resolveMemberMainModel({ prisma: deps.prisma, secretStore: deps.secrets }, actor),
     deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
   ]);
+  const localCliReady =
+    member && isLocalCliProvider(member.provider)
+      ? deps.cliManager
+        ? (await deps.cliManager.listActiveChatProviders()).some(
+            (cli) => cli.adapterProviderId === canonicalPiProviderId(member.provider),
+          )
+        : true
+      : false;
   const main =
     member &&
     (member.credential ||
       member.organizationConnectionId ||
+      localCliReady ||
       (deps.billing?.modelCreditsEnabled &&
         (await hasHostedModelCredits(deps.prisma, actor, member.provider))))
       ? member
@@ -174,8 +184,21 @@ export async function botsRunOwnModels(deps: RouterDeps, actor: Actor, botIds: s
     where: { id: { in: botIds }, spaceId: actor.spaceId },
     select: { modelProvider: true, modelId: true, thinkingLevel: true },
   });
-  const credentials = await Promise.all(
+  const activeCliAdapters =
+    deps.cliManager && bots.some((bot) => isLocalCliProvider(bot.modelProvider))
+      ? new Set(
+          (await deps.cliManager.listActiveChatProviders())
+            .map((cli) => cli.adapterProviderId)
+            .filter((id): id is string => Boolean(id)),
+        )
+      : null;
+  const runnable = await Promise.all(
     bots.map(async (bot) => {
+      if (bot.modelProvider && isLocalCliProvider(bot.modelProvider)) {
+        return activeCliAdapters
+          ? activeCliAdapters.has(canonicalPiProviderId(bot.modelProvider))
+          : true;
+      }
       const overrideCredential = bot.modelProvider
         ? await findConnectedModelCredential(
             deps.prisma,
@@ -185,11 +208,13 @@ export async function botsRunOwnModels(deps: RouterDeps, actor: Actor, botIds: s
             bot.modelId,
           )
         : null;
-      return selectConfiguredModel({ override: bot, overrideCredential, main: null, defaults: {} })
-        .credential;
+      return Boolean(
+        selectConfiguredModel({ override: bot, overrideCredential, main: null, defaults: {} })
+          .credential,
+      );
     }),
   );
-  return credentials.every(Boolean);
+  return runnable.every(Boolean);
 }
 
 export const THREAD_MESSAGE_PAGE_SIZE = 100;

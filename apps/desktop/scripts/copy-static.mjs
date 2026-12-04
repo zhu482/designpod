@@ -16,6 +16,7 @@ const STATIC_FILES = [
   "setup-renderer/setup.html",
   "setup-renderer/setup.css",
   "setup-renderer/setup.js",
+  "setup-renderer/art-studio.jpg",
   "screenshot-renderer/screenshot.html",
   "screenshot-renderer/screenshot.css",
   "screenshot-renderer/screenshot.js",

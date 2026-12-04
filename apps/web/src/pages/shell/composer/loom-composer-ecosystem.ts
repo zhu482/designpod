@@ -1,4 +1,5 @@
 import type { LoomPersonalAsset } from "@loom/contracts";
+import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import type { LoomWorkflowSummary } from "@loom/contracts/workflow-graph";
 import type { ComposerMention } from "@rakazo/core";
 import { encodeLoomAgentFileUrl, loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
@@ -11,6 +12,7 @@ export type ComposerLoomCommandIcon =
   | "webpage"
   | "presentation"
   | "storyboard"
+  | "design-system"
   | "save-library"
   | "workflow"
   | "schedule"
@@ -101,6 +103,16 @@ export const LOOM_SLASH_COMMANDS: readonly ComposerLoomCommand[] = [
     placeholder: "输入故事梗概、镜头数量或片长…",
     buildPrompt: (draft) =>
       wrapCommandPrompt("[创作指令：请在当前画布生成镜头分镜脚本卡片]", draft),
+  },
+  {
+    id: "pick-design-system",
+    group: "ecosystem",
+    command: "/设计规范",
+    label: "选择设计规范",
+    description: "从官方精选或我的提取中挑选一套 DESIGN.md 附入当前对话",
+    icon: "design-system",
+    aliases: ["design", "design-system", "ds", "style", "token", "设计规范", "设计系统", "规范", "配色"],
+    mode: "action",
   },
   {
     id: "save-to-library",
@@ -226,6 +238,13 @@ function canvasKindDisplay(
   if (kind === "sketch" || kind === "reasoning") {
     return { cardKind: "sketch", label: "思考白板", aliases: ["白板", "草图", "sketch", "画布"] };
   }
+  if (kind === "design-system") {
+    return {
+      cardKind: "design-system",
+      label: "设计规范",
+      aliases: ["设计规范", "设计系统", "design", "规范", "配色", "画布"],
+    };
+  }
   if (kind === "text" || kind === "document" || kind === "note" || kind === "markdown") {
     return { cardKind: "text", label: "文档", aliases: ["文档", "笔记", "doc", "画布"] };
   }
@@ -280,10 +299,18 @@ export function extractCanvasCardMentions(
     seenIds.add(id);
     const meta = canvasKindDisplay(nonEmpty(item.kind), nonEmpty(item.format));
     const title = nonEmpty(item.title) ?? nonEmpty(item.name) ?? `未命名${meta.label}`;
+    const designSystemId = nonEmpty(item.designSystemId);
+    const snapshot = asRecord(item.designSystemSnapshot);
     const rawPath =
-      nonEmpty(item.projectFilePath) ?? nonEmpty(item.filePath) ?? nonEmpty(item.path);
+      meta.cardKind === "design-system" && designSystemId
+        ? `design-system:${designSystemId}`
+        : (nonEmpty(item.projectFilePath) ?? nonEmpty(item.filePath) ?? nonEmpty(item.path));
     const previewUrl =
-      meta.cardKind === "image" && rawPath ? encodeLoomAgentFileUrl(agentId, rawPath) : undefined;
+      meta.cardKind === "image" && rawPath
+        ? encodeLoomAgentFileUrl(agentId, rawPath)
+        : meta.cardKind === "design-system"
+          ? (nonEmpty(snapshot?.coverImageUrl) ?? nonEmpty(snapshot?.brandIconUrl))
+          : undefined;
     mentions.push({
       kind: "canvas_card",
       id,
@@ -292,7 +319,7 @@ export function extractCanvasCardMentions(
       cardKind: meta.cardKind,
       previewUrl,
       filePath: rawPath,
-      summary: compactSummary(item.text ?? item.content),
+      summary: compactSummary(snapshot?.description ?? item.text ?? item.content),
       subtitle: `当前画布 · ${meta.label}`,
       aliases: meta.aliases,
     });
@@ -374,6 +401,58 @@ export function buildLibraryAssetMentions(assets: readonly LoomPersonalAsset[]):
   return mentions;
 }
 
+export const DESIGN_SYSTEM_MENTION_ID_PREFIX = "ds:";
+
+/**
+ * Extracts the underlying DesignSystemAsset ID when a `@` mention refers to a design system
+ * (either from the library catalog or from a canvas `design-system` card).
+ */
+export function extractMentionDesignSystemId(mention: ComposerMention): string | null {
+  if (mention.kind === "library_asset" && mention.id.startsWith(DESIGN_SYSTEM_MENTION_ID_PREFIX)) {
+    const id = mention.id.slice(DESIGN_SYSTEM_MENTION_ID_PREFIX.length).trim();
+    return id || null;
+  }
+  if (
+    mention.kind === "canvas_card" &&
+    mention.cardKind === "design-system" &&
+    mention.filePath?.startsWith("design-system:")
+  ) {
+    const id = mention.filePath.slice("design-system:".length).trim();
+    return id || null;
+  }
+  return null;
+}
+
+/**
+ * Converts Loom Design Assets (「我的提取」 + 「官方精选」) into `@` mention candidates.
+ */
+export function buildDesignSystemMentions(
+  assets: readonly DesignSystemAssetSummary[],
+): ComposerMention[] {
+  const custom = assets.filter((item) => !item.isPreset);
+  const presets = assets.filter((item) => item.isPreset);
+  const ordered = [...custom, ...presets];
+  return ordered.map((item) => ({
+    kind: "library_asset",
+    id: `${DESIGN_SYSTEM_MENTION_ID_PREFIX}${item.id}`,
+    name: item.name,
+    cardKind: "design-system",
+    previewUrl: item.coverImageUrl || item.brandIconUrl,
+    summary: compactSummary(item.description),
+    subtitle: item.isPreset ? `设计规范 · 官方精选 · ${item.displayFont}` : `设计规范 · 我的提取 · ${item.displayFont}`,
+    aliases: [
+      "设计规范",
+      "设计系统",
+      "规范",
+      "配色",
+      "design",
+      item.isPreset ? "官方精选" : "我的提取",
+      item.displayFont,
+      ...item.tags,
+    ],
+  }));
+}
+
 /**
  * Converts Loom workflow summaries into `@` mention candidates.
  */
@@ -399,6 +478,7 @@ export function buildWorkflowMentions(
 export function buildLoomMentionContextBlock(
   mentions: readonly ComposerMention[],
   stagedLibraryPaths?: ReadonlyMap<string, string>,
+  designSystemMarkdowns?: ReadonlyMap<string, { readonly name: string; readonly markdown: string }>,
 ): string {
   const lines: string[] = [];
   const seen = new Set<string>();
@@ -407,6 +487,22 @@ export function buildLoomMentionContextBlock(
     const key = `${mention.kind}:${mention.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
+
+    const dsId = extractMentionDesignSystemId(mention);
+    if (dsId) {
+      const resolved = designSystemMarkdowns?.get(dsId);
+      if (resolved?.markdown?.trim()) {
+        const clipped = resolved.markdown.trim().slice(0, 24_000);
+        lines.push(
+          `[引用设计规范：${resolved.name}（id: ${dsId}）]\n请严格遵循以下 DESIGN.md 中的配色、字体、圆角与材质工艺规范：\n\`\`\`markdown\n${clipped}\n\`\`\``,
+        );
+      } else {
+        lines.push(
+          `[引用设计规范：name: ${mention.name}, design_system_id: ${dsId}${mention.summary ? `, summary: ${mention.summary}` : ""}（可调用 loom_design_system(action="get", asset_id="${dsId}") 读取完整 DESIGN.md）]`,
+        );
+      }
+      continue;
+    }
 
     if (mention.kind === "canvas_card") {
       const parts = [

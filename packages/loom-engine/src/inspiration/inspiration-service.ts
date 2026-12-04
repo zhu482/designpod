@@ -22,7 +22,6 @@ import type {
   NativeAiDailyDigestResponse,
   NewsFeedQueryInput,
   NewsFeedResponse,
-  PromptGalleryCollectSource,
   PromptGalleryCollectStatus,
   PromptGalleryFacetsInput,
   PromptGalleryFacetsResponse,
@@ -31,25 +30,12 @@ import type {
   PromptGallerySafetyResponse,
   PromptGallerySearchInput,
   PromptGallerySearchResponse,
-  PromptGallerySourceInfo,
-  PromptGallerySourcesResponse,
   UpdatePromptGallerySafetyInput,
-  UpdatePromptGallerySourcesInput,
+  WebInspirationQueryInput,
+  WebInspirationResponse,
 } from "@loom/contracts/inspiration";
-import {
-  isDailyReportKind,
-  PROMPT_GALLERY_COLLECT_SOURCES,
-  PROMPT_GALLERY_CURATED_SOURCES,
-  PROMPT_GALLERY_LIVE_SOURCE,
-} from "@loom/contracts/inspiration";
-import {
-  isCollectSource,
-  isJimengDisabled,
-  loadDisabledSources,
-  PROMPT_GALLERY_SOURCE_LABEL,
-  PromptGalleryCollector,
-  saveDisabledSources,
-} from "./collector.js";
+import { isDailyReportKind } from "@loom/contracts/inspiration";
+import { PromptGalleryCollector } from "./collector.js";
 import { DailyReportService } from "./daily-report/service.js";
 import { THUMB_FILE_RE, thumbsDir } from "./daily-report/thumbs.js";
 import { isValidReportDate } from "./daily-report/report.js";
@@ -58,7 +44,7 @@ import { isJimengImageUrl } from "./jimeng-parser.js";
 import { JimengGalleryDb, JimengThumbService, jimengThumbPath } from "./jimeng-cache.js";
 import { fetchPublicResource } from "./public-fetch.js";
 import { isNsfwText, loadSafety, saveSafety } from "./safety.js";
-import { ensureGallerySeedFile, resolveSeedFile } from "./seed-import.js";
+import { ensureGalleryPerformanceIndexes, ensureGallerySeedFile, resolveSeedFile } from "./seed-import.js";
 import {
   ASPECT_BUCKETS,
   type AspectBucket,
@@ -78,6 +64,7 @@ import {
   type StyleBucket,
 } from "./taxonomy.js";
 import { ThumbProxy } from "./thumb-proxy.js";
+import { WebInspirationService } from "./web-inspiration-service.js";
 
 const ORIGINAL_IMAGE_MIMES = ["image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif", "image/avif"];
 const JIMENG_SCENE_TTL_MS = 5 * 60_000;
@@ -155,6 +142,7 @@ export class LoomInspirationService {
   readonly thumbProxy: ThumbProxy;
   readonly collector: PromptGalleryCollector;
   readonly dailyReport: DailyReportService;
+  readonly webInspiration: WebInspirationService;
   #seedChecked = false;
   readonly #resourcesDir: string | null;
   private jimengSceneRefreshedAt = new Map<string, number>();
@@ -197,15 +185,18 @@ export class LoomInspirationService {
       ...(options.llmPrompt !== undefined ? { llmPrompt: options.llmPrompt } : {}),
       ...(options.dailyReportThumbnails === false ? { thumbnails: false } : {}),
     });
+    this.webInspiration = new WebInspirationService(path.join(this.inspirationDir, "web-inspiration"));
   }
 
   ensureSeeded(): void {
     if (this.#seedChecked) return;
     this.#seedChecked = true;
+    const dbPath = promptGalleryDbPath(this.inspirationDir);
     const seedFile = resolveSeedFile(this.#resourcesDir);
     if (seedFile) {
-      ensureGallerySeedFile(promptGalleryDbPath(this.inspirationDir), seedFile);
+      ensureGallerySeedFile(dbPath, seedFile);
     }
+    ensureGalleryPerformanceIndexes(dbPath);
   }
 
   setLlmPrompt(runner: ((prompt: string) => Promise<string>) | null): void {
@@ -221,12 +212,6 @@ export class LoomInspirationService {
     this.collector.stop();
     this.store.close();
     this.jimengDb.close();
-  }
-
-  private disabledSources(): string[] {
-    const out: string[] = loadDisabledSources(this.inspirationDir);
-    if (isJimengDisabled(this.inspirationDir)) out.push(PROMPT_GALLERY_LIVE_SOURCE);
-    return out;
   }
 
   private async jimengSceneName(scene: string): Promise<string | null> {
@@ -294,7 +279,6 @@ export class LoomInspirationService {
       throw new Error(`invalid aspect: ${aspect}`);
     }
     const sort = input.sort === "random" ? ("random" as GallerySort) : ("latest" as GallerySort);
-    const ex = this.disabledSources();
     const safety = loadSafety(this.inspirationDir);
 
     const r = this.store.search({
@@ -309,21 +293,23 @@ export class LoomInspirationService {
       sort,
       ...(typeof input.seed === "number" && Number.isInteger(input.seed) ? { seed: input.seed } : {}),
       ...(input.cursor ? { cursor: input.cursor } : {}),
-      ...(ex.length ? { excludeSources: ex } : {}),
       safety,
     });
     if ("error" in r) throw new Error("invalid cursor");
 
-    const jimengOn = !isJimengDisabled(this.inspirationDir);
-    if (q || !jimengOn || input.source === "jimeng") {
-      if (input.source === "jimeng" && jimengOn && !q) {
+    const withCount: PromptGallerySearchResponse = !input.cursor
+      ? { ...r, totalCount: this.store.totalCount() }
+      : r;
+
+    if (q || input.source === "jimeng") {
+      if (input.source === "jimeng" && !q) {
         const scene = (purpose && PURPOSE_TO_JIMENG_SCENE[purpose as PurposeBucket]) || JIMENG_DEFAULT_SCENE;
         // Prefer persisted local SQLite Jimeng corpus (instant pagination across thousands of cached works).
-        if (r.items.length > 0 || input.cursor) {
+        if (withCount.items.length > 0 || input.cursor) {
           if (!input.cursor) {
             this.triggerJimengBackgroundRefresh(scene, Math.min(40, limit));
           }
-          return r;
+          return withCount;
         }
         try {
           const { feed, items: mapped } = await this.liveJimeng(scene, Math.min(40, limit), input.cursor);
@@ -333,10 +319,10 @@ export class LoomInspirationService {
           if (aspect) items = items.filter((x) => classifyAspect(x.aspect) === aspect);
           return { items: items.slice(0, limit), nextCursor: feed.nextCursor };
         } catch {
-          return r;
+          return withCount;
         }
       }
-      return r;
+      return withCount;
     }
 
     // Default mixed gallery: return local SQLite rows immediately (which already include
@@ -345,7 +331,7 @@ export class LoomInspirationService {
       const scene = (purpose && PURPOSE_TO_JIMENG_SCENE[purpose as PurposeBucket]) || JIMENG_DEFAULT_SCENE;
       this.triggerJimengBackgroundRefresh(scene, Math.min(40, Math.ceil(limit / 2)));
     }
-    return r;
+    return withCount;
   }
 
   getGalleryItem(id: string): PromptGalleryItem | null {
@@ -362,7 +348,6 @@ export class LoomInspirationService {
     if (aspect && !(ASPECT_BUCKETS as readonly string[]).includes(aspect)) {
       throw new Error(`invalid aspect: ${aspect}`);
     }
-    const ex = this.disabledSources();
     const safety = loadSafety(this.inspirationDir);
     return this.store.facets({
       ...(input.source ? { source: input.source } : {}),
@@ -372,59 +357,8 @@ export class LoomInspirationService {
       ...(purpose ? { purpose: purpose as PurposeBucket } : {}),
       ...(styles ? { styles } : {}),
       ...(aspect ? { aspect: aspect as AspectBucket } : {}),
-      ...(ex.length ? { excludeSources: ex } : {}),
       safety,
     });
-  }
-
-  getGallerySources(): PromptGallerySourcesResponse {
-    this.ensureSeeded();
-    const disabled = new Set(loadDisabledSources(this.inspirationDir));
-    const stats = this.store.sourceStats();
-    const collectSources: PromptGallerySourceInfo[] = PROMPT_GALLERY_COLLECT_SOURCES.map((source) => ({
-      source,
-      label: PROMPT_GALLERY_SOURCE_LABEL[source],
-      enabled: !disabled.has(source),
-      count: stats[source]?.count ?? 0,
-      lastCollectedAt: stats[source]?.lastCollectedAt ?? null,
-    }));
-    const curatedSourceLabels: Record<(typeof PROMPT_GALLERY_CURATED_SOURCES)[number], string> = {
-      "east-asian-graphics-archive": "东亚平面档案",
-    };
-    const extraSources: PromptGallerySourceInfo[] = PROMPT_GALLERY_CURATED_SOURCES.filter(
-      (src) => (stats[src]?.count ?? 0) > 0,
-    ).map((src) => ({
-      source: src,
-      label: curatedSourceLabels[src],
-      enabled: true,
-      count: stats[src]?.count ?? 0,
-      lastCollectedAt: stats[src]?.lastCollectedAt ?? null,
-    }));
-    const jimeng: PromptGallerySourceInfo = {
-      source: PROMPT_GALLERY_LIVE_SOURCE,
-      label: "即梦",
-      enabled: !isJimengDisabled(this.inspirationDir),
-      live: true,
-      count: stats[PROMPT_GALLERY_LIVE_SOURCE]?.count ?? 0,
-      lastCollectedAt: stats[PROMPT_GALLERY_LIVE_SOURCE]?.lastCollectedAt ?? null,
-    };
-    return { sources: [...collectSources, ...extraSources, jimeng] };
-  }
-
-  setGallerySources(input: UpdatePromptGallerySourcesInput): PromptGallerySourcesResponse {
-    const disabled = new Set<PromptGalleryCollectSource>(loadDisabledSources(this.inspirationDir));
-    let jimengDisabled = isJimengDisabled(this.inspirationDir);
-    for (const [key, enabled] of Object.entries(input.sources)) {
-      if (typeof enabled !== "boolean") continue;
-      if (key === PROMPT_GALLERY_LIVE_SOURCE) {
-        jimengDisabled = !enabled;
-      } else if (isCollectSource(key)) {
-        if (enabled) disabled.delete(key);
-        else disabled.add(key);
-      }
-    }
-    saveDisabledSources(this.inspirationDir, [...disabled], jimengDisabled);
-    return this.getGallerySources();
   }
 
   startCollect(): PromptGalleryCollectStatus {
@@ -440,10 +374,6 @@ export class LoomInspirationService {
     return this.collector.getStatus();
   }
 
-  getSafety(): PromptGallerySafetyResponse {
-    return loadSafety(this.inspirationDir);
-  }
-
   updateSafety(input: UpdatePromptGallerySafetyInput): PromptGallerySafetyResponse {
     const cur = loadSafety(this.inspirationDir);
     let hidden = [...cur.hidden];
@@ -456,7 +386,7 @@ export class LoomInspirationService {
       hidden = hidden.filter((id) => !drop.has(id));
     }
     return saveSafety(this.inspirationDir, {
-      showSensitive: input.showSensitive === undefined ? cur.showSensitive : Boolean(input.showSensitive),
+      showSensitive: false,
       hidden,
     });
   }
@@ -649,5 +579,13 @@ export class LoomInspirationService {
 
   refreshNativeAiDigest(date?: string): Promise<NativeAiDailyDigestResponse> {
     return this.dailyReport.refreshNativeAiDigest(date);
+  }
+
+  searchWebInspiration(input: WebInspirationQueryInput = {}): WebInspirationResponse {
+    return this.webInspiration.search(input);
+  }
+
+  refreshWebInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+    return this.webInspiration.refresh(input);
   }
 }

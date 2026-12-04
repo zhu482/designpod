@@ -1259,4 +1259,108 @@ describe("HTML preview fences", () => {
     expect(streamingOpen).not.toContain("chat-html-preview");
     expect(streamingOpen).toContain("<pre");
   });
+
+  it("renders complete svg fences with preview/code toggle and backdrop switcher", async () => {
+    const svgCard = [
+      "```svg",
+      '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="18" fill="#141518"/></svg>',
+      "```",
+    ].join("\n");
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(<ChatMarkdown>{svgCard}</ChatMarkdown>);
+    });
+
+    const preview = container.querySelector('[data-testid="chat-svg-preview"]');
+    expect(preview).not.toBeNull();
+    const img = preview?.querySelector<HTMLImageElement>("img.rk-chat-markdown-svg-img");
+    expect(img?.getAttribute("src")).toContain("data:image/svg+xml;charset=utf-8,");
+    expect(container.querySelector("pre")).toBeNull();
+
+    const darkBackdropBtn = [
+      ...container.querySelectorAll<HTMLButtonElement>("button.rk-chat-markdown-svg-backdrop-btn"),
+    ].find((btn) => btn.textContent === "Dark" || btn.textContent === "深底");
+    expect(darkBackdropBtn).toBeDefined();
+    await act(async () => {
+      darkBackdropBtn?.click();
+    });
+    expect(
+      container.querySelector('[data-testid="chat-svg-preview"] .rk-chat-markdown-svg-stage')?.getAttribute("data-bg"),
+    ).toBe("dark");
+
+    const codeTab = [
+      ...container.querySelectorAll<HTMLButtonElement>("button.rk-chat-markdown-html-tab"),
+    ].find((btn) => btn.textContent === "Code" || btn.textContent === "代码");
+    await act(async () => {
+      codeTab?.click();
+    });
+    expect(container.querySelector("img.rk-chat-markdown-svg-img")).toBeNull();
+    expect(container.querySelector("pre code")?.textContent).toContain("<circle");
+
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("keeps unclosed streaming svg fences as plain code blocks", () => {
+    const streamingOpen = renderToStaticMarkup(
+      <ChatMarkdown streaming>{'```svg\n<svg viewBox="0 0 48 48"><circle cx="24"'}</ChatMarkdown>,
+    );
+    expect(streamingOpen).not.toContain("chat-svg-preview");
+    expect(streamingOpen).toContain("<pre");
+  });
+
+  it("emits onSendToCanvas payloads for svg, html, and markdown tables when enabled", async () => {
+    const onSendToCanvas = vi.fn();
+    const doc = [
+      "```svg",
+      '<svg viewBox="0 0 32 32"><rect width="32" height="32" fill="#000"/></svg>',
+      "```",
+      "",
+      "```html",
+      "<!doctype html><html><body><h1>Canvas Page Card Preview Test</h1></body></html>",
+      "```",
+      "",
+      "| 名称 | 数值 |",
+      "| --- | --- |",
+      "| A | 10 |",
+    ].join("\n");
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(<ChatMarkdown onSendToCanvas={onSendToCanvas}>{doc}</ChatMarkdown>);
+    });
+
+    const sendButtons = [
+      ...container.querySelectorAll<HTMLButtonElement>('[data-testid="chat-send-to-canvas-btn"]'),
+    ];
+    expect(sendButtons).toHaveLength(3);
+
+    for (const btn of sendButtons) {
+      await act(async () => {
+        btn.click();
+      });
+    }
+
+    expect(onSendToCanvas).toHaveBeenCalledTimes(3);
+    expect(onSendToCanvas.mock.calls.map((c) => c[0].kind)).toEqual(["svg", "html", "table"]);
+    expect(onSendToCanvas.mock.calls[2]![0]).toMatchObject({
+      kind: "table",
+      columns: ["名称", "数值"],
+      rows: [["A", "10"]],
+    });
+
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+  });
 });

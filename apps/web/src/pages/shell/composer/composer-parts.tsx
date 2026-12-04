@@ -16,6 +16,7 @@ import {
   ImageIcon,
   Lightbulb,
   LocateFixed,
+  Palette,
   Paperclip,
   Plus,
   Presentation,
@@ -264,6 +265,8 @@ function LoomSlashIcon({ icon }: { icon: ComposerLoomCommandIcon }) {
       return <Presentation size={14} strokeWidth={1.85} />;
     case "storyboard":
       return <Clapperboard size={14} strokeWidth={1.85} />;
+    case "design-system":
+      return <Palette size={14} strokeWidth={1.85} />;
     case "save-library":
       return <BookmarkPlus size={14} strokeWidth={1.85} />;
     case "workflow":

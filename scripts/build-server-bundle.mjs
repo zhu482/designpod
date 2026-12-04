@@ -191,7 +191,14 @@ fs.writeFileSync(
 fs.mkdirSync(outDir, { recursive: true });
 const archive = path.join(outDir, `${name}.tar.xz`);
 fs.rmSync(archive, { force: true });
-execFileSync("tar", ["-C", work, "-cJf", archive, "rakazo-server"], { stdio: "inherit" });
+const tarArgs =
+  process.platform === "darwin"
+    ? ["-C", work, "--options", "xz:threads=0,xz:compression-level=3", "-cJf", archive, "rakazo-server"]
+    : ["-C", work, "-cJf", archive, "rakazo-server"];
+execFileSync("tar", tarArgs, {
+  stdio: "inherit",
+  env: { ...process.env, XZ_OPT: process.env.XZ_OPT ?? "-T0 -3" },
+});
 fs.rmSync(work, { recursive: true, force: true });
 
 const sha256 = createHash("sha256").update(fs.readFileSync(archive)).digest("hex");

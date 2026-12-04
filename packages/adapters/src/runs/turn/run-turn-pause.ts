@@ -33,7 +33,19 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
   const safeActions = event.actions?.map((action) => ({
     id: action.id,
     label: redactSecrets(action.label, ctx.secrets),
+    ...(action.description ? { description: redactSecrets(action.description, ctx.secrets) } : {}),
+    ...(action.imageUrl ? { imageUrl: action.imageUrl } : {}),
+    ...(action.canvasCardId ? { canvasCardId: action.canvasCardId } : {}),
+    ...(action.colors?.length ? { colors: action.colors } : {}),
   }));
+  const safeAssetPicker = event.assetPicker?.enabled
+    ? {
+        ...event.assetPicker,
+        ...(event.assetPicker.label
+          ? { label: redactSecrets(event.assetPicker.label, ctx.secrets) }
+          : {}),
+      }
+    : undefined;
   await ctx.computer.checkpoint.flush();
   await persistTurnCheckpoint(ctx, event.executionId);
   await ctx.settleRunningHelpers();
@@ -57,10 +69,13 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
         actions: (await isFirstBotOpening(ctx))
           ? [...(safeActions ?? []), IMPORT_ACTION]
           : safeActions,
+        ...(event.allowMultiple ? { allowMultiple: true } : {}),
+        ...(event.allowCustomInput ? { allowCustomInput: true } : {}),
+        ...(safeAssetPicker ? { assetPicker: safeAssetPicker } : {}),
       },
     ],
     // Keep unredacted labels on the run for resume; message blocks stay redacted.
-    offeredActions: event.actions,
+    offeredActions: event.actions?.map(({ id, label }) => ({ id, label })),
   });
   if (!paused) return;
   await enqueueSteeringContinuation(deps, paused.continuationRunId);

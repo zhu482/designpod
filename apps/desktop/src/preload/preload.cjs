@@ -35,6 +35,9 @@ contextBridge.exposeInMainWorld("rakazoDesktop", {
     copyImage: (dataUrl) => ipcRenderer.invoke("desktop.screenshot.copyImage", dataUrl),
     permissionStatus: () => ipcRenderer.invoke("desktop.screenshot.permissionStatus"),
     openPermissionSettings: () => ipcRenderer.invoke("desktop.screenshot.openPermissionSettings"),
+    accessibilityStatus: () => ipcRenderer.invoke("desktop.screenshot.accessibilityStatus"),
+    openAccessibilitySettings: () =>
+      ipcRenderer.invoke("desktop.screenshot.openAccessibilitySettings"),
     onCaptured: (listener) => {
       // The IpcRendererEvent stays in the preload: the renderer only sees the capture result.
       const handler = (_event, payload) => listener(payload);
@@ -46,6 +49,9 @@ contextBridge.exposeInMainWorld("rakazoDesktop", {
       ipcRenderer.on("desktop.screenshot.action", handler);
       return () => ipcRenderer.off("desktop.screenshot.action", handler);
     },
+  },
+  thumbnail: {
+    captureHtml: (input) => ipcRenderer.invoke("desktop.thumbnail.captureHtml", input),
   },
   appIcon: {
     get: () => ipcRenderer.invoke("desktop.appIcon.get"),

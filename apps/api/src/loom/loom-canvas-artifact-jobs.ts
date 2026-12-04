@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { LoomCanvasStore } from "@loom/engine/canvas-store";
+import { LoomDesignSystemStore } from "@loom/engine/design-system";
 import type { Actor } from "@rakazo/contracts";
 import type { Hono } from "hono";
 
@@ -170,6 +171,7 @@ export function buildBackgroundArtifactPrompt(input: {
   format: LoomCanvasArtifactFormat;
   outputPath: string;
   existingHtml?: string;
+  designSystem?: { readonly name: string; readonly markdown: string; readonly tokensCss?: string };
 }): string {
   const formatGuidance =
     input.format === "presentation"
@@ -189,6 +191,13 @@ export function buildBackgroundArtifactPrompt(input: {
     ...formatGuidance,
     `用户创作与修改需求：\n${input.prompt.trim()}`,
   ];
+
+  if (input.designSystem?.markdown?.trim()) {
+    const trimmedMd = input.designSystem.markdown.trim().slice(0, 24_000);
+    sections.push(
+      `[必须严格遵循的设计规范：${input.designSystem.name}]\n请严格使用以下 DESIGN.md 中的主色、背景色、表面色、文字色、字体层级、圆角、阴影、材质工艺和组件纪律，不要自行替换成其他配色或风格：\n\`\`\`markdown\n${trimmedMd}\n\`\`\``,
+    );
+  }
 
   const existing = input.existingHtml?.trim();
   if (existing) {
@@ -369,6 +378,10 @@ export function mountLoomCanvasArtifactJobRoutes(
     const format: LoomCanvasArtifactFormat =
       body.format === "presentation" ? "presentation" : "html";
     const prompt = body.prompt.trim();
+    const designSystemId =
+      typeof body.designSystemId === "string" && body.designSystemId.trim()
+        ? body.designSystemId.trim()
+        : undefined;
     const rawImages = Array.isArray(body.images) ? body.images.slice(0, 6) : [];
     const isBotAgent = cleanAgent !== "default" && !cleanAgent.startsWith("group-");
     const compositeKey = `${cleanSpace}::${cleanAgent}`;
@@ -469,11 +482,33 @@ export function mountLoomCanvasArtifactJobRoutes(
           // Source or output file does not exist yet on first generation.
         }
 
+        let designSystem:
+          | { readonly name: string; readonly markdown: string; readonly tokensCss?: string }
+          | undefined;
+        if (designSystemId) {
+          try {
+            const dsStore = new LoomDesignSystemStore(
+              join(engineDataRoot, "design-systems", cleanSpace),
+            );
+            const asset = await dsStore.getWithMirror(designSystemId);
+            if (asset?.markdown?.trim()) {
+              designSystem = {
+                name: asset.name,
+                markdown: asset.markdown,
+                tokensCss: asset.tokensCss,
+              };
+            }
+          } catch {
+            // Non-fatal: proceed without bound design system if store read fails.
+          }
+        }
+
         const wrappedPrompt = buildBackgroundArtifactPrompt({
           prompt,
           format,
           outputPath,
           existingHtml,
+          ...(designSystem ? { designSystem } : {}),
         });
 
         const rawOutput = await runner(

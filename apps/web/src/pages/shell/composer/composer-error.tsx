@@ -3,8 +3,8 @@ import { useLingui } from "@lingui/react/macro";
 import { computerHoursOut } from "@rakazo/contracts";
 import { isModelRequiredSendError, normalizeRunError } from "@rakazo/core";
 import { translateRunError } from "@rakazo/i18n/run-error";
-import { Button } from "@rakazo/ui-web";
-import { FileIcon, RotateCw, X } from "lucide-react";
+import { Button, FailureStateCard } from "@rakazo/ui-web";
+import { FileIcon, RotateCw } from "lucide-react";
 import type { RefObject } from "react";
 import { useEffect, useId, useRef } from "react";
 import { useBilling } from "../../../components/billing/SubscriptionGate";
@@ -153,20 +153,42 @@ export function ComposerError({
           : null;
 
   const warning = Boolean(sendError) && imageConfirmation;
+  const dismiss = () => {
+    onDismissError();
+    window.requestAnimationFrame(() => textareaRef.current?.focus());
+  };
   return sendError || runError ? (
-    <div
+    <FailureStateCard
       ref={runErrorRef}
-      role="alert"
-      data-testid="composer-error"
-      className={`mb-3 flex items-center gap-2 rounded-[14px] border px-4 py-2 text-body-sm animate-in fade-in-0 slide-in-from-bottom-1 duration-150 motion-reduce:animate-none ${warning ? "border-warning/40 bg-warning/10 text-warning" : "border-destructive/40 bg-destructive/10 text-destructive"}`}
+      variant="bar"
+      tone={warning ? "warning" : "error"}
+      testId="composer-error"
+      className="mb-3 animate-in fade-in-0 slide-in-from-bottom-1 duration-150 motion-reduce:animate-none"
+      rawError={!sendError && runError ? normalizedRunError?.details : undefined}
+      primaryAction={
+        !sendError && runError && !recovery && onRetryRun
+          ? {
+              label: (
+                <>
+                  <RotateCw className="size-3" aria-hidden="true" />
+                  <span>{t`Try again`}</span>
+                </>
+              ),
+              onClick: onRetryRun,
+              testId: "composer-error-retry",
+            }
+          : undefined
+      }
+      onDismiss={dismiss}
+      dismissLabel={t`Dismiss error`}
     >
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         {isModelRequiredSendError(sendError) ? (
           <button
             type="button"
             data-testid="composer-error-open-models"
             onClick={onOpenConnections}
-            className="text-left underline underline-offset-2 hover:text-foreground"
+            className="text-left font-medium underline underline-offset-2 hover:text-primary"
           >
             {sendError}
           </button>
@@ -200,45 +222,13 @@ export function ComposerError({
               type="button"
               data-testid="composer-error-action"
               onClick={recoveryAction.onClick}
-              className="font-medium underline underline-offset-2 hover:text-foreground"
+              className="font-medium underline underline-offset-2 hover:text-primary"
             >
               {recoveryAction.label}
             </button>
           </>
         ) : null}
-        {!sendError && runError ? (
-          <details key={runError} className="mt-1">
-            <summary className="w-fit cursor-pointer">{t`Details`}</summary>
-            <pre className="mt-2 whitespace-pre-wrap break-words text-label">
-              {normalizedRunError?.details}
-            </pre>
-          </details>
-        ) : null}
       </div>
-      {!sendError && runError && !recovery && onRetryRun ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          data-testid="composer-error-retry"
-          onClick={onRetryRun}
-        >
-          <RotateCw data-icon="inline-start" aria-hidden="true" />
-          {t`Try again`}
-        </Button>
-      ) : null}
-      <button
-        type="button"
-        aria-label={t`Dismiss error`}
-        data-testid="composer-error-dismiss"
-        onClick={() => {
-          onDismissError();
-          window.requestAnimationFrame(() => textareaRef.current?.focus());
-        }}
-        className={`shrink-0 hover:text-foreground ${warning ? "text-warning" : "text-destructive"}`}
-      >
-        <X size={13} strokeWidth={2} />
-      </button>
-    </div>
+    </FailureStateCard>
   ) : null;
 }

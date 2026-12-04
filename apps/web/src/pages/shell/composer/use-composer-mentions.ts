@@ -10,6 +10,7 @@ import { cronLabels } from "@rakazo/i18n/cron";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  loomDesignSystemsApi,
   loomPersonalAssetsApi,
   loomProjectsApi,
   loomWorkflowsApi,
@@ -18,6 +19,7 @@ import type { SpaceQueries } from "../../../lib/query/query";
 import { queryClient } from "../../../lib/query/query";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 import {
+  buildDesignSystemMentions,
   buildLibraryAssetMentions,
   buildWorkflowMentions,
   extractCanvasCardMentions,
@@ -153,6 +155,13 @@ export function useComposerMentions({
     staleTime: 30_000,
   });
 
+  const loomDesignSystemsQuery = useQuery({
+    queryKey: ["loom-design-systems-mentions"],
+    queryFn: () => loomDesignSystemsApi.list().catch(() => null),
+    enabled: Boolean(loomAgentId),
+    staleTime: 30_000,
+  });
+
   const loomEcosystemMentions = useMemo(() => {
     if (!loomAgentId) return [];
     const canvasCards = extractCanvasCardMentions(
@@ -161,12 +170,14 @@ export function useComposerMentions({
       loomAgentId,
     );
     const libraryAssets = buildLibraryAssetMentions(loomAssetsQuery.data?.assets ?? []);
+    const designSystems = buildDesignSystemMentions(loomDesignSystemsQuery.data?.assets ?? []);
     const workflows = buildWorkflowMentions(loomWorkflowsQuery.data?.workflows ?? []);
-    return [...canvasCards, ...libraryAssets, ...workflows];
+    return [...canvasCards, ...libraryAssets, ...designSystems, ...workflows];
   }, [
     loomAgentId,
     loomAssetsQuery.data?.assets,
     loomCanvasQuery.data?.state,
+    loomDesignSystemsQuery.data?.assets,
     loomWorkflowsQuery.data?.workflows,
     resolvedProjectId,
   ]);

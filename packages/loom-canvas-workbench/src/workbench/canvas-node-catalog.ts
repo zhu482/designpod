@@ -1,5 +1,5 @@
 import { canvasNodeCopy } from '../locales/node-catalog';
-export type CanvasNodeCreationKind = 'image' | 'text' | 'sketch' | 'storyboard' | 'video' | 'clip' | 'page' | 'presentation' | 'browser';
+export type CanvasNodeCreationKind = 'image' | 'text' | 'sketch' | 'storyboard' | 'video' | 'clip' | 'page' | 'presentation' | 'browser' | 'design-system' | 'table' | 'chart' | 'audio';
 
 /** One-shot host request to create a real node through the canvas state path. */
 export type CanvasNodeCreationRequest = {
@@ -11,7 +11,7 @@ export type CanvasNodeCreationOption = {
   kind: CanvasNodeCreationKind;
   label: string;
   description: string;
-  icon: 'type' | 'edit' | 'gallery-horizontal' | 'artifact-page' | 'artifact-presentation' | 'artifact-image' | 'artifact-video' | 'scissors' | 'browser';
+  icon: 'type' | 'edit' | 'gallery-horizontal' | 'artifact-page' | 'artifact-presentation' | 'artifact-image' | 'artifact-video' | 'scissors' | 'browser' | 'layers' | 'eye' | 'play';
   disabled?: boolean;
   badge?: string;
 };
@@ -37,6 +37,10 @@ const NODE_ICONS = {
   page: 'artifact-page',
   presentation: 'artifact-presentation',
   browser: 'browser',
+  'design-system': 'layers',
+  table: 'layers',
+  chart: 'eye',
+  audio: 'play',
 } as const satisfies Record<CanvasNodeCreationKind, CanvasNodeCreationOption['icon']>;
 
 export const CANVAS_NODE_MENU_GROUPS: readonly (readonly CanvasNodeCreationKind[])[] = [
@@ -69,7 +73,7 @@ export function canvasNodeDefaultTitle(
   return canvasNodeCopy(locale)[resolved].defaultTitle;
 }
 
-const NON_CONSUMING_TARGET_KINDS: readonly CanvasNodeCreationKind[] = ['sketch', 'browser'];
+const NON_CONSUMING_TARGET_KINDS: readonly CanvasNodeCreationKind[] = ['sketch', 'browser', 'design-system'];
 const CLIP_COMPATIBLE_SOURCES = new Set<string>(['image', 'video', 'clip', 'imageAsset', 'visual', 'imageGroup', 'organizationGroup']);
 
 const CANVAS_NODE_DOWNSTREAM_EXCLUSIONS: Partial<Record<CanvasNodeCreationKind, readonly CanvasNodeCreationKind[]>> = {
@@ -81,6 +85,10 @@ const CANVAS_NODE_DOWNSTREAM_EXCLUSIONS: Partial<Record<CanvasNodeCreationKind, 
   page: [...NON_CONSUMING_TARGET_KINDS, 'clip'],
   presentation: [...NON_CONSUMING_TARGET_KINDS, 'clip'],
   browser: [...NON_CONSUMING_TARGET_KINDS, 'clip'],
+  'design-system': [...NON_CONSUMING_TARGET_KINDS, 'clip'],
+  table: [...NON_CONSUMING_TARGET_KINDS, 'clip'],
+  chart: [...NON_CONSUMING_TARGET_KINDS, 'clip'],
+  audio: NON_CONSUMING_TARGET_KINDS,
   storyboard: ['storyboard', ...NON_CONSUMING_TARGET_KINDS, 'clip'],
 };
 

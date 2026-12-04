@@ -11,6 +11,7 @@ import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { loomBrowserToolHandlers } from "./run-tools-loom-browser.js";
 import { loomEditToolHandlers } from "./run-tools-loom-edit.js";
+import { loomDesignSystemToolHandlers } from "./run-tools-loom-design-systems.js";
 import { loomLibraryToolHandlers } from "./run-tools-loom-library.js";
 import {
   applyCanvasOpOnProject,
@@ -18,8 +19,10 @@ import {
   defaultGeneratingStatusText,
   getLoomServices,
   inferArtifactKind,
+  type LoomCanvasDeltaPayload,
   notifyLoomCanvasUpdated,
   resolveLoomWorkspacePathForRun,
+  resolveSmartCardTitle,
   resolveTargetProjectId,
   scopedKeyForRun,
   upsertNodeOnCanvas,
@@ -124,10 +127,13 @@ async function loomWriteFile(ctx: RunContext, call: ToolCall) {
     typeof call.args.card_id === "string" && call.args.card_id.trim()
       ? call.args.card_id.trim()
       : pre?.cardId;
-  const cardTitle =
-    typeof call.args.card_title === "string" && call.args.card_title.trim()
-      ? call.args.card_title.trim()
-      : relPath.split("/").at(-1) || relPath;
+  const kind = inferArtifactKind(relPath, text);
+  const cardTitle = resolveSmartCardTitle({
+    explicitTitle: typeof call.args.card_title === "string" ? call.args.card_title : undefined,
+    filePath: relPath,
+    content: text,
+    kind,
+  });
 
   const { canvasStore } = getLoomServices(ctx.deps.dataDir);
   try {
@@ -137,15 +143,23 @@ async function loomWriteFile(ctx: RunContext, call: ToolCall) {
       text,
     });
     let canvasCard:
-      | { nodeId: string; revision: number; projectId: string; existedBefore?: boolean }
+      | {
+          nodeId: string;
+          revision: number;
+          projectId: string;
+          existedBefore?: boolean;
+          delta?: LoomCanvasDeltaPayload;
+        }
       | undefined;
     if (addToCanvas) {
-      const kind = inferArtifactKind(relPath, text);
+      const passContentToCanvas =
+        kind === "table" || kind === "storyboard" || kind === "clip";
       canvasCard = await upsertNodeOnCanvas(canvasStore, scoped.key, {
         projectId,
         cardId,
         title: cardTitle,
         kind,
+        ...(passContentToCanvas ? { content: text } : {}),
         filePath: relPath,
         status: "done",
         phase: pre ? "updated" : "creating",
@@ -157,6 +171,7 @@ async function loomWriteFile(ctx: RunContext, call: ToolCall) {
         phase: pre ? "updated" : "creating",
         kind,
         title: cardTitle,
+        ...(canvasCard.delta ? { delta: canvasCard.delta } : {}),
       });
     } else if (pre && !pre.existedBefore) {
       const removed = await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
@@ -211,8 +226,13 @@ async function loomUpsertCanvasCard(ctx: RunContext, call: ToolCall) {
     return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
   }
   const pre = await claimPrecreatedCanvasCard(ctx, call.executionId);
-  const title = typeof call.args.title === "string" ? call.args.title.trim() : "";
-  if (!title) {
+  const filePath =
+    typeof call.args.file_path === "string" && call.args.file_path.trim()
+      ? call.args.file_path.trim()
+      : undefined;
+  const content = typeof call.args.content === "string" ? call.args.content : undefined;
+  const rawTitle = typeof call.args.title === "string" ? call.args.title.trim() : "";
+  if (!rawTitle && !filePath && !content) {
     if (pre && !pre.existedBefore) {
       const { canvasStore } = getLoomServices(ctx.deps.dataDir);
       await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
@@ -222,17 +242,18 @@ async function loomUpsertCanvasCard(ctx: RunContext, call: ToolCall) {
     }
     return call.finish({ error: "title is required." });
   }
-  const filePath =
-    typeof call.args.file_path === "string" && call.args.file_path.trim()
-      ? call.args.file_path.trim()
-      : undefined;
   const kind =
     typeof call.args.kind === "string" && call.args.kind.trim()
       ? call.args.kind.trim()
       : filePath
-        ? inferArtifactKind(filePath)
+        ? inferArtifactKind(filePath, content)
         : (pre?.kind ?? "note");
-  const content = typeof call.args.content === "string" ? call.args.content : undefined;
+  const title = resolveSmartCardTitle({
+    explicitTitle: rawTitle || undefined,
+    filePath,
+    content,
+    kind,
+  });
   const projectId =
     typeof call.args.project_id === "string" && call.args.project_id.trim()
       ? call.args.project_id.trim()
@@ -278,6 +299,7 @@ async function loomUpsertCanvasCard(ctx: RunContext, call: ToolCall) {
       phase,
       kind,
       title,
+      ...(result.delta ? { delta: result.delta } : {}),
     });
     return call.finish({ ok: true, ...result });
   } catch (error) {
@@ -434,10 +456,11 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     typeof call.args.project_id === "string" && call.args.project_id.trim()
       ? call.args.project_id.trim()
       : pre?.projectId;
-  const cardTitle =
-    typeof call.args.title === "string" && call.args.title.trim()
-      ? call.args.title.trim()
-      : prompt.slice(0, 24) || (kind === "video" ? "生成视频" : "生成图片");
+  const cardTitle = resolveSmartCardTitle({
+    explicitTitle: typeof call.args.title === "string" ? call.args.title : undefined,
+    prompt,
+    kind,
+  });
   const aspectRatio =
     typeof call.args.aspect_ratio === "string" && call.args.aspect_ratio.trim()
       ? call.args.aspect_ratio.trim()
@@ -536,6 +559,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
         phase: placeholderPhase,
         kind,
         title: cardTitle,
+        ...(placeholder.delta ? { delta: placeholder.delta } : {}),
       });
     } else if (pre && !pre.existedBefore) {
       await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
@@ -577,6 +601,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
               phase: "updated",
               kind,
               title: cardTitle,
+              ...(finalized.delta ? { delta: finalized.delta } : {}),
             });
           } else if (done.status === "failed" || done.status === "interrupted") {
             await markMediaCardFailed(done.error || "Media generation failed.");
@@ -671,6 +696,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
           phase: "updated",
           kind,
           title: cardTitle,
+          ...(canvasCard.delta ? { delta: canvasCard.delta } : {}),
         });
       }
       return call.finish({
@@ -871,5 +897,6 @@ export const loomToolHandlers: ToolHandlers = {
   ...loomBrowserToolHandlers,
   ...loomEditToolHandlers,
   ...loomLibraryToolHandlers,
+  ...loomDesignSystemToolHandlers,
   ...loomWorkflowToolHandlers,
 };

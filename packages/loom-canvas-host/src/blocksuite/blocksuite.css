@@ -64,6 +64,43 @@ affine-slash-menu .slash-menu-group-name {
   overflow-x: hidden;
   overscroll-behavior: contain;
   padding: 24px 0 120px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 125, 135, 0.34) transparent;
+}
+
+.loom-bs-doc-mount::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  background: transparent;
+}
+
+.loom-bs-doc-mount::-webkit-scrollbar-track,
+.loom-bs-doc-mount::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+.loom-bs-doc-mount::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(120, 125, 135, 0.28);
+}
+
+.loom-bs-doc-mount::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 125, 135, 0.48);
+}
+
+:root[data-theme="dark"] .loom-bs-doc-mount,
+.loom-bs-root[data-theme="dark"] .loom-bs-doc-mount {
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+:root[data-theme="dark"] .loom-bs-doc-mount::-webkit-scrollbar-thumb,
+.loom-bs-root[data-theme="dark"] .loom-bs-doc-mount::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+:root[data-theme="dark"] .loom-bs-doc-mount::-webkit-scrollbar-thumb:hover,
+.loom-bs-root[data-theme="dark"] .loom-bs-doc-mount::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.38);
 }
 
 .loom-bs-doc-mount doc-title {

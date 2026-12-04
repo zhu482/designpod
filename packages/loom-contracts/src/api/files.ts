@@ -63,6 +63,8 @@ export interface ProjectFileDragPayload {
   artifactKind?: ArtifactKind;
   projectId: string;
   name: string;
+  /** Human-readable display title (canvas card / document / page title), preferred over raw path leaf. */
+  title?: string;
   size: number;
   mtime: number;
   kind: ProjectFileKind;
@@ -150,9 +152,11 @@ export function parseProjectFileDragPayload(raw: string): ProjectFileDragPayload
             : {}),
         }
       : undefined;
+    const cleanTitle = typeof candidate.title === 'string' && candidate.title.trim() ? candidate.title.trim() : undefined;
     return {
       projectId,
       name,
+      ...(cleanTitle ? { title: cleanTitle } : {}),
       size: Number.isFinite(candidate.size) ? Number(candidate.size) : 0,
       mtime: Number.isFinite(candidate.mtime) ? Number(candidate.mtime) : 0,
       kind: candidate.kind as ProjectFileKind,

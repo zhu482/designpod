@@ -1,9 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { AccountMenu } from "../../components/account/AccountMenu";
-import { SignupSurvey } from "../../components/account/SignupSurvey";
-import { PageLoading } from "../../components/PageLoading";
 import { useSignOut } from "../../lib/auth/sign-out";
 import { linkedPlanSearch } from "../../lib/billing/plan-selection";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";
@@ -11,7 +8,11 @@ import { rpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { FirstBotRetry } from "./first-bot";
 import { ModelStep } from "./model-step";
+import { OnboardingLoadingSplash, OnboardingSplitCard } from "./OnboardingSplitCard";
+import { PermissionStep } from "./permission-step";
 import { useOnboardingModel } from "./use-onboarding-model";
+
+type OnboardingStepName = "model" | "permission" | "bot";
 
 export function OnboardingPage() {
   const { t } = useLingui();
@@ -24,21 +25,19 @@ export function OnboardingPage() {
   }, [search]);
   const fieldId = useId();
   const { step: routeStep } = useParams();
-  const linkedStep = routeStep === "survey" || routeStep === "model" ? routeStep : undefined;
+  const linkedStep = routeStep === "model" || routeStep === "permission" ? routeStep : undefined;
   const [creatingBot, setCreatingBot] = useState(false);
-  const [surveyDone, setSurveyDone] = useState(false);
-  const step = creatingBot ? "bot" : surveyDone ? "loading" : (linkedStep ?? "loading");
+  const step = creatingBot ? "bot" : (linkedStep ?? "loading");
   const [billingEnabled, setBillingEnabled] = useState(false);
-  const [afterSurvey, setAfterSurvey] = useState<"model" | "bot" | null>(null);
   const [catalog, setCatalog] = useState<ModelCatalogEntry[]>([]);
   const model = useOnboardingModel({
     catalog,
     billingEnabled,
-    onConnected: () => goTo("bot"),
+    onConnected: () => goTo("permission"),
   });
   const { error, modelProbe, setError } = model;
   const createStartedRef = useRef(false);
-  const { signingOut, logOut } = useSignOut("/sign-in", setError);
+  const { logOut } = useSignOut("/sign-in", setError);
 
   useEffect(() => {
     const leaving = new AbortController();
@@ -51,13 +50,12 @@ export function OnboardingPage() {
         if (signal.aborted) return;
         setBillingEnabled(me.billingEnabled);
         setCatalog(models);
-        const next = me.needsModel ? "model" : "bot";
-        setAfterSurvey(next);
-        if (!linkedStep) goTo(me.needsSignupSurvey ? "survey" : next);
+        if (!linkedStep) {
+          goTo(me.needsModel ? "model" : "bot");
+        }
       })
       .catch(() => {
         if (signal.aborted) return;
-        setAfterSurvey("bot");
         if (!linkedStep) goTo("bot");
       });
     return () => {
@@ -66,14 +64,9 @@ export function OnboardingPage() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!surveyDone || !afterSurvey) return;
-    setSurveyDone(false);
-    goTo(afterSurvey);
-  }, [surveyDone, afterSurvey]);
-
-  function goTo(next: "survey" | "model" | "bot") {
+  function goTo(next: OnboardingStepName) {
     if (next === "bot") setCreatingBot(true);
+    else setCreatingBot(false);
     navigate(
       {
         pathname: next === "bot" ? "/onboarding" : `/onboarding/${next}`,
@@ -88,8 +81,8 @@ export function OnboardingPage() {
     createStartedRef.current = true;
     setError(null);
     try {
-      // The server creates and greets Chief only in a Space that never held a chat; otherwise
-      // the app shows the Space as it is.
+      // The server creates Chief even when no model is configured yet, so skipping
+      // model setup lands cleanly in the workspace without bouncing back to onboarding.
       const { botId } = await rpc.onboarding.firstBot();
       navigate({
         pathname: botId ? `/app/${botId}` : "/app",
@@ -106,18 +99,39 @@ export function OnboardingPage() {
     void createFirstBot();
   }, [step]);
 
-  if (step === "loading" || (step === "bot" && !error)) return <PageLoading />;
+  if (step === "loading" || (step === "bot" && !error)) {
+    return (
+      <OnboardingLoadingSplash
+        message={step === "bot" ? "正在为您进入本地创意工作室…" : "正在启动本地创意工作室…"}
+      />
+    );
+  }
+
+  if (step === "model") {
+    return (
+      <ModelStep
+        model={model}
+        fieldId={fieldId}
+        onSkip={() => goTo("permission")}
+        onContinue={() => goTo("permission")}
+        onBack={() => void logOut()}
+      />
+    );
+  }
+
+  if (step === "permission") {
+    return (
+      <PermissionStep
+        onBack={() => goTo("model")}
+        onSkip={() => goTo("bot")}
+        onComplete={() => goTo("bot")}
+      />
+    );
+  }
 
   return (
-    <div className="min-h-full bg-background px-6 py-12" data-rakazo-surface="onboarding">
-      <AccountMenu signingOut={signingOut} onLogOut={() => void logOut()} />
-      <div className="mx-auto w-full max-w-[560px]">
-        {step === "survey" ? <SignupSurvey onDone={() => setSurveyDone(true)} /> : null}
-        {step === "model" ? <ModelStep model={model} fieldId={fieldId} /> : null}
-        {step === "bot" ? (
-          <FirstBotRetry error={error} onRetry={() => void createFirstBot()} />
-        ) : null}
-      </div>
-    </div>
+    <OnboardingSplitCard artwork="studio" surface="onboarding">
+      <FirstBotRetry error={error} onRetry={() => void createFirstBot()} />
+    </OnboardingSplitCard>
   );
 }

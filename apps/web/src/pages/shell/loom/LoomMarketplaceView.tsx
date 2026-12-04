@@ -18,7 +18,7 @@ import {
   matchesPluginQuery,
   organizationOfSpace,
 } from "@rakazo/core";
-import { BotAvatar, Button, Spinner } from "@rakazo/ui-web";
+import { BotAvatar, Button, FailureStateCard, humanizeUiError, InlineFieldError, Spinner } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -990,15 +990,17 @@ export function LoomMarketplaceView({
                   </div>
 
                   {appActionMessage ? (
-                    <div
-                      className={`rounded-xl border px-4 py-2.5 text-body-sm ${
-                        appActionMessage.kind === "error"
-                          ? "border-destructive/30 bg-destructive/10 text-destructive"
-                          : "border-border/60 bg-card/90 text-foreground"
-                      }`}
-                    >
-                      {appActionMessage.text}
-                    </div>
+                    appActionMessage.kind === "error" ? (
+                      <FailureStateCard
+                        variant="bar"
+                        error={appActionMessage.text}
+                        reason={humanizeUiError(appActionMessage.text)}
+                      />
+                    ) : (
+                      <div className="rounded-xl border border-border/60 bg-card/90 px-4 py-2.5 text-body-sm text-foreground">
+                        {appActionMessage.text}
+                      </div>
+                    )
                   ) : null}
 
                   {catalogError || loadError ? (
@@ -1315,11 +1317,7 @@ export function LoomMarketplaceView({
                     />
                   </div>
 
-                  {templateError ? (
-                    <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-body-sm text-destructive">
-                      {templateError}
-                    </div>
-                  ) : null}
+                  <InlineFieldError message={templateError ? humanizeUiError(templateError) : null} />
 
                   {filteredCuratedAssistants.length > 0 || filteredTemplates.length > 0 ? (
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -1564,11 +1562,7 @@ export function LoomMarketplaceView({
                     </Button>
                   </form>
 
-                  {skillActionError ? (
-                    <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-body-sm text-destructive">
-                      {skillActionError}
-                    </div>
-                  ) : null}
+                  <InlineFieldError message={skillActionError ? humanizeUiError(skillActionError) : null} />
 
                   {/* Your Skills */}
                   <div className="flex flex-col gap-3">

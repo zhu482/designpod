@@ -15,12 +15,18 @@ import {
   LoomProjectArchiveDrawer,
   LoomReasoningDetailWorkspace,
   LoomStoryboardDetailWorkspace,
+  LoomTableDetailWorkspace,
   LoomVideoDetailWorkspace,
   LoomWebDetailWorkspace,
 } from "@loom/canvas-host";
+import {
+  type CanvasTableData,
+  isBinarySpreadsheetFile,
+  isSpreadsheetFile,
+} from "@loom/contracts";
 import type { LoomProjectMeta, LoomProjectMetaPatchInput, LoomProjectSummary } from "@loom/contracts/ipc";
 import type { Bot, Group, ThreadMessage } from "@rakazo/contracts";
-import { BotAvatar, Button, GroupAvatar } from "@rakazo/ui-web";
+import { BotAvatar, Button, GroupAvatar, humanizeUiError, toast } from "@rakazo/ui-web";
 import {
   CalendarClock,
   ClipboardList,
@@ -36,6 +42,7 @@ import {
   Plus,
   Search,
   Settings,
+  Table2,
   Trash2,
   Workflow,
   X,
@@ -55,6 +62,7 @@ type OpenFileTabKind =
   | "webpage"
   | "storyboard"
   | "video"
+  | "table"
   | "image"
   | "raw";
 
@@ -64,6 +72,7 @@ interface OpenFileTab {
   readonly kind: OpenFileTabKind;
   readonly content: string;
   readonly mimeType: string;
+  readonly tableData?: CanvasTableData;
 }
 
 export interface LoomWorkspacePanelProps {
@@ -105,6 +114,9 @@ function inferTabKind(filePath: string, content: string, mimeType?: string): Ope
   if (/\.(md|markdown|txt)$/i.test(lower) || mimeType?.startsWith("text/markdown")) {
     return "document";
   }
+  if (isSpreadsheetFile(mimeType ?? "", filePath)) {
+    return "table";
+  }
   return "raw";
 }
 
@@ -145,6 +157,8 @@ function tabIcon(kind: OpenFileTabKind) {
     case "storyboard":
     case "video":
       return <Film className="size-3.5" />;
+    case "table":
+      return <Table2 className="size-3.5" />;
     case "image":
       return <ImageIcon className="size-3.5" />;
     default:
@@ -174,7 +188,6 @@ export function LoomWorkspacePanel({
   const [activeProjectId, setActiveProjectId] = useState<string>("default");
   const [loadingProjects, setLoadingProjects] = useState(false);
   const [query, setQuery] = useState("");
-  const [notice, setNotice] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [projectMeta, setProjectMeta] = useState<LoomProjectMeta | null>(null);
   const [openTabs, setOpenTabs] = useState<OpenFileTab[]>([]);
@@ -202,21 +215,21 @@ export function LoomWorkspacePanel({
   const ports = useMemo(() => createRakazoLoomPorts(backend), [backend]);
 
   const showToast = useCallback((msg: string) => {
-    setNotice(msg);
+    if (/失败|错误|异常|未能|超时|无法/.test(msg)) {
+      toast.error(humanizeUiError(msg));
+    } else if (/至少需要|请先/.test(msg)) {
+      toast.warning(msg);
+    } else {
+      toast.success(msg);
+    }
   }, []);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
 
   const toastAdapter = useMemo(
     () => ({
-      success: (message: string) => showToast(message),
-      error: (message: string) => showToast(message),
+      success: (message: string) => toast.success(message),
+      error: (message: string) => toast.error(humanizeUiError(message)),
     }),
-    [showToast],
+    [],
   );
 
   const loadProjects = useCallback(async () => {
@@ -335,7 +348,8 @@ export function LoomWorkspacePanel({
       }
       const fileName = filePath.split("/").at(-1) || filePath;
       const isBinary =
-        /\.(mp4|webm|mov|m4v|png|jpe?g|webp|gif|avif|svg)$/i.test(filePath) ||
+        /\.(mp4|webm|mov|m4v|png|jpe?g|webp|gif|avif|svg|xlsx|xlsm|xls)$/i.test(filePath) ||
+        isBinarySpreadsheetFile(resource.mimeType ?? "", filePath) ||
         Boolean(resource.mimeType?.startsWith("video/") || resource.mimeType?.startsWith("image/"));
       let content = "";
       if (!isBinary) {
@@ -365,6 +379,38 @@ export function LoomWorkspacePanel({
     setActiveTabPath((current) => (current === path ? null : current));
   }, []);
 
+  useEffect(() => {
+    const onOpenTableDetail = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          nodeId?: string;
+          title?: string;
+          tableData?: CanvasTableData;
+        }>
+      ).detail;
+      if (!detail?.nodeId) return;
+      const tabPath = `table://${detail.nodeId}`;
+      const tabName = detail.title?.trim() || "数据表";
+      setOpenTabs((prev) => {
+        const nextTab: OpenFileTab = {
+          path: tabPath,
+          name: tabName,
+          kind: "table",
+          content: "",
+          mimeType: "text/csv",
+          ...(detail.tableData ? { tableData: detail.tableData } : {}),
+        };
+        const exists = prev.some((t) => t.path === tabPath);
+        return exists
+          ? prev.map((t) => (t.path === tabPath ? nextTab : t))
+          : [...prev, nextTab];
+      });
+      setActiveTabPath(tabPath);
+    };
+    window.addEventListener("loom:open-table-detail", onOpenTableDetail);
+    return () => window.removeEventListener("loom:open-table-detail", onOpenTableDetail);
+  }, []);
+
   const handleStageText = useCallback(
     (text: string) => {
       stageTextIntoRakazoComposer(text);
@@ -374,9 +420,20 @@ export function LoomWorkspacePanel({
 
   const handleStageCanvasObject = useCallback(
     (ref: LoomCanvasObjectReference) => {
-      const label = ref.path ? `[画布对象：${ref.label}] (${ref.path})` : `[画布对象：${ref.label}]`;
-      stageTextIntoRakazoComposer(label);
-      showToast(`已将「${ref.label}」填入对话`);
+      const hiddenContext = ref.path
+        ? `[画布对象：${ref.label}] (${ref.path})`
+        : `[画布对象：${ref.label}]`;
+      window.dispatchEvent(
+        new CustomEvent("loom:stage-composer-context", {
+          detail: {
+            id: `canvas:${ref.path || ref.label}`,
+            kind: "canvas",
+            label: ref.label,
+            hiddenContext,
+          },
+        }),
+      );
+      showToast(`已将「${ref.label}」作为引用标签加入输入框`);
     },
     [showToast],
   );
@@ -619,12 +676,6 @@ export function LoomWorkspacePanel({
             </div>
           </div>
 
-          {notice ? (
-            <div className="mt-3 rounded-lg border border-border bg-background px-3 py-1.5 text-label text-foreground">
-              {notice}
-            </div>
-          ) : null}
-
           <div className="mt-3 flex flex-col gap-3">
             {loadingProjects && projects.length === 0 ? (
               <div className="rounded-xl border border-border/60 bg-background p-6 text-center text-label text-muted-foreground">
@@ -837,12 +888,6 @@ export function LoomWorkspacePanel({
         </div>
       </div>
 
-      {notice ? (
-        <div className="pointer-events-none absolute top-13 left-1/2 z-50 -translate-x-1/2 rounded-full border border-border bg-background/95 px-3.5 py-1 text-label text-foreground shadow-md">
-          {notice}
-        </div>
-      ) : null}
-
       {/* Persistent Canvas Stage (kept mounted when viewing a detail sub-tab) */}
       <div className="rk-loom-canvas-host" hidden={activeTab !== null}>
         <LoomCanvasHost {...canvasProps} />
@@ -973,6 +1018,19 @@ export function LoomWorkspacePanel({
               onSaved={() => void loadProjects()}
               toast={toastAdapter}
             />
+          ) : activeTab.kind === "table" ? (
+            <LoomTableDetailWorkspace
+              agentId={agentId}
+              filePath={activeTab.path}
+              fileName={activeTab.name}
+              mimeType={activeTab.mimeType}
+              initialContent={activeTab.content}
+              initialTableData={activeTab.tableData}
+              locale="zh-CN"
+              fileSyncPort={ports.fileSyncPort}
+              onStageText={handleStageText}
+              toast={toastAdapter}
+            />
           ) : activeTab.kind === "image" ? (
             <div className="flex flex-1 items-center justify-center overflow-auto bg-muted/30 p-6">
               <img
@@ -986,7 +1044,10 @@ export function LoomWorkspacePanel({
               {activeTab.content}
             </pre>
           )}
-          {rawModeByPath[activeTab.path] && activeTab.kind !== "video" && activeTab.kind !== "image" ? (
+          {rawModeByPath[activeTab.path] &&
+          activeTab.kind !== "video" &&
+          activeTab.kind !== "table" &&
+          activeTab.kind !== "image" ? (
             <pre className="rk-scroll flex-1 overflow-auto border-t border-border bg-muted/20 p-4 font-mono text-xs text-foreground">
               {activeTab.content}
             </pre>

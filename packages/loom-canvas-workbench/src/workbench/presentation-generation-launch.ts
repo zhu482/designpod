@@ -15,6 +15,8 @@ export type CanvasPresentationGenerationIntent = {
   templateDescription?: string;
   templateReferencePath?: string;
   templatePrompt?: string;
+  designSystemId?: string;
+  designSystemTitle?: string;
 };
 
 export type CanvasPresentationGenerationLaunchRequest = CanvasPresentationGenerationIntent & {
@@ -29,6 +31,8 @@ export function normalizeCanvasPresentationGenerationIntent(input: {
   templateDescription?: unknown;
   templateReferencePath?: unknown;
   templatePrompt?: unknown;
+  designSystemId?: unknown;
+  designSystemTitle?: unknown;
 }): CanvasPresentationGenerationIntent {
   const length = PRESENTATION_LENGTH_OPTIONS.some(option => option.value === input.length)
     ? input.length as CanvasPresentationLength
@@ -49,6 +53,12 @@ export function normalizeCanvasPresentationGenerationIntent(input: {
     ...(typeof input.templatePrompt === 'string' && input.templatePrompt
       ? { templatePrompt: input.templatePrompt }
       : {}),
+    ...(typeof input.designSystemId === 'string' && input.designSystemId
+      ? { designSystemId: input.designSystemId }
+      : {}),
+    ...(typeof input.designSystemTitle === 'string' && input.designSystemTitle
+      ? { designSystemTitle: input.designSystemTitle }
+      : {}),
   };
 }
 
@@ -67,6 +77,7 @@ export function createPresentationGenerationTask(
     description,
     templateReferencePath: intent.templateReferencePath,
     templatePrompt: intent.templatePrompt,
+    designSystemTitle: intent.designSystemTitle || intent.designSystemId,
     outputPath,
     slides: selectedLength.slides,
     prompt: intent.prompt,
@@ -76,6 +87,7 @@ export function createPresentationGenerationTask(
     outputPath,
     totalSlides: selectedLength.slides,
     agentPrompt,
-    visiblePrompt: cr().presentationVisiblePrompt(selectedLength.label, intent.templateTitle, intent.prompt),
+    visiblePrompt: cr().presentationVisiblePrompt(selectedLength.label, intent.templateTitle, intent.prompt, intent.designSystemTitle),
+    designSystemId: intent.designSystemId,
   };
 }

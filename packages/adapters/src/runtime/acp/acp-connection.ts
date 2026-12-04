@@ -29,6 +29,10 @@ type Message = {
 export interface AcpConnection {
   request<T = Record<string, unknown>>(method: string, params: unknown): Promise<T>;
   notify(method: string, params: unknown): void;
+  /** Rebinds notification/request callbacks when a warm idle connection is reused by a new turn. */
+  setHandlers(next: AcpHandlers): void;
+  /** True while the child process and stdio pipes are still open and usable. */
+  isAlive(): boolean;
   /** Every line the agent sends, answered or not, resets this clock. */
   lastHeardAt(): number;
   /** Settles when the agent exits or stops answering; the reason says why. */
@@ -103,6 +107,7 @@ export function startAcpAgent(
     endConnection(new Error(`exited (${signal ?? `exit code ${code ?? "unknown"}`})`)),
   );
 
+  let activeHandlers: AcpHandlers = handlers;
   const write = (message: Message) => {
     if (ended || child.stdin.destroyed || !child.stdin.writable) return;
     child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
@@ -111,7 +116,7 @@ export function startAcpAgent(
   const answer = async (message: Message & { method: string }) => {
     const params = record(message.params);
     try {
-      const result = await handlers.onRequest(message.method, params);
+      const result = await activeHandlers.onRequest(message.method, params);
       write({ id: message.id, result: result ?? null });
     } catch (error) {
       const code = error instanceof AcpRequestError ? error.code : METHOD_NOT_FOUND;
@@ -145,7 +150,7 @@ export function startAcpAgent(
       if (typeof message.method === "string") {
         if (message.id === undefined || message.id === null) {
           try {
-            handlers.onNotification(message.method, record(message.params));
+            activeHandlers.onNotification(message.method, record(message.params));
           } catch (error) {
             // One malformed update must not end the turn's reading.
             getLogger().warn("The agent CLI sent a notification that could not be read", {
@@ -192,6 +197,10 @@ export function startAcpAgent(
     notify(method, params) {
       write({ method, params });
     },
+    setHandlers(next) {
+      activeHandlers = next;
+    },
+    isAlive: () => !ended && !child.stdin.destroyed && child.stdin.writable,
     lastHeardAt: () => heardAt,
     exited,
     stderrTail: () => stderr.trim(),

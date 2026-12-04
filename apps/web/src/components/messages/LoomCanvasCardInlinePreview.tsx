@@ -2,6 +2,7 @@ import type { CanvasCardRef } from "@rakazo/chat-ui/web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpRightIcon,
+  BarChart3Icon,
   ClapperboardIcon,
   DownloadIcon,
   FileTextIcon,
@@ -9,10 +10,13 @@ import {
   ImageIcon,
   ImageOffIcon,
   LayoutGridIcon,
+  Music2Icon,
   PenToolIcon,
   PlayIcon,
   PresentationIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
+  Table2Icon,
   VideoIcon,
   VideoOffIcon,
   XIcon,
@@ -22,7 +26,11 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { encodeLoomAgentFileUrl, loomProjectsApi } from "../../lib/loom/loom-api-client";
-import { useLoomCanvasContext } from "../../lib/loom/loom-canvas-navigation";
+import {
+  useLoomCanvasContext,
+  useRestoreCanvasCard,
+  useRetryCanvasCard,
+} from "../../lib/loom/loom-canvas-navigation";
 
 export type ResolvedCanvasCardKind =
   | "image"
@@ -32,6 +40,9 @@ export type ResolvedCanvasCardKind =
   | "storyboard"
   | "sketch"
   | "text"
+  | "table"
+  | "chart"
+  | "audio"
   | "other";
 
 export type ResolvedCanvasCardStatus = "generating" | "ready" | "failed";
@@ -84,6 +95,9 @@ function mapBasicNodeKind(
   if (kind === "webpage" || kind === "page") return "webpage";
   if (kind === "storyboard") return "storyboard";
   if (kind === "sketch" || kind === "reasoning") return "sketch";
+  if (kind === "table") return "table";
+  if (kind === "chart") return "chart";
+  if (kind === "audio") return "audio";
   if (kind === "text" || kind === "document" || kind === "note" || kind === "markdown") {
     return "text";
   }
@@ -187,6 +201,21 @@ export function resolveCanvasCardPreview(
     let snippet: string | undefined;
     if (kind === "storyboard" && Array.isArray(matchedBasic.storyboardShots)) {
       snippet = `${matchedBasic.storyboardShots.length} 个镜头`;
+    } else if (kind === "table") {
+      const tableData = asRecord(matchedBasic.tableData);
+      const cols = Array.isArray(tableData?.columns) ? tableData.columns.length : 0;
+      const rows = Array.isArray(tableData?.rows) ? tableData.rows.length : 0;
+      snippet = cols > 0 ? `${rows} 行 · ${cols} 列` : "数据表格";
+    } else if (kind === "chart") {
+      snippet = "数据图表";
+    } else if (kind === "audio") {
+      snippet = "音频播放";
+    } else if (
+      kind === "text" &&
+      (nonEmptyString(matchedBasic.sourceMime)?.toLowerCase() === "application/pdf" ||
+        /\.pdf$/i.test(nonEmptyString(matchedBasic.projectFilePath) ?? ""))
+    ) {
+      snippet = "PDF 文档";
     } else if (kind === "text" || kind === "webpage" || kind === "presentation") {
       snippet = compactSnippet(
         nonEmptyString(matchedBasic.text) ?? nonEmptyString(matchedBasic.content),
@@ -253,6 +282,12 @@ function kindMeta(kind: ResolvedCanvasCardKind): {
       return { label: "思考白板", Icon: PenToolIcon };
     case "text":
       return { label: "文档", Icon: FileTextIcon };
+    case "table":
+      return { label: "表格", Icon: Table2Icon };
+    case "chart":
+      return { label: "图表", Icon: BarChart3Icon };
+    case "audio":
+      return { label: "音频", Icon: Music2Icon };
     default:
       return { label: "画布卡片", Icon: LayoutGridIcon };
   }
@@ -385,6 +420,8 @@ export function LoomCanvasCardInlinePreview({
 }) {
   const queryClient = useQueryClient();
   const canvasCtx = useLoomCanvasContext();
+  const retryCanvasCard = useRetryCanvasCard();
+  const restoreCanvasCard = useRestoreCanvasCard();
   const effectiveAgentId = agentIdOverride ?? canvasCtx.agentId;
   const openCanvasCard = canvasCtx.onOpenCanvasCard;
   const effectiveProjectId =
@@ -392,6 +429,8 @@ export function LoomCanvasCardInlinePreview({
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [failedMediaUrl, setFailedMediaUrl] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [restoring, setRestoring] = useState(false);
 
   const canvasQuery = useQuery({
     queryKey: ["loom-canvas-state", effectiveAgentId ?? "", effectiveProjectId ?? "active"],
@@ -453,7 +492,58 @@ export function LoomCanvasCardInlinePreview({
     <span>{label}</span>
   );
 
+  const isMissingFromLoadedCanvas = Boolean(effectiveAgentId && canvasQuery.isSuccess && !resolved);
+  const canRestore = Boolean(restoreCanvasCard && cardRef.cardId.startsWith("chat-"));
+
   if (!resolved) {
+    if (isMissingFromLoadedCanvas) {
+      return (
+        <span
+          data-testid="loom-canvas-inline-card"
+          data-card-status="deleted"
+          data-card-kind="other"
+          className="flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-dashed border-border/75 bg-card/65 p-2 opacity-80"
+        >
+          <span
+            aria-hidden="true"
+            className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground/70"
+          >
+            <LayoutGridIcon className="size-5" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate text-[14px] leading-5 font-semibold tracking-tight text-foreground">
+              {label}
+            </span>
+            <span className="truncate text-[12px] leading-[18px] text-muted-foreground">
+              已从画布删除
+            </span>
+          </span>
+          {canRestore && restoreCanvasCard ? (
+            <button
+              type="button"
+              disabled={restoring}
+              onClick={() => {
+                if (restoring) return;
+                setRestoring(true);
+                void Promise.resolve(restoreCanvasCard(cardRef))
+                  .then((ok) => {
+                    if (ok && effectiveAgentId) {
+                      void queryClient.invalidateQueries({
+                        queryKey: ["loom-canvas-state", effectiveAgentId],
+                      });
+                    }
+                  })
+                  .finally(() => setRestoring(false));
+              }}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/60 bg-background px-3 py-1.5 text-[12px] leading-4 font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+            >
+              <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+              <span>{restoring ? "恢复中…" : "恢复到画布"}</span>
+            </button>
+          ) : null}
+        </span>
+      );
+    }
     return fallbackChip;
   }
 
@@ -529,14 +619,42 @@ export function LoomCanvasCardInlinePreview({
             {friendlyError}
           </span>
         </span>
-        <button
-          type="button"
-          onClick={() => openCanvasCard?.(cardRef)}
-          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-[12px] leading-4 font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          <RefreshCwIcon className="size-3.5" aria-hidden="true" />
-          <span>重新生成</span>
-        </button>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            disabled={retrying}
+            onClick={() => {
+              if (!retryCanvasCard) {
+                openCanvasCard?.(cardRef);
+                return;
+              }
+              if (retrying) return;
+              setRetrying(true);
+              void Promise.resolve(
+                retryCanvasCard({
+                  ...cardRef,
+                  title:
+                    resolved.title || (typeof label === "string" ? label : undefined),
+                  kind: resolved.kind,
+                }),
+              ).finally(() => setRetrying(false));
+            }}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[12px] leading-4 font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+          >
+            <RefreshCwIcon className="size-3.5" aria-hidden="true" />
+            <span>{retrying ? "提交中…" : "重新生成"}</span>
+          </button>
+          {openCanvasCard ? (
+            <button
+              type="button"
+              onClick={() => openCanvasCard(cardRef)}
+              aria-label="在画布查看"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border border-border/60 bg-card px-2.5 py-1.5 text-[12px] leading-4 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <span>画布</span>
+            </button>
+          ) : null}
+        </span>
       </span>
     );
   }

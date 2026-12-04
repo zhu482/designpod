@@ -19,6 +19,7 @@ import {
   useState,
 } from "react";
 import { CheckIcon, CopyIcon } from "./icons";
+import { useMarkdownSendToCanvas } from "./markdown";
 import { useMarkdownCopy } from "./markdown-copy";
 import type { ExtractedTable, HastNode, TableAlign, TableSortDirection } from "./table-utils";
 import {
@@ -79,6 +80,9 @@ export const TableCard = memo(function TableCard({
   const { columns, aligns, rows, schemaKey, dataSignature, numericColumns, minWidths, rowKeys } =
     table;
   const copy = useMarkdownCopy();
+  const sendToCanvas = useMarkdownSendToCanvas();
+  const isZh = /[\u4e00-\u9fff]/.test(copy.copyCode);
+  const [sendingToCanvas, setSendingToCanvas] = useState(false);
   const [copiedNow, copyText, copyFailed, resetCopy, copyFailedText] = useCopyText();
   const [sort, setSort] = useState<SortState>(null);
   const [page, setPage] = useState(0);
@@ -201,6 +205,25 @@ export const TableCard = memo(function TableCard({
 
   const tools = (mode: "card" | "dialog") => (
     <div className="rk-table-head">
+      {sendToCanvas ? (
+        <button
+          type="button"
+          data-testid="chat-send-to-canvas-btn"
+          className="rk-table-tool"
+          style={{ width: "auto", paddingInline: "0.5em", fontSize: "12px" }}
+          disabled={sendingToCanvas}
+          onClick={() => {
+            if (sendingToCanvas) return;
+            setSendingToCanvas(true);
+            void Promise.resolve(
+              sendToCanvas({ kind: "table", columns, rows: sortedRows }),
+            ).finally(() => setSendingToCanvas(false));
+          }}
+          aria-label={isZh ? "送上画布" : "Send to Canvas"}
+        >
+          {isZh ? (sendingToCanvas ? "发送中…" : "送上画布") : sendingToCanvas ? "Sending..." : "Canvas"}
+        </button>
+      ) : null}
       <button
         type="button"
         className="rk-table-tool"

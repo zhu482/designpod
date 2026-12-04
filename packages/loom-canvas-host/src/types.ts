@@ -12,6 +12,10 @@ export interface LoomCanvasFileInfo {
   readonly size: number;
   readonly mtimeMs: number;
   readonly mimeType: string;
+  readonly title?: string | undefined;
+  readonly excerpt?: string | undefined;
+  readonly isPresentation?: boolean | undefined;
+  readonly thumbnailUrl?: string | undefined;
 }
 
 export interface LoomCanvasFileStatInfo {
@@ -88,6 +92,7 @@ export interface LoomPersonalAssetItem {
   readonly updatedAt: number;
   readonly deletedAt: number | null;
   readonly revision: number;
+  readonly thumbnailUrl?: string | undefined;
 }
 
 export interface LoomPersonalAssetSpaceItem {
@@ -144,6 +149,17 @@ export interface LoomCanvasBackend {
     text?: string;
   }) => Promise<LoomCanvasFileInfo>;
   readonly deleteFile: (agentId: string, path: string) => Promise<void>;
+  readonly saveWorkspaceThumbnail?: (input: {
+    agentId: string;
+    path: string;
+    mtimeMs: number;
+    dataUrl: string;
+  }) => Promise<{ thumbnailUrl: string } | null>;
+  readonly savePersonalAssetThumbnail?: (input: {
+    assetId: string;
+    revision: number;
+    dataUrl: string;
+  }) => Promise<{ thumbnailUrl: string } | null>;
   readonly openExternalUrl: (url: string) => Promise<void>;
   readonly openInBuiltInBrowser?: (url: string) => Promise<void>;
   readonly downloadFile?: (input: { url: string; fileName: string }) => Promise<void>;

@@ -1,8 +1,13 @@
+import { humanizeUiError, InlineFieldError } from "@rakazo/ui-web";
+import type { DesignSystemAsset } from "@loom/contracts/design-system";
 import {
   ArrowLeft,
   ArrowRight,
   BookmarkPlus,
   Camera,
+  CheckCircle2,
+  ChevronDown,
+  Copy,
   ExternalLink,
   FileText,
   FolderPlus,
@@ -13,6 +18,7 @@ import {
   Loader2,
   Lock,
   Monitor,
+  Moon,
   Palette,
   Pipette,
   Play,
@@ -22,12 +28,13 @@ import {
   Smartphone,
   Sparkles,
   Star,
+  Sun,
   Tablet,
   X,
 } from "lucide-react";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
+import { loomDesignSystemsApi, loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 import { desktopBridge } from "../../../lib/platform/desktop";
 import {
   AssetEditorialCard,
@@ -337,9 +344,15 @@ export function LoomBrowserDetailWorkspace({
   const [extractedText, setExtractedText] = useState("");
   const [extractedImages, setExtractedImages] = useState<readonly ExtractedImage[]>([]);
   const [designSpecs, setDesignSpecs] = useState<DesignSpecsPayload | null>(null);
+  const [extractedAsset, setExtractedAsset] = useState<DesignSystemAsset | null>(null);
+  const [extractedAssetForUrl, setExtractedAssetForUrl] = useState("");
+  const [extractingAsset, setExtractingAsset] = useState(false);
+  const [extractAssetError, setExtractAssetError] = useState<string | null>(null);
+  const [drawerTheme, setDrawerTheme] = useState<"light" | "dark">("light");
+  const [showRawMd, setShowRawMd] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("specs");
-  const [gridOverlay, setGridOverlay] = useState(false);
+  const [gridMode, setGridMode] = useState<"off" | "columns" | "baseline8">("off");
   const [copiedColorHex, setCopiedColorHex] = useState<string | null>(null);
   const [savingImageUrl, setSavingImageUrl] = useState<string | null>(null);
   const [savingSpecsLibrary, setSavingSpecsLibrary] = useState(false);
@@ -384,6 +397,8 @@ export function LoomBrowserDetailWorkspace({
   onMetaChangeRef.current = onMetaChange;
   const onNoticeRef = useRef(onNotice);
   onNoticeRef.current = onNotice;
+  const onBackToCanvasRef = useRef(onBackToCanvas);
+  onBackToCanvasRef.current = onBackToCanvas;
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -395,8 +410,8 @@ export function LoomBrowserDetailWorkspace({
     if (nativeBrowser) {
       void nativeBrowser.sync({ sessionId, visible: false });
     }
-    onBackToCanvas?.();
-  }, [nativeBrowser, onBackToCanvas, sessionId]);
+    onBackToCanvasRef.current?.();
+  }, [nativeBrowser, sessionId]);
 
   const ensureLibrarySpaces = useCallback(async () => {
     try {
@@ -461,14 +476,73 @@ export function LoomBrowserDetailWorkspace({
     [ensureLibrarySpaces, nativeBrowser, sessionId],
   );
 
-  const syncMeta = useCallback((next: BrowserSessionState) => {
-    if (next.url || next.title) {
+  const lastCapturedSyncUrlRef = useRef("");
+  const syncMeta = useCallback(
+    (next: BrowserSessionState, options?: { captureFrame?: boolean }) => {
+      if (!next.url && !next.title) return;
       onMetaChangeRef.current?.({
         title: next.title || formatCompactUrl(next.url) || "浏览器",
         url: next.url || "",
       });
-    }
-  }, []);
+      if (!next.url) return;
+      const w = window as unknown as {
+        __loomBrowserSyncCache?: Record<
+          string,
+          {
+            sessionId: string;
+            nodeId?: string;
+            url: string;
+            title?: string;
+            canGoBack?: boolean;
+            canGoForward?: boolean;
+            frameDataUrl?: string;
+            source: "card" | "detail";
+            updatedAt: number;
+          }
+        >;
+      };
+      if (!w.__loomBrowserSyncCache) w.__loomBrowserSyncCache = {};
+      const prevCached = w.__loomBrowserSyncCache[sessionId];
+      const baseDetail = {
+        sessionId,
+        ...(nodeId ? { nodeId } : {}),
+        url: next.url,
+        title: next.title || formatCompactUrl(next.url) || "浏览器",
+        canGoBack: next.canGoBack,
+        canGoForward: next.canGoForward,
+        ...(prevCached?.url === next.url && prevCached.frameDataUrl
+          ? { frameDataUrl: prevCached.frameDataUrl }
+          : {}),
+        source: "detail" as const,
+        updatedAt: Date.now(),
+      };
+      w.__loomBrowserSyncCache[sessionId] = baseDetail;
+      window.dispatchEvent(new CustomEvent("loom:browser-sync", { detail: baseDetail }));
+
+      if (options?.captureFrame && nativeBrowser) {
+        const targetUrl = next.url;
+        const captureKey = `${targetUrl}::${Date.now() >> 11}`;
+        if (lastCapturedSyncUrlRef.current === captureKey) return;
+        lastCapturedSyncUrlRef.current = captureKey;
+        void nativeBrowser
+          .capture(sessionId, false)
+          .then((shot) => {
+            if (!shot?.base64 || shot.base64.length < 200) return;
+            const withFrame = {
+              ...baseDetail,
+              url: shot.url || targetUrl,
+              title: shot.title || baseDetail.title,
+              frameDataUrl: `data:image/png;base64,${shot.base64}`,
+              updatedAt: Date.now(),
+            };
+            w.__loomBrowserSyncCache![sessionId] = withFrame;
+            window.dispatchEvent(new CustomEvent("loom:browser-sync", { detail: withFrame }));
+          })
+          .catch(() => undefined);
+      }
+    },
+    [nativeBrowser, nodeId, sessionId],
+  );
 
   const measureDesktopHostSize = useCallback(() => {
     const host = viewportHostRef.current;
@@ -558,6 +632,9 @@ export function LoomBrowserDetailWorkspace({
         setExtractedImages([]);
         setExtractedText("");
         setDesignSpecs(null);
+        setExtractedAsset(null);
+        setExtractedAssetForUrl("");
+        setExtractAssetError(null);
         setCopiedColorHex(null);
         setHasFrame(false);
         hasFrameRef.current = false;
@@ -602,6 +679,9 @@ export function LoomBrowserDetailWorkspace({
             setExtractedImages([]);
             setExtractedText("");
             setDesignSpecs(null);
+            setExtractedAsset(null);
+            setExtractedAssetForUrl("");
+            setExtractAssetError(null);
             setInspectorOpen(false);
             setState((prev) => ({
               ...prev,
@@ -721,8 +801,24 @@ export function LoomBrowserDetailWorkspace({
     void (async () => {
       if (nativeBrowser) {
         try {
+          const syncCache = (
+            window as unknown as {
+              __loomBrowserSyncCache?: Record<string, { url?: string; source?: string }>;
+            }
+          ).__loomBrowserSyncCache?.[sessionId];
           const remote = await nativeBrowser.sync({ sessionId, visible: false });
           if (cancelled) return;
+          const cardRequestedUrl =
+            syncCache?.source === "card" && syncCache.url
+              ? syncCache.url
+              : initialUrl && !remote?.url
+                ? initialUrl
+                : "";
+          if (cardRequestedUrl && cardRequestedUrl !== remote?.url) {
+            autoLoadedUrlRef.current = cardRequestedUrl;
+            await navigate("load", { url: cardRequestedUrl });
+            return;
+          }
           if (remote?.url) {
             const merged: BrowserSessionState = {
               ...stateRef.current,
@@ -737,7 +833,7 @@ export function LoomBrowserDetailWorkspace({
             setState(merged);
             if (!editingAddressRef.current) setAddressDraft(formatCompactUrl(remote.url));
             autoLoadedUrlRef.current = remote.url;
-            syncMeta(merged);
+            syncMeta(merged, { captureFrame: !remote.loading });
             return;
           }
           if (initialUrl && autoLoadedUrlRef.current !== initialUrl) {
@@ -801,7 +897,7 @@ export function LoomBrowserDetailWorkspace({
       if (!editingAddressRef.current) {
         setAddressDraft(formatCompactUrl(next.url));
       }
-      syncMeta(merged);
+      syncMeta(merged, { captureFrame: !next.loading && Boolean(next.url) });
     });
     const unsubCollect = nativeBrowser.onCollect((evt) => {
       if (evt.sessionId !== sessionId) return;
@@ -909,7 +1005,6 @@ export function LoomBrowserDetailWorkspace({
     return () => {
       unsub();
       unsubCollect();
-      void nativeBrowser.sync({ sessionId, visible: false });
     };
   }, [
     agentId,
@@ -922,13 +1017,35 @@ export function LoomBrowserDetailWorkspace({
     syncMeta,
   ]);
 
-  const hasActiveUrl = Boolean(state.url);
-  const hasCollectModal = Boolean(collectDraft);
+  // Hide the native WebContentsView only when this workspace unmounts or switches session.
   useEffect(() => {
     if (!nativeBrowser) return;
+    lastNativeSyncRef.current = null;
+    return () => {
+      lastNativeSyncRef.current = null;
+      void nativeBrowser.sync({ sessionId, visible: false });
+    };
+  }, [nativeBrowser, sessionId]);
+
+  const hasActiveUrl = Boolean(state.url);
+  const hasCollectModal = Boolean(collectDraft);
+  const lastNativeSyncRef = useRef<{
+    visible: boolean;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  useEffect(() => {
+    if (!nativeBrowser) return;
+    const sendHide = () => {
+      if (lastNativeSyncRef.current && !lastNativeSyncRef.current.visible) return;
+      lastNativeSyncRef.current = { visible: false, x: 0, y: 0, width: 0, height: 0 };
+      void nativeBrowser.sync({ sessionId, visible: false });
+    };
     const el = stageRef.current;
     if (!hasActiveUrl || state.loadError || !el || hasCollectModal) {
-      void nativeBrowser.sync({ sessionId, visible: false });
+      sendHide();
       return;
     }
 
@@ -937,12 +1054,12 @@ export function LoomBrowserDetailWorkspace({
       rafId = null;
       const target = stageRef.current;
       if (!target) {
-        void nativeBrowser.sync({ sessionId, visible: false });
+        sendHide();
         return;
       }
       const rect = target.getBoundingClientRect();
       if (rect.width < 40 || rect.height < 40) {
-        void nativeBrowser.sync({ sessionId, visible: false });
+        sendHide();
         return;
       }
       const hasBlockingOverlay = Boolean(
@@ -957,19 +1074,32 @@ export function LoomBrowserDetailWorkspace({
         Boolean(centerEl && (centerEl === target || target.contains(centerEl)));
 
       if (!isVisibleCenter) {
-        void nativeBrowser.sync({ sessionId, visible: false });
+        sendHide();
         return;
       }
 
+      const nextBounds = {
+        x: Math.round(rect.left),
+        y: Math.round(rect.top),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+      };
+      const prev = lastNativeSyncRef.current;
+      if (
+        prev &&
+        prev.visible &&
+        prev.x === nextBounds.x &&
+        prev.y === nextBounds.y &&
+        prev.width === nextBounds.width &&
+        prev.height === nextBounds.height
+      ) {
+        return;
+      }
+      lastNativeSyncRef.current = { visible: true, ...nextBounds };
       void nativeBrowser.sync({
         sessionId,
         visible: true,
-        bounds: {
-          x: Math.round(rect.left),
-          y: Math.round(rect.top),
-          width: Math.round(rect.width),
-          height: Math.round(rect.height),
-        },
+        bounds: nextBounds,
       });
     };
 
@@ -992,6 +1122,10 @@ export function LoomBrowserDetailWorkspace({
     window.addEventListener("scroll", scheduleSync, true);
 
     return () => {
+      if (stateRef.current.url) {
+        // Push the latest visible screenshot frame to the Canvas Card right before hiding the Detail Tab!
+        syncMeta(stateRef.current, { captureFrame: true });
+      }
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       resizeObs.disconnect();
       mutObs.disconnect();
@@ -1225,7 +1359,7 @@ export function LoomBrowserDetailWorkspace({
     setEditingAddress(false);
     setAddressDraft(formatCompactUrl(state.url));
     const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (activeEl?.closest("header") || activeEl === stageRef.current) {
+    if (activeEl && (activeEl.closest("header") || activeEl === stageRef.current)) {
       activeEl.blur();
     }
   }, [isAiControlling, state.url]);
@@ -1285,33 +1419,189 @@ export function LoomBrowserDetailWorkspace({
     void navigate("load", { url: raw });
   };
 
+  const extractAndSyncDesignSystem = useCallback(
+    async (targetUrl: string, force = false) => {
+      if (!targetUrl) return;
+      if (!force && extractedAssetForUrl === targetUrl && extractedAsset) return;
+      setExtractingAsset(true);
+      setExtractAssetError(null);
+      try {
+        let asset: DesignSystemAsset;
+        if (nativeBrowser) {
+          const [payload, shot] = await Promise.all([
+            nativeBrowser.extract(sessionId),
+            nativeBrowser.capture(sessionId, false).catch(() => null),
+          ]);
+          if (!payload) {
+            throw new Error("未能读取当前页面结构，请稍后重试");
+          }
+          setExtractedImages(payload.images ?? []);
+          setExtractedText(payload.text ?? "");
+          setDesignSpecs(payload.designSpecs ?? null);
+          setSniffedForUrl(targetUrl);
+
+          const res = await loomDesignSystemsApi.extract({
+            mode: "browser-snapshot",
+            captureMode: "quick",
+            ...(shot?.base64 ? { coverBase64: shot.base64 } : {}),
+            snapshot: {
+              url: payload.url || targetUrl,
+              title: payload.title || state.title || formatCompactUrl(targetUrl),
+              viewportWidth: payload.designSpecs?.viewportWidth || state.viewportWidth,
+              colors: payload.designSpecs?.colors ?? [],
+              fonts: payload.designSpecs?.fonts ?? [],
+              layoutSummary: payload.designSpecs?.layoutSummary ?? "",
+            },
+          });
+          asset = res.asset;
+        } else {
+          try {
+            const res = await loomDesignSystemsApi.extract({
+              mode: "browser-session",
+              sessionId,
+              captureMode: "quick",
+            });
+            asset = res.asset;
+          } catch {
+            const sniffRes = await fetch(
+              `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/extract`,
+              { credentials: "include" },
+            );
+            const sniffPayload = (await sniffRes.json()) as PageExtractPayload;
+            if (!sniffRes.ok || !sniffPayload.ok) {
+              throw new Error(sniffPayload.error || "提取设计规范失败");
+            }
+            setExtractedImages(sniffPayload.images ?? []);
+            setExtractedText(sniffPayload.text ?? "");
+            setDesignSpecs(sniffPayload.designSpecs ?? null);
+            setSniffedForUrl(targetUrl);
+            const res = await loomDesignSystemsApi.extract({
+              mode: "browser-snapshot",
+              captureMode: "quick",
+              snapshot: {
+                url: sniffPayload.url || targetUrl,
+                title: sniffPayload.title || state.title || formatCompactUrl(targetUrl),
+                viewportWidth: sniffPayload.designSpecs?.viewportWidth || state.viewportWidth,
+                colors: sniffPayload.designSpecs?.colors ?? [],
+                fonts: sniffPayload.designSpecs?.fonts ?? [],
+                layoutSummary: sniffPayload.designSpecs?.layoutSummary ?? "",
+              },
+            });
+            asset = res.asset;
+          }
+        }
+
+        setExtractedAsset(asset);
+        setExtractedAssetForUrl(targetUrl);
+
+        const light = asset.parsed.colors.light;
+        const dark = asset.parsed.colors.dark;
+        const topAccents = Object.values(asset.parsed.colors.topLevel).filter((v) =>
+          /^#[0-9A-Fa-f]{6}$/.test(v),
+        );
+        const isDark =
+          /dark|obsidian-beam|metal-beams/i.test(String(asset.parsed.materials.archetype || "")) ||
+          /dark|暗黑/i.test(`${asset.name} ${asset.tags.join(" ")}`);
+        setDrawerTheme(isDark ? "dark" : "light");
+        const active = isDark ? dark : light;
+        const dots = Array.from(
+          new Set(
+            [active.primary, ...topAccents, active.secondary, active.surface, active.background].filter(
+              (v): v is string => Boolean(v && /^#[0-9A-Fa-f]{6}$/.test(v)),
+            ),
+          ),
+        ).slice(0, 5);
+
+        // Automatically spawn a brand-new interactive Design System Card on the Canvas
+        window.dispatchEvent(
+          new CustomEvent("loom:browser-spawn-design-system", {
+            detail: {
+              ...(nodeId ? { sourceNodeId: nodeId } : {}),
+              designSystemId: asset.id,
+              title: asset.name,
+              markdown: asset.markdown,
+              snapshot: {
+                id: asset.id,
+                name: asset.name,
+                description: asset.description,
+                source: asset.source,
+                ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
+                ...(asset.brandIconUrl ? { brandIconUrl: asset.brandIconUrl } : {}),
+                displayFont: asset.parsed.typography["display-md"]?.fontFamily || "Inter",
+                bodyFont: asset.parsed.typography["body-md"]?.fontFamily || "Inter",
+                auditScore: asset.audit.totalScore,
+                previewTheme: {
+                  isDark,
+                  background: active.background || (isDark ? "#0C0D10" : "#F5F5F7"),
+                  surface: active.surface || (isDark ? "#17181E" : "#FFFFFF"),
+                  ink: active["on-background"] || (isDark ? "#F5F5F7" : "#141518"),
+                  mutedInk: active["on-surface-variant"] || (isDark ? "#9EA3B0" : "#6C727B"),
+                  primary: active.primary || (isDark ? "#FFFFFF" : "#141518"),
+                  onPrimary: active["on-primary"] || (isDark ? "#0C0D10" : "#FFFFFF"),
+                  border:
+                    active["outline-variant"] ||
+                    (isDark ? "rgba(255,255,255,0.14)" : "rgba(12,18,24,0.10)"),
+                  dots,
+                },
+              },
+            },
+          }),
+        );
+        notify(`已提取「${asset.name}」规范，存入我的规范并在画布生成卡片`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "提取设计规范失败";
+        setExtractAssetError(msg);
+        notify(msg);
+      } finally {
+        setExtractingAsset(false);
+      }
+    },
+    [
+      extractedAsset,
+      extractedAssetForUrl,
+      nativeBrowser,
+      nodeId,
+      notify,
+      sessionId,
+      state.title,
+      state.viewportWidth,
+    ],
+  );
+
   const handleOpenInspectorTab = (tab: InspectorTab) => {
     if (!state.url) {
-      notify("先打开一个网页，再进行设计规范提取或资源嗅探");
+      notify("先打开一个网页，再进行设计规范提取");
       return;
     }
     if (inspectorOpen && inspectorTab === tab) {
       setInspectorOpen(false);
       return;
     }
-    setInspectorTab(tab);
+    setInspectorTab("specs");
     setInspectorOpen(true);
-    if (sniffedForUrl !== state.url) {
-      void fetchDesignSniff(state.url);
-    }
+    void extractAndSyncDesignSystem(state.url, false);
   };
 
   const handleToggleGrid = () => {
     if (!state.url) {
-      notify("打开网页后即可开启 12 栏参考网格");
+      notify("打开网页后即可开启参考栅格");
       return;
     }
-    const next = !gridOverlay;
-    setGridOverlay(next);
+    const next: "off" | "columns" | "baseline8" =
+      gridMode === "off" ? "columns" : gridMode === "columns" ? "baseline8" : "off";
+    setGridMode(next);
     if (nativeBrowser) {
       void nativeBrowser.setGrid(sessionId, next);
     }
-    notify(next ? "已开启 12 栏参考网格" : "已关闭参考网格");
+    const colCount =
+      state.viewportMode === "mobile" ? 4 : state.viewportMode === "tablet" ? 8 : 12;
+    notify(
+      next === "columns"
+        ? `已开启 ${colCount} 栏响应式栅格（再点切 8px 网格）`
+        : next === "baseline8"
+          ? "已切换 8px / 32px 间距网格（再点关闭）"
+          : "已关闭参考栅格",
+    );
   };
 
   const handleCaptureToCanvas = async (fullPage = false) => {
@@ -1451,11 +1741,21 @@ export function LoomBrowserDetailWorkspace({
   };
 
   const handleSendSpecsToAi = () => {
-    if (!state.url || !onStageText) return;
-    onStageText(
-      `请参考以下网页设计规范与结构，在当前画布为我复刻设计方案：\n\n${formatDesignSpecsMarkdown()}`,
+    if (!state.url) return;
+    const md = extractedAsset?.markdown || formatDesignSpecsMarkdown();
+    const assetName = extractedAsset?.name || state.title || formatCompactUrl(state.url);
+    window.dispatchEvent(
+      new CustomEvent("loom:stage-composer-context", {
+        detail: {
+          id: `design-spec:${extractedAsset?.id || state.url}`,
+          kind: "canvas",
+          label: `设计规范 · ${assetName}`,
+          hiddenContext: `请严格遵循这份已提取的设计规范「${assetName}」进行设计或页面生成：\n\n${md}`,
+          openChat: true,
+        },
+      }),
     );
-    notify("已将页面规范发送给 AI 对话框");
+    notify("已将设计规范作为引用标签加入对话框");
   };
 
   const handleExtractTextToCanvas = () => {
@@ -1899,12 +2199,19 @@ export function LoomBrowserDetailWorkspace({
             <span className="mx-0.5 h-3.5 w-px bg-border/70" />
             <button
               type="button"
-              title="12 栏参考网格"
-              aria-label="参考网格"
+              title={
+                gridMode === "columns"
+                  ? "当前：响应式列栅格（点击切换 8px 间距网格）"
+                  : gridMode === "baseline8"
+                    ? "当前：8px / 32px 间距网格（点击关闭）"
+                    : "开启参考栅格（列栅格 / 8px 网格）"
+              }
+              aria-label="参考栅格"
+              aria-pressed={gridMode !== "off"}
               onClick={handleToggleGrid}
               className={`flex size-7 items-center justify-center rounded-full transition-colors ${
-                gridOverlay
-                  ? "bg-card text-foreground shadow-2xs"
+                gridMode !== "off"
+                  ? "bg-primary text-primary-foreground shadow-2xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -1914,28 +2221,19 @@ export function LoomBrowserDetailWorkspace({
 
           <button
             type="button"
-            onClick={() => handleOpenInspectorTab("assets")}
-            className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-medium transition-colors ${
-              hasPage && inspectorOpen && inspectorTab === "assets"
-                ? "bg-primary text-primary-foreground shadow-2xs"
-                : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Images className="size-3.5" />
-            <span>资源嗅探</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => handleOpenInspectorTab("specs")}
-            className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-medium transition-colors ${
-              hasPage && inspectorOpen && inspectorTab === "specs"
+            className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors ${
+              hasPage && inspectorOpen
                 ? "bg-primary text-primary-foreground shadow-2xs hover:bg-primary/90"
-                : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
+                : "border border-border/70 bg-card text-foreground hover:bg-secondary/70"
             }`}
           >
-            <Pipette className="size-3.5" />
-            <span>提取规范</span>
+            {extractingAsset ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Pipette className="size-3.5" />
+            )}
+            <span>{extractingAsset ? "提取中…" : "提取规范"}</span>
           </button>
 
           {hasPage ? (
@@ -2117,19 +2415,93 @@ export function LoomBrowserDetailWorkspace({
                       : "group/ai-stage relative h-full w-full max-w-[768px] overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_12px_36px_rgba(20,21,24,0.08)] outline-none dark:shadow-none"
                 }
               >
-                {!isNative && gridOverlay ? (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 z-10 grid grid-cols-12 gap-3 px-4"
-                  >
-                    {Array.from({ length: 12 }, (_, idx) => (
-                      <div
-                        key={`grid-col-${idx}`}
-                        className="h-full border-x border-foreground/[0.08] bg-foreground/[0.025]"
-                      />
-                    ))}
-                  </div>
-                ) : null}
+                {!isNative && gridMode !== "off" ? (() => {
+                  const colCount =
+                    state.viewportMode === "mobile"
+                      ? 4
+                      : state.viewportMode === "tablet"
+                        ? 8
+                        : 12;
+                  const gutterPx =
+                    state.viewportMode === "mobile"
+                      ? 12
+                      : state.viewportMode === "tablet"
+                        ? 16
+                        : 20;
+                  const marginPx =
+                    state.viewportMode === "mobile"
+                      ? 16
+                      : state.viewportMode === "tablet"
+                        ? 24
+                        : 32;
+                  return (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+                    >
+                      {gridMode === "columns" ? (
+                        <>
+                          <div
+                            className="grid h-full w-full"
+                            style={{
+                              gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
+                              gap: `${gutterPx}px`,
+                              paddingInline: `${marginPx}px`,
+                            }}
+                          >
+                            {Array.from({ length: colCount }, (_, idx) => (
+                              <div
+                                key={`grid-col-${idx}`}
+                                className="relative h-full"
+                                style={{
+                                  backgroundColor: "rgba(244, 63, 94, 0.09)",
+                                  borderInline: "1px solid rgba(244, 63, 94, 0.28)",
+                                }}
+                              >
+                                <span
+                                  className="absolute top-1.5 left-1/2 -translate-x-1/2 font-mono text-[10px] font-medium leading-none"
+                                  style={{ color: "rgba(244, 63, 94, 0.85)" }}
+                                >
+                                  {idx + 1}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                          <div
+                            className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2"
+                            style={{
+                              borderLeft: "1px dashed rgba(244, 63, 94, 0.42)",
+                            }}
+                          />
+                        </>
+                      ) : (
+                        <div
+                          className="h-full w-full"
+                          style={{
+                            backgroundImage: [
+                              "linear-gradient(to right, rgba(244, 63, 94, 0.14) 1px, transparent 1px)",
+                              "linear-gradient(to bottom, rgba(244, 63, 94, 0.14) 1px, transparent 1px)",
+                              "linear-gradient(to right, rgba(244, 63, 94, 0.30) 1px, transparent 1px)",
+                              "linear-gradient(to bottom, rgba(244, 63, 94, 0.30) 1px, transparent 1px)",
+                            ].join(", "),
+                            backgroundSize: "8px 8px, 8px 8px, 32px 32px, 32px 32px",
+                          }}
+                        />
+                      )}
+                      <div className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#141518]/85 px-2.5 py-1 font-mono text-[11px] font-medium text-white shadow-sm backdrop-blur-md">
+                        <span
+                          className="inline-block size-1.5 rounded-full"
+                          style={{ backgroundColor: "#F43F5E" }}
+                        />
+                        <span>
+                          {gridMode === "columns"
+                            ? `${colCount} 栏 · ${gutterPx}px 槽 · ${marginPx}px 边距`
+                            : "8px / 32px 间距网格"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })() : null}
 
                 {!isNative ? (
                   <>
@@ -2338,319 +2710,513 @@ export function LoomBrowserDetailWorkspace({
             )}
           </section>
 
-          {/* Right: Docked Frosted Specs & Resource Inspector Drawer (On-Demand) */}
+          {/* Right: Redesigned Minimalist Editorial Design System Extractor Drawer */}
           {inspectorOpen ? (
             <aside
               data-testid="browser-inspector-drawer"
-              className="rk-scroll flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l border-border/60 bg-card/95 p-4 backdrop-blur-md"
+              className="flex w-[348px] shrink-0 flex-col border-l border-border/60 bg-card/95 backdrop-blur-md"
             >
-              {/* Drawer Header */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex items-center rounded-full border border-border/60 bg-secondary/80 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setInspectorTab("specs")}
-                    className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors ${
-                      inspectorTab === "specs"
-                        ? "bg-card text-foreground shadow-2xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    提取规范
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setInspectorTab("assets")}
-                    className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors ${
-                      inspectorTab === "assets"
-                        ? "bg-card text-foreground shadow-2xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    资源嗅探
-                  </button>
+              {/* Clean Top Header (No Resource Sniffing Tab, No 100-Score Pill) */}
+              <div className="flex items-center justify-between gap-2 border-b border-border/50 px-4 py-3.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
+                    设计规范
+                  </span>
                 </div>
 
                 <div className="flex items-center gap-1">
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    {designSpecs?.viewportWidth || state.viewportWidth}px
-                  </span>
                   <button
                     type="button"
-                    disabled={sniffing}
-                    title="重新嗅探当前页面"
-                    aria-label="重新嗅探当前页面"
-                    onClick={() => void fetchDesignSniff(state.url, true)}
-                    className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40"
+                    disabled={extractingAsset}
+                    title="重新提取当前页面规范"
+                    aria-label="重新提取当前页面规范"
+                    onClick={() => void extractAndSyncDesignSystem(state.url, true)}
+                    className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
                   >
-                    <RefreshCw className={`size-3 ${sniffing ? "animate-spin" : ""}`} />
+                    <RefreshCw className={`size-3.5 ${extractingAsset ? "animate-spin" : ""}`} />
                   </button>
                   <button
                     type="button"
                     title="收起面板"
                     aria-label="收起面板"
                     onClick={() => setInspectorOpen(false)}
-                    className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                   >
                     <X className="size-3.5" />
                   </button>
                 </div>
               </div>
 
-              {inspectorTab === "specs" ? (
-                /* TAB 1: 提取规范 (Colors + Typography + AI Layout) */
-                <div className="flex flex-col gap-4">
-                  {/* 1. Extracted Color Palette */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[12px] font-medium text-foreground">页面配色提取</span>
-                      <button
-                        type="button"
-                        onClick={handleSavePaletteToCanvas}
-                        className="whitespace-nowrap text-[12px] font-medium text-muted-foreground hover:text-foreground"
-                      >
-                        存为色板
-                      </button>
-                    </div>
-
-                    {sniffing && !designSpecs ? (
-                      <div className="grid grid-cols-5 gap-2">
-                        {Array.from({ length: 5 }, (_, idx) => (
-                          <div
-                            key={`swatch-skel-${idx}`}
-                            className="h-10 animate-pulse rounded-lg bg-secondary"
-                          />
-                        ))}
-                      </div>
-                    ) : designSpecs && designSpecs.colors.length > 0 ? (
-                      <div className="grid grid-cols-5 gap-2">
-                        {designSpecs.colors.slice(0, 5).map((swatch) => (
-                          <button
-                            key={swatch.hex}
-                            type="button"
-                            onClick={() => void handleCopyColor(swatch.hex)}
-                            title={`${swatch.hex}（${swatch.role}）`}
-                            aria-label={`复制色值 ${swatch.hex}`}
-                            style={{ backgroundColor: swatch.hex }}
-                            className="h-10 rounded-lg border border-border/70 shadow-2xs transition-transform hover:scale-105"
-                          />
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 rounded-lg bg-secondary/60 px-3 py-2 text-[12px] text-muted-foreground">
-                        <Palette className="size-3.5 shrink-0" />
-                        <span>暂未检测到页面配色，可点击右上角刷新重试</span>
-                      </div>
-                    )}
-
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      {copiedColorHex
-                        ? `已复制色值 ${copiedColorHex}`
-                        : "点击任意色块复制 Hex 色值"}
-                    </span>
-                  </div>
-
-                  {/* 2. Detected Typography */}
-                  <div className="flex flex-col gap-2 border-t border-border/60 pt-3">
-                    <span className="text-[12px] font-medium text-foreground">字体与字阶规范</span>
-                    <div className="flex flex-col gap-1.5 rounded-xl bg-secondary/70 p-3">
-                      {designSpecs && designSpecs.fonts.length > 0 ? (
-                        designSpecs.fonts.map((font) => (
-                          <div
-                            key={`${font.role}-${font.family}`}
-                            className="flex items-center justify-between gap-2"
-                          >
-                            <span
-                              className={`truncate ${
-                                font.role === "display"
-                                  ? "text-[13px] font-semibold text-foreground"
-                                  : "text-[12px] text-muted-foreground"
-                              }`}
-                            >
-                              {font.family} ({roleLabel(font.role)})
-                            </span>
-                            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                              {font.sizePx} / {font.weight}
-                            </span>
-                          </div>
-                        ))
-                      ) : (
-                        <span className="text-[12px] text-muted-foreground">
-                          {sniffing ? "正在分析网页字体规范…" : "暂未识别到显式字体样式"}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* 3. AI Structural Breakdown CTA */}
-                  <div className="flex flex-col gap-2.5 border-t border-border/60 pt-3">
-                    <span className="text-[12px] font-medium text-foreground">
-                      AI 布局与规范复刻
-                    </span>
-                    <p className="text-[12px] leading-relaxed text-muted-foreground">
-                      {designSpecs?.layoutSummary ||
-                        (sniffing
-                          ? "正在扫描页面区块、网格分布与交互元素…"
-                          : "已准备就绪，可将当前页面设计规范提炼并写入画布卡片。")}
-                    </p>
-
-                    <button
-                      type="button"
-                      onClick={handleSpawnSpecsToCanvas}
-                      className="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary py-2.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                    >
-                      <Sparkles className="size-3.5" />
-                      <span>AI 提取规范并入画布</span>
-                    </button>
-
-                    <div className="grid grid-cols-2 gap-2 pt-0.5">
-                      <button
-                        type="button"
-                        disabled={capturing}
-                        onClick={() => void handleCaptureToCanvas(true)}
-                        className="flex items-center justify-center gap-1 whitespace-nowrap rounded-full border border-border/70 bg-secondary/50 px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-45"
-                      >
-                        <Camera className="size-3" />
-                        <span>{capturing ? "截屏中…" : "整页截屏"}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleExtractTextToCanvas}
-                        className="flex items-center justify-center gap-1 whitespace-nowrap rounded-full border border-border/70 bg-secondary/50 px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-secondary"
-                      >
-                        <FileText className="size-3" />
-                        <span>提取正文</span>
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={savingSpecsLibrary}
-                      onClick={() => void handleSaveSpecsToLibrary()}
-                      className="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border/70 bg-secondary/60 py-2 text-[12px] font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-45"
-                    >
-                      <FolderPlus className="size-3.5" />
-                      <span>{savingSpecsLibrary ? "保存中…" : "存规范到资料库"}</span>
-                    </button>
-
-                    {onStageText ? (
-                      <button
-                        type="button"
-                        onClick={handleSendSpecsToAi}
-                        className="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border/70 bg-card py-2 text-[12px] font-medium text-foreground transition-colors hover:bg-secondary"
-                      >
-                        <Send className="size-3" />
-                        <span>发给 AI 助手复刻</span>
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              ) : (
-                /* TAB 2: 资源嗅探 (Images & Page Media Assets) */
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] font-medium text-foreground">
-                      页面图片与媒体 ({extractedImages.length})
-                    </span>
-                    {extractedImages.length > 0 ? (
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={batchSavingLibrary}
-                          onClick={() => void handleBatchSaveLibraryImages()}
-                          className="whitespace-nowrap text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-45"
-                        >
-                          {batchSavingLibrary ? "存库中…" : "存资料库"}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={batchSavingImages}
-                          onClick={() => void handleBatchSaveImages()}
-                          className="whitespace-nowrap text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-45"
-                        >
-                          {batchSavingImages ? "采集中…" : "全部入画布"}
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-
-                  {sniffing && extractedImages.length === 0 ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      {Array.from({ length: 4 }, (_, idx) => (
-                        <div
-                          key={`asset-skel-${idx}`}
-                          className="aspect-video animate-pulse rounded-lg bg-secondary"
-                        />
+              {/* Scrollable Editorial Body */}
+              <div className="rk-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+                {extractingAsset && !extractedAsset ? (
+                  <div className="flex flex-col gap-3">
+                    <div className="h-[196px] animate-pulse rounded-2xl bg-secondary/80" />
+                    <div className="grid grid-cols-5 gap-2">
+                      {Array.from({ length: 5 }, (_, idx) => (
+                        <div key={`sk-${idx}`} className="h-12 animate-pulse rounded-xl bg-secondary/70" />
                       ))}
                     </div>
-                  ) : extractedImages.length > 0 ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      {extractedImages.slice(0, 24).map((img) => (
+                    <div className="h-24 animate-pulse rounded-2xl bg-secondary/60" />
+                    <p className="text-center text-[12px] text-muted-foreground">
+                      正在采集页面色板、字体、材质与对比度体检…
+                    </p>
+                  </div>
+                ) : extractAssetError && !extractedAsset ? (
+                  <div className="flex flex-col items-center gap-3 rounded-2xl border border-border/60 bg-secondary/50 p-5 text-center">
+                    <Palette className="size-5 text-muted-foreground" />
+                    <p className="text-[12.5px] text-muted-foreground">{extractAssetError}</p>
+                    <button
+                      type="button"
+                      onClick={() => void extractAndSyncDesignSystem(state.url, true)}
+                      className="rounded-full bg-primary px-4 py-1.5 text-[12px] font-medium text-primary-foreground"
+                    >
+                      重试提取
+                    </button>
+                  </div>
+                ) : extractedAsset ? (
+                  (() => {
+                    const colors =
+                      drawerTheme === "dark"
+                        ? extractedAsset.parsed.colors.dark
+                        : extractedAsset.parsed.colors.light;
+                    const topAccents = Object.entries(extractedAsset.parsed.colors.topLevel).filter(
+                      ([, v]) => /^#[0-9A-Fa-f]{6}$/.test(v),
+                    );
+                    const isDark = drawerTheme === "dark";
+                    const bg = colors.background || (isDark ? "#0C0D10" : "#F5F5F7");
+                    const surface = colors.surface || (isDark ? "#17181E" : "#FFFFFF");
+                    const ink =
+                      colors["on-background"] ||
+                      colors["on-surface"] ||
+                      (isDark ? "#F5F5F7" : "#141518");
+                    const mutedInk =
+                      colors["on-surface-variant"] || (isDark ? "#9EA3B0" : "#6C727B");
+                    const primary = colors.primary || (isDark ? "#FFFFFF" : "#141518");
+                    const onPrimary = colors["on-primary"] || (isDark ? "#0C0D10" : "#FFFFFF");
+                    const secondary = colors.secondary || mutedInk;
+                    const border =
+                      colors["outline-variant"] ||
+                      (isDark ? "rgba(255,255,255,0.14)" : "rgba(12,18,24,0.10)");
+                    const dots = Array.from(
+                      new Set(
+                        [
+                          primary,
+                          ...topAccents.map(([, v]) => v),
+                          secondary,
+                          surface,
+                          bg,
+                        ].filter((v): v is string => Boolean(v && /^#[0-9A-Fa-f]{6}$/.test(v))),
+                      ),
+                    ).slice(0, 5);
+                    const swatchOrder: Array<{ key: string; label: string }> = [
+                      { key: "primary", label: "主色" },
+                      { key: "primary-container", label: "主色容器" },
+                      { key: "secondary", label: "次级" },
+                      { key: "surface", label: "表面" },
+                      { key: "surface-container-low", label: "浅表面" },
+                      { key: "surface-container-high", label: "深表面" },
+                      { key: "background", label: "画布底色" },
+                      { key: "on-surface", label: "主文字" },
+                      { key: "on-surface-variant", label: "次文字" },
+                      { key: "outline", label: "描边" },
+                    ];
+                    const swatches: Array<{ label: string; hex: string }> = [];
+                    const seenHex = new Set<string>();
+                    for (const item of swatchOrder) {
+                      const val = colors[item.key];
+                      if (val && /^#[0-9A-Fa-f]{6}$/.test(val)) {
+                        const up = val.toUpperCase();
+                        if (!seenHex.has(`${item.label}:${up}`)) {
+                          seenHex.add(`${item.label}:${up}`);
+                          swatches.push({ label: item.label, hex: up });
+                        }
+                      }
+                    }
+                    for (const [k, v] of topAccents.slice(0, 4)) {
+                      swatches.push({
+                        label: k.replace(/^accent-/, "强调 "),
+                        hex: v.toUpperCase(),
+                      });
+                    }
+
+                    const typoRows = [
+                      { key: "display-md", role: "展示标题" },
+                      { key: "headline-lg", role: "区块标题" },
+                      { key: "title-md", role: "卡片标题" },
+                      { key: "body-md", role: "正文内容" },
+                      { key: "mono-sm", role: "等宽数据" },
+                    ]
+                      .map((r) => ({
+                        ...r,
+                        tier: extractedAsset.parsed.typography[r.key],
+                      }))
+                      .filter((r) => Boolean(r.tier));
+
+                    const displayTypo = extractedAsset.parsed.typography["display-md"];
+                    const displayFont = displayTypo?.fontFamily || "Inter";
+                    const archetype = String(extractedAsset.parsed.materials.archetype || "custom");
+                    const cardRadius = extractedAsset.parsed.rounded.lg || "16px";
+                    const btnRadius = extractedAsset.parsed.rounded.full || "9999px";
+                    const inputRadius = extractedAsset.parsed.rounded.md || "10px";
+                    const spacingEntries = Object.entries(extractedAsset.parsed.spacing).slice(0, 6);
+                    const radiusEntries = Object.entries(extractedAsset.parsed.rounded).slice(0, 6);
+
+                    return (
+                      <>
+                        {/* 1. Refero-Style Living Specimen Preview Card */}
                         <div
-                          key={img.src}
-                          className="overflow-hidden rounded-lg border border-border/60 bg-secondary/60"
+                          className="overflow-hidden rounded-2xl transition-colors"
+                          style={{ backgroundColor: bg, border: `1px solid ${border}` }}
                         >
-                          <img
-                            src={img.src}
-                            alt={img.alt || "网页图片"}
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            className="block aspect-video w-full object-cover"
-                          />
-                          <div className="flex items-center justify-between gap-1 px-2 py-1.5">
-                            <button
-                              type="button"
-                              disabled={batchSavingLibrary}
-                              onClick={() => handleSaveExtractedImageToLibrary(img)}
-                              className="rounded-full px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-45"
-                            >
-                              资料库
-                            </button>
-                            <button
-                              type="button"
-                              disabled={savingImageUrl === img.src || batchSavingImages}
-                              onClick={() => void handleSaveExtractedImage(img)}
-                              className="rounded-full bg-card px-2 py-0.5 text-[10px] font-semibold text-foreground shadow-2xs transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-45"
-                            >
-                              {savingImageUrl === img.src ? "采集中" : "入画布"}
-                            </button>
+                          <div className="flex items-start justify-between gap-2 px-4 pt-3.5 pb-3">
+                            <div className="min-w-0">
+                              <span
+                                className="block text-[30px] leading-none font-semibold tracking-[-0.03em]"
+                                style={{
+                                  color: ink,
+                                  fontFamily: `"${displayFont}", sans-serif`,
+                                }}
+                              >
+                                Aa
+                              </span>
+                              <span
+                                className="mt-1 block truncate text-[11px]"
+                                style={{ color: mutedInk }}
+                              >
+                                {extractedAsset.name}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-col items-end gap-2">
+                              <div className="flex items-center gap-1.5">
+                                {dots.map((hex, i) => (
+                                  <button
+                                    key={`${hex}-${i}`}
+                                    type="button"
+                                    title={`复制 ${hex}`}
+                                    onClick={() => void handleCopyColor(hex)}
+                                    className="size-4 rounded-full transition-transform hover:scale-110"
+                                    style={{
+                                      backgroundColor: hex,
+                                      border: isDark
+                                        ? "1px solid rgba(255,255,255,0.28)"
+                                        : "1px solid rgba(12,18,24,0.14)",
+                                    }}
+                                  />
+                                ))}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setDrawerTheme((t) => (t === "dark" ? "light" : "dark"))}
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium backdrop-blur-xs"
+                                style={{
+                                  backgroundColor: isDark
+                                    ? "rgba(255,255,255,0.10)"
+                                    : "rgba(12,18,24,0.06)",
+                                  color: ink,
+                                }}
+                              >
+                                {isDark ? <Sun className="size-2.5" /> : <Moon className="size-2.5" />}
+                                <span>{isDark ? "深色" : "浅色"}</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Inset Cover or Mini Specimen */}
+                          <div
+                            className="mx-3.5 h-[132px] overflow-hidden rounded-t-xl"
+                            style={{
+                              backgroundColor: surface,
+                              borderTop: `1px solid ${border}`,
+                              borderLeft: `1px solid ${border}`,
+                              borderRight: `1px solid ${border}`,
+                            }}
+                          >
+                            {extractedAsset.coverImageUrl ? (
+                              <img
+                                src={extractedAsset.coverImageUrl}
+                                alt={extractedAsset.name}
+                                className="h-full w-full object-cover object-top"
+                              />
+                            ) : (
+                              <div className="flex h-full flex-col justify-between p-3">
+                                <div>
+                                  <div
+                                    className="truncate text-[13px] font-semibold"
+                                    style={{ color: ink, fontFamily: `"${displayFont}", sans-serif` }}
+                                  >
+                                    {extractedAsset.name}
+                                  </div>
+                                  <p
+                                    className="mt-1 line-clamp-2 text-[11px] leading-snug"
+                                    style={{ color: mutedInk }}
+                                  >
+                                    {extractedAsset.description}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
+                                    style={{ backgroundColor: primary, color: onPrimary }}
+                                  >
+                                    主操作
+                                  </span>
+                                  <span
+                                    className="rounded-full px-2 py-0.5 text-[10px]"
+                                    style={{ border: `1px solid ${border}`, color: ink }}
+                                  >
+                                    次操作
+                                  </span>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="rounded-xl bg-secondary/60 p-4 text-center text-[12px] text-muted-foreground">
-                      当前页面暂未检测到可直接抓取的大图，可直接整页截屏采集。
-                    </div>
-                  )}
 
-                  {extractedImages.length > 0 ? (
+                        {/* 2. Semantic Color System Grid */}
+                        <div className="flex flex-col gap-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[12px] font-semibold text-foreground">
+                              色彩系统
+                              <span className="ml-1.5 font-mono text-[11px] font-normal text-muted-foreground">
+                                {swatches.length}
+                              </span>
+                            </span>
+                            <span className="font-mono text-[10.5px] text-muted-foreground">
+                              {copiedColorHex ? `已复制 ${copiedColorHex}` : "点击色块复制"}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-4 gap-2">
+                            {swatches.slice(0, 12).map((sw, idx) => (
+                              <button
+                                key={`${sw.label}-${sw.hex}-${idx}`}
+                                type="button"
+                                onClick={() => void handleCopyColor(sw.hex)}
+                                title={`${sw.label} ${sw.hex}`}
+                                className="group flex flex-col gap-1 text-left"
+                              >
+                                <span
+                                  className="block h-10 w-full rounded-xl border border-border/70 shadow-2xs transition-transform group-hover:scale-[1.03]"
+                                  style={{ backgroundColor: sw.hex }}
+                                />
+                                <span className="truncate text-[10.5px] font-medium text-foreground">
+                                  {sw.label}
+                                </span>
+                                <span className="truncate font-mono text-[9.5px] text-muted-foreground">
+                                  {sw.hex}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* 3. Live Component Token Preview */}
+                        <div className="flex flex-col gap-2">
+                          <span className="text-[12px] font-semibold text-foreground">组件质感预览</span>
+                          <div
+                            className="flex flex-col gap-2.5 rounded-2xl p-3"
+                            style={{ backgroundColor: bg, border: `1px solid ${border}` }}
+                          >
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className="px-3 py-1 text-[11px] font-semibold"
+                                style={{
+                                  borderRadius: btnRadius,
+                                  backgroundColor: primary,
+                                  color: onPrimary,
+                                }}
+                              >
+                                主操作按钮
+                              </span>
+                              <span
+                                className="px-2.5 py-1 text-[11px] font-medium"
+                                style={{
+                                  borderRadius: btnRadius,
+                                  backgroundColor: surface,
+                                  color: ink,
+                                  border: `1px solid ${border}`,
+                                }}
+                              >
+                                次级操作
+                              </span>
+                              <span
+                                className="px-2 py-0.5 font-mono text-[10px]"
+                                style={{
+                                  borderRadius: "9999px",
+                                  backgroundColor: isDark
+                                    ? "rgba(255,255,255,0.10)"
+                                    : "rgba(12,18,24,0.06)",
+                                  color: mutedInk,
+                                }}
+                              >
+                                {archetype}
+                              </span>
+                            </div>
+                            <div
+                              className="flex items-center justify-between px-2.5 py-1.5 text-[11px]"
+                              style={{
+                                borderRadius: inputRadius,
+                                backgroundColor: surface,
+                                border: `1px solid ${border}`,
+                                color: mutedInk,
+                              }}
+                            >
+                              <span>输入框容器示例</span>
+                              <span className="font-mono text-[10px] opacity-70">{inputRadius}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* 4. Typography Scale */}
+                        <div className="flex flex-col gap-2">
+                          <span className="text-[12px] font-semibold text-foreground">字体与字阶</span>
+                          <div className="divide-y divide-border/50 rounded-2xl border border-border/60 bg-secondary/40 px-3">
+                            {typoRows.map(({ key, role, tier }) => (
+                              <div key={key} className="flex items-center justify-between gap-2 py-2">
+                                <div className="min-w-0">
+                                  <div
+                                    className="truncate text-[12.5px] font-semibold text-foreground"
+                                    style={{ fontFamily: `"${tier!.fontFamily}", sans-serif` }}
+                                  >
+                                    {tier!.fontFamily}
+                                  </div>
+                                  <div className="text-[10.5px] text-muted-foreground">{role}</div>
+                                </div>
+                                <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground tabular-nums">
+                                  {tier!.fontSize} / {tier!.fontWeight}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* 5. Spacing & Border Radius Rulers */}
+                        <div className="flex flex-col gap-2">
+                          <span className="text-[12px] font-semibold text-foreground">间距与圆角标尺</span>
+                          <div className="flex flex-col gap-2.5 rounded-2xl border border-border/60 bg-secondary/40 p-3">
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {spacingEntries.map(([k, v]) => {
+                                const px = Number.parseFloat(v) || 8;
+                                return (
+                                  <div
+                                    key={k}
+                                    className="flex flex-col items-center gap-1 rounded-xl bg-card px-2 py-2"
+                                  >
+                                    <div className="flex h-4 items-center justify-center">
+                                      <span
+                                        className="block h-3 border-x border-muted-foreground/70 bg-foreground/10"
+                                        style={{ width: `${Math.max(4, Math.min(36, px))}px` }}
+                                      />
+                                    </div>
+                                    <span className="font-mono text-[10px] text-foreground">{v}</span>
+                                    <span className="truncate text-[9.5px] text-muted-foreground">{k}</span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2">
+                              {radiusEntries.map(([k, v]) => (
+                                <span
+                                  key={k}
+                                  className="rounded-full bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                                >
+                                  {k}: {v}
+                                </span>
+                              ))}
+                              <span className="rounded-full bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                                card: {cardRadius}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* 6. Brand & Style Overview */}
+                        {extractedAsset.parsed.overview || extractedAsset.description ? (
+                          <div className="flex flex-col gap-1.5">
+                            <span className="text-[12px] font-semibold text-foreground">风格摘要</span>
+                            <p className="rounded-2xl border border-border/60 bg-secondary/35 p-3 text-[11.5px] leading-relaxed text-muted-foreground">
+                              {extractedAsset.parsed.overview || extractedAsset.description}
+                            </p>
+                          </div>
+                        ) : null}
+
+                        {/* 7. Collapsible DESIGN.md Source Preview */}
+                        <div className="rounded-2xl border border-border/60 bg-secondary/35">
+                          <div className="flex items-center justify-between px-3 py-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowRawMd((v) => !v)}
+                              className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-foreground"
+                            >
+                              <ChevronDown
+                                className={`size-3.5 text-muted-foreground transition-transform ${
+                                  showRawMd ? "rotate-180" : ""
+                                }`}
+                              />
+                              <span>DESIGN.md 规范源码</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void navigator.clipboard?.writeText(extractedAsset.markdown);
+                                notify("已复制完整 DESIGN.md");
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+                            >
+                              <Copy className="size-3" />
+                              <span>复制</span>
+                            </button>
+                          </div>
+                          {showRawMd ? (
+                            <pre className="rk-scroll max-h-56 overflow-y-auto overflow-x-hidden border-t border-border/50 p-3 font-mono text-[10.5px] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-muted-foreground">
+                              {extractedAsset.markdown}
+                            </pre>
+                          ) : null}
+                        </div>
+                      </>
+                    );
+                  })()
+                ) : null}
+              </div>
+
+              {/* Clean Footer: Single Obsidian Primary CTA ("发给 AI") + Focus Card Jump */}
+              <div className="flex flex-col gap-2 border-t border-border/50 bg-card/90 p-4">
+                <button
+                  type="button"
+                  disabled={!extractedAsset || extractingAsset}
+                  onClick={handleSendSpecsToAi}
+                  className="flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary text-[13px] font-medium text-primary-foreground shadow-[0_6px_18px_rgba(20,21,24,0.16)] transition-all hover:bg-primary/90 disabled:opacity-45"
+                >
+                  <Send className="size-3.5" />
+                  <span>发给 AI</span>
+                </button>
+                {extractedAsset ? (
+                  <div className="flex items-center justify-between px-1 text-[11px] text-muted-foreground">
+                    <span>已存至「我的提取」并生成画布卡片</span>
                     <button
                       type="button"
-                      disabled={batchSavingImages}
-                      onClick={() => void handleBatchSaveImages()}
-                      className="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary py-2.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                      onClick={() => {
+                        const targetDsId = extractedAsset.id;
+                        returnToCanvas();
+                        window.setTimeout(() => {
+                          window.dispatchEvent(
+                            new CustomEvent("loom:focus-design-system-card", {
+                              detail: {
+                                designSystemId: targetDsId,
+                                ...(nodeId ? { sourceNodeId: nodeId } : {}),
+                              },
+                            }),
+                          );
+                        }, 90);
+                      }}
+                      className="shrink-0 font-medium text-foreground underline-offset-2 hover:underline"
                     >
-                      <Images className="size-3.5" />
-                      <span>
-                        {batchSavingImages
-                          ? "正在批量采集…"
-                          : `批量采回当前画布 (${Math.min(extractedImages.length, 6)})`}
-                      </span>
+                      查看卡片
                     </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={capturing}
-                      onClick={() => void handleCaptureToCanvas(true)}
-                      className="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary py-2.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-                    >
-                      <Camera className="size-3.5" />
-                      <span>{capturing ? "截屏中…" : "整页截屏采回画布"}</span>
-                    </button>
-                  )}
-                </div>
-              )}
+                  </div>
+                ) : null}
+              </div>
             </aside>
           ) : null}
         </main>
@@ -2888,11 +3454,7 @@ export function LoomBrowserDetailWorkspace({
               </div>
             </AssetEditorialCard>
 
-            {collectSaveError ? (
-              <p className="rounded-xl bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
-                {collectSaveError}
-              </p>
-            ) : null}
+            <InlineFieldError message={collectSaveError ? humanizeUiError(collectSaveError) : null} />
 
             <div className="flex flex-col gap-2">
               <AssetPrimaryButton type="submit" disabled={savingCollect}>

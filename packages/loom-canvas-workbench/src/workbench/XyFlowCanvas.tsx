@@ -1776,25 +1776,50 @@ function CanvasSurface({
     const timer = window.setTimeout(() => setConnectionNotice(""), 3500);
     return () => window.clearTimeout(timer);
   }, [connectionNotice, isConnecting]);
+  const emptySelectedNodesRef = React.useRef<Node[]>([]);
+
+  const [isMarqueeSelecting, setIsMarqueeSelecting] = React.useState(false);
+  const selectingRef = React.useRef(false);
   const selectedNodes = React.useMemo(() => nodes.filter((node) => node.selected), [nodes]);
-  const selectedIdsKey = JSON.stringify(selectedNodes.map((node) => node.id));
-  const selectedImageIds = selectedNodes.every(
-    (node) => node.type === "imageAsset" && !node.parentId,
-  )
-    ? selectedNodes.map((node) => node.id)
-    : [];
+  const selectedIdsKey = React.useMemo(
+    () => JSON.stringify(selectedNodes.map((node) => node.id)),
+    [selectedNodes],
+  );
+  // Freeze downstream selection effects (Shell/Stage events, lineage graph, edge re-styling)
+  // while the user is actively dragging a marquee box, then commit once on pointer release.
+  const committedSelectedIdsKeyRef = React.useRef(selectedIdsKey);
+  if (!isMarqueeSelecting) {
+    committedSelectedIdsKeyRef.current = selectedIdsKey;
+  }
+  const committedSelectedIdsKey = committedSelectedIdsKeyRef.current;
+  const minimapNodesRef = React.useRef(nodes);
+  if (!isMarqueeSelecting) {
+    minimapNodesRef.current = nodes;
+  }
+  const minimapNodes = minimapNodesRef.current;
+  const selectedImageIds = React.useMemo(
+    () =>
+      selectedNodes.every((node) => node.type === "imageAsset" && !node.parentId)
+        ? selectedNodes.map((node) => node.id)
+        : [],
+    [selectedNodes],
+  );
   const selectedNodeIdsRef = React.useRef<Set<string>>(new Set());
   const pointerSelectionRef = React.useRef<Set<string> | null>(null);
   const pendingActivationNodeIdRef = React.useRef<string | null>(null);
   // Selection is the only owner of composer visibility. No second focus state
   // may keep a composer alive after multiselect, deselection or node removal.
   const activeComposerOwnerId = React.useMemo(() => {
+    if (isMarqueeSelecting) return null;
     return selectedNodes.length === 1 && !edges.some((edge) => edge.selected)
       ? selectedNodes[0]!.id
       : null;
-  }, [selectedNodes, edges]);
+  }, [isMarqueeSelecting, selectedNodes, edges]);
   const { setViewport, getViewport, screenToFlowPosition, zoomIn, zoomOut, fitView } =
     useReactFlow();
+  const handleMiniMapFitView = React.useCallback(() => {
+    void fitView({ padding: 0.2, minZoom: 0.1, maxZoom: 1, duration: 220 });
+  }, [fitView]);
   const flowWidth = useStore((state) => state.width);
   const flowHeight = useStore((state) => state.height);
   const draggingRef = React.useRef(false);
@@ -1805,7 +1830,7 @@ function CanvasSurface({
   const movementIdleTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const setCanvasInteractionActive = useCanvasInteractionActivity();
   const syncInteractionActivity = React.useCallback(() => {
-    const active = draggingRef.current || movingRef.current;
+    const active = draggingRef.current || movingRef.current || selectingRef.current;
     if (interactionActiveRef.current === active) return;
     interactionActiveRef.current = active;
     canvasRootRef.current?.classList.toggle("is-interacting", active);
@@ -2066,7 +2091,7 @@ function CanvasSurface({
   }, []);
 
   React.useEffect(() => {
-    const selectedIds: string[] = JSON.parse(selectedIdsKey);
+    const selectedIds: string[] = JSON.parse(committedSelectedIdsKey);
     const idSet = new Set(selectedIds);
     const selectedMeta = desiredNodes.filter((node) => idSet.has(node.id)).map(resolveNodeSummary);
     window.dispatchEvent(
@@ -2074,7 +2099,7 @@ function CanvasSurface({
         detail: { selectedIds, selectedNodes: selectedMeta },
       }),
     );
-  }, [desiredNodes, resolveNodeSummary, selectedIdsKey]);
+  }, [desiredNodes, resolveNodeSummary, committedSelectedIdsKey]);
 
   React.useEffect(() => {
     const onGlobalKeyDown = (event: KeyboardEvent) => {
@@ -2304,7 +2329,7 @@ function CanvasSurface({
   const lineageState = React.useMemo(() => {
     if (!edgesVisible)
       return { seeds: new Set<string>(), highlight: computeLineageHighlight(new Set(), []) };
-    const selectedIds = new Set<string>(JSON.parse(selectedIdsKey));
+    const selectedIds = new Set<string>(JSON.parse(committedSelectedIdsKey));
     const seeds = new Set<string>();
     if (selectedIds.size > 0) {
       for (const id of selectedIds) seeds.add(id);
@@ -2318,11 +2343,11 @@ function CanvasSurface({
       }
     }
     return { seeds, highlight: computeLineageHighlight(seeds, edges) };
-  }, [edges, edgesVisible, hoveredEdgeId, hoveredNodeId, selectedIdsKey]);
+  }, [edges, edgesVisible, hoveredEdgeId, hoveredNodeId, committedSelectedIdsKey]);
 
   const visibleEdges = React.useMemo(() => {
     if (!edgesVisible) return [];
-    const selectedIds = new Set<string>(JSON.parse(selectedIdsKey));
+    const selectedIds = new Set<string>(JSON.parse(committedSelectedIdsKey));
     const titles = new Map(
       desiredNodes.map((node) => {
         const data = node.data as {
@@ -2391,7 +2416,7 @@ function CanvasSurface({
             .join(" "),
         };
       });
-  }, [edgesVisible, edges, desiredNodes, selectedIdsKey, hoveredEdgeId, lineageState]);
+  }, [edgesVisible, edges, desiredNodes, committedSelectedIdsKey, hoveredEdgeId, lineageState]);
 
   const highlightNode = React.useMemo(() => {
     const endpointIds = edgesVisible
@@ -2443,7 +2468,7 @@ function CanvasSurface({
   );
 
   React.useEffect(() => {
-    if (draggingRef.current) return;
+    if (draggingRef.current || selectingRef.current) return;
     const sharedObjectToken = (value: object) => {
       const store = sharedObjectIdsRef.current;
       let id = store.map.get(value);
@@ -2570,7 +2595,7 @@ function CanvasSurface({
   }, [desiredNodes, setNodes]);
 
   React.useEffect(() => {
-    if (draggingRef.current) return;
+    if (draggingRef.current || selectingRef.current) return;
     const isChildCard = (node: Node) => node.type === "promptCard";
     const livePromptIds = new Set(nodes.filter(isChildCard).map((node) => node.id));
     for (const id of promptCollisionRef.current) {
@@ -2883,7 +2908,7 @@ function CanvasSurface({
   // （写回 positionsRef → 下次 build 时 autoCenter=false）。一旦居中并记入 centeredRef，
   // 该卡永不再被自动移动 —— 从根上杜绝「拖前面的，后面跟着动」的联动。
   React.useEffect(() => {
-    if (draggingRef.current) return;
+    if (draggingRef.current || selectingRef.current) return;
     const DERIVED = new Set(["workflowStage", "workflowPending", "resultCard"]);
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const rootOf = (node: Node): Node | undefined => {
@@ -2929,6 +2954,16 @@ function CanvasSurface({
 
   const onNodesChange: OnNodesChange<Node> = React.useCallback(
     (changes) => {
+      // Fast-path pure selection updates (marquee drag / click select) to avoid scanning
+      // all nodes for drag bounds, alignment guides, and lock filters on every frame.
+      if (changes.length > 0 && changes.every((c) => c.type === "select")) {
+        setNodes((current) => {
+          const next = applyNodeChanges(changes, current);
+          liveDragNodes.current = next;
+          return next;
+        });
+        return;
+      }
       const guidesBox: { value: CanvasAlignmentGuide[] | null } = { value: null };
       setNodes((current) => {
         const safe = changes
@@ -3700,6 +3735,32 @@ function CanvasSurface({
   const onSelectionChange = React.useCallback((params: OnSelectionChangeParams) => {
     selectedNodeIdsRef.current = new Set(params.nodes.map((node) => node.id));
   }, []);
+
+  const endMarqueeSelection = React.useCallback(() => {
+    if (!selectingRef.current) return;
+    selectingRef.current = false;
+    setIsMarqueeSelecting(false);
+    syncInteractionActivity();
+  }, [syncInteractionActivity]);
+
+  const onSelectionStart = React.useCallback(() => {
+    if (selectingRef.current) return;
+    selectingRef.current = true;
+    setIsMarqueeSelecting(true);
+    setHoveredNodeId(null);
+    setHoveredEdgeId(null);
+    syncInteractionActivity();
+  }, [syncInteractionActivity]);
+
+  React.useEffect(() => {
+    if (!isMarqueeSelecting) return;
+    window.addEventListener("pointerup", endMarqueeSelection, true);
+    window.addEventListener("blur", endMarqueeSelection);
+    return () => {
+      window.removeEventListener("pointerup", endMarqueeSelection, true);
+      window.removeEventListener("blur", endMarqueeSelection);
+    };
+  }, [endMarqueeSelection, isMarqueeSelecting]);
 
   function groupSelection() {
     if (onGroupSelection) {
@@ -5025,13 +5086,21 @@ function CanvasSurface({
                     edges={visibleEdges}
                     nodeTypes={nodeTypes}
                     edgeTypes={FLOW_EDGE_TYPES}
-                    onEdgeMouseEnter={(_event, edge) => setHoveredEdgeId(edge.id)}
-                    onEdgeMouseLeave={() => setHoveredEdgeId(null)}
+                    onEdgeMouseEnter={(_event, edge) => {
+                      if (!selectingRef.current) setHoveredEdgeId(edge.id);
+                    }}
+                    onEdgeMouseLeave={() => {
+                      if (!selectingRef.current) setHoveredEdgeId(null);
+                    }}
                     onNodeMouseEnter={(_event, node) => {
-                      if (!draggingRef.current && !movingRef.current) setHoveredNodeId(node.id);
+                      if (!draggingRef.current && !movingRef.current && !selectingRef.current) {
+                        setHoveredNodeId(node.id);
+                      }
                     }}
                     onNodeMouseLeave={(_event, node) => {
-                      setHoveredNodeId((current) => (current === node.id ? null : current));
+                      if (!selectingRef.current) {
+                        setHoveredNodeId((current) => (current === node.id ? null : current));
+                      }
                     }}
                     onPaneContextMenu={(event) => {
                       event.preventDefault();
@@ -5098,6 +5167,8 @@ function CanvasSurface({
                     onNodeClick={onNodeClick}
                     onPaneClick={clearCanvasSelection}
                     onNodeDoubleClick={onNodeDoubleClick}
+                    onSelectionStart={onSelectionStart}
+                    onSelectionEnd={endMarqueeSelection}
                     onSelectionChange={onSelectionChange}
                     nodesDraggable={!isHandMode}
                     nodesConnectable={!isHandMode}
@@ -5152,11 +5223,9 @@ function CanvasSurface({
                       </ViewportPortal>
                     )}
                     <CanvasMiniMap
-                      nodes={nodes}
+                      nodes={minimapNodes}
                       lockedIds={lockedNodeIds}
-                      onFitView={() => {
-                        void fitView({ padding: 0.2, minZoom: 0.1, maxZoom: 1, duration: 220 });
-                      }}
+                      onFitView={handleMiniMapFitView}
                     />
                     {singleSelectedNode &&
                       selectedDownstreamStatus.stale > 0 &&
@@ -5220,7 +5289,7 @@ function CanvasSurface({
       </div>
 
       <CanvasSelectionToolbar
-        nodes={selectedNodes}
+        nodes={isMarqueeSelecting ? emptySelectedNodesRef.current : selectedNodes}
         onGroup={groupSelection}
         onClear={clearCanvasSelection}
         onSendToAi={() => {

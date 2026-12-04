@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   extractStreamableLoomCardPreview,
+  extractStreamingLoomCardDelta,
   isJsonStringPropClosed,
 } from "./loom-card-stream-preview.js";
 
@@ -148,6 +149,56 @@ describe("extractStreamableLoomCardPreview", () => {
       kind: "storyboard",
       title: "30秒广告分镜",
       statusText: "正在规划分镜脚本…",
+    });
+  });
+
+  it("extracts live streaming stage progress and growing content across webpage, slides, doc, and table", () => {
+    const htmlDelta = extractStreamingLoomCardDelta(
+      "loom_write_file",
+      {
+        path: "outputs/pages/landing.html",
+        text: "<!doctype html><html><head><style>body{margin:0}</style></head><body><header>Hero</header><section>Features</section><section>Pricing</section>",
+      },
+      "",
+    );
+    expect(htmlDelta?.statusText).toContain("正在搭建第 3 个页面区块");
+
+    const pptDelta = extractStreamingLoomCardDelta(
+      "loom_write_file",
+      {
+        path: "outputs/presentations/q4.html",
+        text: '<section class="loom-slide" data-loom-slide="1" data-slide-title="封面"><h1>封面</h1></section><section class="loom-slide" data-loom-slide="2" data-slide-title="增长飞轮"><h2>飞轮</h2></section>',
+      },
+      "",
+    );
+    expect(pptDelta?.statusText).toBe("正在制作第 2 页：增长飞轮…");
+
+    const docDelta = extractStreamingLoomCardDelta(
+      "loom_write_file",
+      {
+        path: "sources/text/prd.md",
+        text: "# 产品架构设计\n\n第一部分介绍整体背景与用户核心痛点，帮助团队快速对齐目标。",
+      },
+      "",
+    );
+    expect(docDelta?.statusText).toContain("正在撰写文档");
+    expect(docDelta?.partialText).toContain("第一部分介绍整体背景");
+
+    const tableDelta = extractStreamingLoomCardDelta(
+      "loom_write_file",
+      {
+        path: "outputs/tables/metrics.csv",
+        text: "渠道,曝光,转化\n信息流,120000,4.2%\n搜索,85000,6.1%\n社交,42",
+      },
+      "",
+    );
+    expect(tableDelta?.statusText).toBe("正在整理数据表格 · 已写入 2 行…");
+    expect(tableDelta?.partialTableData).toEqual({
+      columns: ["渠道", "曝光", "转化"],
+      rows: [
+        ["信息流", "120000", "4.2%"],
+        ["搜索", "85000", "6.1%"],
+      ],
     });
   });
 });

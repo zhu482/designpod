@@ -22,12 +22,21 @@ import {
   DropdownMenuTrigger,
   Textarea,
 } from "@rakazo/ui-web";
-import { Check, MoreHorizontal } from "lucide-react";
-import { useState } from "react";
+import { Check, MoreHorizontal, Paperclip, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { loomProjectsApi } from "../../lib/loom/loom-api-client";
+import { useLoomCanvasContext } from "../../lib/loom/loom-canvas-navigation";
 import type { RpcClient } from "../../lib/query/rpc";
 import { rpc as selectedSpaceRpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { BuiCard } from "../ai/primitives";
+import { AskAssetPicker, extractCanvasSelectableItems, materializePickedAssets, type AskPickedAsset } from "./AskAssetPicker";
+import {
+  formatMultimodalAskAnswer,
+  isInteractiveMultiModeAsk,
+  isVisualAskAction,
+  parseAnsweredMultimodalSummary,
+} from "./ask-multimodal";
 import { OptionRow } from "./OptionRow";
 import { RoutineApprovalDetail } from "./RoutineApprovalDetail";
 import { SecretAskCard } from "./SecretAskCard";
@@ -163,12 +172,18 @@ function PromptAskCard({
   onOpenAgentImport,
 }: AskCardProps) {
   const { t } = useLingui();
+  const { agentId, activeProjectId } = useLoomCanvasContext();
   const [editing, setEditing] = useState(false);
   const [answer, setAnswer] = useState(block.instructionUpdate?.after ?? "");
   const [acceptedAnswer, setAcceptedAnswer] = useState<string>();
   const [undone, setUndone] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([]);
+  const [pickedAssets, setPickedAssets] = useState<AskPickedAsset[]>([]);
+  const [customNote, setCustomNote] = useState("");
+  const [extraDrawerOpen, setExtraDrawerOpen] = useState(false);
+  const [canvasThumbMap, setCanvasThumbMap] = useState<Record<string, string>>({});
   const submitting = pendingAction !== null;
   const answered = block.status === "answered" || acceptedAnswer !== undefined;
   const answeredQuestion = answered && isQuestionAskBlock(block);
@@ -187,17 +202,57 @@ function PromptAskCard({
     : askActions;
   const optionQuestion =
     !approvalActions && !block.instructionUpdate && Boolean(askActions?.length);
+  const visualOptionQuestion = optionQuestion && Boolean(askActions?.some(isVisualAskAction));
+  const multimodalQuestion =
+    !approvalActions && !block.instructionUpdate && isQuestionAskBlock(block) && isInteractiveMultiModeAsk(block);
+  const explicitSubmitMode = multimodalQuestion || extraDrawerOpen;
+  const hasAgentImportOption = Boolean(askActions?.some((action) => action.id === AGENT_IMPORT_ASK_ACTION_ID));
+  const parsedAnsweredSummary = useMemo(
+    () =>
+      answered
+        ? parseAnsweredMultimodalSummary(displayedAnswer, askActions)
+        : { selectedActionIds: [], assetLines: [], customNote: undefined },
+    [answered, displayedAnswer, askActions],
+  );
   const chosenOption =
     answered && displayedAnswer ? resolveAskChoice(displayedAnswer, askActions) : undefined;
   // Typed replies already have their own message; the question must not repeat them.
   const typedAnswer =
     answered &&
     !optionQuestion &&
+    !multimodalQuestion &&
     !approvalActions &&
     !block.instructionUpdate &&
     displayedAnswer !== "approved"
       ? displayedAnswer
       : undefined;
+
+  const canvasCardActionIds =
+    askActions
+      ?.map((action) => action.canvasCardId ?? "")
+      .filter(Boolean)
+      .join(",") ?? "";
+
+  useEffect(() => {
+    if (!agentId || !canvasCardActionIds) return;
+    let cancelled = false;
+    void loomProjectsApi
+      .getCanvasState(agentId, activeProjectId ?? undefined)
+      .then((res) => {
+        if (cancelled) return;
+        const cards = extractCanvasSelectableItems(res.state, agentId);
+        const map: Record<string, string> = {};
+        for (const card of cards) {
+          if (card.mediaUrl) map[card.cardId] = card.mediaUrl;
+        }
+        setCanvasThumbMap(map);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [agentId, activeProjectId, canvasCardActionIds]);
+
   async function submitAnswer(value: string) {
     if (submitting || !value.trim()) return;
     const submitValue = value.trim();
@@ -206,6 +261,41 @@ function PromptAskCard({
     try {
       await onAnswer(submitValue);
       setAcceptedAnswer(submitValue);
+    } catch (err) {
+      setError(errorText(err, t`Could not submit this answer`));
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
+  function toggleQuestionOption(actionId: string) {
+    if (block.allowMultiple) {
+      setSelectedOptionIds((current) =>
+        current.includes(actionId) ? current.filter((id) => id !== actionId) : [...current, actionId],
+      );
+      return;
+    }
+    setSelectedOptionIds((current) => (current.includes(actionId) ? [] : [actionId]));
+  }
+
+  async function submitMultimodalQuestion() {
+    if (submitting) return;
+    const selectedActions = (askActions ?? []).filter((action) => selectedOptionIds.includes(action.id));
+    if (selectedActions.length === 0 && pickedAssets.length === 0 && !customNote.trim()) return;
+    setPendingAction("multimodal-submit");
+    setError(null);
+    try {
+      const materializedAssets =
+        pickedAssets.length > 0 ? await materializePickedAssets(pickedAssets, agentId) : [];
+      const formatted = formatMultimodalAskAnswer({
+        selectedActions,
+        assets: materializedAssets,
+        customNote,
+        allowMultiple: block.allowMultiple,
+      });
+      if (!formatted.trim()) return;
+      await onAnswer(formatted);
+      setAcceptedAnswer(formatted);
     } catch (err) {
       setError(errorText(err, t`Could not submit this answer`));
     } finally {
@@ -334,31 +424,242 @@ function PromptAskCard({
             <Trans>Cancel</Trans>
           </Button>
         </form>
-      ) : optionQuestion ? (
+      ) : optionQuestion || multimodalQuestion ? (
         // Options stay in place once answered: the chosen one is marked, the rest dim.
-        <div className="mt-2.5 space-y-0.5">
-          {askActions?.map((action, index) => (
-            <OptionRow
-              key={action.id}
-              letter={askOptionLetter(index)}
-              // Only an answered card says which option was chosen; before that they are plain actions.
-              selected={answered ? chosenOption?.id === action.id : undefined}
-              disabled={answered || !canAnswer || submitting}
-              onClick={() =>
-                action.id === AGENT_IMPORT_ASK_ACTION_ID
-                  ? onOpenAgentImport?.()
-                  : void submitAnswer(action.id)
-              }
-            >
-              {pendingAction === action.id ? (
-                <Trans>Sending…</Trans>
-              ) : action.id === AGENT_IMPORT_ASK_ACTION_ID ? (
-                <Trans>Move from another assistant</Trans>
+        <div className="mt-2.5 space-y-2.5">
+          {askActions?.length ? (
+            visualOptionQuestion ? (
+              <div
+                data-testid="ask-visual-options"
+                className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+              >
+                {askActions.map((action, index) => {
+                  const thumbUrl =
+                    action.imageUrl ??
+                    (action.canvasCardId ? canvasThumbMap[action.canvasCardId] : undefined);
+                  const selected = answered
+                    ? chosenOption?.id === action.id ||
+                      parsedAnsweredSummary.selectedActionIds.includes(action.id)
+                    : explicitSubmitMode
+                      ? selectedOptionIds.includes(action.id)
+                      : undefined;
+                  return (
+                    <button
+                      key={action.id}
+                      type="button"
+                      disabled={answered || !canAnswer || submitting}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        if (action.id === AGENT_IMPORT_ASK_ACTION_ID) {
+                          onOpenAgentImport?.();
+                          return;
+                        }
+                        if (explicitSubmitMode) {
+                          toggleQuestionOption(action.id);
+                        } else {
+                          void submitAnswer(action.id);
+                        }
+                      }}
+                      className={cn(
+                        "group flex flex-col overflow-hidden rounded-xl border text-start transition-all",
+                        selected
+                          ? "border-foreground bg-accent/60 ring-2 ring-foreground/20 disabled:opacity-100"
+                          : "border-border/80 bg-background/70 hover:border-foreground/40 hover:bg-accent/40",
+                        (answered || !canAnswer) && !selected && "opacity-75",
+                      )}
+                    >
+                      {thumbUrl ? (
+                        <div className="h-28 w-full overflow-hidden border-b border-border/60 bg-muted">
+                          <img
+                            src={thumbUrl}
+                            alt={action.label}
+                            className="size-full object-cover"
+                          />
+                        </div>
+                      ) : null}
+                      {action.colors?.length ? (
+                        <div className="flex h-6 w-full overflow-hidden border-b border-border/60">
+                          {action.colors.map((color, colorIdx) => (
+                            <span
+                              key={`${color}-${colorIdx}`}
+                              className="h-full flex-1"
+                              style={{ backgroundColor: color }}
+                              title={color}
+                            />
+                          ))}
+                        </div>
+                      ) : null}
+                      <div className="flex items-start gap-2.5 p-2.5">
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "grid size-6 shrink-0 place-items-center rounded-md border text-caption font-medium",
+                            selected
+                              ? "border-foreground bg-foreground text-background"
+                              : "border-border bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {askOptionLetter(index)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-body font-medium text-foreground">
+                            {pendingAction === action.id ? <Trans>Sending…</Trans> : action.label}
+                          </div>
+                          {action.description ? (
+                            <div className="mt-0.5 text-caption leading-snug text-muted-foreground">
+                              {action.description}
+                            </div>
+                          ) : null}
+                        </div>
+                        {selected ? (
+                          <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-foreground" />
+                        ) : null}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="space-y-0.5">
+                {askActions.map((action, index) => {
+                  const selected = answered
+                    ? chosenOption?.id === action.id ||
+                      parsedAnsweredSummary.selectedActionIds.includes(action.id)
+                    : explicitSubmitMode
+                      ? selectedOptionIds.includes(action.id)
+                      : undefined;
+                  return (
+                    <OptionRow
+                      key={action.id}
+                      letter={askOptionLetter(index)}
+                      // Only an answered card says which option was chosen; before that they are plain actions.
+                      selected={selected}
+                      disabled={answered || !canAnswer || submitting}
+                      onClick={() => {
+                        if (action.id === AGENT_IMPORT_ASK_ACTION_ID) {
+                          onOpenAgentImport?.();
+                          return;
+                        }
+                        if (explicitSubmitMode) {
+                          toggleQuestionOption(action.id);
+                        } else {
+                          void submitAnswer(action.id);
+                        }
+                      }}
+                    >
+                      {pendingAction === action.id ? (
+                        <Trans>Sending…</Trans>
+                      ) : action.id === AGENT_IMPORT_ASK_ACTION_ID ? (
+                        <Trans>Move from another assistant</Trans>
+                      ) : (
+                        action.label
+                      )}
+                    </OptionRow>
+                  );
+                })}
+              </div>
+            )
+          ) : null}
+
+          {!answered && canAnswer && (block.assetPicker?.enabled || extraDrawerOpen) ? (
+            <AskAssetPicker
+              sources={block.assetPicker?.sources}
+              kinds={block.assetPicker?.kinds}
+              maxItems={block.assetPicker?.maxItems}
+              label={block.assetPicker?.label}
+              selected={pickedAssets}
+              onChange={setPickedAssets}
+              disabled={submitting}
+            />
+          ) : null}
+
+          {!answered && canAnswer && (block.allowCustomInput || extraDrawerOpen) ? (
+            <div className="space-y-1.5">
+              <Textarea
+                aria-label="补充说明"
+                placeholder="可选：补充要求、偏好或改图说明…"
+                rows={2}
+                value={customNote}
+                disabled={submitting}
+                onChange={(event) => setCustomNote(event.target.value)}
+                className="min-h-[64px] resize-y text-body-sm"
+              />
+            </div>
+          ) : null}
+
+          {!answered && canAnswer && explicitSubmitMode ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              {!multimodalQuestion && extraDrawerOpen ? (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => {
+                    setExtraDrawerOpen(false);
+                    setPickedAssets([]);
+                    setCustomNote("");
+                    setSelectedOptionIds([]);
+                  }}
+                  className="text-caption text-muted-foreground hover:text-foreground"
+                >
+                  收起多模态选项
+                </button>
+              ) : block.allowMultiple ? (
+                <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
+                  <Sparkles className="size-3" />
+                  支持多选
+                </span>
               ) : (
-                action.label
+                <span />
               )}
-            </OptionRow>
-          ))}
+              <Button
+                type="button"
+                disabled={
+                  submitting ||
+                  (selectedOptionIds.length === 0 &&
+                    pickedAssets.length === 0 &&
+                    !customNote.trim())
+                }
+                onClick={() => void submitMultimodalQuestion()}
+                className="rounded-full px-4"
+              >
+                {pendingAction === "multimodal-submit" ? "提交中…" : "确认提交"}
+              </Button>
+            </div>
+          ) : null}
+
+          {!answered && canAnswer && !explicitSubmitMode && optionQuestion && !hasAgentImportOption ? (
+            <div className="pt-0.5">
+              <button
+                type="button"
+                onClick={() => setExtraDrawerOpen(true)}
+                className="inline-flex items-center gap-1 text-caption text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <Paperclip className="size-3" />
+                <span>附带画布/资料库资产或补充说明</span>
+              </button>
+            </div>
+          ) : null}
+
+          {answered &&
+          (parsedAnsweredSummary.assetLines.length > 0 || parsedAnsweredSummary.customNote) ? (
+            <div
+              data-testid="ask-answered-multimodal"
+              className="space-y-1.5 rounded-xl border border-border/70 bg-background/60 px-3 py-2 text-body-sm text-muted-foreground"
+            >
+              {parsedAnsweredSummary.assetLines.map((line, idx) => (
+                <div key={`${line}-${idx}`} className="flex items-start gap-1.5 break-words">
+                  <Paperclip className="mt-0.5 size-3.5 shrink-0" />
+                  <span>{line}</span>
+                </div>
+              ))}
+              {parsedAnsweredSummary.customNote ? (
+                <div className="break-words text-foreground/85">
+                  补充说明：{parsedAnsweredSummary.customNote}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           {answered ? (
             <span className="sr-only">{block.expired ? t`Expired` : t`Answered`}</span>
           ) : null}

@@ -10,6 +10,7 @@ import {
   Globe,
   ImageIcon,
   LayoutGrid,
+  Palette,
   PenTool,
   Presentation,
   Puzzle,
@@ -52,6 +53,8 @@ function LoomCardGlyph({ cardKind, size }: { cardKind?: string; size: number }) 
       );
     case "sketch":
       return <PenTool size={size} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
+    case "design-system":
+      return <Palette size={size} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
     case "text":
       return <FileText size={size} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
     default:
@@ -85,6 +88,9 @@ export function MentionOptionIcon({ mention }: { mention: ComposerMention }) {
           loading="lazy"
         />
       );
+    }
+    if (mention.cardKind === "design-system") {
+      return <Palette size={15} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
     }
     return <FolderOpen size={15} strokeWidth={1.75} className="shrink-0 text-muted-foreground" />;
   }
@@ -132,6 +138,9 @@ function MentionCardIcon({ mention }: { mention: ComposerMention }) {
     return <LoomCardGlyph cardKind={mention.cardKind} size={12} />;
   }
   if (mention.kind === "library_asset") {
+    if (mention.cardKind === "design-system") {
+      return <Palette size={12} strokeWidth={1.75} className="text-muted-foreground/80" />;
+    }
     return <FolderOpen size={12} strokeWidth={1.75} className="text-muted-foreground/80" />;
   }
   if (mention.kind === "workflow") {

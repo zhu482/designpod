@@ -1,7 +1,14 @@
 import "./zod-config";
 import "./monitoring-bootstrap";
+import { LOOM_TOAST_EVENT, type LoomToastDetail } from "@loom/contracts";
 import { rememberSignupAttribution } from "@rakazo/core/signup-attribution";
-import { BotAvatarActivityProvider, Toaster, TooltipProvider } from "@rakazo/ui-web";
+import {
+  BotAvatarActivityProvider,
+  humanizeUiError,
+  Toaster,
+  TooltipProvider,
+  toast,
+} from "@rakazo/ui-web";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, useEffect, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -65,6 +72,28 @@ function AppearanceSync() {
   return null;
 }
 
+/** Forwards cross-package canvas/sub-surface toast events into the single global L1 top toast. */
+function LoomToastBridge() {
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<LoomToastDetail | undefined>).detail;
+      if (!detail?.message) return;
+      if (detail.tone === "error") {
+        toast.error(humanizeUiError(detail.message));
+      } else if (detail.tone === "warning") {
+        toast.warning(detail.message);
+      } else if (detail.tone === "info") {
+        toast.info(detail.message);
+      } else {
+        toast.success(detail.message);
+      }
+    };
+    window.addEventListener(LOOM_TOAST_EVENT, handler);
+    return () => window.removeEventListener(LOOM_TOAST_EVENT, handler);
+  }, []);
+  return null;
+}
+
 createRoot(document.getElementById("root")!, { onCaughtError: reportCaughtReactError }).render(
   <StrictMode>
     <PerformanceProbe />
@@ -87,6 +116,7 @@ createRoot(document.getElementById("root")!, { onCaughtError: reportCaughtReactE
               </BotAvatarActivityProvider>
             </TooltipProvider>
             <Toaster />
+            <LoomToastBridge />
           </DesktopUpdatesProvider>
         </QueryClientProvider>
       </BrowserRouter>

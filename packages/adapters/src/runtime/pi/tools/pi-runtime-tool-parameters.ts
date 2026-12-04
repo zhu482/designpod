@@ -74,14 +74,40 @@ function builtinParameters(tool: ConnectorTool) {
     return Type.Object({ reason: Type.String() });
   }
   if (tool.name === "ask_user") {
+    const richOption = Type.Object({
+      label: Type.String({ minLength: 1, maxLength: 80 }),
+      description: Type.Optional(Type.String({ maxLength: 200 })),
+      imageUrl: Type.Optional(Type.String({ maxLength: 2_048 })),
+      canvasCardId: Type.Optional(Type.String({ maxLength: 128 })),
+      colors: Type.Optional(Type.Array(Type.String({ maxLength: 32 }), { maxItems: 6 })),
+    });
     return Type.Object({
       question: Type.String({ maxLength: 240 }),
       detail: Type.Optional(Type.String({ maxLength: MAX_APPROVAL_DETAIL_LENGTH })),
-      options: Type.Array(Type.String({ minLength: 1, maxLength: 80 }), {
-        minItems: 2,
-        maxItems: 4,
-        uniqueItems: true,
-      }),
+      options: Type.Optional(
+        Type.Array(Type.Union([Type.String({ minLength: 1, maxLength: 80 }), richOption]), {
+          minItems: 0,
+          maxItems: 6,
+        }),
+      ),
+      allowMultiple: Type.Optional(Type.Boolean()),
+      allowCustomInput: Type.Optional(Type.Boolean()),
+      assetPicker: Type.Optional(
+        Type.Object({
+          enabled: Type.Boolean(),
+          sources: Type.Optional(
+            Type.Array(stringEnum(["canvas", "library", "upload"], {}), { minItems: 1, maxItems: 3 }),
+          ),
+          kinds: Type.Optional(
+            Type.Array(stringEnum(["image", "video", "document", "all"], {}), {
+              minItems: 1,
+              maxItems: 4,
+            }),
+          ),
+          maxItems: Type.Optional(Type.Integer({ minimum: 1, maximum: 8 })),
+          label: Type.Optional(Type.String({ maxLength: 120 })),
+        }),
+      ),
     });
   }
   if (tool.name === "shell" || tool.name === "user_computer_shell") {

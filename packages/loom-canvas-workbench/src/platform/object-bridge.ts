@@ -105,6 +105,21 @@ export function canvasObjectReference(projectId: string, node: CanvasBasicNode, 
       intent,
     };
   }
+  if (node.kind === 'design-system') {
+    const dsTitle = node.designSystemSnapshot?.name || node.title || '设计规范';
+    const summary = [
+      `设计规范卡片（${dsTitle}${node.designSystemId ? ` · id: ${node.designSystemId}` : ''}）`,
+      node.text?.trim() ? node.text.trim() : '',
+    ].filter(Boolean).join('\n\n');
+    return {
+      projectId,
+      nodeId: node.id,
+      kind: 'text',
+      label: dsTitle,
+      text: summary,
+      intent,
+    };
+  }
   if (node.kind !== 'text' && node.kind !== 'page' && node.kind !== 'sketch') throw new Error(cr().objectNoChatEdit);
   return { projectId, nodeId: node.id, kind: node.kind, label: node.title || cr().canvasObject, text: node.text || '',
     path: node.projectFilePath, format: node.artifactFormat, intent, requestId: node.generation?.requestId };

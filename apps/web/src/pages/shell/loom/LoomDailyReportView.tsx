@@ -24,6 +24,18 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loomInspirationApi } from "../../../lib/loom/loom-api-client";
+import type { ExploreChannelOption } from "./LoomExploreFilterSidebar";
+import {
+  ExploreChannelGroup,
+  ExploreFilterPill,
+  ExploreFilterSection,
+  LoomExploreFilterSidebar,
+} from "./LoomExploreFilterSidebar";
+
+const NEWS_CHANNEL_OPTIONS: readonly ExploreChannelOption<DailyReportKind>[] = [
+  { id: "design", label: "设计资讯", icon: Palette, testId: "news-channel-design" },
+  { id: "ai", label: "AI 前沿", icon: Cpu, testId: "news-channel-ai" },
+];
 
 export interface NewsActionItem {
   readonly id: string;
@@ -329,7 +341,6 @@ export function LoomDailyReportView({
   }, [rawFeedItems, searchInput, streamSourceId, topDigestUrlSet]);
 
   const sourcesList = feedData?.sources ?? [];
-  const categoryCounts = feedData?.categoryCounts ?? { all: 0, design: 0, ai: 0 };
 
   const feedItemToActionItem = useCallback(
     (item: NewsFeedItem): NewsActionItem => ({
@@ -430,79 +441,48 @@ export function LoomDailyReportView({
 
   return (
     <div className="relative flex min-h-0 flex-1">
-      {/* Minimal Left Sidebar: Design / AI Tabs + Source Filter + Config */}
-      <aside className="flex w-52 shrink-0 flex-col justify-between gap-5 border-e border-border/55 bg-card/35 p-4 backdrop-blur-sm">
-        <div className="rk-scroll flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
-          <div className="flex flex-col gap-1.5">
-            <button
-              type="button"
-              data-testid="news-channel-design"
-              onClick={() => handleSwitchChannel("design")}
-              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition-colors ${
-                currentKind === "design"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-foreground hover:bg-card"
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                <Palette className="size-4" strokeWidth={1.8} />
-                <span>设计</span>
-              </span>
-              {categoryCounts.design > 0 ? (
-                <span
-                  className={`font-mono text-[11px] tabular-nums ${
-                    currentKind === "design" ? "opacity-75" : "text-muted-foreground"
-                  }`}
-                >
-                  {categoryCounts.design}
-                </span>
-              ) : null}
-            </button>
-            <button
-              type="button"
-              data-testid="news-channel-ai"
-              onClick={() => handleSwitchChannel("ai")}
-              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition-colors ${
-                currentKind === "ai"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-foreground hover:bg-card"
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                <Cpu className="size-4" strokeWidth={1.8} />
-                <span>AI</span>
-              </span>
-              {categoryCounts.ai > 0 ? (
-                <span
-                  className={`font-mono text-[11px] tabular-nums ${
-                    currentKind === "ai" ? "opacity-75" : "text-muted-foreground"
-                  }`}
-                >
-                  {categoryCounts.ai}
-                </span>
-              ) : null}
-            </button>
-          </div>
+      {/* Unified Filter Sidebar (same w-64 width & Studio spec as Gallery) */}
+      <LoomExploreFilterSidebar
+        ariaLabel="新闻资讯筛选栏"
+        footer={
+          <button
+            type="button"
+            onClick={onOpenConfig}
+            className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-background px-3 py-2 text-[12px] leading-[16px] font-medium text-foreground transition-colors duration-120 hover:bg-secondary dark:bg-secondary/75 dark:hover:bg-secondary"
+          >
+            <SlidersHorizontal className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
+            <span>来源配置</span>
+          </button>
+        }
+      >
+        {/* 1. 资讯频道 (Scalable Open Studio List) */}
+        <ExploreChannelGroup
+          title="资讯频道"
+          ariaLabel="资讯频道"
+          options={NEWS_CHANNEL_OPTIONS}
+          activeId={currentKind}
+          onSelect={handleSwitchChannel}
+        />
 
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between px-2 pb-1">
-              <span className="text-[12px] font-medium text-muted-foreground">来源筛选</span>
-              {streamSourceId ? (
-                <button
-                  type="button"
-                  onClick={() => setStreamSourceId(undefined)}
-                  className="text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                >
-                  全部
-                </button>
-              ) : null}
-            </div>
+        {/* 2. 来源筛选 (Fluid Borderless Mist Pills) */}
+        <ExploreFilterSection
+          title="来源筛选"
+          actionLabel={streamSourceId ? "重置" : undefined}
+          onAction={() => setStreamSourceId(undefined)}
+        >
+          <div className="flex flex-wrap gap-1.5">
+            <ExploreFilterPill
+              active={streamSourceId === undefined}
+              onClick={() => setStreamSourceId(undefined)}
+            >
+              <span>全部来源</span>
+            </ExploreFilterPill>
             {sourcesList.map((src) => {
               const active = streamSourceId === src.id;
               return (
-                <button
+                <ExploreFilterPill
                   key={src.id}
-                  type="button"
+                  active={active}
                   onClick={() => {
                     const next = active ? undefined : src.id;
                     setStreamSourceId(next);
@@ -513,39 +493,26 @@ export function LoomDailyReportView({
                       });
                     }
                   }}
-                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[12px] transition-colors ${
-                    active
-                      ? "border border-border/60 bg-card font-medium text-foreground shadow-2xs"
-                      : "border border-transparent text-muted-foreground hover:bg-card hover:text-foreground"
-                  }`}
                 >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
-                      style={{ backgroundColor: src.bg, color: src.fg }}
-                    >
-                      {src.mark}
+                  <span
+                    className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full text-[8.5px] font-semibold"
+                    style={{ backgroundColor: src.bg, color: src.fg }}
+                    aria-hidden="true"
+                  >
+                    {src.mark}
+                  </span>
+                  <span className="truncate">{src.name}</span>
+                  {src.count > 0 ? (
+                    <span className="shrink-0 font-mono text-[10.5px] tabular-nums opacity-65">
+                      {src.count}
                     </span>
-                    <span className="truncate">{src.name}</span>
-                  </span>
-                  <span className="shrink-0 font-mono text-[11px] tabular-nums opacity-70">
-                    {src.count}
-                  </span>
-                </button>
+                  ) : null}
+                </ExploreFilterPill>
               );
             })}
           </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={onOpenConfig}
-          className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border/70 bg-card px-3 py-2 text-[12px] font-medium text-foreground transition-colors hover:bg-muted/50"
-        >
-          <SlidersHorizontal className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
-          <span>来源配置</span>
-        </button>
-      </aside>
+        </ExploreFilterSection>
+      </LoomExploreFilterSidebar>
 
       {/* Main Content: ONE Top Digest Module + Masonry Waterfall Below */}
       <main

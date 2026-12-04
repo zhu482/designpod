@@ -9,24 +9,65 @@ import type * as React from "react";
 import type { ToasterProps } from "sonner";
 import { Toaster as Sonner, toast } from "sonner";
 
-// Colors follow the app's semantic tokens, so the toaster needs no theme provider.
-const Toaster = ({ ...props }: ToasterProps) => {
+// Unified L1 Top-Center Toast following Ethereal Mist & Obsidian tokens across all surfaces.
+const Toaster = ({
+  position = "top-center",
+  offset = 14,
+  duration = 3200,
+  visibleToasts = 3,
+  toastOptions,
+  ...props
+}: ToasterProps) => {
   return (
     <Sonner
       className="toaster group"
+      position={position}
+      offset={offset}
+      duration={duration}
+      visibleToasts={visibleToasts}
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
+        success: (
+          <CircleCheckIcon
+            className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+            aria-hidden="true"
+          />
+        ),
+        info: (
+          <InfoIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        ),
+        warning: (
+          <TriangleAlertIcon className="size-4 shrink-0 text-warning" aria-hidden="true" />
+        ),
+        error: (
+          <OctagonXIcon className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+        ),
+        loading: (
+          <Loader2Icon
+            className="size-4 shrink-0 animate-spin text-muted-foreground"
+            aria-hidden="true"
+          />
+        ),
+      }}
+      toastOptions={{
+        ...toastOptions,
+        classNames: {
+          ...toastOptions?.classNames,
+          toast:
+            "!rounded-2xl !border !border-border/80 !bg-popover/95 !px-4 !py-2.5 !text-[13px] !font-medium !text-popover-foreground !shadow-[0_10px_32px_rgba(20,21,24,0.12)] backdrop-blur-md",
+          title: "!text-[13px] !font-medium !text-popover-foreground !leading-5",
+          description: "!text-[12px] !text-muted-foreground !leading-4",
+          actionButton:
+            "!rounded-full !bg-primary !px-3 !h-7 !text-[12px] !font-medium !text-primary-foreground",
+          cancelButton:
+            "!rounded-full !bg-muted !px-3 !h-7 !text-[12px] !font-medium !text-foreground",
+        },
       }}
       style={
         {
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
+          "--border-radius": "16px",
         } as React.CSSProperties
       }
       {...props}

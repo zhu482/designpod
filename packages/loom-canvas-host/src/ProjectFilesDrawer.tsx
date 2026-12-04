@@ -1,5 +1,6 @@
 import {
   type ArtifactKind,
+  dispatchLoomToast,
   PROJECT_FILE_ADD_TO_CANVAS_EVENT,
   PROJECT_FILE_DRAG_MIME,
   type ProjectFileCanvasAddOptions,
@@ -40,6 +41,14 @@ import {
 } from "./blocksuite";
 import { CollectorBrowserTab } from "./CollectorBrowserTab";
 import { FilterDropdown } from "./FilterDropdown";
+import {
+  formatMiniDocBadge,
+  formatWorkspaceFileTitle,
+  isMonospaceDocFile,
+  MiniDocumentThumb,
+  PdfPageThumb,
+  StaticHtmlThumb,
+} from "./html-thumbnail";
 import { buildLoomFileUrl } from "./ipc-transport";
 import { PersonalAssetsTab } from "./PersonalAssetsTab";
 import { isPresentationFilePath } from "./presentation";
@@ -88,12 +97,16 @@ interface MenuState {
   top: number;
 }
 
-function inferProjectFileKind(filePath: string, mimeType: string): ProjectFileKind {
+function inferProjectFileKind(
+  filePath: string,
+  mimeType: string,
+  isPresentation = false,
+): ProjectFileKind {
   const lower = filePath.toLowerCase();
   if (mimeType.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(lower)) return "image";
   if (mimeType.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(lower)) return "video";
   if (mimeType.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|flac)$/i.test(lower)) return "audio";
-  if (isPresentationFilePath(filePath)) return "presentation";
+  if (isPresentation || isPresentationFilePath(filePath)) return "presentation";
   if (/\.html?$/i.test(lower)) return "html";
   if (isReasoningFilePath(filePath) || /\.sketch\.json$/i.test(lower)) return "sketch";
   if (/\.(md|markdown|txt)$/i.test(lower)) return "text";
@@ -102,8 +115,8 @@ function inferProjectFileKind(filePath: string, mimeType: string): ProjectFileKi
   return "document";
 }
 
-function inferArtifactKind(filePath: string): ArtifactKind | undefined {
-  if (isPresentationFilePath(filePath)) return "deck";
+function inferArtifactKind(filePath: string, isPresentation = false): ArtifactKind | undefined {
+  if (isPresentation || isPresentationFilePath(filePath)) return "deck";
   const lower = filePath.toLowerCase();
   if (/\.html?$/i.test(lower)) return "html";
   if (/\.(md|markdown)$/i.test(lower)) return "markdown-document";
@@ -111,11 +124,11 @@ function inferArtifactKind(filePath: string): ArtifactKind | undefined {
 }
 
 function isPresentationFile(file: LoomCanvasFileInfo): boolean {
-  return isPresentationFilePath(file.path);
+  return Boolean(file.isPresentation) || isPresentationFilePath(file.path);
 }
 
 function fileSortRank(file: LoomCanvasFileInfo): number {
-  const kind = inferProjectFileKind(file.path, file.mimeType);
+  const kind = inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation));
   if (kind === "image") return 0;
   if (kind === "video") return 1;
   if (kind === "presentation") return 2;
@@ -217,11 +230,13 @@ async function bytesToBase64(buffer: ArrayBuffer): Promise<string> {
 }
 
 function toDragPayload(agentId: string, file: LoomCanvasFileInfo): ProjectFileDragPayload {
-  const kind = inferProjectFileKind(file.path, file.mimeType);
-  const artifactKind = inferArtifactKind(file.path);
+  const kind = inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation));
+  const artifactKind = inferArtifactKind(file.path, Boolean(file.isPresentation));
+  const title = formatWorkspaceFileTitle(file);
   return {
     projectId: agentId,
     name: file.path,
+    title,
     size: file.size,
     mtime: file.mtimeMs,
     kind,
@@ -289,11 +304,54 @@ function WhiteboardThumbnail({
   return <FileGlyph kind="sketch" />;
 }
 
-function HtmlScaledThumbnail({ url, title }: { url: string; title: string }) {
+function HtmlStaticFileThumb({
+  agentId,
+  file,
+  fileUrl,
+  title,
+  compact,
+  backend,
+}: {
+  agentId: string;
+  file: LoomCanvasFileInfo;
+  fileUrl: string;
+  title: string;
+  compact?: boolean;
+  backend: LoomCanvasBackend;
+}) {
+  const isPpt = isPresentationFile(file);
+  const onPersist = React.useMemo(
+    () =>
+      backend.saveWorkspaceThumbnail
+        ? (dataUrl: string) =>
+            backend.saveWorkspaceThumbnail!({
+              agentId,
+              path: file.path,
+              mtimeMs: file.mtimeMs,
+              dataUrl,
+            })
+        : undefined,
+    [agentId, backend, file.mtimeMs, file.path],
+  );
   return (
-    <div className="loom-assets-html-thumb" aria-hidden="true">
-      <iframe src={url} title={title} sandbox="allow-scripts" loading="lazy" tabIndex={-1} />
-    </div>
+    <StaticHtmlThumb
+      cacheKey={`ws:${agentId}:${file.path}@${Math.floor(file.mtimeMs)}`}
+      sourceUrl={fileUrl}
+      cachedThumbnailUrl={file.thumbnailUrl ?? null}
+      isPresentation={isPpt}
+      onPersist={onPersist}
+      fallback={
+        compact ? (
+          <FileGlyph kind={isPpt ? "presentation" : "html"} />
+        ) : (
+          <MiniDocumentThumb
+            title={title}
+            excerpt={file.excerpt}
+            badge={isPpt ? "PPT" : "HTML"}
+          />
+        )
+      }
+    />
   );
 }
 
@@ -314,7 +372,6 @@ export function ProjectFilesDrawer({
   const [loading, setLoading] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
-  const [notice, setNotice] = React.useState<string | null>(null);
   const [addingPath, setAddingPath] = React.useState<string | null>(null);
 
   const [activeTab, setActiveTab] = React.useState<"canvas" | "library" | "collector">("canvas");
@@ -354,16 +411,13 @@ export function ProjectFilesDrawer({
   const previewShowTimerRef = React.useRef<number | null>(null);
   const previewHideTimerRef = React.useRef<number | null>(null);
   const resizeCleanupRef = React.useRef<(() => void) | null>(null);
-  const noticeTimerRef = React.useRef<number | null>(null);
 
   const compact = width <= ASSETS_DRAWER_COMPACT_THRESHOLD;
 
   const showNotice = React.useCallback((message: string | null) => {
-    if (noticeTimerRef.current != null) window.clearTimeout(noticeTimerRef.current);
-    setNotice(message);
-    if (message) {
-      noticeTimerRef.current = window.setTimeout(() => setNotice(null), 3200);
-    }
+    if (!message) return;
+    const isError = /失败|错误|异常|未能|超时|无法/.test(message);
+    dispatchLoomToast({ tone: isError ? "error" : "success", message });
   }, []);
 
   const clearPreviewTimers = React.useCallback(() => {
@@ -377,7 +431,6 @@ export function ProjectFilesDrawer({
     return () => {
       clearPreviewTimers();
       resizeCleanupRef.current?.();
-      if (noticeTimerRef.current != null) window.clearTimeout(noticeTimerRef.current);
     };
   }, [clearPreviewTimers]);
 
@@ -516,16 +569,26 @@ export function ProjectFilesDrawer({
 
   const fileKinds = React.useMemo(() => {
     const kinds = new Set<ProjectFileKind>();
-    for (const file of files) kinds.add(inferProjectFileKind(file.path, file.mimeType));
+    for (const file of files) {
+      kinds.add(inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation)));
+    }
     return [...kinds];
   }, [files]);
 
   const visibleFiles = React.useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
     return files
-      .filter((file) => kindFilter === "all" || inferProjectFileKind(file.path, file.mimeType) === kindFilter)
+      .filter(
+        (file) =>
+          kindFilter === "all" ||
+          inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation)) === kindFilter,
+      )
       .filter((file) => matchesTime(file.mtimeMs, timeFilter))
-      .filter((file) => !needle || file.path.toLocaleLowerCase().includes(needle));
+      .filter((file) => {
+        if (!needle) return true;
+        const displayName = formatWorkspaceFileTitle(file);
+        return `${displayName} ${file.path}`.toLocaleLowerCase().includes(needle);
+      });
   }, [files, kindFilter, query, timeFilter]);
 
   const showFilePreview = React.useCallback(
@@ -574,7 +637,7 @@ export function ProjectFilesDrawer({
         onComplete: (success) => {
           setAddingPath((current) => (current === file.path ? null : current));
           if (success) {
-            showNotice(`已将「${fileBaseName(file.path)}」添加到画布`);
+            showNotice(`已将「${formatWorkspaceFileTitle(file)}」添加到画布`);
           }
         },
       };
@@ -1105,14 +1168,15 @@ export function ProjectFilesDrawer({
         {errorMessage ? <div className="loom-assets-error">{errorMessage}</div> : null}
 
         {visibleFiles.map((file) => {
-          const kind = inferProjectFileKind(file.path, file.mimeType);
-          const name = fileBaseName(file.path);
+          const kind = inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation));
+          const name = formatWorkspaceFileTitle(file);
           const fileUrl = `${buildLoomFileUrl(agentId, file.path, serverId)}?v=${Math.floor(file.mtimeMs)}`;
           const refsCount = fileReferences[file.path]?.length ?? 0;
           const isSelected = selectedFilePath === file.path;
           const isChecked = selectedBatch.includes(file.path);
           const isMenuOpen = menu?.file.path === file.path;
           const busy = addingPath === file.path;
+          const compactThumb = viewMode === "list";
 
           return (
             <article
@@ -1147,7 +1211,7 @@ export function ProjectFilesDrawer({
                 type="button"
                 className="loom-assets-item-main"
                 disabled={deleting}
-                title={file.path}
+                title={`${name} (${file.path})`}
                 onClick={() => {
                   if (selecting) {
                     toggleBatchItem(file.path);
@@ -1168,9 +1232,25 @@ export function ProjectFilesDrawer({
                   ) : kind === "video" ? (
                     <video src={fileUrl} muted preload="metadata" />
                   ) : kind === "html" || kind === "presentation" ? (
-                    <HtmlScaledThumbnail url={fileUrl} title={name} />
+                    <HtmlStaticFileThumb
+                      agentId={agentId}
+                      file={file}
+                      fileUrl={fileUrl}
+                      title={name}
+                      compact={compactThumb}
+                      backend={backend}
+                    />
                   ) : kind === "sketch" ? (
                     <WhiteboardThumbnail agentId={agentId} serverId={serverId} file={file} backend={backend} />
+                  ) : kind === "pdf" ? (
+                    <PdfPageThumb fileUrl={fileUrl} title={name} compact={compactThumb} />
+                  ) : !compactThumb && (kind === "text" || kind === "code" || kind === "document") ? (
+                    <MiniDocumentThumb
+                      title={name}
+                      excerpt={file.excerpt}
+                      badge={formatMiniDocBadge(file.path, file.mimeType)}
+                      monospace={isMonospaceDocFile(file.path, file.mimeType)}
+                    />
                   ) : (
                     <FileGlyph kind={kind} />
                   )}
@@ -1283,12 +1363,6 @@ export function ProjectFilesDrawer({
         </>
       )}
 
-      {notice ? (
-        <div className="loom-assets-notice" role="status">
-          {notice}
-        </div>
-      ) : null}
-
       <div
         className="loom-assets-resize-handle"
         role="separator"
@@ -1353,7 +1427,7 @@ export function ProjectFilesDrawer({
                           ? "video"
                           : mime.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|flac)$/i.test(lower)
                             ? "audio"
-                            : isPresentationFilePath(target.path)
+                            : isPresentationFile(target)
                               ? "slides"
                               : /\.html?$/i.test(lower)
                                 ? "webpage"
@@ -1378,7 +1452,7 @@ export function ProjectFilesDrawer({
                       agentId,
                       handled: false,
                       draft: {
-                        name: fileName.replace(/\.[^.]+$/, "") || fileName,
+                        name: formatWorkspaceFileTitle(target),
                         filename: fileName,
                         kind: inferredKind,
                         mime: target.mimeType || "application/octet-stream",
@@ -1466,8 +1540,8 @@ export function ProjectFilesDrawer({
         ? createPortal(
             (() => {
               const file = preview.file;
-              const kind = inferProjectFileKind(file.path, file.mimeType);
-              const name = fileBaseName(file.path);
+              const kind = inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation));
+              const name = formatWorkspaceFileTitle(file);
               const previewUrl = `${buildLoomFileUrl(agentId, file.path, serverId)}?v=${Math.floor(file.mtimeMs)}`;
               return (
                 <aside
@@ -1510,9 +1584,17 @@ export function ProjectFilesDrawer({
                     ) : kind === "video" ? (
                       <video src={previewUrl} muted autoPlay loop playsInline preload="metadata" />
                     ) : kind === "html" || kind === "presentation" ? (
-                      <HtmlScaledThumbnail url={previewUrl} title={name} />
+                      <HtmlStaticFileThumb
+                        agentId={agentId}
+                        file={file}
+                        fileUrl={previewUrl}
+                        title={name}
+                        backend={backend}
+                      />
                     ) : kind === "sketch" ? (
                       <WhiteboardThumbnail agentId={agentId} file={file} backend={backend} />
+                    ) : kind === "pdf" ? (
+                      <PdfPageThumb fileUrl={previewUrl} title={name} />
                     ) : kind === "text" || kind === "code" ? (
                       <pre>{previewText ?? "正在读取预览…"}</pre>
                     ) : (
@@ -1573,7 +1655,7 @@ export function ProjectFilesDrawer({
               >
                 <h3>
                   {confirmDeletePaths.length === 1
-                    ? `删除「${fileBaseName(confirmDeletePaths[0]!)}」？`
+                    ? `删除「${formatWorkspaceFileTitle(files.find((f) => f.path === confirmDeletePaths[0]) ?? { path: confirmDeletePaths[0]! })}」？`
                     : `删除选中的 ${confirmDeletePaths.length} 个文件？`}
                 </h3>
                 <p>删除后会从当前项目目录永久移除，无法撤销。</p>

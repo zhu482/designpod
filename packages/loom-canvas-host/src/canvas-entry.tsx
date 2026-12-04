@@ -41,6 +41,10 @@ export { PROJECT_FILE_ADD_TO_CANVAS_EVENT };
 export { buildLoomFileUrl } from "./ipc-transport";
 export { LoomFigmaImportModalView } from "./panels/FigmaImportModal";
 export { LoomProjectArchiveDrawer } from "./panels/ProjectArchiveDrawer";
+export {
+  LoomTableDetailWorkspace,
+  type LoomTableDetailWorkspaceProps,
+} from "./panels/TableDetailWorkspace";
 export * from "./types";
 export { isTimelineManifestPath };
 
@@ -63,7 +67,7 @@ function readSavedAssetsDrawerWidth(): number {
   return ASSETS_DRAWER_DEFAULT_WIDTH;
 }
 
-export function LoomCanvasHost(props: LoomCanvasHostProps) {
+export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanvasHostProps) {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [drawerWidth, setDrawerWidth] = React.useState<number>(() => readSavedAssetsDrawerWidth());
   const [referenceTargetId, setReferenceTargetId] = React.useState<string | null>(null);
@@ -319,6 +323,7 @@ export function LoomCanvasHost(props: LoomCanvasHostProps) {
         <CanvasWorkbenchSurface
           key={surfaceKey}
           projectId={props.agentId}
+          canvasProjectId={props.projectId ?? "default"}
           activeAgentId={props.agentId}
           locale={props.locale ?? "zh-CN"}
           uiHost={uiHost}
@@ -346,4 +351,4 @@ export function LoomCanvasHost(props: LoomCanvasHostProps) {
       />
     </div>
   );
-}
+});

@@ -21,6 +21,7 @@ import {
   FileText,
   Layers,
   MessageCircleQuestion,
+  Palette,
   Plus,
   Puzzle,
   Sparkles,
@@ -102,7 +103,6 @@ const ComposerBody = memo(function Composer({
   onDismissError,
   onRetryRun,
   sending,
-  fileInputRef,
   onAttachmentPick,
   onRemoveAttachment,
   onSend,
@@ -124,6 +124,7 @@ const ComposerBody = memo(function Composer({
   sendColors,
   modelPicker,
   docked = false,
+  onPickDesignSystem,
   onImportFigma,
   onTeachTask,
   sideQuestionMode = false,
@@ -155,7 +156,6 @@ const ComposerBody = memo(function Composer({
   /** Present while the failed reply on screen can run again. */
   onRetryRun?: () => void;
   sending: boolean;
-  fileInputRef: RefObject<HTMLInputElement | null>;
   onAttachmentPick: (files: FileList | readonly File[] | null) => boolean;
   onRemoveAttachment: (attachment: PendingAttachment) => void;
   onSend: (
@@ -187,6 +187,7 @@ const ComposerBody = memo(function Composer({
   modelPicker?: ReactNode;
   /** Floating over an open page instead of sitting under the chat. */
   docked?: boolean;
+  onPickDesignSystem?: () => void;
   onImportFigma?: () => void;
   onTeachTask?: () => void;
   sideQuestionMode?: boolean;
@@ -510,6 +511,22 @@ const ComposerBody = memo(function Composer({
   function pickAttachments(files: FileList | readonly File[] | null) {
     if (!files?.length) return;
     if (onAttachmentPick(files)) markEdited();
+  }
+
+  function openFilePicker() {
+    if (disabled) return;
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.accept = ATTACHMENT_ACCEPT;
+    input.addEventListener(
+      "change",
+      () => {
+        pickAttachments(input.files);
+      },
+      { once: true },
+    );
+    input.click();
   }
 
   function updateDraft(
@@ -881,14 +898,6 @@ const ComposerBody = memo(function Composer({
               : "bg-white/95 shadow-[0_14px_36px_rgba(20,21,24,0.08),0_1px_3px_rgba(20,21,24,0.04)] backdrop-blur-md dark:bg-card"
           }`}
         >
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept={ATTACHMENT_ACCEPT}
-            className="hidden"
-            onChange={(event) => pickAttachments(event.target.files)}
-          />
           {hasTopTray ? (
             <div
               data-testid="composer-top-strip"
@@ -897,7 +906,7 @@ const ComposerBody = memo(function Composer({
               <PendingAttachmentChips
                 embedded
                 attachments={pendingAttachments}
-                onAddMore={disabled ? undefined : () => fileInputRef.current?.click()}
+                onAddMore={disabled ? undefined : openFilePicker}
                 onRemove={(attachment) => {
                   markEdited();
                   onRemoveAttachment(attachment);
@@ -1229,7 +1238,7 @@ const ComposerBody = memo(function Composer({
                       type="button"
                       onClick={() => {
                         setPlusMenuOpen(false);
-                        fileInputRef.current?.click();
+                        openFilePicker();
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
                     >
@@ -1250,6 +1259,22 @@ const ComposerBody = memo(function Composer({
                       <Puzzle className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.8} />
                       <span>使用技能</span>
                     </button>
+                    {onPickDesignSystem ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlusMenuOpen(false);
+                          onPickDesignSystem();
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
+                      >
+                        <Palette
+                          className="size-4 shrink-0 text-muted-foreground"
+                          strokeWidth={1.8}
+                        />
+                        <span>选择设计规范</span>
+                      </button>
+                    ) : null}
                     {onImportFigma ? (
                       <button
                         type="button"

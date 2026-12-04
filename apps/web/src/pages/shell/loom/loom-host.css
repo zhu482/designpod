@@ -678,6 +678,76 @@
   position: relative;
 }
 
+.rk-loom-detail-pane .loom-bs-doc-mount,
+.rk-loom-detail-pane .loom-detail-raw-wrap,
+.rk-loom-detail-pane .loom-detail-pdf-scroll,
+.rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea) {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 125, 135, 0.34) transparent;
+}
+
+.rk-loom-detail-pane .loom-detail-pdf-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  padding: 24px 32px 48px;
+  background: var(--openbot-bg-canvas, #f5f5f7);
+}
+
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-pdf-scroll {
+  background: var(--openbot-bg-canvas, #121316);
+}
+
+.rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar,
+.rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar,
+.rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  background: transparent;
+}
+
+.rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar-track,
+.rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar-corner,
+.rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar-track,
+.rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar-corner,
+.rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea)::-webkit-scrollbar-track,
+.rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea)::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+.rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar-thumb,
+.rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar-thumb,
+.rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea)::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(120, 125, 135, 0.28);
+}
+
+.rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar-thumb:hover,
+.rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar-thumb:hover,
+.rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea)::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 125, 135, 0.48);
+}
+
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-bs-doc-mount,
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-raw-wrap,
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea) {
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar-thumb,
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar-thumb,
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea)::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar-thumb:hover,
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar-thumb:hover,
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea)::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.38);
+}
+
 .rk-loom-root .loom-project-drawer {
   position: absolute;
   top: 52px;
@@ -870,7 +940,8 @@
 /* =====================================================================
    Ethereal Mist Canvas Text Card (per 6.html 2×3 lifecycle spec)
    ===================================================================== */
-.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-canvas-label {
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-canvas-label,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node .basic-canvas-label {
   bottom: calc(100% + 8px);
   padding: 0 4px;
   gap: 6px;
@@ -881,11 +952,14 @@
 }
 
 .rk-loom-stage .canvas-workbench .basic-text-artifact-node.is-selected .basic-canvas-label,
-.rk-loom-stage .canvas-workbench .basic-text-artifact-node:hover .basic-canvas-label {
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node:hover .basic-canvas-label,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node.is-selected .basic-canvas-label,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node:hover .basic-canvas-label {
   color: #141518;
 }
 
-.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-char-count {
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-char-count,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node .basic-text-char-count {
   margin-left: auto;
   flex: 0 0 auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -898,7 +972,8 @@
 .rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-starter-card,
 .rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-result.article-review-node,
 .rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-inline-editor,
-.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-output-frame {
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-output-frame,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node .basic-table-surface {
   border-radius: 16px;
   border: 1px solid rgba(230, 231, 235, 0.65);
   background: #ffffff;
@@ -918,7 +993,8 @@
   .basic-text-artifact-node:hover
   .basic-text-result.article-review-node,
 .rk-loom-stage .canvas-workbench .basic-text-artifact-node:hover .basic-text-inline-editor,
-.rk-loom-stage .canvas-workbench .basic-text-artifact-node:hover .basic-output-frame {
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node:hover .basic-output-frame,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node:hover .basic-table-surface {
   border-color: rgba(230, 231, 235, 0.95);
 }
 
@@ -928,7 +1004,8 @@
   .basic-text-artifact-node.is-selected
   .basic-text-result.article-review-node,
 .rk-loom-stage .canvas-workbench .basic-text-artifact-node.is-selected .basic-text-inline-editor,
-.rk-loom-stage .canvas-workbench .basic-text-artifact-node.is-selected .basic-output-frame {
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node.is-selected .basic-output-frame,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node.is-selected .basic-table-surface {
   border-color: transparent;
   outline: none;
   box-shadow:
@@ -936,7 +1013,8 @@
     0 16px 44px rgba(20, 21, 24, 0.1);
 }
 
-.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-node-resizer-line {
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-node-resizer-line,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node .basic-node-resizer-line {
   border-color: transparent !important;
 }
 
@@ -1119,6 +1197,7 @@
 
 /* Floating Top Action Pill & Formatting Toolbar */
 .rk-loom-stage .canvas-workbench .basic-text-artifact-node > .basic-output-edit,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node > .basic-output-edit,
 .rk-loom-stage .canvas-workbench .basic-text-artifact-node .markdown-word-floating-toolbar {
   display: inline-flex;
   align-items: center;
@@ -1146,7 +1225,8 @@
   flex-shrink: 0;
 }
 
-.rk-loom-stage .canvas-workbench .basic-text-artifact-node > .basic-output-edit {
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node > .basic-output-edit,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node > .basic-output-edit {
   top: auto;
   bottom: calc(100% + 34px);
   left: 50%;
@@ -1154,12 +1234,24 @@
   transform: translateX(-50%);
 }
 
-.rk-loom-stage .canvas-workbench .basic-text-artifact-node > .basic-output-edit > button {
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node > .basic-output-edit > button,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node > .basic-output-edit > button,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node > .basic-output-edit > a.basic-output-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   height: 28px;
   padding: 0 10px;
+  border-radius: 9999px;
   font-size: 12px;
   font-weight: 500;
   color: #141518;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node > .basic-output-edit > button.is-active {
+  background: rgba(20, 21, 24, 0.08);
 }
 
 .rk-loom-stage
@@ -1171,16 +1263,60 @@
   padding: 0;
 }
 
-.rk-loom-stage .canvas-workbench .basic-text-artifact-node > .basic-output-edit > button:hover {
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node > .basic-output-edit > button:hover,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node > .basic-output-edit > button:hover,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node > .basic-output-edit > a.basic-output-open:hover {
   background: #f5f5f7;
 }
 
 .rk-loom-stage .canvas-workbench .basic-text-artifact-node .markdown-word-toolbar-divider,
-.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-output-primary-divider {
+.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-output-primary-divider,
+.rk-loom-stage .canvas-workbench .basic-table-artifact-node .basic-output-primary-divider {
   width: 1px;
   height: 14px;
   margin: 0 5px;
   background: rgba(20, 21, 24, 0.1);
+}
+
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-table-artifact-node .basic-canvas-label,
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-table-artifact-node .basic-text-char-count {
+  color: #a1a5ae;
+}
+
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-table-artifact-node.is-selected .basic-canvas-label,
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-table-artifact-node:hover .basic-canvas-label {
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-table-artifact-node .basic-table-surface {
+  background: #1a1b1f;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-table-artifact-node.is-selected .basic-table-surface {
+  border-color: transparent;
+  box-shadow:
+    0 0 0 2px #f5f5f7,
+    0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-table-artifact-node > .basic-output-edit {
+  background: rgba(26, 27, 31, 0.94);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-table-artifact-node > .basic-output-edit > button,
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-table-artifact-node > .basic-output-edit > a.basic-output-open {
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-table-artifact-node > .basic-output-edit > button:hover,
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-table-artifact-node > .basic-output-edit > a.basic-output-open:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .basic-table-artifact-node .basic-output-primary-divider {
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .rk-loom-stage .canvas-workbench .basic-text-ai-pill,
@@ -2199,6 +2335,7 @@
   .canvas-workbench
   :is(
     .basic-text-artifact-node,
+    .basic-table-artifact-node,
     .basic-sketch-node,
     .basic-page-node,
     .storyboard-output-generator.is-collapsed,

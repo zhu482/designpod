@@ -94,6 +94,17 @@ import {
   BROWSER_CARD_DEFAULT_WIDTH,
   BrowserCanvasNode,
 } from './BrowserCanvasNode';
+import {
+  DesignSystemCanvasNode,
+  type DesignSystemCardSnapshot,
+} from './DesignSystemCanvasNode';
+import {
+  AudioCanvasNode,
+  ChartCanvasNode,
+  TableCanvasNode,
+  type CanvasChartData,
+  type CanvasTableData,
+} from './DataMediaCanvasNodes';
 import { canvasTextDocumentPath } from './model/canvas-text-files';
 import type { VideoCameraMove } from './video-camera-move';
 import {
@@ -109,7 +120,7 @@ import {
   type StoryboardPlan,
 } from './storyboard-card';
 
-export type CanvasBasicNodeKind = 'text' | 'sketch' | 'page' | 'image' | 'artifact' | 'storyboard' | 'video' | 'clip' | 'browser';
+export type CanvasBasicNodeKind = 'text' | 'sketch' | 'page' | 'image' | 'artifact' | 'storyboard' | 'video' | 'clip' | 'browser' | 'design-system' | 'table' | 'chart' | 'audio';
 
 export const TEXT_CARD_DEFAULT_WIDTH = 420;
 export const TEXT_CARD_DEFAULT_HEIGHT = 520;
@@ -153,6 +164,9 @@ export type CanvasBasicNode = {
   browserUrl?: string;
   browserTitle?: string;
   browserMode?: 'desktop' | 'mobile';
+  /** Bound Loom Design System Asset ID & lightweight visual snapshot. */
+  designSystemId?: string;
+  designSystemSnapshot?: DesignSystemCardSnapshot;
   /** Once entered, a text card remains in its inline editor across selection changes and reloads. */
   textEntryMode?: 'edit';
   textInstruction?: string;
@@ -213,6 +227,8 @@ export type CanvasBasicNode = {
   sketchPending?: boolean;
   resultHistory?: CanvasResultSnapshot[];
   sourceMime?: string;
+  tableData?: CanvasTableData;
+  chartData?: CanvasChartData;
   /** A durable reference to a project or live artifact; its editor remains in the host workspace. */
   artifact?: ArtifactDescriptor;
   /** Project-backed inputs derived from incoming canvas edges. */
@@ -288,6 +304,10 @@ function NodeGlyph({ kind }: { kind: CanvasBasicNodeKind }) {
     video: 'video',
     clip: 'storyboard',
     browser: 'browser',
+    'design-system': 'layers',
+    table: 'layers',
+    chart: 'eye',
+    audio: 'play',
   };
   return <Icon name={names[kind]} size={18} />;
 }
@@ -357,6 +377,320 @@ async function loadLinkedAttachmentFile(attachment: CanvasLinkedAttachment): Pro
   return new File([blob], ensureTextFileName(attachment.name, mimeType), {
     type: mimeType,
   });
+}
+
+function safeProjectFileUrl(relativePath: string | undefined): string {
+  if (!relativePath?.trim()) return '';
+  try {
+    return projectFileUrl(relativePath);
+  } catch {
+    return '';
+  }
+}
+
+type PdfPageDim = { page: number; width: number; height: number };
+type PdfDocInfo = { pageCount: number; pages: PdfPageDim[] };
+
+const MAX_PDF_BLOB_CACHE = 24;
+const pdfBlobUrlCache = new Map<string, string>();
+const pdfInFlightFetches = new Map<string, Promise<string>>();
+const pdfInfoCache = new Map<string, PdfDocInfo>();
+const pdfInfoInFlight = new Map<string, Promise<PdfDocInfo | null>>();
+
+function appendUrlQuery(url: string, query: string): string {
+  return `${url}${url.includes('?') ? '&' : '?'}${query}`;
+}
+
+async function loadCachedPdfInfo(sourceUrl: string): Promise<PdfDocInfo | null> {
+  const existing = pdfInfoCache.get(sourceUrl);
+  if (existing) {
+    pdfInfoCache.delete(sourceUrl);
+    pdfInfoCache.set(sourceUrl, existing);
+    return existing;
+  }
+  const pending = pdfInfoInFlight.get(sourceUrl);
+  if (pending) return pending;
+
+  const task = (async (): Promise<PdfDocInfo | null> => {
+    try {
+      const res = await fetch(appendUrlQuery(sourceUrl, 'pdf=info'), { credentials: 'include' });
+      if (!res.ok) return null;
+      const payload = (await res.json()) as { pageCount?: number; pages?: PdfPageDim[] };
+      if (!payload || !Number.isFinite(payload.pageCount) || !Array.isArray(payload.pages) || payload.pages.length === 0) {
+        return null;
+      }
+      const info: PdfDocInfo = {
+        pageCount: Number(payload.pageCount),
+        pages: payload.pages,
+      };
+      if (pdfInfoCache.size >= MAX_PDF_BLOB_CACHE) {
+        const oldest = pdfInfoCache.keys().next();
+        if (!oldest.done) pdfInfoCache.delete(oldest.value);
+      }
+      pdfInfoCache.set(sourceUrl, info);
+      return info;
+    } catch {
+      return null;
+    }
+  })();
+
+  pdfInfoInFlight.set(sourceUrl, task);
+  try {
+    return await task;
+  } finally {
+    if (pdfInfoInFlight.get(sourceUrl) === task) {
+      pdfInfoInFlight.delete(sourceUrl);
+    }
+  }
+}
+
+async function loadCachedPdfBlobUrl(sourceUrl: string): Promise<string> {
+  const existing = pdfBlobUrlCache.get(sourceUrl);
+  if (existing) {
+    // Refresh LRU order
+    pdfBlobUrlCache.delete(sourceUrl);
+    pdfBlobUrlCache.set(sourceUrl, existing);
+    return existing;
+  }
+  const pending = pdfInFlightFetches.get(sourceUrl);
+  if (pending) return pending;
+
+  const task = (async () => {
+    const res = await fetch(sourceUrl, { credentials: 'include' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buffer = await res.arrayBuffer();
+    const createdUrl = URL.createObjectURL(new Blob([buffer], { type: 'application/pdf' }));
+    if (pdfBlobUrlCache.size >= MAX_PDF_BLOB_CACHE) {
+      const oldest = pdfBlobUrlCache.keys().next();
+      if (!oldest.done) {
+        const oldUrl = pdfBlobUrlCache.get(oldest.value);
+        pdfBlobUrlCache.delete(oldest.value);
+        if (oldUrl) URL.revokeObjectURL(oldUrl);
+      }
+    }
+    pdfBlobUrlCache.set(sourceUrl, createdUrl);
+    return createdUrl;
+  })();
+
+  pdfInFlightFetches.set(sourceUrl, task);
+  try {
+    return await task;
+  } finally {
+    if (pdfInFlightFetches.get(sourceUrl) === task) {
+      pdfInFlightFetches.delete(sourceUrl);
+    }
+  }
+}
+
+function CanvasPdfCardSurface({
+  filePath,
+  title,
+  selected,
+  onPageCount,
+}: {
+  filePath: string;
+  title: string;
+  selected?: boolean;
+  onPageCount?: (count: number) => void;
+}) {
+  const { nearby } = useCanvasRenderDetail();
+  const sourceUrl = React.useMemo(() => safeProjectFileUrl(filePath), [filePath]);
+  const [pdfInfo, setPdfInfo] = React.useState<PdfDocInfo | null>(() =>
+    sourceUrl ? (pdfInfoCache.get(sourceUrl) ?? null) : null,
+  );
+  const [mode, setMode] = React.useState<'loading' | 'raster' | 'iframe' | 'error'>(() =>
+    sourceUrl && pdfInfoCache.has(sourceUrl) ? 'raster' : 'loading',
+  );
+  const [blobUrl, setBlobUrl] = React.useState<string | null>(() =>
+    sourceUrl ? (pdfBlobUrlCache.get(sourceUrl) ?? null) : null,
+  );
+  const [wheelActive, setWheelActive] = React.useState(false);
+  const wheelTimerRef = React.useRef<number | null>(null);
+  const onPageCountRef = React.useRef(onPageCount);
+  onPageCountRef.current = onPageCount;
+
+  React.useEffect(() => {
+    if (pdfInfo?.pageCount) {
+      onPageCountRef.current?.(pdfInfo.pageCount);
+    }
+  }, [pdfInfo?.pageCount]);
+
+  React.useEffect(() => {
+    if (!selected) {
+      setWheelActive(false);
+      if (wheelTimerRef.current !== null) {
+        window.clearTimeout(wheelTimerRef.current);
+        wheelTimerRef.current = null;
+      }
+    }
+  }, [selected]);
+
+  React.useEffect(() => () => {
+    if (wheelTimerRef.current !== null) {
+      window.clearTimeout(wheelTimerRef.current);
+      wheelTimerRef.current = null;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (!nearby) return;
+    if (!sourceUrl) {
+      setPdfInfo(null);
+      setBlobUrl(null);
+      setMode('error');
+      return;
+    }
+    const cachedInfo = pdfInfoCache.get(sourceUrl);
+    if (cachedInfo) {
+      setPdfInfo(cachedInfo);
+      setMode('raster');
+      return;
+    }
+    let cancelled = false;
+    setMode('loading');
+    void loadCachedPdfInfo(sourceUrl).then(async (info) => {
+      if (cancelled) return;
+      if (info) {
+        setPdfInfo(info);
+        setMode('raster');
+        return;
+      }
+      // Fallback to Chromium blob iframe when server PDF rasterization is unavailable.
+      const cachedBlob = pdfBlobUrlCache.get(sourceUrl);
+      if (cachedBlob) {
+        setBlobUrl(cachedBlob);
+        setMode('iframe');
+        return;
+      }
+      try {
+        const url = await loadCachedPdfBlobUrl(sourceUrl);
+        if (!cancelled) {
+          setBlobUrl(url);
+          setMode('iframe');
+        }
+      } catch {
+        if (!cancelled) setMode('error');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [nearby, sourceUrl]);
+
+  const handleIframeWheelCapture = (event: React.WheelEvent<HTMLDivElement>) => {
+    if (!selected || mode !== 'iframe') return;
+    event.stopPropagation();
+    if (!wheelActive) setWheelActive(true);
+    if (wheelTimerRef.current !== null) {
+      window.clearTimeout(wheelTimerRef.current);
+    }
+    wheelTimerRef.current = window.setTimeout(() => {
+      wheelTimerRef.current = null;
+      setWheelActive(false);
+    }, 750);
+  };
+
+  if (nearby && mode === 'raster' && pdfInfo && sourceUrl) {
+    return (
+      <div
+        className={`basic-pdf-pages-scroll${selected ? ' nowheel' : ''}`}
+        onWheel={(event) => {
+          if (selected) event.stopPropagation();
+        }}
+        style={{
+          width: '100%',
+          height: '100%',
+          minHeight: 160,
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          background: '#ffffff',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', background: '#ffffff' }}>
+          {pdfInfo.pages.map((p, idx) => (
+            <div
+              key={p.page}
+              style={{
+                width: '100%',
+                aspectRatio: `${Math.max(1, p.width)} / ${Math.max(1, p.height)}`,
+                background: '#ffffff',
+                borderTop: idx > 0 ? '1px solid rgba(20, 21, 24, 0.06)' : undefined,
+                overflow: 'hidden',
+                flexShrink: 0,
+              }}
+            >
+              <img
+                src={appendUrlQuery(sourceUrl, `pdf=page&page=${p.page}&width=900`)}
+                alt={`${title} - 第 ${p.page} 页`}
+                loading={idx < 2 ? 'eager' : 'lazy'}
+                decoding="async"
+                draggable={false}
+                style={{ width: '100%', height: 'auto', display: 'block', background: '#ffffff' }}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={selected && mode === 'iframe' ? 'nowheel' : undefined}
+      onWheel={handleIframeWheelCapture}
+      onPointerLeave={() => {
+        if (wheelActive) setWheelActive(false);
+        if (wheelTimerRef.current !== null) {
+          window.clearTimeout(wheelTimerRef.current);
+          wheelTimerRef.current = null;
+        }
+      }}
+      style={{ position: 'relative', width: '100%', height: '100%', minHeight: 160, overflow: 'hidden', background: '#ffffff' }}
+    >
+      {nearby && mode === 'iframe' && blobUrl ? (
+        <iframe
+          title={title}
+          src={`${blobUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
+          style={{
+            position: 'relative',
+            left: '-12px',
+            width: 'calc(100% + 30px)',
+            height: '100%',
+            minHeight: 160,
+            border: 'none',
+            pointerEvents: selected && wheelActive ? 'auto' : 'none',
+            display: 'block',
+            background: '#ffffff',
+          }}
+        />
+      ) : (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            width: '100%',
+            height: '100%',
+            minHeight: 160,
+            padding: 20,
+            textAlign: 'center',
+            color: '#475569',
+            background: '#ffffff',
+          }}
+        >
+          <Icon name="file" size={24} />
+          <span style={{ fontSize: 13, fontWeight: 600, color: '#0f172a', wordBreak: 'break-word' }}>
+            {title}
+          </span>
+          <span style={{ fontSize: 11.5, color: '#64748b' }}>
+            {nearby && mode === 'loading' ? 'PDF 预览加载中…' : 'PDF 文档'}
+          </span>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function TextArtifactNode({
@@ -439,7 +773,16 @@ function TextArtifactNode({
     beginInlineEditing();
   };
   const [openingDocument, setOpeningDocument] = React.useState(false);
+  const [pdfPageCount, setPdfPageCount] = React.useState<number | null>(null);
 
+  const isPdf = (typeof item.sourceMime === 'string' && item.sourceMime.toLowerCase() === 'application/pdf') || /\.pdf$/i.test(item.projectFilePath || '');
+  const wordExtBadge = /\.(docx)$/i.test(item.projectFilePath || '') || item.sourceMime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ? 'DOCX'
+    : /\.(doc)$/i.test(item.projectFilePath || '') || item.sourceMime === 'application/msword'
+      ? 'DOC'
+      : /\.(rtf)$/i.test(item.projectFilePath || '') || item.sourceMime === 'application/rtf' || item.sourceMime === 'text/rtf'
+        ? 'RTF'
+        : '';
   const documentPath = canvasTextDocumentPath(item);
 
   const artifact = React.useMemo<ArtifactDescriptor>(() => ({
@@ -447,17 +790,29 @@ function TextArtifactNode({
     projectId: '',
     title: item.title || bn().labels.text,
     renderer: 'document',
-    resource: { kind: 'project-file', path: documentPath, mimeType: 'text/markdown' },
+    resource: {
+      kind: 'project-file',
+      path: isPdf && item.projectFilePath ? item.projectFilePath : documentPath,
+      mimeType: isPdf ? 'application/pdf' : 'text/markdown',
+    },
     preview: item.text?.trim() ? { markdown: item.text } : undefined,
-    capabilities: ['edit'],
+    capabilities: isPdf ? [] : ['edit'],
     status: 'ready',
     updatedAt: new Date(0).toISOString(),
-  }), [documentPath, item.id, item.text, item.title]);
+  }), [documentPath, isPdf, item.id, item.projectFilePath, item.text, item.title]);
 
   async function openEditor() {
     if (openingDocument) return;
     setOpeningDocument(true);
     try {
+      if (isPdf && item.projectFilePath) {
+        await openArtifact({
+          kind: 'project-file',
+          path: item.projectFilePath,
+          mimeType: 'application/pdf',
+        });
+        return;
+      }
       const result = await openTextDocument({
         preferContent: true,
         path: documentPath,
@@ -484,9 +839,9 @@ function TextArtifactNode({
     // Selection and composer ownership remain with the newly created card.
   }
 
-  const isEmpty = !item.text?.trim();
+  const isEmpty = isPdf ? false : !item.text?.trim();
   const textFailed = item.generation?.status === 'failed';
-  const displayTitle = resolveFriendlyTextTitle(item.title, item.text, bn().labels.text);
+  const displayTitle = resolveFriendlyTextTitle(item.title, item.text, isPdf ? 'PDF 文档' : bn().labels.text);
   const textCharCount = countTextChars(item.text);
   const upstreamUpdated = isBasicNodeUpstreamUpdated(item, !isEmpty);
   useRegisterCascadeRunner(item.id, {
@@ -496,7 +851,7 @@ function TextArtifactNode({
     isStale: () => upstreamUpdated,
     canRun: () => !running && canRetryText,
   });
-  const showInlineEditor = !getCanvasHostContext().preview && (editingInline || item.textEntryMode === 'edit');
+  const showInlineEditor = !isPdf && !getCanvasHostContext().preview && (editingInline || item.textEntryMode === 'edit');
   // Editing mode persists after leaving a card; only active focus owns the formatting bar.
   const showInlineToolbar = Boolean(selected && showInlineEditor && editorFocused);
   const contextActions = getCanvasHostContext().preview || !selected ? null : (
@@ -547,7 +902,15 @@ function TextArtifactNode({
                 </span>
               )
             )}
-            <span className="basic-text-char-count">{textCharCount} 字</span>
+            <span className="basic-text-char-count">
+              {isPdf
+                ? pdfPageCount
+                  ? `PDF · ${pdfPageCount} 页`
+                  : 'PDF'
+                : wordExtBadge
+                  ? `${wordExtBadge} · ${textCharCount} 字`
+                  : `${textCharCount} 字`}
+            </span>
           </>
         )}
         actions={undefined}
@@ -584,20 +947,22 @@ function TextArtifactNode({
           onPointerDown={event => event.stopPropagation()}
           onDoubleClick={event => event.stopPropagation()}
         >
+          {!isPdf ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="basic-output-open loom-tooltip"
+              data-tooltip={bn().actions.editText}
+              onClick={enterTextEditing}
+            >
+              <Pencil size={14.5} strokeWidth={1.85} aria-hidden="true" /><span>{bn().actions.editText}</span>
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="ghost"
             className="basic-output-open loom-tooltip"
-            data-tooltip={bn().actions.editText}
-            onClick={enterTextEditing}
-          >
-            <Pencil size={14.5} strokeWidth={1.85} aria-hidden="true" /><span>{bn().actions.editText}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="basic-output-open loom-tooltip"
-            data-tooltip="打开详情文档"
+            data-tooltip={isPdf ? '查看 PDF 文档' : '打开详情文档'}
             onClick={event => {
               event.stopPropagation();
               void openEditor();
@@ -610,7 +975,7 @@ function TextArtifactNode({
           <CanvasSaveAssetButton nodeId={item.id} />
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasCardMoreMenu
-            extraItems={[
+            extraItems={isPdf ? [] : [
               {
                 id: 'copy-full-text',
                 label: '复制全文',
@@ -742,8 +1107,46 @@ function TextArtifactNode({
             </>}
           />
         </div>
+      ) : isPdf && item.projectFilePath ? (
+        <div
+          className="basic-text-result article-review-node node-drag-surface"
+          data-generating={running ? 'true' : undefined}
+          onDoubleClick={event => {
+            event.stopPropagation();
+            void openEditor();
+          }}
+        >
+          <CanvasPdfCardSurface
+            filePath={item.projectFilePath}
+            title={displayTitle}
+            selected={selected}
+            onPageCount={setPdfPageCount}
+          />
+          {contextActions}
+          {running ? (
+            <CanvasGeneratingWave
+              variant="revise"
+              label={(item.generation as { detail?: string } | undefined)?.detail || bn().status.generating}
+            />
+          ) : null}
+          {!running && textFailed ? (
+            <CanvasFailedState
+              compact
+              kind="text"
+              error={item.generation?.error}
+              onRetry={canRetryText ? () => { void generateText(true); } : undefined}
+            />
+          ) : null}
+        </div>
       ) : (
-        <div className="basic-text-result article-review-node node-drag-surface" data-generating={running ? 'true' : undefined}>
+        <div
+          className="basic-text-result article-review-node node-drag-surface"
+          data-generating={running ? 'true' : undefined}
+          onDoubleClick={event => {
+            event.stopPropagation();
+            void openEditor();
+          }}
+        >
           <ResultCard
             artifact={artifact}
             showHeader={false}
@@ -1150,6 +1553,12 @@ function PageBody({
             : presentationTask
               ? `${presentationTask.agentPrompt}${attachmentFiles.length > 0 ? bn().prompts.pptKeepUpstream : ''}`
               : `${webpageTask!.agentPrompt}${attachmentFiles.length > 0 ? bn().prompts.webKeepUpstream : ''}`;
+          const linkedDesignSystemId = linkedAttachments
+            .map((att) => /^inputs\/design-systems\/(.+)-DESIGN\.md$/i.exec(att.path)?.[1]?.trim())
+            .find((id): id is string => Boolean(id));
+          const resolvedDesignSystemId =
+            (isPresentation ? presentationTask?.designSystemId : webpageTask?.designSystemId) ||
+            linkedDesignSystemId;
           await submitAgentTask(executionPrompt, {
             kind: 'instruction-card',
             title: hasElementTargets
@@ -1181,9 +1590,7 @@ function PageBody({
                 })),
               }),
             },
-            ...(!isPresentation && webpageTask?.designSystemId
-              ? { designSystemId: webpageTask.designSystemId }
-              : {}),
+            ...(resolvedDesignSystemId ? { designSystemId: resolvedDesignSystemId } : {}),
           }, attachmentFiles);
           if (hasElementTargets) setAttachedElements([]);
         } catch (error) { onGeneration({ requestId, status: 'failed', error: error instanceof Error ? error.message : bn().errors.startFailed }); } finally { setBusy(false); }
@@ -2284,6 +2691,7 @@ function BasicCanvasNodeComponent({ data, selected }: NodeProps<Node<BasicCanvas
   if (data.node.kind === 'video') return <VideoCanvasNode data={data} selected={selected} />;
   if (data.node.kind === 'clip') return <ClipCanvasNode data={data} selected={selected} />;
   if (data.node.kind === 'browser') return <BrowserCanvasNode data={data} selected={selected} />;
+  if (data.node.kind === 'design-system') return <DesignSystemCanvasNode data={data} selected={selected} />;
   const item = data.node;
   const versions = selected ? <CanvasResultHistory
     history={item.resultHistory}
@@ -2295,6 +2703,9 @@ function BasicCanvasNodeComponent({ data, selected }: NodeProps<Node<BasicCanvas
     })}
   /> : null;
   if (item.kind === 'text') return <><TextArtifactNode data={data} selected={selected} />{versions}</>;
+  if (item.kind === 'table') return <TableCanvasNode node={item} selected={selected} onPatch={data.onPatch} onDuplicate={data.onDuplicate} onRemove={data.onRemove} />;
+  if (item.kind === 'chart') return <ChartCanvasNode node={item} selected={selected} onPatch={data.onPatch} onDuplicate={data.onDuplicate} onRemove={data.onRemove} />;
+  if (item.kind === 'audio') return <AudioCanvasNode node={item} selected={selected} onDuplicate={data.onDuplicate} onRemove={data.onRemove} />;
   if (item.kind === 'artifact') return <CanvasArtifactNode data={data} selected={selected} />;
   if (item.kind === 'page') return <PageCanvasNode data={data} selected={selected} versions={versions} />;
   if (item.kind === 'storyboard') return <><StoryboardArtifactNode data={data} selected={selected} />{versions}</>;

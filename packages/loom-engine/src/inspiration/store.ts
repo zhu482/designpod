@@ -245,6 +245,7 @@ const LIST_COLS_BASE =
 const LIST_COLS_TAX = ", i.purpose, i.style, i.taxonomy_version";
 
 const FACETS_CACHE_MAX = 32;
+const SEARCH_CACHE_MAX = 64;
 
 export class PromptGalleryStore {
   private db: DatabaseSync | null = null;
@@ -252,10 +253,46 @@ export class PromptGalleryStore {
   private cachedHasFts: boolean | null = null;
   private cachedHasScore: boolean | null = null;
   private cachedHasPersistedTax: boolean | null = null;
+  private cachedTotalCount: number | null = null;
   private lastDataVersion = -1;
   private facetsCache = new Map<string, PromptGalleryFacetsResponse>();
+  private searchCache = new Map<string, PromptGallerySearchResponse>();
 
   constructor(private readonly dbPath: string) {}
+
+  private syncDataVersion(db: DatabaseSync): void {
+    try {
+      const row = db.prepare("PRAGMA data_version").get() as { data_version?: number } | undefined;
+      const dv = typeof row?.data_version === "number" ? row.data_version : -1;
+      if (dv !== this.lastDataVersion) {
+        this.lastDataVersion = dv;
+        this.facetsCache.clear();
+        this.searchCache.clear();
+        this.cachedTotalCount = null;
+        this.cachedHasFts = null;
+        this.cachedHasScore = null;
+        this.cachedHasPersistedTax = null;
+      }
+    } catch {
+      this.facetsCache.clear();
+      this.searchCache.clear();
+      this.cachedTotalCount = null;
+    }
+  }
+
+  totalCount(): number {
+    const db = this.conn();
+    if (!db) return 0;
+    this.syncDataVersion(db);
+    if (this.cachedTotalCount !== null) return this.cachedTotalCount;
+    try {
+      const row = db.prepare("SELECT count(*) AS n FROM items").get() as { n?: number } | undefined;
+      this.cachedTotalCount = typeof row?.n === "number" ? row.n : 0;
+    } catch {
+      this.cachedTotalCount = 0;
+    }
+    return this.cachedTotalCount;
+  }
 
   private conn(): DatabaseSync | null {
     let st: fs.Stats;
@@ -342,8 +379,10 @@ export class PromptGalleryStore {
     this.cachedHasFts = null;
     this.cachedHasScore = null;
     this.cachedHasPersistedTax = null;
+    this.cachedTotalCount = null;
     this.lastDataVersion = -1;
     this.facetsCache.clear();
+    this.searchCache.clear();
   }
 
   search(p: PromptGallerySearchParams): PromptGallerySearchResponse | { error: "bad_cursor" } {
@@ -352,6 +391,38 @@ export class PromptGalleryStore {
     const limit = Math.max(1, Math.min(PROMPT_GALLERY_MAX_LIMIT, Math.floor(p.limit ?? PROMPT_GALLERY_DEFAULT_LIMIT)));
     const db = this.conn();
     if (!db) return { items: [], nextCursor: null };
+    this.syncDataVersion(db);
+
+    const searchCacheKey = JSON.stringify({
+      q: p.q ?? "",
+      s: p.source ?? "",
+      m: p.model ?? "",
+      t: p.tag ?? "",
+      p: p.purpose ?? "",
+      st: stylesOf(p),
+      a: p.aspect ?? "",
+      so: p.sort ?? "latest",
+      sd: p.seed ?? 0,
+      o: offset,
+      l: limit,
+      ex: p.excludeSources ?? [],
+      sf: p.safety ?? null,
+    });
+    const cachedSearch = this.searchCache.get(searchCacheKey);
+    if (cachedSearch) {
+      this.searchCache.delete(searchCacheKey);
+      this.searchCache.set(searchCacheKey, cachedSearch);
+      return cachedSearch;
+    }
+
+    const rememberSearch = (res: PromptGallerySearchResponse): PromptGallerySearchResponse => {
+      this.searchCache.set(searchCacheKey, res);
+      if (this.searchCache.size > SEARCH_CACHE_MAX) {
+        const oldest = this.searchCache.keys().next().value as string | undefined;
+        if (oldest !== undefined) this.searchCache.delete(oldest);
+      }
+      return res;
+    };
 
     const where: string[] = [];
     const args: SQLInputValue[] = [];
@@ -417,12 +488,74 @@ export class PromptGalleryStore {
 
     const sort = p.sort === "random" ? "random" : "latest";
     const seed = Number.isFinite(p.seed) ? Math.floor(p.seed as number) || 1 : 1;
+
+    // Fast path for random browsing without FTS/LIKE/aspect:
+    // Sort rowids via covering index in C (avoiding 58k JS UDF calls for pg_nsfw_text),
+    // then fetch full columns & filter safety only on the small candidate window.
+    if (sort === "random" && !ftsExpr && !p.q && !p.aspect && !p.tag && persisted) {
+      const idxWhere: string[] = [];
+      const idxArgs: SQLInputValue[] = [];
+      if (p.source) {
+        idxWhere.push("i.source = ?");
+        idxArgs.push(p.source);
+      }
+      if (p.model) {
+        idxWhere.push("i.model = ?");
+        idxArgs.push(p.model);
+      }
+      if (ex.sql) {
+        idxWhere.push(ex.sql);
+        idxArgs.push(...ex.args);
+      }
+      if (p.purpose) {
+        idxWhere.push("i.purpose = ?");
+        idxArgs.push(p.purpose);
+      }
+      if (styles.length) {
+        idxWhere.push(`i.style IN (${styles.map(() => "?").join(",")})`);
+        idxArgs.push(...styles);
+      }
+      const hiddenSet = new Set(p.safety?.hidden ?? []);
+      const checkSensitive = Boolean(p.safety && !p.safety.showSensitive);
+      const hasScoreCol = this.hasScore(db);
+      const batchSize = Math.min(400, limit * 2 + 24);
+      const randExpr = `((i.rowid * ${seed > 0 ? seed : 1}) % 2147483647), i.rowid`;
+      const idSql = `SELECT i.rowid AS rid FROM items i${idxWhere.length ? ` WHERE ${idxWhere.join(" AND ")}` : ""} ORDER BY ${randExpr} LIMIT ? OFFSET ?`;
+      const candIds = (db.prepare(idSql).all(...idxArgs, batchSize, offset) as Array<{ rid: number }>).map((r) => r.rid);
+      if (candIds.length === 0) {
+        return rememberSearch({ items: [], nextCursor: null });
+      }
+      const placeholders = candIds.map(() => "?").join(",");
+      const extraScore = hasScoreCol ? ", i.nsfw_score" : "";
+      const rowList = db
+        .prepare(`SELECT i.rowid AS rid, ${cols}${extraScore} FROM items i WHERE i.rowid IN (${placeholders})`)
+        .all(...candIds) as unknown as Array<Row & { rid: number; nsfw_score?: number | null }>;
+      const byRid = new Map(rowList.map((r) => [r.rid, r]));
+      const filtered: PromptGalleryListItem[] = [];
+      for (const rid of candIds) {
+        const row = byRid.get(rid);
+        if (!row) continue;
+        if (hiddenSet.has(row.id)) continue;
+        if (checkSensitive) {
+          if (hasScoreCol && typeof row.nsfw_score === "number" && row.nsfw_score >= NSFW_SCORE_THRESHOLD) continue;
+          if (isNsfwText(row.title, row.prompt, row.tags)) continue;
+        }
+        filtered.push(toListItem(row));
+        if (filtered.length > limit) break;
+      }
+      const more = filtered.length > limit || candIds.length === batchSize;
+      return rememberSearch({
+        items: filtered.slice(0, limit),
+        nextCursor: more ? encodeCursor(offset + limit) : null,
+      });
+    }
+
     const orderSql =
       sort === "random"
         ? `((i.rowid * ${seed > 0 ? seed : 1}) % 2147483647), i.rowid`
         : ftsExpr
           ? "bm25(items_fts, 4.0, 2.0, 3.0, 1.0), i.id"
-          : "i.fetched_at DESC, i.rowid DESC";
+          : "i.fetched_at DESC";
 
     let sql: string;
     if (ftsExpr) {
@@ -447,13 +580,13 @@ export class PromptGalleryStore {
       }
       const slice = items.slice(offset, offset + limit + 1);
       const more = slice.length > limit;
-      return { items: slice.slice(0, limit), nextCursor: more ? encodeCursor(offset + limit) : null };
+      return rememberSearch({ items: slice.slice(0, limit), nextCursor: more ? encodeCursor(offset + limit) : null });
     }
     const more = items.length > limit;
-    return {
+    return rememberSearch({
       items: items.slice(0, limit),
       nextCursor: more ? encodeCursor(offset + limit) : null,
-    };
+    });
   }
 
   item(id: string): PromptGalleryItem | null {
@@ -493,19 +626,7 @@ export class PromptGalleryStore {
   ): PromptGalleryFacetsResponse {
     const db = this.conn();
     if (!db) return { sources: [], models: [], tags: [], purposes: [], styles: [], aspects: [] };
-    try {
-      const row = db.prepare("PRAGMA data_version").get() as { data_version?: number } | undefined;
-      const dv = typeof row?.data_version === "number" ? row.data_version : -1;
-      if (dv !== this.lastDataVersion) {
-        this.lastDataVersion = dv;
-        this.facetsCache.clear();
-        this.cachedHasFts = null;
-        this.cachedHasScore = null;
-        this.cachedHasPersistedTax = null;
-      }
-    } catch {
-      this.facetsCache.clear();
-    }
+    this.syncDataVersion(db);
 
     const cacheKey = JSON.stringify({
       s: opts.source ?? "",

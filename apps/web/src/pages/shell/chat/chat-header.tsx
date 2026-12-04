@@ -116,7 +116,7 @@ export function ChatHeader({
         {/* Left: Mobile drawer trigger + contextual left slot (Chat: AI 助手 controls; Canvas: 主画布 + detail tabs + '+' new file) */}
         <div
           data-testid="chat-header-left"
-          className="app-no-drag flex min-w-0 flex-1 items-center gap-1.5"
+          className="flex min-w-0 flex-1 items-center gap-1.5"
         >
           {!shellTopBar && macChrome ? <WindowChrome className="md:hidden" /> : null}
           <Button
@@ -125,7 +125,7 @@ export function ChatHeader({
             data-navigation-trigger=""
             aria-label={t`Open navigation`}
             onClick={onOpenNavigation}
-            className="size-8 shrink-0 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground md:hidden"
+            className="app-no-drag size-8 shrink-0 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground md:hidden"
           >
             <Menu strokeWidth={1.75} className="size-4" />
           </Button>

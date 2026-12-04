@@ -17,6 +17,8 @@
     "./personal-asset-analysis": "./src/personal-asset-analysis.ts",
     "./browser-capture-contract": "./src/browser-capture-contract.ts",
     "./browser/agent-browser-service": "./src/browser/agent-browser-service.ts",
+    "./design-system": "./src/design-system/index.ts",
+    "./design-system/*": "./src/design-system/*.ts",
     "./cli-runtime-manager": "./src/cli-runtime-manager.ts",
     "./local-model-probe": "./src/local-model-probe.ts",
     "./image-size": "./src/image-size.ts",

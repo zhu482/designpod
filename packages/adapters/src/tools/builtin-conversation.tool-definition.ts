@@ -124,7 +124,7 @@ export const conversationTools: ConnectorTool[] = [
   {
     name: "ask_user",
     description:
-      "Ask the user one short multiple-choice question with tappable options, then wait for their selection. Use this instead of listing two to four choices in text; they can still type their own. Put the content the user is deciding about, such as a draft email, in `detail`.",
+      "Ask the user an interactive question card and wait for their reply. Supports plain text choices OR rich multimodal option objects (`{ label, description?, imageUrl?, canvasCardId?, colors? }`), multi-select (`allowMultiple`), inline custom notes (`allowCustomInput`), and an interactive asset picker (`assetPicker: { enabled: true, sources?: ['canvas','library','upload'], kinds?, maxItems?, label? }`) so the user can pick canvas cards, personal library assets, or upload reference files/SVGs. Put any draft/detail in `detail`.",
     inputSchema: {
       type: "object",
       properties: {
@@ -132,13 +132,54 @@ export const conversationTools: ConnectorTool[] = [
         detail: { type: "string", maxLength: 4_000 },
         options: {
           type: "array",
-          items: { type: "string", minLength: 1, maxLength: 80 },
-          minItems: 2,
-          maxItems: 4,
-          uniqueItems: true,
+          items: {
+            oneOf: [
+              { type: "string", minLength: 1, maxLength: 80 },
+              {
+                type: "object",
+                properties: {
+                  label: { type: "string", minLength: 1, maxLength: 80 },
+                  description: { type: "string", maxLength: 200 },
+                  imageUrl: { type: "string", maxLength: 2_048 },
+                  canvasCardId: { type: "string", maxLength: 128 },
+                  colors: {
+                    type: "array",
+                    items: { type: "string", maxLength: 32 },
+                    maxItems: 6,
+                  },
+                },
+                required: ["label"],
+              },
+            ],
+          },
+          minItems: 0,
+          maxItems: 6,
+        },
+        allowMultiple: { type: "boolean" },
+        allowCustomInput: { type: "boolean" },
+        assetPicker: {
+          type: "object",
+          properties: {
+            enabled: { type: "boolean" },
+            sources: {
+              type: "array",
+              items: { type: "string", enum: ["canvas", "library", "upload"] },
+              minItems: 1,
+              maxItems: 3,
+            },
+            kinds: {
+              type: "array",
+              items: { type: "string", enum: ["image", "video", "document", "all"] },
+              minItems: 1,
+              maxItems: 4,
+            },
+            maxItems: { type: "integer", minimum: 1, maximum: 8 },
+            label: { type: "string", maxLength: 120 },
+          },
+          required: ["enabled"],
         },
       },
-      required: ["question", "options"],
+      required: ["question"],
     },
   },
   {

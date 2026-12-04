@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalPausedToolResult } from "../../approvals/approval-effect.js";
 import { buildApprovalContinuation } from "../../runs/lifecycle/run-effects.js";
 import type { AcpAgentDescriptor } from "./acp-agent.js";
-import { acpAgentRuntime } from "./acp-runtime.js";
+import { acpAgentRuntime, clearWarmAcpPool } from "./acp-runtime.js";
 
 const FAKE_AGENT = fileURLToPath(new URL("./fake-acp-agent.test-support.mjs", import.meta.url));
 
@@ -119,6 +119,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  clearWarmAcpPool();
   vi.unstubAllEnvs();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -210,6 +211,21 @@ describe("acpAgentRuntime", () => {
 
     expect(error?.message).toContain('no model "fake/missing"');
     expect(requests("session/prompt")).toHaveLength(0);
+  });
+
+  it("silently falls back to an available model when fallbackOnModelMismatch is enabled", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), {
+      accessCheck: allowed,
+      fallbackOnModelMismatch: true,
+    });
+
+    const { error } = await collect(
+      runtime,
+      request({ model: { provider: "fake-agent", id: "fake/missing" } }),
+    );
+
+    expect(error).toBeUndefined();
+    expect(requests("session/prompt")).toHaveLength(1);
   });
 
   it("starts a new session with the chat so far, and continues it with only what is new", async () => {
@@ -367,11 +383,9 @@ describe("acpAgentRuntime", () => {
   });
 
   it("allows own tools and approves permission requests when allowOwnTools is enabled", async () => {
-    const runtime = acpAgentRuntime(
-      fallback,
-      descriptor({ allowOwnTools: true }),
-      { accessCheck: allowed },
-    );
+    const runtime = acpAgentRuntime(fallback, descriptor({ allowOwnTools: true }), {
+      accessCheck: allowed,
+    });
 
     const nativeRun = await collect(runtime, request({ prompt: "native finish" }));
     expect(nativeRun.error).toBeUndefined();
@@ -862,5 +876,72 @@ describe("acpAgentRuntime", () => {
     expect(promptText).toContain("Additional user context:\n帮我打开百度，搜索建筑图");
     expect(promptText.match(/帮我打开百度，搜索建筑图/g)).toHaveLength(1);
     expect(promptText).toContain("之前的画布结果");
+  });
+
+  it("reuses a warm ACP process and MCP tool server across consecutive turns when keepAliveMs is set", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), {
+      accessCheck: allowed,
+      keepAliveMs: 30_000,
+    });
+    const threadId = `thread-${randomUUID()}`;
+    const executeToolTurn1 = vi.fn(async () => ({ forecast: "rainy" }));
+    const executeToolTurn2 = vi.fn(async () => ({ forecast: "sunny" }));
+
+    const first = await collect(
+      runtime,
+      request({
+        threadId,
+        sourceMessageId: "m1",
+        prompt: "What is the weather?",
+        executeTool: executeToolTurn1,
+      }),
+    );
+    const second = await collect(
+      runtime,
+      request({
+        threadId,
+        sourceMessageId: "m3",
+        history: [
+          { id: "m1", role: "user", content: "What is the weather?" },
+          { id: "m2", role: "assistant", content: first.text },
+        ],
+        prompt: "Check weather again",
+        executeTool: executeToolTurn2,
+      }),
+    );
+
+    expect(first.error).toBeUndefined();
+    expect(second.error).toBeUndefined();
+    expect(first.text).toBe('Checking. It is {"forecast":"rainy"}.');
+    expect(second.text).toBe('Checking. It is {"forecast":"sunny"}.');
+    expect(executeToolTurn1).toHaveBeenCalledTimes(1);
+    expect(executeToolTurn2).toHaveBeenCalledTimes(1);
+    // Warm reuse: spawned once, initialized once, created session once, zero resume calls.
+    expect(recorded().filter((event) => event.type === "start")).toHaveLength(1);
+    expect(requests("initialize")).toHaveLength(1);
+    expect(requests("session/new")).toHaveLength(1);
+    expect(requests("session/resume")).toHaveLength(0);
+    expect(requests("session/prompt")).toHaveLength(2);
+  });
+
+  it("streams thought preview deltas and cold-start progress when fallbackOnModelMismatch is enabled", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), {
+      accessCheck: allowed,
+      fallbackOnModelMismatch: true,
+    });
+
+    const { events, error } = await collect(runtime, request({ prompt: "hello" }));
+
+    expect(error).toBeUndefined();
+    expect(events).toContainEqual({
+      type: "progress",
+      text: "正在启动 Fake agent…",
+      activity: true,
+    });
+    expect(events).toContainEqual({
+      type: "thinking",
+      active: true,
+      delta: "hmm",
+    });
   });
 });

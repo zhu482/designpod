@@ -8,11 +8,16 @@ import "./chat-top-fade.css";
 
 const FLOATING_DRAWER_HEIGHT_KEY = "loom.canvas.floatingChatHeight";
 const DEFAULT_FLOATING_DRAWER_HEIGHT = 340;
-const MIN_FLOATING_DRAWER_HEIGHT = 200;
+const MIN_FLOATING_DRAWER_HEIGHT = 160;
+/** Top bar (56) + top safe gap (24) + bottom gap (16) + drawer header (44) + composer (~120). */
+const FLOATING_DRAWER_CHROME_RESERVE = 260;
 
 function maxFloatingDrawerHeight(): number {
-  if (typeof window === "undefined") return 640;
-  return Math.max(380, Math.round(window.innerHeight * 0.78));
+  if (typeof window === "undefined") return 560;
+  return Math.max(
+    MIN_FLOATING_DRAWER_HEIGHT,
+    Math.round(window.innerHeight - FLOATING_DRAWER_CHROME_RESERVE),
+  );
 }
 
 function clampFloatingDrawerHeight(height: number): number {
@@ -96,6 +101,15 @@ export function ChatColumn({
   const prevFloatingDrawerOpenRef = useRef(floatingDrawerOpen);
 
   useEffect(() => () => dragCleanupRef.current?.(), []);
+
+  useEffect(() => {
+    if (!floatingComposer) return;
+    const onResize = () => {
+      setDrawerHeight((prev) => clampFloatingDrawerHeight(prev));
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [floatingComposer]);
 
   useEffect(() => {
     const wasOpen = prevFloatingDrawerOpenRef.current;
@@ -225,7 +239,7 @@ export function ChatColumn({
       </div>
       <FileDropZoneContext value={floatingComposer ? floatingCardEl : dropZone}>
         {floatingComposer && composer ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-40 flex flex-col items-center px-4">
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 top-6 z-40 flex flex-col items-center justify-end px-4">
             {!floatingDrawerOpen && floatingStatus ? (
               <button
                 type="button"
@@ -247,7 +261,7 @@ export function ChatColumn({
                 floatingDrawerOpen ? undefined : handleCollapsedComposerInteract
               }
               onFocusCapture={floatingDrawerOpen ? undefined : handleCollapsedComposerInteract}
-              className={`pointer-events-auto relative flex w-full max-w-[620px] flex-col rounded-[24px] border bg-white transition-shadow duration-150 dark:border-border dark:bg-card ${
+              className={`pointer-events-auto relative flex max-h-full w-full max-w-[620px] flex-col rounded-[24px] border bg-white transition-shadow duration-150 dark:border-border dark:bg-card ${
                 floatingDrawerOpen
                   ? "border-black/[0.08] shadow-[0_20px_56px_rgba(20,21,24,0.13),0_2px_8px_rgba(20,21,24,0.04)]"
                   : "border-black/[0.08] shadow-[0_12px_36px_rgba(20,21,24,0.08),0_1px_3px_rgba(20,21,24,0.04)]"

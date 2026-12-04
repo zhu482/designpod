@@ -154,17 +154,32 @@ export function useLoomProjects(agentId: string): UseLoomProjectsResult {
     [activeProjectId, projects],
   );
 
-  return {
-    agentId,
-    projects,
-    activeProjectId,
-    activeProject,
-    loading,
-    error,
-    refreshProjects,
-    selectProject,
-    createProject,
-    renameProject,
-    deleteProject,
-  };
+  return useMemo(
+    () => ({
+      agentId,
+      projects,
+      activeProjectId,
+      activeProject,
+      loading,
+      error,
+      refreshProjects,
+      selectProject,
+      createProject,
+      renameProject,
+      deleteProject,
+    }),
+    [
+      activeProject,
+      activeProjectId,
+      agentId,
+      createProject,
+      deleteProject,
+      error,
+      loading,
+      projects,
+      refreshProjects,
+      renameProject,
+      selectProject,
+    ],
+  );
 }

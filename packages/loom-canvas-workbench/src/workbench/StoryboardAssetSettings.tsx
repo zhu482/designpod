@@ -1,5 +1,5 @@
 'use client';
-import { CanvasErrorNotice } from './CanvasErrorNotice';
+import { CanvasFailedState, humanizeCanvasFailureReason } from './CanvasFailedState';
 import React from 'react';
 import { storyboardStackStatus } from './storyboard-stack-state';
 import { Button, Select } from '@loom/components';
@@ -62,7 +62,7 @@ export function StoryboardAssetSettings({ asset, library }: { asset: StoryboardA
     <div className="storyboard-asset-media-actions"><Button variant="ghost" disabled={uploading} onClick={() => { setUploadMode('reference'); setPicker(true); }}><Icon name="plus" size={14} />{sas().referenceImage}</Button><Button variant="ghost" disabled={uploading} onClick={() => { setUploadMode('result'); fileRef.current?.click(); }}><Icon name="image" size={14} />{sas().uploadDirect}</Button><StoryboardAssetGenerateButton asset={asset} library={library} /></div>
     <div className="storyboard-asset-reference-strip">{(variant.inputReferences || []).map(path => <div key={path}><CanvasPreviewImage src={projectFileUrl(path)} previewSize={96} alt={sas().genReferenceAlt} /><Button variant="ghost" size="icon" aria-label={sas().removeReference} onClick={() => saveVariant({ inputReferences: variant.inputReferences!.filter(p => p !== path) })}><Icon name="close" /></Button></div>)}</div>
     <input ref={fileRef} type="file" accept="image/*" hidden multiple onChange={event => { const files = [...(event.target.files || [])]; event.target.value = ''; void upload(files); }} />
-    {uploading && <small role="status">{sas().savingImage}</small>}{error && <CanvasErrorNotice error={error} />}
+    {uploading && <small role="status">{sas().savingImage}</small>}{error && <CanvasFailedState compact kind="generic" error={error} />}
     {picker && <ImageReferenceResourcePicker open resources={library.images.filter(i => i.path && i.status !== 'generating' && i.status !== 'failed').map(i => ({ id: i.id, name: i.name || sas().image, path: i.path, src: i.src, kind: 'image' }))} onClose={() => setPicker(false)} onUseCanvas={ids => { usePaths(library.images.filter(i => ids.includes(i.id) && i.path).map(i => i.path!)); setPicker(false); }} onUseLibrary={files => upload(files)} onUpload={files => upload(Array.from(files || []))} />}
   </div>;
 }
@@ -76,5 +76,5 @@ export function StoryboardAssetGenerateButton({ asset, library }: { asset: Story
   return <><Button variant="primary" aria-label={busy || status.generating ? sas().generating : sas().generate} aria-busy={busy || status.generating} disabled={busy || status.generating || !storyboardAssetDescription(asset, variant.id).trim()} onClick={async () => {
     setBusy(true); setError('');
     try { await library.onGenerate(asset, variant.id); } catch (cause) { setError(cause instanceof Error ? cause.message : sas().generateFailed); } finally { setBusy(false); }
-  }}>{busy || status.generating ? <><span className="basic-output-spinner" aria-hidden="true" />{sas().generating}</> : <><Icon name="image" size={14} />{sas().generate}</>}</Button>{!busy && !status.generating && (error || status.generationError) && <small role="status" title={error || status.generationError} className="storyboard-asset-action-error">{error || status.generationError}</small>}</>;
+  }}>{busy || status.generating ? <><span className="basic-output-spinner" aria-hidden="true" />{sas().generating}</> : <><Icon name="image" size={14} />{sas().generate}</>}</Button>{!busy && !status.generating && (error || status.generationError) && <small role="status" title={error || status.generationError} className="storyboard-asset-action-error">{humanizeCanvasFailureReason(error || status.generationError)}</small>}</>;
 }

@@ -1,8 +1,8 @@
 import { Trans } from "@lingui/react/macro";
-import { Button } from "@rakazo/ui-web";
+import { FailureStateCard } from "@rakazo/ui-web";
 import { PageTileIcon } from "./page-icon";
 
-/** Why a page is not showing where it should, and what the user can do next. */
+/** L3: Unified calm container failure card when a page is not showing where it should. */
 export function PageNotice({
   title,
   detail,
@@ -15,24 +15,24 @@ export function PageNotice({
   onClose?: () => void;
 }) {
   return (
-    <div role="alert" className="absolute inset-0 grid place-items-center bg-card px-6 text-center">
-      <div className="flex max-w-[360px] flex-col items-center gap-3">
-        <PageTileIcon />
-        <h2 className="text-heading3 font-medium text-foreground">{title}</h2>
-        <p className="text-body text-muted-foreground">{detail}</p>
-        <div className="mt-1 flex gap-2">
-          {onRetry ? (
-            <Button size="sm" onClick={onRetry}>
-              <Trans>Try again</Trans>
-            </Button>
-          ) : null}
-          {onClose ? (
-            <Button size="sm" variant="outline" onClick={onClose}>
-              <Trans>Back to chat</Trans>
-            </Button>
-          ) : null}
-        </div>
-      </div>
+    <div className="absolute inset-0 grid place-items-center bg-card px-6 text-center">
+      <FailureStateCard
+        variant="card"
+        className="w-full max-w-[380px]"
+        icon={<PageTileIcon />}
+        title={title}
+        reason={detail}
+        primaryAction={
+          onRetry
+            ? { label: <Trans>Try again</Trans>, onClick: onRetry }
+            : undefined
+        }
+        secondaryAction={
+          onClose
+            ? { label: <Trans>Back to chat</Trans>, onClick: onClose }
+            : undefined
+        }
+      />
     </div>
   );
 }

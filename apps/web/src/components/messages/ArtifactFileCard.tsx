@@ -2,6 +2,7 @@ import { i18n } from "@lingui/core";
 import { t as translate } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
+import { buildSvgImageDataUrl, svgToPngBlob } from "@rakazo/chat-ui/svg-preview";
 import { artifactPreviewKind, isAttachmentAudioMimeType } from "@rakazo/contracts";
 import { fileSizeParts } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
@@ -64,7 +65,7 @@ type ArtifactFileCardProps = {
 
 function isTextPreview(mimeType: string) {
   const kind = artifactPreviewKind(mimeType);
-  return kind === "markdown" || kind === "html" || kind === "text";
+  return kind === "markdown" || kind === "html" || kind === "text" || kind === "svg";
 }
 
 function isPreviewable(mimeType: string) {
@@ -111,6 +112,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
           key={JSON.stringify([props.target, props.artifactId, props.mimeType])}
           {...props}
           onDownload={startDownload}
+          onLocate={canLocateOnCanvas ? handleLocate : undefined}
         />
         {downloadError ? <DownloadError message={downloadError} /> : null}
       </BuiCard>
@@ -128,6 +130,40 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
         />
         {downloadError ? <DownloadError message={downloadError} /> : null}
       </div>
+    );
+  }
+
+  if (artifactPreviewKind(props.mimeType) === "svg") {
+    return (
+      <>
+        <div className="w-[340px] max-w-full">
+          <SvgArtifactPreview
+            key={JSON.stringify([props.target, props.artifactId, props.mimeType])}
+            {...props}
+            previewButtonRef={previewButton}
+            onOpenPreview={() => setPreviewOpen(true)}
+            onDownload={startDownload}
+            onLocate={canLocateOnCanvas ? handleLocate : undefined}
+          />
+          {downloadError ? <DownloadError message={downloadError} /> : null}
+        </div>
+        <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+          <DialogContent
+            onKeyDown={(event) =>
+              selectFilePreviewContents(
+                event,
+                event.currentTarget.querySelector("[data-file-preview-body]"),
+              )
+            }
+            showCloseButton={false}
+            initialFocus={closeButton}
+            finalFocus={previewButton}
+            className="flex h-[min(88vh,900px)] w-[min(960px,94vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+          >
+            <FilePreview {...props} closeButtonRef={closeButton} />
+          </DialogContent>
+        </Dialog>
+      </>
     );
   }
 
@@ -279,6 +315,9 @@ function FilePreview({
     | { status: "error"; message: string }
   >({ status: "loading" });
   const [copied, copy, copyFailed, resetCopy, copyFailedText] = useCopyText();
+  const [svgMode, setSvgMode] = useState<"preview" | "code">("preview");
+  const [svgBackdrop, setSvgBackdrop] = useState<"checker" | "light" | "dark">("checker");
+  const [exportingPng, setExportingPng] = useState(false);
   const [savingToLib, setSavingToLib] = useState(false);
   const [savedToLib, setSavedToLib] = useState(false);
   const targetBotId = "botId" in target ? target.botId : undefined;
@@ -323,7 +362,7 @@ function FilePreview({
         </DialogTitle>
         {state.status === "ready" &&
         state.text !== undefined &&
-        (kind === "markdown" || kind === "text") ? (
+        (kind === "markdown" || kind === "text" || kind === "svg") ? (
           <IconTooltip label={copied ? t`Copied` : t`Copy ${name}`}>
             <Button
               variant="ghost"
@@ -335,6 +374,34 @@ function FilePreview({
               {copied ? <Check /> : <Copy />}
             </Button>
           </IconTooltip>
+        ) : null}
+        {state.status === "ready" && state.text !== undefined && kind === "svg" ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={exportingPng}
+            className="text-muted-foreground"
+            onClick={() =>
+              void (async () => {
+                setExportingPng(true);
+                try {
+                  const blob = await svgToPngBlob(state.text!, 2);
+                  if (!blob) return;
+                  const pngName = name.replace(/\.svg$/i, "") + ".png";
+                  const url = URL.createObjectURL(blob);
+                  const anchor = document.createElement("a");
+                  anchor.href = url;
+                  anchor.download = pngName;
+                  anchor.click();
+                  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+                } finally {
+                  setExportingPng(false);
+                }
+              })()
+            }
+          >
+            导出 PNG
+          </Button>
         ) : null}
         <CopyTextFallback
           open={copyFailed}
@@ -427,6 +494,15 @@ function FilePreview({
           </Notice>
         ) : kind === "html" && state.text !== undefined ? (
           <SandboxedHtmlViewer html={state.text} title={name} />
+        ) : kind === "svg" && state.text !== undefined ? (
+          <SvgFilePreviewBody
+            source={state.text}
+            name={name}
+            mode={svgMode}
+            backdrop={svgBackdrop}
+            onModeChange={setSvgMode}
+            onBackdropChange={setSvgBackdrop}
+          />
         ) : kind === "pdf" ? (
           <PdfViewer bytes={state.bytes} title={name} />
         ) : state.text !== undefined && kind === "text" ? (
@@ -496,7 +572,7 @@ type PlayableArtifactProps = ArtifactFileCardProps & {
   onLocate?: (() => void) | undefined;
 };
 
-function AudioArtifactPreview({ onDownload, ...props }: PlayableArtifactProps) {
+function AudioArtifactPreview({ onDownload, onLocate, ...props }: PlayableArtifactProps) {
   const { t } = useLingui();
   const { name } = props;
   const { state, loadMedia } = useArtifactPlayback(props);
@@ -524,6 +600,16 @@ function AudioArtifactPreview({ onDownload, ...props }: PlayableArtifactProps) {
           </Button>
         ) : null}
         <span className="min-w-0 flex-1 truncate text-body font-medium">{name}</span>
+        {onLocate ? (
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={onLocate}
+            className="shrink-0 rounded-full text-muted-foreground hover:text-foreground"
+          >
+            在画布中定位
+          </Button>
+        ) : null}
         <Button
           variant="ghost"
           size="icon-lg"
@@ -685,6 +771,212 @@ export function VideoPreview({ bytes, name }: { bytes: Uint8Array; name: string 
       aria-label={name}
       className="h-full w-full object-contain"
     />
+  );
+}
+
+const SVG_CHECKER_STYLE = {
+  backgroundColor: "#fafaf9",
+  backgroundImage:
+    "linear-gradient(45deg, rgba(20,21,24,0.05) 25%, transparent 25%), linear-gradient(-45deg, rgba(20,21,24,0.05) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(20,21,24,0.05) 75%), linear-gradient(-45deg, transparent 75%, rgba(20,21,24,0.05) 75%)",
+  backgroundSize: "16px 16px",
+  backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
+} as const;
+
+function SvgFilePreviewBody({
+  source,
+  name,
+  mode,
+  backdrop,
+  onModeChange,
+  onBackdropChange,
+}: {
+  source: string;
+  name: string;
+  mode: "preview" | "code";
+  backdrop: "checker" | "light" | "dark";
+  onModeChange: (mode: "preview" | "code") => void;
+  onBackdropChange: (backdrop: "checker" | "light" | "dark") => void;
+}) {
+  const dataUrl = buildSvgImageDataUrl(source);
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-5 py-2">
+        <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-0.5">
+          <button
+            type="button"
+            aria-pressed={mode === "preview"}
+            onClick={() => onModeChange("preview")}
+            className={`rounded-md px-2.5 py-1 text-caption font-medium transition-colors ${
+              mode === "preview"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            预览
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === "code"}
+            onClick={() => onModeChange("code")}
+            className={`rounded-md px-2.5 py-1 text-caption font-medium transition-colors ${
+              mode === "code"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            代码
+          </button>
+        </div>
+        {mode === "preview" ? (
+          <div className="flex items-center gap-1">
+            {(
+              [
+                { id: "checker", label: "透明" },
+                { id: "light", label: "浅底" },
+                { id: "dark", label: "深底" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={backdrop === item.id}
+                onClick={() => onBackdropChange(item.id)}
+                className={`rounded-md border px-2 py-1 text-caption font-medium transition-colors ${
+                  backdrop === item.id
+                    ? "border-border bg-card text-foreground"
+                    : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      {mode === "preview" && dataUrl ? (
+        <div
+          className="grid flex-1 place-items-center overflow-auto p-8"
+          style={
+            backdrop === "checker"
+              ? SVG_CHECKER_STYLE
+              : { backgroundColor: backdrop === "dark" ? "#141518" : "#ffffff" }
+          }
+        >
+          <img
+            src={dataUrl}
+            alt={name}
+            className="max-h-full max-w-full object-contain"
+          />
+        </div>
+      ) : (
+        <pre
+          data-file-preview-body
+          className="flex-1 overflow-auto px-8 py-8 font-mono text-body-sm leading-6 whitespace-pre-wrap break-words text-foreground"
+        >
+          {source}
+        </pre>
+      )}
+    </div>
+  );
+}
+
+function SvgArtifactPreview({
+  onDownload,
+  onLocate,
+  onOpenPreview,
+  previewButtonRef,
+  ...props
+}: PlayableArtifactProps & {
+  onOpenPreview: () => void;
+  previewButtonRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const { t } = useLingui();
+  const container = useRef<HTMLDivElement>(null);
+  const near = useNearViewport(container);
+  const [svgState, setSvgState] = useState<
+    { status: "idle" | "loading" | "error" } | { status: "ready"; dataUrl: string }
+  >({ status: "idle" });
+  const startedRef = useRef(false);
+
+  useEffect(() => {
+    if (!near || startedRef.current) return;
+    startedRef.current = true;
+    let cancelled = false;
+    setSvgState({ status: "loading" });
+    void fetchArtifactBytes(props.target, props.artifactId)
+      .then((bytes) => {
+        if (cancelled) return;
+        const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+        const dataUrl = buildSvgImageDataUrl(text);
+        setSvgState(dataUrl ? { status: "ready", dataUrl } : { status: "error" });
+      })
+      .catch(() => {
+        if (!cancelled) setSvgState({ status: "error" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [near, props.target, props.artifactId]);
+
+  return (
+    <div ref={container}>
+      <BuiCard className="overflow-hidden text-start text-foreground">
+        <button
+          ref={previewButtonRef}
+          type="button"
+          aria-label={t`Preview ${props.name}`}
+          onClick={onOpenPreview}
+          className="grid h-44 w-full place-items-center overflow-hidden border-b border-border p-4 transition-opacity hover:opacity-95"
+          style={SVG_CHECKER_STYLE}
+        >
+          {svgState.status === "ready" ? (
+            <img
+              src={svgState.dataUrl}
+              alt={props.name}
+              className="max-h-full max-w-full object-contain"
+            />
+          ) : svgState.status === "loading" ? (
+            <Spinner aria-label={t`Loading preview…`} />
+          ) : (
+            <FileText size={24} className="text-muted-foreground" />
+          )}
+        </button>
+        <div className="flex items-center gap-2 px-3.5 py-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-body font-medium">{props.name}</div>
+            <div className="text-body-sm text-muted-foreground">
+              SVG · {formatSize(props.size)}
+            </div>
+          </div>
+          {onLocate ? (
+            <IconTooltip label="在画布中定位">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="在画布中定位"
+                onClick={onLocate}
+                className="text-muted-foreground"
+              >
+                <LocateFixed size={17} strokeWidth={1.85} />
+              </Button>
+            </IconTooltip>
+          ) : null}
+          <IconTooltip label={t`Download ${props.name}`}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t`Download ${props.name}`}
+              onClick={() => void onDownload()}
+              className="text-muted-foreground"
+            >
+              <Download size={18} strokeWidth={1.8} />
+            </Button>
+          </IconTooltip>
+        </div>
+      </BuiCard>
+    </div>
   );
 }
 

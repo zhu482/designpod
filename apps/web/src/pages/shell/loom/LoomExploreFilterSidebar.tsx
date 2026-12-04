@@ -1,0 +1,215 @@
+import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+
+export interface ExploreChannelOption<T extends string = string> {
+  readonly id: T;
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly testId?: string;
+}
+
+export interface ExploreSegmentedOption<T extends string = string> {
+  readonly id: T;
+  readonly label: string;
+  readonly icon?: ReactNode;
+}
+
+/**
+ * Shared left filter sidebar shell for Inspiration Explore views (Gallery Visual,
+ * Gallery Web, and Daily News). Locks width, surface, border, padding, and
+ * vertical rhythm to one unified Studio spec across all explore sub-views.
+ */
+export function LoomExploreFilterSidebar({
+  ariaLabel,
+  children,
+  footer,
+}: {
+  ariaLabel: string;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <aside
+      aria-label={ariaLabel}
+      className="flex w-64 shrink-0 flex-col justify-between gap-4 border-e border-border/60 bg-card px-4 py-5"
+    >
+      <div className="rk-scroll flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">{children}</div>
+      {footer ? <div className="shrink-0 border-t border-border/50 pt-4">{footer}</div> : null}
+    </aside>
+  );
+}
+
+/**
+ * Top primary channel navigation (scalable open studio list with mist active fill
+ * and minimal obsidian indicator dot).
+ */
+export function ExploreChannelGroup<T extends string>({
+  title,
+  ariaLabel,
+  options,
+  activeId,
+  onSelect,
+}: {
+  title: string;
+  ariaLabel: string;
+  options: readonly ExploreChannelOption<T>[];
+  activeId: T;
+  onSelect: (id: T) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 border-b border-border/50 pb-4">
+      <span className="mb-1 px-2 text-[12px] leading-[16px] font-medium tracking-[0.1px] text-muted-foreground">
+        {title}
+      </span>
+      <div role="tablist" aria-label={ariaLabel} className="flex flex-col gap-0.5">
+        {options.map((opt) => {
+          const Icon = opt.icon;
+          const active = opt.id === activeId;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-testid={opt.testId}
+              onClick={() => onSelect(opt.id)}
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                active
+                  ? "bg-background text-foreground dark:bg-secondary/80"
+                  : "text-muted-foreground hover:bg-background/60 hover:text-foreground dark:hover:bg-secondary/45"
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <Icon
+                  className={`size-[17px] shrink-0 ${active ? "text-primary" : ""}`}
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+                <span
+                  className={`truncate text-[12px] leading-[16px] tracking-[0.1px] ${
+                    active ? "font-medium text-foreground" : "font-normal"
+                  }`}
+                >
+                  {opt.label}
+                </span>
+              </span>
+              <span
+                aria-hidden="true"
+                className={`size-1.5 shrink-0 rounded-full bg-primary transition-opacity duration-120 ${
+                  active ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Filter group wrapper with crisp foreground label and optional right-aligned action.
+ */
+export function ExploreFilterSection({
+  title,
+  actionLabel,
+  onAction,
+  children,
+}: {
+  title: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between px-1">
+        <span className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-foreground">
+          {title}
+        </span>
+        {actionLabel && onAction ? (
+          <button
+            type="button"
+            onClick={onAction}
+            className="text-[11px] font-medium text-muted-foreground transition-colors duration-120 hover:text-foreground"
+          >
+            {actionLabel}
+          </button>
+        ) : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Fluid borderless mist pill; switches to solid obsidian when active.
+ */
+export function ExploreFilterPill({
+  active,
+  onClick,
+  children,
+  className = "",
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        active
+          ? "bg-primary text-primary-foreground shadow-xs"
+          : "bg-background text-muted-foreground hover:bg-secondary hover:text-foreground dark:bg-secondary/75 dark:hover:bg-secondary"
+      } ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * Unified 3-column geometric segmented bar inside a soft mist trough.
+ */
+export function ExploreSegmentedBar<T extends string>({
+  ariaLabel,
+  options,
+  activeId,
+  onSelect,
+}: {
+  ariaLabel: string;
+  options: readonly ExploreSegmentedOption<T>[];
+  activeId: T | undefined;
+  onSelect: (id: T) => void;
+}) {
+  return (
+    <fieldset
+      aria-label={ariaLabel}
+      className="m-0 grid grid-cols-3 gap-1 rounded-xl border-0 bg-background p-1 dark:bg-secondary/75"
+    >
+      {options.map((opt) => {
+        const active = opt.id === activeId;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onSelect(opt.id)}
+            className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[12px] leading-[16px] font-medium transition-all duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              active
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground hover:bg-card/80 hover:text-foreground"
+            }`}
+          >
+            {opt.icon}
+            <span className="whitespace-nowrap">{opt.label}</span>
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+}

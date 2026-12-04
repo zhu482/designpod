@@ -60,6 +60,9 @@ CREATE TABLE IF NOT EXISTS items (
 CREATE INDEX IF NOT EXISTS items_source ON items(source);
 CREATE INDEX IF NOT EXISTS items_fetched_at ON items(fetched_at DESC);
 CREATE INDEX IF NOT EXISTS items_source_fetched ON items(source, fetched_at DESC);
+CREATE INDEX IF NOT EXISTS items_purpose_fetched ON items(purpose, fetched_at DESC);
+CREATE INDEX IF NOT EXISTS items_style_fetched ON items(style, fetched_at DESC);
+CREATE INDEX IF NOT EXISTS items_purpose_style_fetched ON items(purpose, style, fetched_at DESC);
 CREATE TABLE IF NOT EXISTS concepts (source TEXT NOT NULL, name TEXT NOT NULL, patterns TEXT, count INTEGER, fetched_at TEXT, PRIMARY KEY(source,name));
 CREATE TABLE IF NOT EXISTS crawl_log (source TEXT NOT NULL, url TEXT NOT NULL, status TEXT, http INTEGER, note TEXT, at TEXT, PRIMARY KEY(source,url));
 CREATE TABLE IF NOT EXISTS runs (run_id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT, started_at TEXT, finished_at TEXT, stored INTEGER, errors INTEGER, skipped INTEGER, notes TEXT);
@@ -78,6 +81,46 @@ CREATE TRIGGER IF NOT EXISTS items_au AFTER UPDATE ON items BEGIN
   INSERT INTO items_fts(rowid,title,prompt,tags,description) VALUES (new.rowid,new.title,new.prompt,new.tags,new.description);
 END;
 `;
+
+export function ensureGalleryPerformanceIndexes(dbPath: string): void {
+  if (!fs.existsSync(dbPath)) return;
+  let ro: DatabaseSync | null = null;
+  try {
+    ro = new DatabaseSync(dbPath, { readOnly: true });
+    const rows = ro
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type='index' AND name IN ('items_purpose_fetched','items_style_fetched','items_purpose_style_fetched')",
+      )
+      .all() as Array<{ name: string }>;
+    if (rows.length === 3) return;
+  } catch {
+    return;
+  } finally {
+    try {
+      ro?.close();
+    } catch {
+      // ignore
+    }
+  }
+  let rw: DatabaseSync | null = null;
+  try {
+    rw = new DatabaseSync(dbPath);
+    rw.exec(`
+      PRAGMA busy_timeout = 5000;
+      CREATE INDEX IF NOT EXISTS items_purpose_fetched ON items(purpose, fetched_at DESC);
+      CREATE INDEX IF NOT EXISTS items_style_fetched ON items(style, fetched_at DESC);
+      CREATE INDEX IF NOT EXISTS items_purpose_style_fetched ON items(purpose, style, fetched_at DESC);
+    `);
+  } catch {
+    // non-fatal if db is read-only or locked
+  } finally {
+    try {
+      rw?.close();
+    } catch {
+      // ignore
+    }
+  }
+}
 
 export function ensureGallerySchema(db: DatabaseSync): { ftsTokenizer: "trigram" | "unicode61" | "none" } {
   db.exec(BASE_SCHEMA);

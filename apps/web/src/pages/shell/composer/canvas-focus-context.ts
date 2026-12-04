@@ -22,6 +22,9 @@ const KIND_LABELS: Record<string, string> = {
   storyboard: "分镜",
   video: "视频",
   clip: "剪辑",
+  table: "表格",
+  chart: "图表",
+  audio: "音频",
 };
 
 export function canvasCardKindLabel(kind: string): string {

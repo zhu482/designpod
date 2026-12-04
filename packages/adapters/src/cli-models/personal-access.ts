@@ -18,9 +18,12 @@ export const PERSONAL_CLI_SHARED_REFUSAL =
 export function personalCliAccessCheck(deps: {
   prisma: PrismaClient;
   billingEnabled?: boolean;
+  /** Local single-machine desktop/loopback deployments allow multiple local accounts on the same computer. */
+  allowMultipleLocalAccounts?: boolean;
 }): PersonalCliAccessCheck {
   return async () => {
     if (await modelCreditBillingEnabled(deps)) return PERSONAL_CLI_BILLING_REFUSAL;
+    if (deps.allowMultipleLocalAccounts) return undefined;
     const people = await runAsSystem("check that Personal CLI access serves one person", () =>
       deps.prisma.user.count({
         where: {

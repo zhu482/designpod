@@ -659,3 +659,15 @@ it("announces the first reply in a thread that opened empty", () => {
   render(baseProps([{ ...textMessage("m1", "bot", "Hello there"), botId: "bot" }]));
   expect(liveRegion()).toBe("Atlas: Hello there");
 });
+
+it("shows immediate working feedback while an optimistic pending user message is sending", () => {
+  const pending = { ...textMessage("pending:local-1", "user", "帮我看一下画布"), seq: 100 };
+  render({
+    ...baseProps([...history(), pending]),
+    running: false,
+    workingBots: [],
+  });
+  const status = container.querySelector('div[role="status"]');
+  expect(status).not.toBeNull();
+  expect(status?.textContent).toContain("正在发送并连接模型");
+});

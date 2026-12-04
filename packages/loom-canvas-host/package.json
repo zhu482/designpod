@@ -13,6 +13,7 @@
     "./panels/presentation": "./src/panels/PresentationDetailWorkspace.tsx",
     "./panels/webpage": "./src/panels/WebDetailWorkspace.tsx",
     "./panels/storyboard": "./src/panels/StoryboardDetailWorkspace.tsx",
+    "./panels/table": "./src/panels/TableDetailWorkspace.tsx",
     "./panels/video": "./src/panels/VideoDetailWorkspace.tsx"
   },
   "scripts": {

@@ -20,6 +20,7 @@ import {
   renderReasoningSnapshotFallbackDataUrl,
 } from "./blocksuite";
 import { buildLoomFileUrl } from "./ipc-transport";
+import { prewarmWorkspaceHtmlThumbnail } from "./html-thumbnail";
 import { OPENBOT_COLOR_SCHEME_ATTRIBUTE, readOpenbotColorScheme } from "./openbot-color-scheme";
 import { LoomInlineTextEditor } from "./LoomInlineTextEditor";
 import { renderLoomAssetPicker } from "./LoomUnifiedResourcePicker";
@@ -521,6 +522,9 @@ function LoomArtifactPreview({
 }) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const frameRef = React.useRef<HTMLIFrameElement>(null);
+  const bodyObserverRef = React.useRef<ResizeObserver | null>(null);
+  const heightDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const baseSrc = src.split("?")[0] ?? src;
   const [size, setSize] = React.useState<{ width: number; height: number } | null>(null);
   const [savedRevision, setSavedRevision] = React.useState(0);
   const effectiveWebWidth = viewportWidth ?? WEB_VIEWPORT.designWidth;
@@ -537,10 +541,15 @@ function LoomArtifactPreview({
     if (!presentation) {
       setWebHeight(WEB_VIEWPORT.designHeight);
     }
-  }, [presentation, effectiveWebWidth, src]);
+  }, [presentation, effectiveWebWidth, baseSrc]);
+
+  React.useEffect(() => () => {
+    bodyObserverRef.current?.disconnect();
+    bodyObserverRef.current = null;
+    if (heightDebounceRef.current) clearTimeout(heightDebounceRef.current);
+  }, []);
 
   React.useEffect(() => {
-    const baseSrc = src.split("?")[0] ?? src;
     const handleSaved = (event: Event) => {
       if (!(event instanceof CustomEvent)) return;
       const raw = event.detail;
@@ -559,13 +568,20 @@ function LoomArtifactPreview({
       window.removeEventListener(LOOM_WEB_SAVED_EVENT, handleSaved);
       window.removeEventListener(LOOM_PRESENTATION_SAVED_EVENT, handleSaved);
     };
-  }, [serverId, src]);
+  }, [serverId, baseSrc]);
 
   React.useLayoutEffect(() => {
     const target = containerRef.current;
     if (!target) return;
     const measure = (width: number, height: number) => {
-      setSize((prev) => (prev?.width === width && prev.height === height ? prev : { width, height }));
+      const nextW = Math.round(width);
+      const nextH = Math.round(height);
+      if (nextW <= 0 || nextH <= 0) return;
+      setSize((prev) =>
+        prev && Math.abs(prev.width - nextW) <= 1 && Math.abs(prev.height - nextH) <= 1
+          ? prev
+          : { width: nextW, height: nextH },
+      );
     };
     measure(target.clientWidth, target.clientHeight);
     if (typeof ResizeObserver === "undefined") return;
@@ -588,6 +604,11 @@ function LoomArtifactPreview({
     }
   }, [presentation]);
 
+  const scheduleSyncWebHeight = React.useCallback((target: HTMLIFrameElement | null) => {
+    if (heightDebounceRef.current) clearTimeout(heightDebounceRef.current);
+    heightDebounceRef.current = setTimeout(() => syncWebHeight(target), 120);
+  }, [syncWebHeight]);
+
   const fit = React.useMemo(() => {
     if (!size || size.width <= 0 || size.height <= 0) return null;
     if (presentation) return computePreviewFit(size, design);
@@ -600,7 +621,16 @@ function LoomArtifactPreview({
   const resolvedSrc = savedRevision > 0 ? `${src}${src.includes("?") ? "&" : "?"}rev=${savedRevision}` : src;
 
   return (
-    <div ref={containerRef} style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#ffffff" }}>
+    <div
+      ref={containerRef}
+      style={{
+        position: "absolute",
+        inset: 0,
+        overflow: "hidden",
+        background: "#ffffff",
+        contain: "layout paint",
+      }}
+    >
       {live ? (
         <iframe
           ref={frameRef}
@@ -615,10 +645,12 @@ function LoomArtifactPreview({
             maxWidth: "none",
             maxHeight: "none",
             border: 0,
-            left: fit?.left ?? 0,
-            top: fit?.top ?? 0,
-            transform: `scale(${fit?.scale ?? 1})`,
+            left: 0,
+            top: 0,
+            transform: `translate3d(${fit?.left ?? 0}px, ${fit?.top ?? 0}px, 0) scale(${fit?.scale ?? 1})`,
             transformOrigin: "top left",
+            backfaceVisibility: "hidden",
+            willChange: "transform",
             opacity: fit ? 1 : 0,
             pointerEvents: allowPointerEvents ? "auto" : "none",
           }}
@@ -626,12 +658,14 @@ function LoomArtifactPreview({
             const target = event.currentTarget;
             if (!presentation) {
               syncWebHeight(target);
+              bodyObserverRef.current?.disconnect();
+              bodyObserverRef.current = null;
               try {
                 const body = target.contentDocument?.body;
                 if (body && typeof ResizeObserver !== "undefined") {
-                  const ro = new ResizeObserver(() => syncWebHeight(target));
+                  const ro = new ResizeObserver(() => scheduleSyncWebHeight(target));
                   ro.observe(body);
-                  target.addEventListener("unload", () => ro.disconnect(), { once: true });
+                  bodyObserverRef.current = ro;
                 }
               } catch { /* ignore */ }
             }
@@ -830,10 +864,12 @@ function inferSavedAssetKind(
   const lowerName = filename.toLowerCase();
   const lowerMime = mime.toLowerCase();
   if (lowerMime.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(lowerName)) return "image";
-  if (lowerMime.startsWith("video/") || /\.(mp4|mov|webm|m4v)$/i.test(lowerName)) return "video";
+  if (lowerMime.startsWith("video/") || /\.(mp4|mov|webm|m4v)$/i.test(lowerName) || /\.(timeline|opencut)\.json$/i.test(lowerName)) return "video";
   if (lowerMime.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(lowerName)) return "audio";
+  if (/\.storyboard\.json$/i.test(lowerName)) return "script";
+  if (/\.(pptx?|key|odp|ppt\.html)$/i.test(lowerName) || (/\.html?$/i.test(lowerName) && /(ppt|deck|slide|presentation)/i.test(lowerName))) return "slides";
   if (lowerMime === "text/html" || /\.html?$/i.test(lowerName)) return "webpage";
-  if (lowerMime.startsWith("text/") || /\.(md|txt|markdown)$/i.test(lowerName)) return "text";
+  if (lowerMime.startsWith("text/") || /\.(md|txt|markdown|csv|tsv)$/i.test(lowerName)) return "text";
   return "file";
 }
 
@@ -878,7 +914,9 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
         resolveAssetUrl={(relPath) => buildLoomFileUrl(options.agentId, relPath, options.serverId)}
       />
     ),
-    renderArtifactPreview: (props) => <LoomArtifactPreview key={props.src} serverId={options.serverId} {...props} />,
+    renderArtifactPreview: (props) => (
+      <LoomArtifactPreview key={props.src.split("?")[0] ?? props.src} serverId={options.serverId} {...props} />
+    ),
     renderArtifactThumbnail: ({ title, presentation }) => (
       <div className="canvas-artifact-cover">
         <small>{presentation ? "演示文稿" : "交互网页"}</small>
@@ -926,10 +964,32 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
       if (stat.exists) return;
       const safeTitle = (title || "未命名网页").replace(/[<>&"]/g, "");
       const html = DEFAULT_NEW_WEBPAGE_HTML.replace("<title>未命名网页</title>", `<title>${safeTitle}</title>`);
-      await backend.writeFile({ agentId: options.agentId, path, text: html });
+      const written = await backend.writeFile({ agentId: options.agentId, path, text: html });
+      prewarmWorkspaceHtmlThumbnail({
+        agentId: options.agentId,
+        path,
+        html,
+        mtimeMs: written.mtimeMs,
+        isPresentation: false,
+        backend,
+        baseUrl: buildLoomFileUrl(options.agentId, path, options.serverId),
+      });
     },
     writeWebPageFile: async ({ path, html, notify = false }) => {
-      await backend.writeFile({ agentId: options.agentId, path, text: html });
+      const written = await backend.writeFile({ agentId: options.agentId, path, text: html });
+      const isPpt =
+        /data-loom-slide|class=["'][^"']*\bloom-slide\b/i.test(html) ||
+        /(?:^|\/)(?:presentations?|decks?|slides?|ppt)\//i.test(path) ||
+        /canvas-ppt-/i.test(path);
+      prewarmWorkspaceHtmlThumbnail({
+        agentId: options.agentId,
+        path,
+        html,
+        mtimeMs: written.mtimeMs,
+        isPresentation: isPpt,
+        backend,
+        baseUrl: buildLoomFileUrl(options.agentId, path, options.serverId),
+      });
       if (notify) {
         dispatchWebPageSaved({ agentId: options.agentId, path, savedAt: Date.now() });
       }
@@ -939,7 +999,16 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
       if (stat.exists) return;
       const safeTitle = (title || "未命名演示").replace(/[<>&"]/g, "");
       const html = DEFAULT_NEW_PRESENTATION_HTML.replace("<title>未命名演示</title>", `<title>${safeTitle}</title>`);
-      await backend.writeFile({ agentId: options.agentId, path, text: html });
+      const written = await backend.writeFile({ agentId: options.agentId, path, text: html });
+      prewarmWorkspaceHtmlThumbnail({
+        agentId: options.agentId,
+        path,
+        html,
+        mtimeMs: written.mtimeMs,
+        isPresentation: true,
+        backend,
+        baseUrl: buildLoomFileUrl(options.agentId, path, options.serverId),
+      });
     },
     ...(options?.selectTextReference ? { selectTextReference: options.selectTextReference } : {}),
     ...(backend.createPersonalAsset || backend.saveWorkspaceFileToPersonalAssets

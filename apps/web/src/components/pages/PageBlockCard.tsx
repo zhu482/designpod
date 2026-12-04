@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { useSendToCanvas } from "../../lib/loom/loom-canvas-navigation";
 import type { PageBlock } from "../../lib/pages/page-cards";
 import { useOpenPage, usePageDocument, useReviewedPageContent } from "../../lib/pages/pages";
 import { useSpaceQueries } from "../../lib/query/query";
@@ -22,6 +23,7 @@ export function PageBlockCard({
   const queries = useSpaceQueries();
   const queryClient = useQueryClient();
   const openPage = useOpenPage();
+  const sendToCanvas = useSendToCanvas();
   const current = useQuery(queries.pages.get.queryOptions({ input: { pageId: block.pageId } }));
   const saved = useQuery({
     ...queries.pages.get.queryOptions({ input: { pageId: block.pageId, version: block.version } }),
@@ -42,14 +44,28 @@ export function PageBlockCard({
   const viewer = usePageDocument(useReviewedPageContent(block.pageId, shown));
   const deleted = errorCode(current.error) === "NOT_FOUND";
   const unread = shown === undefined && (updated ? saved.isError : current.isError);
+  const resolvedTitle = current.data?.title ?? block.title;
   return (
     <PageCard
-      title={current.data?.title ?? block.title}
+      title={resolvedTitle}
       document={deleted ? null : viewer.document}
       failed={viewer.failed || unread}
       updated={updated}
       updatedAt={current.data?.updatedAt}
       visibility={current.data?.visibility}
+      onSendToCanvas={
+        !deleted && viewer.document && sendToCanvas
+          ? () => {
+              const doc = viewer.document!;
+              void sendToCanvas({
+                kind: "document",
+                title: resolvedTitle,
+                content: doc,
+                format: /<!doctype|<html|<body/i.test(doc) ? "html" : "markdown",
+              });
+            }
+          : undefined
+      }
       onOpen={
         deleted
           ? undefined

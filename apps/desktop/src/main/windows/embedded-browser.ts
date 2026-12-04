@@ -11,17 +11,25 @@ import type { WebContents } from "electron";
 import { app, BrowserWindow, clipboard, ipcMain, Menu, WebContentsView } from "electron";
 import { handleIpc } from "../ipc/ipc.js";
 
+type EmbeddedGridMode = "off" | "columns" | "baseline8";
+
 interface EmbeddedBrowserEntry {
   readonly sessionId: string;
   readonly view: WebContentsView;
   readonly owner: BrowserWindow;
   attached: boolean;
   visible: boolean;
-  gridEnabled: boolean;
+  lastBounds: RakazoDesktopBrowserBounds | null;
+  gridMode: EmbeddedGridMode;
   url: string;
   title: string;
   loading: boolean;
   loadError: string | null;
+}
+
+function normalizeGridMode(raw: unknown): EmbeddedGridMode {
+  if (raw === "columns" || raw === "baseline8" || raw === "off") return raw;
+  return raw === true ? "columns" : "off";
 }
 
 const EXTRACT_PAGE_SCRIPT = `(() => {
@@ -205,15 +213,20 @@ const EXTRACT_PAGE_SCRIPT = `(() => {
   });
 })()`;
 
-function gridOverlayScript(enabled: boolean): string {
+function gridOverlayScript(mode: EmbeddedGridMode): string {
   return `(() => {
     const id = "__loom_grid_overlay__";
-    const existing = document.getElementById(id);
-    if (!${enabled ? "true" : "false"}) {
-      if (existing) existing.remove();
-      return true;
+    const win = window;
+    const prevCleanup = win.__loomGridCleanup__;
+    if (typeof prevCleanup === "function") {
+      try { prevCleanup(); } catch {}
+      win.__loomGridCleanup__ = null;
     }
-    if (existing) return true;
+    const existing = document.getElementById(id);
+    if (existing) existing.remove();
+    const mode = ${JSON.stringify(mode)};
+    if (mode === "off") return true;
+
     const root = document.createElement("div");
     root.id = id;
     root.setAttribute("aria-hidden", "true");
@@ -222,23 +235,122 @@ function gridOverlayScript(enabled: boolean): string {
       inset: "0",
       zIndex: "2147483647",
       pointerEvents: "none",
-      display: "grid",
-      gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
-      gap: "12px",
-      padding: "0 16px",
       boxSizing: "border-box",
+      overflow: "hidden",
     });
-    for (let i = 0; i < 12; i += 1) {
-      const col = document.createElement("div");
-      Object.assign(col.style, {
-        height: "100%",
-        borderLeft: "1px solid rgba(20, 21, 24, 0.09)",
-        borderRight: "1px solid rgba(20, 21, 24, 0.09)",
-        background: "rgba(20, 21, 24, 0.025)",
+
+    const render = () => {
+      root.innerHTML = "";
+      const w = win.innerWidth || 1440;
+      const colCount = w <= 480 ? 4 : w <= 900 ? 8 : 12;
+      const gutterPx = w <= 480 ? 12 : w <= 900 ? 16 : 20;
+      const marginPx = w <= 480 ? 16 : w <= 900 ? 24 : 32;
+
+      if (mode === "columns") {
+        const grid = document.createElement("div");
+        Object.assign(grid.style, {
+          display: "grid",
+          width: "100%",
+          height: "100%",
+          gridTemplateColumns: "repeat(" + colCount + ", minmax(0, 1fr))",
+          gap: gutterPx + "px",
+          padding: "0 " + marginPx + "px",
+          boxSizing: "border-box",
+        });
+        for (let i = 0; i < colCount; i += 1) {
+          const col = document.createElement("div");
+          Object.assign(col.style, {
+            position: "relative",
+            height: "100%",
+            borderLeft: "1px solid rgba(244, 63, 94, 0.28)",
+            borderRight: "1px solid rgba(244, 63, 94, 0.28)",
+            background: "rgba(244, 63, 94, 0.09)",
+          });
+          const num = document.createElement("span");
+          num.textContent = String(i + 1);
+          Object.assign(num.style, {
+            position: "absolute",
+            top: "6px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+            fontSize: "10px",
+            fontWeight: "500",
+            lineHeight: "1",
+            color: "rgba(244, 63, 94, 0.88)",
+          });
+          col.appendChild(num);
+          grid.appendChild(col);
+        }
+        root.appendChild(grid);
+
+        const center = document.createElement("div");
+        Object.assign(center.style, {
+          position: "absolute",
+          top: "0",
+          bottom: "0",
+          left: "50%",
+          width: "1px",
+          transform: "translateX(-50%)",
+          borderLeft: "1px dashed rgba(244, 63, 94, 0.45)",
+        });
+        root.appendChild(center);
+      } else {
+        const layer = document.createElement("div");
+        Object.assign(layer.style, {
+          width: "100%",
+          height: "100%",
+          backgroundImage: [
+            "linear-gradient(to right, rgba(244, 63, 94, 0.14) 1px, transparent 1px)",
+            "linear-gradient(to bottom, rgba(244, 63, 94, 0.14) 1px, transparent 1px)",
+            "linear-gradient(to right, rgba(244, 63, 94, 0.30) 1px, transparent 1px)",
+            "linear-gradient(to bottom, rgba(244, 63, 94, 0.30) 1px, transparent 1px)",
+          ].join(", "),
+          backgroundSize: "8px 8px, 8px 8px, 32px 32px, 32px 32px",
+        });
+        root.appendChild(layer);
+      }
+
+      const hud = document.createElement("div");
+      Object.assign(hud.style, {
+        position: "absolute",
+        top: "12px",
+        right: "12px",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "6px",
+        padding: "4px 10px",
+        borderRadius: "9999px",
+        background: "rgba(20, 21, 24, 0.86)",
+        color: "#ffffff",
+        fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+        fontSize: "11px",
+        fontWeight: "500",
+        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.2)",
+        backdropFilter: "blur(8px)",
       });
-      root.appendChild(col);
-    }
+      const dot = document.createElement("span");
+      Object.assign(dot.style, {
+        width: "6px",
+        height: "6px",
+        borderRadius: "9999px",
+        background: "#F43F5E",
+        display: "inline-block",
+      });
+      const text = document.createElement("span");
+      text.textContent = mode === "columns"
+        ? colCount + " 栏 · " + gutterPx + "px 槽 · " + marginPx + "px 边距"
+        : "8px / 32px 间距网格";
+      hud.appendChild(dot);
+      hud.appendChild(text);
+      root.appendChild(hud);
+    };
+
+    render();
     (document.body || document.documentElement)?.appendChild(root);
+    const onResize = () => render();
+    win.addEventListener("resize", onResize);
+    win.__loomGridCleanup__ = () => win.removeEventListener("resize", onResize);
     return true;
   })()`;
 }
@@ -427,6 +539,7 @@ export function startEmbeddedBrowser(): void {
     }
     entry.attached = false;
     entry.visible = false;
+    entry.lastBounds = null;
   };
 
   const destroyEntry = (sessionId: string) => {
@@ -480,7 +593,8 @@ export function startEmbeddedBrowser(): void {
       owner,
       attached: false,
       visible: false,
-      gridEnabled: false,
+      lastBounds: null,
+      gridMode: "off",
       url: "",
       title: "",
       loading: false,
@@ -522,8 +636,8 @@ export function startEmbeddedBrowser(): void {
     });
 
     wc.on("did-finish-load", () => {
-      if (entry.gridEnabled && entry.url) {
-        void wc.executeJavaScript(gridOverlayScript(true)).catch(() => undefined);
+      if (entry.gridMode !== "off" && entry.url) {
+        void wc.executeJavaScript(gridOverlayScript(entry.gridMode)).catch(() => undefined);
       }
     });
 
@@ -693,18 +807,33 @@ export function startEmbeddedBrowser(): void {
       }
     }
 
-    if (!entry.attached) {
+    const justAttached = !entry.attached;
+    if (justAttached) {
       entry.owner.contentView.addChildView(entry.view);
       entry.attached = true;
     }
-    entry.view.setBounds({
+    const nextBounds: RakazoDesktopBrowserBounds = {
       x: Math.round(input.bounds.x),
       y: Math.round(input.bounds.y),
       width: Math.round(input.bounds.width),
       height: Math.round(input.bounds.height),
-    });
-    entry.view.setVisible(true);
-    entry.visible = true;
+    };
+    const prev = entry.lastBounds;
+    if (
+      justAttached ||
+      !prev ||
+      prev.x !== nextBounds.x ||
+      prev.y !== nextBounds.y ||
+      prev.width !== nextBounds.width ||
+      prev.height !== nextBounds.height
+    ) {
+      entry.view.setBounds(nextBounds);
+      entry.lastBounds = nextBounds;
+    }
+    if (justAttached || !entry.visible) {
+      entry.view.setVisible(true);
+      entry.visible = true;
+    }
     return snapshotOf(entry);
   });
 
@@ -767,13 +896,13 @@ export function startEmbeddedBrowser(): void {
     return snapshotOf(entry);
   });
 
-  handleIpc("desktop.browser.setGrid", async (_event, rawSessionId, enabled) => {
+  handleIpc("desktop.browser.setGrid", async (_event, rawSessionId, mode) => {
     const entry = entries.get(sanitizeSessionId(rawSessionId));
     if (!entry || entry.view.webContents.isDestroyed()) return false;
-    entry.gridEnabled = Boolean(enabled);
+    entry.gridMode = normalizeGridMode(mode);
     if (!entry.url) return true;
     await entry.view.webContents
-      .executeJavaScript(gridOverlayScript(entry.gridEnabled))
+      .executeJavaScript(gridOverlayScript(entry.gridMode))
       .catch(() => {
         // Ignore transient eval errors
       });

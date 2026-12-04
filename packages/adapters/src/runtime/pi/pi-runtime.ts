@@ -44,7 +44,10 @@ import {
   midTaskMessageFromPrompt,
   midTaskMessagePrompt,
 } from "../../runs/assembly/run-replies.prompt.js";
-import { extractStreamableLoomCardPreview } from "../../runs/tools/loom-card-stream-preview.js";
+import {
+  extractStreamableLoomCardPreview,
+  extractStreamingLoomCardDelta,
+} from "../../runs/tools/loom-card-stream-preview.js";
 import {
   providerToolCallId,
   runToolCallIds,
@@ -859,6 +862,8 @@ export class PiAgentRuntime implements AgentRuntime {
         const runningToolSteps = new Map<string, string>();
         const streamingToolRawJson = new Map<string, string>();
         const emittedToolPreviews = new Set<string>();
+        const lastToolPreviewDeltaAt = new Map<string, number>();
+        const lastToolPreviewDeltaSig = new Map<string, string>();
         let silentToolContinuations = 0;
         // A reply cut off by a dropped connection continues in the same bubble: no turn break,
         // and a continuation that starts by repeating the end of the cut text loses that repeat.
@@ -938,6 +943,8 @@ export class PiAgentRuntime implements AgentRuntime {
             currentMessageStreamed = "";
             streamingToolRawJson.clear();
             emittedToolPreviews.clear();
+            lastToolPreviewDeltaAt.clear();
+            lastToolPreviewDeltaSig.clear();
             // A later assistant turn supersedes a terminating result's carried reply,
             // except the empty aborted message of a turn the result itself ended.
             if (event.message.stopReason !== "aborted") terminatedReply = undefined;
@@ -990,12 +997,37 @@ export class PiAgentRuntime implements AgentRuntime {
                     );
                     if (preview) {
                       emittedToolPreviews.add(executionId);
+                      lastToolPreviewDeltaAt.set(executionId, Date.now());
                       queue.push({
                         type: "tool_preview",
                         name: block.name,
                         args: { ...preview },
                         executionId,
                       });
+                    }
+                  } else {
+                    const now = Date.now();
+                    const prevAt = lastToolPreviewDeltaAt.get(executionId) ?? 0;
+                    if (now - prevAt >= 320) {
+                      const delta = extractStreamingLoomCardDelta(
+                        block.name,
+                        block.arguments as Record<string, unknown>,
+                        nextRaw,
+                      );
+                      if (delta) {
+                        const prevSig = lastToolPreviewDeltaSig.get(executionId);
+                        const nextSig = `${delta.statusText ?? ""}|${delta.charsGenerated ?? 0}`;
+                        if (nextSig !== prevSig) {
+                          lastToolPreviewDeltaAt.set(executionId, now);
+                          lastToolPreviewDeltaSig.set(executionId, nextSig);
+                          queue.push({
+                            type: "tool_preview_delta",
+                            name: block.name,
+                            args: { ...delta },
+                            executionId,
+                          });
+                        }
+                      }
                     }
                   }
                 }

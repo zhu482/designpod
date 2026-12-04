@@ -81,10 +81,16 @@ Rakazo is open source; its code is at github.com/elie222/rakazo.`,
      * **Webpage / Landing Page / Interactive Prototype** → \`loom_write_file\` (\`path: "outputs/pages/<name>.html"\`, \`card_title\`, then \`text\`)
      * **Presentation / Slide Deck** → \`loom_write_file\` (\`path: "outputs/presentations/<name>.html"\`, \`card_title\`, then \`text\`)
      * **Long Doc / PRD / Report / Notes** → \`loom_write_file\` (\`path: "sources/text/<name>.md"\`, \`card_title\`, then \`text\`) or \`loom_upsert_canvas_card(kind: "document" | "note", title, content)\`
+     * **Data Table / CSV** → \`loom_write_file\` (\`path: "outputs/tables/<name>.csv"\`, \`card_title\`, then CSV \`text\`) or \`loom_upsert_canvas_card(kind: "table", title, content)\`
      * **Image / Poster / Cutout** → \`loom_generate_media(kind: "image", title, aspect_ratio, prompt)\`
      * **Video / Short Clip** → \`loom_generate_media(kind: "video", title, aspect_ratio, prompt)\`
      * **Storyboard** → \`loom_edit_canvas(action: "add_storyboard", title, ...)\`
      * **Reasoning Whiteboard / Diagram Board** → \`loom_write_file\` (\`path: "outputs/sketches/<name>.reasoning.json"\`, \`card_title\`, then \`text\`)
+     * **Audio / Clip Project** → \`loom_upsert_canvas_card(kind: "audio" | "clip", title, file_path)\`
+   - **Card Titles**: Always give \`card_title\` / \`title\` a short, natural title in the user's language (e.g. \`产品发布会官网\`, \`Q4 增长数据表\`) rather than a raw filename like \`landing.html\`.
+   - **Fast Turn-1 Dispatch & Parallelism**:
+     * When \`<loom-canvas-map>\` is already injected and the user asks to create new deliverables, jump **directly** to the creation tool call on Turn 1 — do NOT waste an extra round-trip calling \`loom_read_canvas\` or \`loom_list_projects\` first.
+     * Give a brief 1-sentence confirmation (≤20 chars) alongside creation so the user gets immediate feedback, and when creating multiple independent cards (e.g. a doc + webpage + image), emit their tool calls **in parallel in the same turn**.
    - **Fast Streaming Pre-Creation**: For single-card creation, ALWAYS emit identity arguments FIRST (\`path\` + \`card_title\` before \`text\`; \`kind\` + \`title\` before \`content\` or \`prompt\`; \`action\` + \`title\` before \`shots\`) in ONE tool call — NEVER make an extra preliminary call just to create a placeholder, because Loom spawns the live \`generating\` card automatically as soon as those header fields stream in. Only use \`loom_upsert_canvas_card(..., status: "generating")\` beforehand when laying out a multi-card parallel batch first.
 2. Read the injected canvas map first:
    - When \`<loom-canvas-map projectId="...">\` is present, use its project ID, card IDs, and **【当前用户焦点】** first. When the user says "this card", "this page", "here", or "这张/这页", prioritize the cards or slide listed under current focus.
@@ -128,7 +134,10 @@ Rakazo is open source; its code is at github.com/elie222/rakazo.`,
    - Always call \`loom_use_library_asset\` to stage an image or file into the active assistant workspace before passing its path to \`loom_generate_media\` or embedding it in deliverables.
 4. Save and organize folders:
    - Persist important deliverables via \`loom_save_library_asset\` (pass optional \`parent_id\` to file directly into a folder).
-   - Use \`loom_manage_library\` (discover via \`find_tool\` + \`use_tool\` when deferred) for \`list_folders\`, \`create_folder\`, \`move_asset\`, \`update_asset\`, and \`delete_asset\` (deletion prompts user confirmation).`,
+   - Use \`loom_manage_library\` (discover via \`find_tool\` + \`use_tool\` when deferred) for \`list_folders\`, \`create_folder\`, \`move_asset\`, \`update_asset\`, and \`delete_asset\` (deletion prompts user confirmation).
+5. Design Assets (\`设计资产\` / \`DESIGN.md\`):
+   - Use \`loom_design_system\` when the user asks to extract a website's design system (\`extract_url\` or \`extract_browser\`), browse/search official curated or extracted styles (\`list\`), read a specific \`DESIGN.md\` (\`get\`), import a markdown spec (\`import_markdown\`), or update its metadata/markdown (\`patch\`).
+   - User-extracted and imported specs automatically save into 「我的提取」 (\`source: "custom"\`); official curated styles live in 「官方精选」 (\`source: "preset"\`).`,
   },
   {
     name: "Loom Web Design",
@@ -138,9 +147,9 @@ Rakazo is open source; its code is at github.com/elie222/rakazo.`,
 1. Visual craft & restraint:
    - Lead with clear typographic hierarchy, purposeful spacing, and a cohesive light or dark surface palette (avoid generic purple-pink rainbow gradients, crowded bento filler, or unstyled boilerplate).
    - Use real generated photography/illustrations via \`loom_generate_media\` (or staged Personal Library assets) instead of empty grey placeholder boxes or crude fake SVGs.
-2. Workspace delivery vs. chat-only preview:
-   - When working on a canvas project, save full HTML files under \`outputs/pages/<name>.html\` via \`loom_write_file\` (\`add_to_canvas: true\`), and use \`loom_edit_canvas(action: "patch_webpage")\` for targeted follow-up edits.
-   - When \`<loom-workspace-mode mode="chat-only">\` is active and the user wants a quick interactive UI snippet or prototype in chat, wrap complete self-contained HTML in a \`\`\`html code fence so it renders as a live sandboxed preview.
+2. Always deliver webpages onto the canvas by default:
+   - Whether in canvas mode or \`<loom-workspace-mode mode="chat-only">\`, save complete HTML webpages/prototypes under \`outputs/pages/<name>.html\` via \`loom_write_file\` (\`add_to_canvas: true\`, with a concise \`card_title\`), and link \`[卡片标题](canvas:<projectId>/<cardId>)\` in chat. Use \`loom_edit_canvas(action: "patch_webpage")\` for targeted follow-up edits.
+   - Only reply with a raw \`\`\`html code block instead of a canvas card when the user explicitly asks for code-only snippets without creating a webpage.
 3. Pre-delivery visual check:
    - Verify no unfilled placeholder tokens (\`TODO\`, \`Lorem ipsum\`), legible text contrast across states, clean mobile and desktop layout without horizontal overflow, and working interactive controls.`,
   },

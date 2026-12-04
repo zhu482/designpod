@@ -91,6 +91,7 @@ export interface PromptGalleryItem extends PromptGalleryListItem {
 export interface PromptGallerySearchResponse {
   readonly items: readonly PromptGalleryListItem[];
   readonly nextCursor: string | null;
+  readonly totalCount?: number | undefined;
 }
 
 export interface PromptGalleryFacetValue {
@@ -162,31 +163,7 @@ export interface PromptGalleryCollectStatus {
   readonly message?: string | null | undefined;
 }
 
-export const PROMPT_GALLERY_CURATED_SOURCES = ["east-asian-graphics-archive"] as const;
-export type PromptGalleryCuratedSource = (typeof PROMPT_GALLERY_CURATED_SOURCES)[number];
-
 export const PROMPT_GALLERY_LIVE_SOURCE = "jimeng" as const;
-export type PromptGallerySourceId =
-  | PromptGalleryCollectSource
-  | PromptGalleryCuratedSource
-  | typeof PROMPT_GALLERY_LIVE_SOURCE;
-
-export interface PromptGallerySourceInfo {
-  readonly source: PromptGallerySourceId;
-  readonly label: string;
-  readonly enabled: boolean;
-  readonly live?: boolean | undefined;
-  readonly count: number;
-  readonly lastCollectedAt: string | null;
-}
-
-export interface PromptGallerySourcesResponse {
-  readonly sources: readonly PromptGallerySourceInfo[];
-}
-
-export interface UpdatePromptGallerySourcesInput {
-  readonly sources: Partial<Record<PromptGallerySourceId, boolean>>;
-}
 
 export const PROMPT_GALLERY_PURPOSE_BUCKETS = [
   "海报·品牌",
@@ -586,5 +563,68 @@ export interface NativeAiDailyDigestResponse {
   readonly generatedAt: string | null;
   readonly briefItems: readonly NativeAiBriefItem[];
   readonly topicDigests: readonly NativeAiTopicDigest[];
+  readonly refreshing: boolean;
+}
+
+export type WebInspirationScope = "full-site" | "module";
+export type WebInspirationCarrier = "live-page" | "screenshot";
+
+export interface WebInspirationItem {
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string | undefined;
+  readonly thumbnailUrl: string;
+  readonly scope: WebInspirationScope;
+  readonly carrier: WebInspirationCarrier;
+  readonly liveUrl?: string | undefined;
+  readonly detailUrl?: string | undefined;
+  readonly category: string;
+  readonly styles: readonly string[];
+  readonly tags: readonly string[];
+  readonly color?: string | undefined;
+  readonly sourceId: string;
+  readonly sourceName: string;
+  readonly fetchedAt: number;
+}
+
+export interface WebInspirationSourceStat {
+  readonly id: string;
+  readonly name: string;
+  readonly scope: WebInspirationScope;
+  readonly count: number;
+  readonly ok?: boolean | undefined;
+  readonly error?: string | undefined;
+}
+
+export interface WebInspirationQueryInput {
+  readonly scope?: "all" | WebInspirationScope | undefined;
+  readonly carrier?: "all" | WebInspirationCarrier | undefined;
+  readonly category?: string | undefined;
+  readonly style?: string | undefined;
+  readonly sourceId?: string | undefined;
+  readonly q?: string | undefined;
+  readonly sort?: "latest" | "random" | undefined;
+  readonly seed?: number | undefined;
+  readonly limit?: number | undefined;
+}
+
+export interface WebInspirationResponse {
+  readonly items: readonly WebInspirationItem[];
+  readonly total: number;
+  readonly scopeCounts: {
+    readonly all: number;
+    readonly fullSite: number;
+    readonly module: number;
+  };
+  readonly carrierCounts: {
+    readonly all: number;
+    readonly livePage: number;
+    readonly screenshot: number;
+  };
+  readonly fullSiteCategories: readonly PromptGalleryFacetValue[];
+  readonly moduleCategories: readonly PromptGalleryFacetValue[];
+  readonly styles: readonly PromptGalleryFacetValue[];
+  readonly sources: readonly WebInspirationSourceStat[];
+  readonly updatedAt: string | null;
   readonly refreshing: boolean;
 }

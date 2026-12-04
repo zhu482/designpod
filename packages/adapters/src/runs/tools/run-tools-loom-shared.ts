@@ -3,12 +3,19 @@ import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { LoomCanvasRecord, LoomJsonValue } from "@loom/contracts/ipc";
-import { applyQueuedOp, LoomCanvasStore } from "@loom/engine/canvas-store";
+import {
+  applyQueuedOp,
+  cleanDisplayFileName,
+  extractFileTitleAndExcerpt,
+  isGenericOrInternalTitle,
+  LoomCanvasStore,
+} from "@loom/engine/canvas-store";
 import { LoomCliRuntimeManager } from "@loom/engine/cli-runtime-manager";
 import { imageSizeOfBytes } from "@loom/engine/image-size";
 import type { LoomMediaSecretCipher } from "@loom/engine/media/config-store";
 import { createLocalCliMediaAdapter } from "@loom/engine/media/local-cli-adapter";
 import { LoomMediaService } from "@loom/engine/media/media-service";
+import { LoomDesignSystemStore } from "@loom/engine/design-system";
 import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
 import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
 import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
@@ -74,6 +81,8 @@ export interface LoomToolServices {
   readonly mediaReady: Promise<void>;
   readonly getPersonalAssetStore: (spaceId: string) => LoomPersonalAssetStore;
   readonly getWorkflowStore: (spaceId: string) => LoomWorkflowStore;
+  readonly getDesignSystemStore: (spaceId: string) => LoomDesignSystemStore;
+  readonly engineDataRoot: string;
 }
 
 const servicesByDataDir = new Map<string, LoomToolServices>();
@@ -136,12 +145,25 @@ export function getLoomServices(dataDir: string): LoomToolServices {
     return store;
   };
 
+  const designSystemStores = new Map<string, LoomDesignSystemStore>();
+  const getDesignSystemStore = (spaceId: string): LoomDesignSystemStore => {
+    const key = sanitizeSegment(spaceId) ?? "default";
+    let store = designSystemStores.get(key);
+    if (!store) {
+      store = new LoomDesignSystemStore(join(engineDataRoot, "design-systems", key));
+      designSystemStores.set(key, store);
+    }
+    return store;
+  };
+
   const created: LoomToolServices = {
     canvasStore,
     mediaService,
     mediaReady,
     getPersonalAssetStore,
     getWorkflowStore,
+    getDesignSystemStore,
+    engineDataRoot,
   };
   servicesByDataDir.set(root, created);
   return created;
@@ -229,11 +251,43 @@ export async function applyCanvasOpOnProject(
   };
 }
 
-export type LoomCanvasTouchPhase = "creating" | "updated" | "failed";
+export type LoomCanvasTouchPhase = "creating" | "updated" | "failed" | "streaming";
+
+export interface LoomCanvasDeltaPayload {
+  readonly basicNodes?: readonly LoomCanvasRecord[];
+  readonly images?: readonly LoomCanvasRecord[];
+  readonly removedNodeIds?: readonly string[];
+  readonly loomLastAiEdit?: LoomCanvasRecord;
+}
+
+export interface LoomCanvasStreamPatch {
+  readonly cardId: string;
+  readonly statusText?: string;
+  readonly text?: string;
+  readonly tableData?: {
+    readonly columns: readonly string[];
+    readonly rows: readonly (readonly string[])[];
+  };
+}
+
+const MAX_SSE_DELTA_BYTES = 48 * 1024;
+
+function trimDeltaForSse(delta: LoomCanvasDeltaPayload | undefined): LoomCanvasDeltaPayload | undefined {
+  if (!delta) return undefined;
+  try {
+    const raw = JSON.stringify(delta);
+    if (Buffer.byteLength(raw, "utf8") <= MAX_SSE_DELTA_BYTES) {
+      return delta;
+    }
+  } catch {
+    // Fall back to revision-based loadState on unserializable payload.
+  }
+  return undefined;
+}
 
 /**
- * Push a lightweight `thread.meta` SSE signal so the frontend canvas refreshes immediately
- * without waiting for the 1.5s revision polling interval.
+ * Push a lightweight `thread.meta` SSE signal so the frontend canvas applies incremental deltas
+ * or streaming patches immediately (<20ms, zero extra HTTP round-trips).
  */
 export async function notifyLoomCanvasUpdated(
   ctx: RunContext,
@@ -244,9 +298,13 @@ export async function notifyLoomCanvasUpdated(
     phase: LoomCanvasTouchPhase;
     kind?: string;
     title?: string;
+    delta?: LoomCanvasDeltaPayload;
+    streamPatch?: LoomCanvasStreamPatch;
   },
 ): Promise<void> {
   if (ctx.scripted || !ctx.deps?.events?.append) return;
+  const safeDelta = trimDeltaForSse(detail.delta);
+  const agentId = ctx.thread.groupId ? `group-${ctx.thread.groupId}` : ctx.bot.id;
   try {
     await ctx.deps.events.append({
       spaceId: ctx.run.spaceId,
@@ -255,11 +313,168 @@ export async function notifyLoomCanvasUpdated(
       runId: ctx.runId,
       type: "thread.meta",
       lease: { owner: ctx.workerId, fence: ctx.fence },
-      payload: { loomCanvas: detail },
+      payload: {
+        loomCanvas: {
+          agentId,
+          projectId: detail.projectId,
+          revision: detail.revision,
+          nodeIds: detail.nodeIds,
+          phase: detail.phase,
+          ...(detail.kind ? { kind: detail.kind } : {}),
+          ...(detail.title ? { title: detail.title } : {}),
+          ...(safeDelta ? { delta: safeDelta } : {}),
+          ...(detail.streamPatch ? { streamPatch: detail.streamPatch } : {}),
+        },
+      },
     });
   } catch {
     // Best-effort real-time push; polling remains as fallback.
   }
+}
+
+const RAW_FILENAME_EXT_RE =
+  /\.(?:html?|md|markdown|txt|csv|tsv|xlsx?|json|mp3|wav|m4a|mp4|webm|png|jpe?g|webp|pdf)$/i;
+
+function defaultTitleForKind(kind?: string): string {
+  switch (kind) {
+    case "webpage":
+      return "网页成果";
+    case "presentation":
+      return "演示文稿";
+    case "table":
+      return "数据表格";
+    case "storyboard":
+      return "分镜脚本";
+    case "reasoning":
+      return "思考白板";
+    case "audio":
+      return "音频素材";
+    case "clip":
+      return "剪辑工程";
+    case "image":
+      return "生成图片";
+    case "video":
+      return "生成视频";
+    default:
+      return "文档";
+  }
+}
+
+function syntheticPathForKind(kind?: string): string {
+  switch (kind) {
+    case "webpage":
+      return "page.html";
+    case "presentation":
+      return "deck.html";
+    case "reasoning":
+      return "board.reasoning.json";
+    case "storyboard":
+      return "plan.storyboard.json";
+    case "clip":
+      return "edit.timeline.json";
+    default:
+      return "doc.md";
+  }
+}
+
+function compactPromptTitle(prompt: string, maxLen = 22): string {
+  const normalized = prompt.replace(/\s+/g, " ").trim();
+  if (!normalized) return "";
+  // Prefer the first natural clause before major punctuation if concise.
+  const firstClause = normalized.split(/[。！？!?\n；;]/, 1)[0]?.trim() || normalized;
+  const base = firstClause.length >= 4 ? firstClause : normalized;
+  if (base.length <= maxLen) return base;
+  const sliced = base.slice(0, maxLen);
+  const lastBreak = Math.max(
+    sliced.lastIndexOf("，"),
+    sliced.lastIndexOf(","),
+    sliced.lastIndexOf(" "),
+  );
+  if (lastBreak >= Math.floor(maxLen * 0.55)) {
+    return sliced.slice(0, lastBreak).trim();
+  }
+  return sliced.trim();
+}
+
+function looksLikeRawFilename(candidate: string, filePath?: string): boolean {
+  const trimmed = candidate.trim();
+  if (!trimmed) return true;
+  if (isGenericOrInternalTitle(trimmed)) return true;
+  if (RAW_FILENAME_EXT_RE.test(trimmed)) return true;
+  if (filePath) {
+    const leaf = filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) ?? "";
+    if (leaf && (trimmed === filePath || trimmed === leaf)) return true;
+  }
+  return false;
+}
+
+/**
+ * Instant (<0.1ms), non-blocking card title resolver.
+ * Keeps explicit human-readable titles intact; when omitted or given a raw filename/slug,
+ * extracts the real title from in-memory content (HTML <title>/<h1>, Markdown heading, JSON title),
+ * falling back to a clean humanized filename or concise prompt clause.
+ */
+export function resolveSmartCardTitle(options: {
+  explicitTitle?: string | undefined;
+  filePath?: string | undefined;
+  content?: string | undefined;
+  kind?: string | undefined;
+  prompt?: string | undefined;
+}): string {
+  const explicit = options.explicitTitle?.trim() ?? "";
+  if (explicit && !looksLikeRawFilename(explicit, options.filePath)) {
+    return explicit.slice(0, 64);
+  }
+
+  if (options.content && options.content.trim()) {
+    const extracted = extractFileTitleAndExcerpt(
+      options.filePath || syntheticPathForKind(options.kind),
+      options.content.slice(0, 12 * 1024),
+    );
+    if (extracted.title && !isGenericOrInternalTitle(extracted.title)) {
+      return extracted.title.slice(0, 64);
+    }
+  }
+
+  if (explicit && !isGenericOrInternalTitle(explicit)) {
+    const cleanedExplicit = cleanDisplayFileName(explicit, {
+      isPresentation: options.kind === "presentation",
+    });
+    if (cleanedExplicit && !isGenericOrInternalTitle(cleanedExplicit)) {
+      return cleanedExplicit.slice(0, 64);
+    }
+  }
+
+  if (options.prompt && options.prompt.trim()) {
+    const fromPrompt = compactPromptTitle(options.prompt);
+    if (fromPrompt) return fromPrompt;
+  }
+
+  if (options.filePath && options.filePath.trim()) {
+    const cleanedPath = cleanDisplayFileName(options.filePath, {
+      isPresentation: options.kind === "presentation",
+    });
+    if (cleanedPath) return cleanedPath.slice(0, 64);
+  }
+
+  return defaultTitleForKind(options.kind);
+}
+
+function tryParseStoryboardPlan(content: string | undefined): LoomJsonValue | undefined {
+  if (!content || !content.trim()) return undefined;
+  try {
+    const parsed = JSON.parse(content) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const rec = parsed as Record<string, unknown>;
+      if (rec.storyboard && typeof rec.storyboard === "object" && !Array.isArray(rec.storyboard)) {
+        return rec.storyboard as LoomJsonValue;
+      }
+      return rec as LoomJsonValue;
+    }
+  } catch {
+    // Non-blocking fallback when storyboard JSON is incomplete/invalid.
+  }
+  return undefined;
 }
 
 function buildUpsertCanvasOp(
@@ -295,6 +510,8 @@ function buildUpsertCanvasOp(
     ...(options.taskId ? { taskId: options.taskId } : {}),
     ...(options.phase ? { phase: options.phase } : {}),
   };
+  const parsedStoryboardPlan =
+    options.kind === "storyboard" ? tryParseStoryboardPlan(options.content) : undefined;
 
   if (explicitId && hasCanvasCard(state, explicitId)) {
     return {
@@ -302,6 +519,7 @@ function buildUpsertCanvasOp(
       id: explicitId,
       title: options.title,
       ...(options.content !== undefined ? { text: options.content } : {}),
+      ...(parsedStoryboardPlan !== undefined ? { plan: parsedStoryboardPlan } : {}),
       ...(options.filePath ? { file: options.filePath } : {}),
       ...(typeof options.x === "number" ? { x: options.x } : {}),
       ...(typeof options.y === "number" ? { y: options.y } : {}),
@@ -344,6 +562,8 @@ function buildUpsertCanvasOp(
   if (options.kind === "storyboard") {
     return {
       type: "add-storyboard",
+      ...(options.filePath ? { file: options.filePath } : {}),
+      ...(parsedStoryboardPlan !== undefined ? { plan: parsedStoryboardPlan } : {}),
       ...coords,
     };
   }
@@ -351,6 +571,29 @@ function buildUpsertCanvasOp(
     return {
       type: "add-sketch",
       ...(options.filePath ? { file: options.filePath } : {}),
+      ...coords,
+    };
+  }
+  if (options.kind === "table") {
+    return {
+      type: "add-table",
+      ...(options.filePath ? { file: options.filePath } : {}),
+      ...(options.content !== undefined ? { text: options.content } : {}),
+      ...coords,
+    };
+  }
+  if (options.kind === "audio") {
+    return {
+      type: "add-audio",
+      ...(options.filePath ? { file: options.filePath } : {}),
+      ...coords,
+    };
+  }
+  if (options.kind === "clip") {
+    return {
+      type: "add-clip",
+      ...(options.filePath ? { file: options.filePath } : {}),
+      ...(options.content !== undefined ? { text: options.content } : {}),
       ...coords,
     };
   }
@@ -442,17 +685,39 @@ export async function upsertNodeOnCanvas(
     expectedRevision: snapshot.revision,
   });
 
-  const lastAiEdit = nextState.loomLastAiEdit as { nodeIds?: unknown } | undefined;
+  const lastAiEdit = nextState.loomLastAiEdit as LoomCanvasRecord | undefined;
   const touchedId =
     Array.isArray(lastAiEdit?.nodeIds) && typeof lastAiEdit.nodeIds[0] === "string"
       ? lastAiEdit.nodeIds[0]
       : (explicitId ?? "");
+
+  const patchedBasicNodes = Array.isArray(nextState.workbenchBasicNodes)
+    ? (nextState.workbenchBasicNodes as LoomCanvasRecord[])
+    : [];
+  const patchedImages = Array.isArray(nextState.workbenchImages)
+    ? (nextState.workbenchImages as LoomCanvasRecord[])
+    : [];
+  const touchedBasic = touchedId
+    ? patchedBasicNodes.find((item) => item && typeof item === "object" && item.id === touchedId)
+    : undefined;
+  const touchedImage = touchedId
+    ? patchedImages.find((item) => item && typeof item === "object" && item.id === touchedId)
+    : undefined;
+  const delta: LoomCanvasDeltaPayload | undefined =
+    touchedBasic || touchedImage
+      ? {
+          ...(touchedBasic ? { basicNodes: [touchedBasic] } : {}),
+          ...(touchedImage ? { images: [touchedImage] } : {}),
+          ...(lastAiEdit ? { loomLastAiEdit: lastAiEdit } : {}),
+        }
+      : undefined;
 
   return {
     nodeId: touchedId,
     revision: patched.revision,
     projectId: resolvedProjectId,
     existedBefore,
+    ...(delta ? { delta } : {}),
   };
 }
 
@@ -526,6 +791,7 @@ export async function precreateLoomCanvasCardForStream(
         phase: "creating",
         kind: preview.kind,
         title: preview.title,
+        ...(res.delta ? { delta: res.delta } : {}),
       });
       return entry;
     } catch {
@@ -537,6 +803,51 @@ export async function precreateLoomCanvasCardForStream(
 
   pendingMap.set(event.executionId, promise);
   await promise;
+}
+
+/**
+ * Push an ephemeral in-memory streaming update (live status text, partial markdown, or partial
+ * table rows) straight to a pre-created canvas card via SSE without writing canvas-state.json.
+ */
+export async function streamLoomCanvasCardProgress(
+  ctx: RunContext,
+  event: { executionId: string; name: string; args: Record<string, unknown> },
+): Promise<void> {
+  if (!ctx.state) return;
+  const entry = ctx.state.precreatedCanvasCards?.get(event.executionId);
+  if (!entry) return;
+  const statusText =
+    typeof event.args.statusText === "string" && event.args.statusText.trim()
+      ? event.args.statusText.trim()
+      : undefined;
+  const partialText =
+    typeof event.args.partialText === "string" ? event.args.partialText : undefined;
+  const partialTableData =
+    event.args.partialTableData &&
+    typeof event.args.partialTableData === "object" &&
+    Array.isArray((event.args.partialTableData as { columns?: unknown }).columns) &&
+    Array.isArray((event.args.partialTableData as { rows?: unknown }).rows)
+      ? (event.args.partialTableData as {
+          columns: readonly string[];
+          rows: readonly (readonly string[])[];
+        })
+      : undefined;
+  if (!statusText && partialText === undefined && !partialTableData) return;
+
+  await notifyLoomCanvasUpdated(ctx, {
+    projectId: entry.projectId,
+    revision: 0,
+    nodeIds: [entry.cardId],
+    phase: "streaming",
+    kind: entry.kind,
+    title: entry.title,
+    streamPatch: {
+      cardId: entry.cardId,
+      ...(statusText ? { statusText } : {}),
+      ...(partialText !== undefined ? { text: partialText } : {}),
+      ...(partialTableData ? { tableData: partialTableData } : {}),
+    },
+  });
 }
 
 /**
@@ -600,6 +911,7 @@ export async function cleanupUnresolvedPrecreatedCanvasCards(
         phase: "failed",
         kind: entry.kind,
         title: entry.title,
+        ...(updated.delta ? { delta: updated.delta } : {}),
       });
     } catch {
       // Best-effort cleanup on abort/disconnect.

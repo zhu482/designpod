@@ -241,22 +241,24 @@ const EN = {
     description: string;
     templateReferencePath?: string;
     templatePrompt?: string;
+    designSystemTitle?: string;
     outputPath: string;
     slides: number;
     prompt: string;
   }) => {
     const pathBit = input.templateReferencePath ? `Read and reuse the visual language, layout rhythm, and interaction of template resource ${input.templateReferencePath}. ` : '';
     const promptBit = input.templatePrompt ? `Template notes: ${input.templatePrompt} ` : '';
-    return `Generate an editable HTML presentation from the request below. Use a 16:9 paged slide structure, keyboard navigation, and complete styles. Length: ${input.lengthLabel} (${input.lengthDetail}). Template: ${input.templateTitle} (${input.description}). ${pathBit}${promptBit}Always write the result to the project file ${input.outputPath}. Live preview order is an acceptance check: do not draft the full deck in memory first; the first file-tool call must write a runnable HTML skeleton with ${input.slides} ordered slide placeholders; then start at slide 1 and, after each slide, edit that same file and replace only one placeholder. After every write the file must still be valid previewable HTML. Do not create a second final file, and do not only paste code in the reply. Request: ${input.prompt}`;
+    const dsBit = input.designSystemTitle ? `Bound design system: "${input.designSystemTitle}" — strictly follow the injected DESIGN.md tokens, palette, typography, radii, and surface craft. ` : '';
+    return `Generate an editable HTML presentation from the request below. Use a 16:9 paged slide structure, keyboard navigation, and complete styles. Length: ${input.lengthLabel} (${input.lengthDetail}). Template: ${input.templateTitle} (${input.description}). ${pathBit}${promptBit}${dsBit}Always write the result to the project file ${input.outputPath}. Live preview order is an acceptance check: do not draft the full deck in memory first; the first file-tool call must write a runnable HTML skeleton with ${input.slides} ordered slide placeholders; then start at slide 1 and, after each slide, edit that same file and replace only one placeholder. After every write the file must still be valid previewable HTML. Do not create a second final file, and do not only paste code in the reply. Request: ${input.prompt}`;
   },
-  presentationVisiblePrompt: (lengthLabel: string, templateTitle: string, prompt: string) => `Generate slides · ${lengthLabel} · ${templateTitle}: ${prompt}`,
+  presentationVisiblePrompt: (lengthLabel: string, templateTitle: string, prompt: string, designSystemTitle?: string) => `Generate slides · ${lengthLabel} · ${templateTitle}${designSystemTitle ? ` · ${designSystemTitle}` : ''}: ${prompt}`,
   webTemplateFromPath: (path: string) => `Read and reuse the web template at ${path}: information architecture, layout rhythm, responsive rules, and interaction.`,
-  webTemplateStyle: 'Keep the selected template’s original typography, colors, layout, section order and interaction. A default design system must not restyle it.',
+  webTemplateStyle: 'Keep the selected template’s original typography, colors, layout, section order and interaction.',
   webTemplatePreviewRule: 'Load prototype-production and the selected template before writing HTML. Use its fixed-consumption helper to copy the complete source package, replace content in the declared fields, build with its existing builder if applicable, then verify unchanged structure, styles and scripts. Never start from a generic skeleton or recreate the page from its description. Missing source is a blocking error, not permission to invent a replacement. Keep nested resources at their original relative paths; the helper can publish a preview launcher at the required output file.',
   webTemplateAuto: 'No web template was selected. Choose a suitable information architecture and page type from the request.',
   webTemplateRequirement: (prompt: string) => `Template notes: ${prompt}.`,
-  webDesignSystemBound: (title: string) => `This run is bound to the AI design system “${title}”. Use the injected DESIGN.md, tokens, and component rules. Do not switch to another visual language.`,
-  webDesignSystemDefault: 'No extra canvas design system was selected. If the project already has one, keep following it.',
+  webDesignSystemBound: (title: string) => `This run is bound to the design system “${title}”. Strictly follow the injected DESIGN.md, tokens, and component rules. Do not switch to another visual language.`,
+  webDesignSystemDefault: 'No fixed design system was selected; choose a cohesive, restrained visual language that fits the topic.',
   webAgentIntro: (outputPath: string) => `Generate an editable, responsive HTML page from the request below, and always write the result to the project file ${outputPath}.`,
   webPreviewRule: 'Live preview is an acceptance check: the first file-tool call must write a runnable HTML skeleton and the main first-screen structure; then improve content, style, and interaction in that same file, section by section. After every write the file must still be valid previewable HTML. Do not create a second final file, and do not only paste code in the reply.',
   webRequest: (prompt: string) => `Request: ${prompt}`,
@@ -497,22 +499,24 @@ const ZH = {
     description: string;
     templateReferencePath?: string;
     templatePrompt?: string;
+    designSystemTitle?: string;
     outputPath: string;
     slides: number;
     prompt: string;
   }) => {
     const pathBit = input.templateReferencePath ? `请读取并复用模板资源 ${input.templateReferencePath} 的视觉语言、版式节奏和交互特征。` : '';
     const promptBit = input.templatePrompt ? `模板参考要求：${input.templatePrompt}` : '';
-    return `基于以下需求生成一个可编辑的 HTML 演示文稿。使用 16:9 分页幻灯片结构、键盘翻页和完整样式。篇幅：${input.lengthLabel}（${input.lengthDetail}）。模板：${input.templateTitle}（${input.description}）。${pathBit}${promptBit}将产物始终写入项目文件 ${input.outputPath}。实时预览的执行顺序是验收条件：不要先在内存中写完整稿；你的第一次文件工具调用必须写入一份可运行的 HTML 骨架，包含 ${input.slides} 个按顺序排列的幻灯片占位；之后必须从第 1 页开始，每完成一页就单独编辑同一文件，只替换一个占位。任何一次写入后文件都必须仍然是可预览的有效 HTML。不要另外生成第二个最终文件，不要只在回复中贴代码。需求：${input.prompt}`;
+    const dsBit = input.designSystemTitle ? `本轮已绑定设计规范「${input.designSystemTitle}」，必须严格遵循运行时注入的 DESIGN.md 配色、字体、圆角与材质规范。` : '';
+    return `基于以下需求生成一个可编辑的 HTML 演示文稿。使用 16:9 分页幻灯片结构、键盘翻页和完整样式。篇幅：${input.lengthLabel}（${input.lengthDetail}）。模板：${input.templateTitle}（${input.description}）。${pathBit}${promptBit}${dsBit}将产物始终写入项目文件 ${input.outputPath}。实时预览的执行顺序是验收条件：不要先在内存中写完整稿；你的第一次文件工具调用必须写入一份可运行的 HTML 骨架，包含 ${input.slides} 个按顺序排列的幻灯片占位；之后必须从第 1 页开始，每完成一页就单独编辑同一文件，只替换一个占位。任何一次写入后文件都必须仍然是可预览的有效 HTML。不要另外生成第二个最终文件，不要只在回复中贴代码。需求：${input.prompt}`;
   },
-  presentationVisiblePrompt: (lengthLabel: string, templateTitle: string, prompt: string) => `生成 PPT · ${lengthLabel} · ${templateTitle}：${prompt}`,
+  presentationVisiblePrompt: (lengthLabel: string, templateTitle: string, prompt: string, designSystemTitle?: string) => `生成 PPT · ${lengthLabel} · ${templateTitle}${designSystemTitle ? ` · ${designSystemTitle}` : ''}：${prompt}`,
   webTemplateFromPath: (path: string) => `请读取并复用网页模板资源 ${path} 的信息架构、版式节奏、响应式规则和交互特征。`,
-  webTemplateStyle: '保留选中模板的字体、颜色、布局、区块顺序与交互，默认设计系统不得覆盖模板样式。',
+  webTemplateStyle: '保留选中模板的字体、颜色、布局、区块顺序与交互。',
   webTemplatePreviewRule: '写 HTML 前先读取 prototype-production 和选中模板。使用其中固定消费工具复制完整源码包，只替换声明的内容字段；有构建器则沿用，然后校验结构、样式与脚本未改。不要从通用骨架开始，不要根据描述重新设计。模板源码缺失必须报错停止，不能生成替代页面。保留嵌套资源原有相对路径；工具可在要求的输出文件处生成预览入口。',
   webTemplateAuto: '未指定网页模板，请根据需求自动选择合适的信息架构和页面类型。',
   webTemplateRequirement: (prompt: string) => `模板参考要求：${prompt}。`,
-  webDesignSystemBound: (title: string) => `本轮已绑定 AI 设计系统“${title}”，必须使用运行时注入的 DESIGN.md、tokens 和组件规范，不要自行替换成其他视觉语言。`,
-  webDesignSystemDefault: '本轮没有额外指定画布级设计系统；如项目已绑定设计系统，继续遵循项目默认规范。',
+  webDesignSystemBound: (title: string) => `本轮已绑定设计规范「${title}」，必须严格使用运行时注入的 DESIGN.md、tokens 和组件规范，不要自行替换成其他视觉语言。`,
+  webDesignSystemDefault: '本轮未额外指定设计规范，请根据内容主题自动选择协调克制的视觉语言。',
   webAgentIntro: (outputPath: string) => `基于以下需求生成一个可编辑、可响应的完整 HTML 网页，并将产物始终写入项目文件 ${outputPath}。`,
   webPreviewRule: '实时预览是验收条件：第一次文件工具调用必须写入可运行的 HTML 骨架和首屏主要结构；之后在同一文件中逐区块完善内容、样式和交互。每次写入后文件都必须仍是可预览的有效 HTML。不要另外生成第二个最终文件，不要只在回复中贴代码。',
   webRequest: (prompt: string) => `需求：${prompt}`,

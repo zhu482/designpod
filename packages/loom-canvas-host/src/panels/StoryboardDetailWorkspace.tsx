@@ -173,8 +173,18 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
   };
 
   const handleSendToAi = () => {
-    props.onStageText(`针对分镜脚本「${displayTitle}」（${props.filePath}）：`);
-    props.toast?.success?.(isEn ? "Sent to chat input" : "已将分镜引用填入对话");
+    window.dispatchEvent(
+      new CustomEvent("loom:stage-composer-context", {
+        detail: {
+          id: `storyboard:${props.filePath}`,
+          kind: "canvas",
+          label: `分镜 · ${displayTitle}`,
+          hiddenContext: `引用分镜脚本「${displayTitle}」（${props.filePath}）`,
+          openChat: true,
+        },
+      }),
+    );
+    props.toast?.success?.(isEn ? "Storyboard attached to chat" : "已将分镜引用加入对话框");
   };
 
   const showStructuredBody = !rawMode && Boolean(parsed);

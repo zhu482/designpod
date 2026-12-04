@@ -73,6 +73,7 @@ describe("desktop preload bridge", () => {
       "screenshot",
       "server",
       "settings",
+      "thumbnail",
       "update",
       "window",
     ]);
