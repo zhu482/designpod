@@ -1,7 +1,7 @@
-import type { MediaGenerationProvider } from "@rakazo/adapter-kit";
-import { MEDIA_ALLOWANCE_CENTS } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { mediaAllowancePlan, mediaChargedMicros } from "@rakazo/db";
+import type { MediaGenerationProvider } from "@opendesignbot/adapter-kit";
+import { MEDIA_ALLOWANCE_CENTS } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { mediaAllowancePlan, mediaChargedMicros } from "@opendesignbot/db";
 import { queuedMediaMicros } from "./media-queued.js";
 import type { ResolvedMediaSource } from "./media-sources.js";
 import { MEDIA_REFUSALS } from "./media-usage.prompt.js";

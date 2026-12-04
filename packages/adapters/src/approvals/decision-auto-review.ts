@@ -6,8 +6,8 @@ import type {
   AutoReviewRequest,
   AutoReviewResult,
   DecisionProvider,
-} from "@rakazo/adapter-kit";
-import { DecisionProviderError } from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
+import { DecisionProviderError } from "@opendesignbot/adapter-kit";
 import {
   autoReviewMinConfidence,
   autoReviewTimeoutMs,

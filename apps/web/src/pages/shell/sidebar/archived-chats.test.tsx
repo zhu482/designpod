@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { Bot, Group } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
+import type { Bot, Group } from "@opendesignbot/contracts";
+import { deferred } from "@opendesignbot/core/test-async";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -16,7 +16,7 @@ vi.mock("@lingui/react/macro", () => ({
       parts.reduce((text, part, i) => text + part + (values[i] ?? ""), ""),
   }),
 }));
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@opendesignbot/ui-web", () => ({
   BotAvatar: () => null,
   GroupAvatar: () => null,
   Button: ({ children, onClick, "aria-label": label }: ComponentProps<"button">) => (

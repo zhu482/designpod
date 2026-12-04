@@ -4,13 +4,13 @@ import type {
   ModelRoleChoice,
   ModelRoleSettings,
   SettingsScope,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   backupChoiceKey,
   canonicalPiProviderId,
   modelRoleChoiceKey,
   ThinkingLevelSchema,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { runAsSystemInTransaction } from "../database/row-security.js";

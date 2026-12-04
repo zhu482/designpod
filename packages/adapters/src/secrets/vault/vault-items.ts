@@ -1,10 +1,10 @@
-import type { SecretStore } from "@rakazo/adapter-kit";
+import type { SecretStore } from "@opendesignbot/adapter-kit";
 import type {
   CardSecretValue,
   LoginSecretValue,
   VaultPolicy,
   VaultPreview,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   BotSecretAuth,
   cardExpiry,
@@ -13,10 +13,10 @@ import {
   decodeCardSecret,
   decodeContactSecret,
   decodeLoginSecret,
-} from "@rakazo/contracts";
-import { mapConcurrent } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { mapConcurrent } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import {
   botSecretToolView,
   canonicalSecretValue,

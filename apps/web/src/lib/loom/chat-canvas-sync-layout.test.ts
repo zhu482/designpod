@@ -3,7 +3,7 @@ import {
   computeCreationZonePlacement,
   extractCanvasObstacleBoxes,
 } from "@loom/contracts/canvas-layout";
-import type { ThreadMessage } from "@rakazo/contracts";
+import type { ThreadMessage } from "@opendesignbot/contracts";
 import { describe, expect, it } from "vitest";
 import type { ExistingCanvasImageLike } from "./chat-canvas-sync-layout";
 import {

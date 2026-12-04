@@ -1,4 +1,4 @@
-import type { ThreadMessage } from "@rakazo/contracts";
+import type { ThreadMessage } from "@opendesignbot/contracts";
 
 /** A text send shown in its chat before its stored message arrives. */
 export type PendingSend = {

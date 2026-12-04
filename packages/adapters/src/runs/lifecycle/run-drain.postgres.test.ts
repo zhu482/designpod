@@ -9,11 +9,11 @@ import type {
   BackgroundJobHandlers,
   JobPublisher,
   JobQueueOrder,
-} from "@rakazo/adapter-kit";
-import type { ToolHistory } from "@rakazo/contracts";
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient } from "@rakazo/db";
+} from "@opendesignbot/adapter-kit";
+import type { ToolHistory } from "@opendesignbot/contracts";
+import type { Deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@opendesignbot/core/test-async";
+import type { PrismaClient } from "@opendesignbot/db";
 import {
   asSystem,
   cancelRunsInTransaction,
@@ -22,7 +22,7 @@ import {
   loadRunTurnCheckpoint,
   runAsSystem,
   runAsTenant,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { InMemoryRealtimeFanout, PostgresRealtimeFanout } from "../../notifications/realtime.js";
 import { FakeSandboxProvider } from "../../providers/computer/fake/fake-sandbox.js";

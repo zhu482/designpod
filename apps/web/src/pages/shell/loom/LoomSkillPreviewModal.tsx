@@ -1,4 +1,4 @@
-import { Spinner } from "@rakazo/ui-web";
+import { Spinner } from "@opendesignbot/ui-web";
 import {
   ArrowUpRight,
   Check,

@@ -1,13 +1,13 @@
-import type { AdapterContext } from "@rakazo/adapter-kit";
+import type { AdapterContext } from "@opendesignbot/adapter-kit";
 import {
   destroyBot,
   forgetPageShareSecrets,
   removeAgentHome,
   removeDeletedBotsFromLegacyTeamHome,
   toComputerRef,
-} from "@rakazo/adapters";
-import { requestDeadline } from "@rakazo/core";
-import type { HeldLease, Prisma, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import { requestDeadline } from "@opendesignbot/core";
+import type { HeldLease, Prisma, ThreadEvents } from "@opendesignbot/db";
 import {
   assertLeaseHeld,
   assertNoOwnedOrganizationWithMembers,
@@ -33,8 +33,8 @@ import {
   setOrganizationDeletionLease,
   withLease,
   withTransactionRetry,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import type { BillingService } from "../billing/billing.js";
 import { cleanOrganizationConnections } from "../integrations/organization-connection-deletion.js";
 import type { RouterDeps } from "../router.js";

@@ -1,4 +1,4 @@
-import { canonicalPiProviderId, storedPiProviderIds, usableModelId } from "@rakazo/contracts";
+import { canonicalPiProviderId, storedPiProviderIds, usableModelId } from "@opendesignbot/contracts";
 import type { PrismaClient } from "../database/client.js";
 
 export const newestCredentialOrder = [

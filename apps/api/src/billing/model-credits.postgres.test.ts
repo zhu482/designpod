@@ -1,9 +1,9 @@
-import { BillingPaymentNotCompletedError } from "@rakazo/adapter-kit";
-import { BillingEmulator } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { BYOK_TIERS } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { asSystem, billingAccountForOrganization, createDb } from "@rakazo/db";
+import { BillingPaymentNotCompletedError } from "@opendesignbot/adapter-kit";
+import { BillingEmulator } from "@opendesignbot/adapters";
+import type { Actor } from "@opendesignbot/contracts";
+import { BYOK_TIERS } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { asSystem, billingAccountForOrganization, createDb } from "@opendesignbot/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createBillingService, TRIAL_DAYS } from "./billing.js";
 

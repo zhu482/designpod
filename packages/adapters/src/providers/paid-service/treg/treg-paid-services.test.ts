@@ -1,4 +1,4 @@
-import type { AdapterContext, PaidService } from "@rakazo/adapter-kit";
+import type { AdapterContext, PaidService } from "@opendesignbot/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import {
   createPaidServiceProvider,

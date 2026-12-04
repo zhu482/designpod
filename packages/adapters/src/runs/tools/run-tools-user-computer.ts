@@ -1,9 +1,9 @@
 import path from "node:path";
-import type { AgentToolExecutionResult, ProcessEvent } from "@rakazo/adapter-kit";
-import type { ApprovalMode } from "@rakazo/core";
-import { redactSecrets } from "@rakazo/core";
-import { sandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import type { AgentToolExecutionResult, ProcessEvent } from "@opendesignbot/adapter-kit";
+import type { ApprovalMode } from "@opendesignbot/core";
+import { redactSecrets } from "@opendesignbot/core";
+import { sandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import { z } from "zod";
 import type { HostComputerEnvironment } from "../../computers/host/host-computer-protocol.js";
 import { nativeShellCommandArgv } from "../../computers/host/native-shell.js";

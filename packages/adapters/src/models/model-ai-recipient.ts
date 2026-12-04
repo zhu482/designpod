@@ -1,12 +1,12 @@
-import type { SecretStore } from "@rakazo/adapter-kit";
-import type { AiRecipient } from "@rakazo/contracts";
+import type { SecretStore } from "@opendesignbot/adapter-kit";
+import type { AiRecipient } from "@opendesignbot/contracts";
 import {
   AI_DISCLOSURE_VERSION,
   creditOfferingFromConnectionId,
   modelRoleConnectionId,
-} from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { findModelCredential, findModelCredentialById } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { findModelCredential, findModelCredentialById } from "@opendesignbot/db";
 import { aiRecipient } from "./ai-consent.js";
 import {
   ORGANIZATION_MODEL_CONNECTION_PREFIX,

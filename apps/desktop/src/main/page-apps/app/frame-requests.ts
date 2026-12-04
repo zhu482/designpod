@@ -1,6 +1,6 @@
-import type { PageState } from "@rakazo/contracts";
-import { PAGE_NOTIFY_BODY_MAX_LENGTH, PAGE_NOTIFY_TITLE_MAX_LENGTH } from "@rakazo/contracts";
-import { pageAskRequest, pageCopyRequest, pageLinkRequest, pageStateRequest } from "@rakazo/core";
+import type { PageState } from "@opendesignbot/contracts";
+import { PAGE_NOTIFY_BODY_MAX_LENGTH, PAGE_NOTIFY_TITLE_MAX_LENGTH } from "@opendesignbot/contracts";
+import { pageAskRequest, pageCopyRequest, pageLinkRequest, pageStateRequest } from "@opendesignbot/core";
 
 /** What the page in the frame asked its app for, once it has been checked. */
 export type FrameRequest =

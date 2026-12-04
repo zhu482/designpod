@@ -1,5 +1,5 @@
-import { SandboxFileTooLargeError } from "@rakazo/adapter-kit";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import { sandboxKindCapabilities } from "../../computers/sandbox/sandbox-kind-capabilities.js";
 import {
   normalizeWorkspacePath,

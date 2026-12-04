@@ -8,8 +8,8 @@ import type {
   AgentRuntime,
   AgentRuntimeEvent,
   ConnectorTool,
-} from "@rakazo/adapter-kit";
-import { STEERING_CONTINUATION_PROMPT } from "@rakazo/core";
+} from "@opendesignbot/adapter-kit";
+import { STEERING_CONTINUATION_PROMPT } from "@opendesignbot/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalPausedToolResult } from "../../approvals/approval-effect.js";
 import { buildApprovalContinuation } from "../../runs/lifecycle/run-effects.js";

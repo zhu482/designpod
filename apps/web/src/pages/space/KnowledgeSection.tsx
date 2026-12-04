@@ -1,10 +1,10 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
-import type { MemoryDocument } from "@rakazo/contracts";
-import { isDeletableMemoryDocument, isEmptyBotMemory } from "@rakazo/contracts";
-import { fetchFresh, writeSaved } from "@rakazo/core/query";
-import { Button, SectionHeading, Skeleton, Textarea } from "@rakazo/ui-web";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@rakazo/ui-web/components/ui/tooltip";
+import type { MemoryDocument } from "@opendesignbot/contracts";
+import { isDeletableMemoryDocument, isEmptyBotMemory } from "@opendesignbot/contracts";
+import { fetchFresh, writeSaved } from "@opendesignbot/core/query";
+import { Button, SectionHeading, Skeleton, Textarea } from "@opendesignbot/ui-web";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@opendesignbot/ui-web/components/ui/tooltip";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileText } from "lucide-react";
 import { useState } from "react";

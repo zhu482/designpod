@@ -1,4 +1,4 @@
-import type { MeetingCalendarEvent } from "@rakazo/adapter-kit";
+import type { MeetingCalendarEvent } from "@opendesignbot/adapter-kit";
 import { describe, expect, it } from "vitest";
 import { RecallCalendarEmulator } from "./calendar-emulator.js";
 

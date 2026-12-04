@@ -5,14 +5,14 @@ import type {
   ConnectedCalendarOperation,
   ConnectedCalendarProvider,
   ConnectedConnector,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import type {
   CalendarRef,
   CalendarResponse,
   EventDraft as EventDraftSchema,
-} from "@rakazo/contracts";
-import { CalendarResults } from "@rakazo/contracts";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { CalendarResults } from "@opendesignbot/contracts";
+import { getLogger } from "@opendesignbot/logging";
 import * as z from "zod";
 import { isComposioOutage } from "./composio-errors.js";
 import { ianaZone } from "./windows-zones.js";

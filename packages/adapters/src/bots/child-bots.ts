@@ -6,16 +6,16 @@ import type {
   JobPublisher,
   SandboxProvider,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import { isSandboxProviderOutage, routineJobKey, runJobKey } from "@rakazo/adapter-kit";
-import type { Actor, Bot, ComputerMode } from "@rakazo/contracts";
+} from "@opendesignbot/adapter-kit";
+import { isSandboxProviderOutage, routineJobKey, runJobKey } from "@opendesignbot/adapter-kit";
+import type { Actor, Bot, ComputerMode } from "@opendesignbot/contracts";
 import {
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   GROUP_MEMBER_MIN,
-} from "@rakazo/contracts";
-import { ACTIVE_RUN_STATUSES, retry } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import { ACTIVE_RUN_STATUSES, retry } from "@opendesignbot/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   cancelRunsInTransaction,
   clearEndedRunState,
@@ -31,8 +31,8 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   teamComputerUserId,
   withTransactionRetry,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import {
   checkpointAndStopComputer,
   isTeamBotFolderName,

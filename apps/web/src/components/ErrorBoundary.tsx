@@ -5,7 +5,7 @@ import {
   DialogTitle,
   FailureStateCard,
   PageCrashFallback,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import type { ComponentType, ReactNode } from "react";
 import { Component } from "react";
 import { lazyComponent } from "../lib/platform/preload-recovery";

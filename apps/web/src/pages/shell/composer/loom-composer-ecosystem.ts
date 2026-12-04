@@ -1,7 +1,7 @@
 import type { LoomPersonalAsset } from "@loom/contracts";
 import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import type { LoomWorkflowSummary } from "@loom/contracts/workflow-graph";
-import type { ComposerMention } from "@rakazo/core";
+import type { ComposerMention } from "@opendesignbot/core";
 import { encodeLoomAgentFileUrl, loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 
 export type ComposerLoomCommandGroup = "create" | "ecosystem";

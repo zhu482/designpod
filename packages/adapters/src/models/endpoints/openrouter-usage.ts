@@ -1,5 +1,5 @@
-import type { AgentUsage, ModelUsageLookup } from "@rakazo/adapter-kit";
-import { cancelResponseBody, readBoundedJsonResponse } from "@rakazo/core";
+import type { AgentUsage, ModelUsageLookup } from "@opendesignbot/adapter-kit";
+import { cancelResponseBody, readBoundedJsonResponse } from "@opendesignbot/core";
 import { z } from "zod";
 import { readBoundedText } from "../../integrations/connector-http.js";
 

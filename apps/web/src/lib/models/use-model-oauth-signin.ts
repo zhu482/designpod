@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useTimeout } from "@rakazo/chat-ui/hooks";
+import { useTimeout } from "@opendesignbot/chat-ui/hooks";
 import type {
   AnalyticsModelSignInStep,
   ModelCredential,
@@ -7,8 +7,8 @@ import type {
   ModelSignInCancelReason,
   SettingsScope,
   ThinkingLevel,
-} from "@rakazo/contracts";
-import { cancelModelOAuthAttempt, finishModelOAuthAttempt } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import { cancelModelOAuthAttempt, finishModelOAuthAttempt } from "@opendesignbot/core";
 import { useEffect, useRef, useState } from "react";
 import {
   analyticsSurface,

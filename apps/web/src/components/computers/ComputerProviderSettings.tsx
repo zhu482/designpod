@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ComputerProviderSettings as Settings } from "@rakazo/contracts";
-import { Button, Field, FieldLabel, Input, OptionSelect } from "@rakazo/ui-web";
+import type { ComputerProviderSettings as Settings } from "@opendesignbot/contracts";
+import { Button, Field, FieldLabel, Input, OptionSelect } from "@opendesignbot/ui-web";
 import { Unplug } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";

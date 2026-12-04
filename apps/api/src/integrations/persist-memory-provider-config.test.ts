@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
-import { MemoryProviderPrivateEndpointRequiredError } from "@rakazo/adapters";
-import type { PrismaClient } from "@rakazo/db";
+import { MemoryProviderPrivateEndpointRequiredError } from "@opendesignbot/adapters";
+import type { PrismaClient } from "@opendesignbot/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   disconnectMemoryProvider,

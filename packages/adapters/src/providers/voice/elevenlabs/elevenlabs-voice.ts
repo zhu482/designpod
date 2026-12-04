@@ -8,8 +8,8 @@ import type {
   VoiceSynthesizeRequest,
   VoiceTranscribeRequest,
   VoiceVerifyResult,
-} from "@rakazo/adapter-kit";
-import { deadlineSignal } from "@rakazo/core";
+} from "@opendesignbot/adapter-kit";
+import { deadlineSignal } from "@opendesignbot/core";
 import {
   readVoiceAudio,
   readVoiceJson,

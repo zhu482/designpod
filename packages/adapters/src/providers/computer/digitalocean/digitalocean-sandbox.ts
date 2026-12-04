@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { UnreferencedMachine, UnreferencedMachineRecords } from "@rakazo/adapter-kit";
-import { SandboxRateLimitError, SandboxSizeUnavailableError } from "@rakazo/adapter-kit";
-import type { ComputerSize } from "@rakazo/contracts";
-import { pollUntil, retry } from "@rakazo/core";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import type { UnreferencedMachine, UnreferencedMachineRecords } from "@opendesignbot/adapter-kit";
+import { SandboxRateLimitError, SandboxSizeUnavailableError } from "@opendesignbot/adapter-kit";
+import type { ComputerSize } from "@opendesignbot/contracts";
+import { pollUntil, retry } from "@opendesignbot/core";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import { encodeTarEntry } from "../../../computers/sandbox/exec-computer.js";
 import type {
   CommandResult,

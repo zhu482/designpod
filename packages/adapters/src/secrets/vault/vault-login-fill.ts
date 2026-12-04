@@ -1,5 +1,5 @@
-import type { SecretStore } from "@rakazo/adapter-kit";
-import type { LoginField, LoginSecretValue, PurchaseCardField } from "@rakazo/contracts";
+import type { SecretStore } from "@opendesignbot/adapter-kit";
+import type { LoginField, LoginSecretValue, PurchaseCardField } from "@opendesignbot/contracts";
 import {
   authenticatorKey,
   BotSecretAuth,
@@ -9,9 +9,9 @@ import {
   decodeLoginSecret,
   OneTimeCodeTarget,
   sameLoginFieldLabel,
-} from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { runLoginKind } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { runLoginKind } from "@opendesignbot/db";
 import { z } from "zod";
 import {
   isCommandCredential,

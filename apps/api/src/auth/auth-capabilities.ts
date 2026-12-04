@@ -1,7 +1,7 @@
-import type { TransactionalEmailProvider } from "@rakazo/adapter-kit";
-import type { Auth } from "@rakazo/auth";
-import { publicSignInProviders } from "@rakazo/auth";
-import type { AuthCapabilities } from "@rakazo/contracts";
+import type { TransactionalEmailProvider } from "@opendesignbot/adapter-kit";
+import type { Auth } from "@opendesignbot/auth";
+import { publicSignInProviders } from "@opendesignbot/auth";
+import type { AuthCapabilities } from "@opendesignbot/contracts";
 import type { Hono } from "hono";
 import type { BillingService } from "../billing/billing.js";
 import type { AppEnv } from "../env.js";

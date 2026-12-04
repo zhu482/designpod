@@ -1,19 +1,19 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot } from "@rakazo/contracts";
+import type { Bot } from "@opendesignbot/contracts";
 import {
   BOT_DESCRIPTION_MAX_LENGTH,
   GROK_BOT_EXPORT_PATH,
   RAKAZO_BOT_EXPORT_PATH,
-} from "@rakazo/contracts";
-import type { AgentImportAssistant } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import type { AgentImportAssistant } from "@opendesignbot/core";
 import {
   AGENT_IMPORT_ASSISTANTS,
   AGENT_IMPORT_PROMPT,
   agentImportSelection,
   GROK_BOT_EXPORT_PROMPT,
   grokBotExportJson,
-} from "@rakazo/core";
-import { Button, CopyTextFallback, Spinner, Textarea, useCopyText } from "@rakazo/ui-web";
+} from "@opendesignbot/core";
+import { Button, CopyTextFallback, Spinner, Textarea, useCopyText } from "@opendesignbot/ui-web";
 import {
   ArrowLeft,
   Check,

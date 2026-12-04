@@ -1,13 +1,13 @@
-import type { BackgroundJob, SandboxProvider } from "@rakazo/adapter-kit";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
+import type { BackgroundJob, SandboxProvider } from "@opendesignbot/adapter-kit";
+import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
 import {
   computerProviderDescriptors,
   computerSignInClient,
   recordSecretCleanup,
   retrySecretCleanup,
   secretCleanupJobKey,
-} from "@rakazo/adapters";
-import type { PrismaClient } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import type { PrismaClient } from "@opendesignbot/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   beginAccountComputerSignIn,

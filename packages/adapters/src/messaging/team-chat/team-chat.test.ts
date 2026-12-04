@@ -1,15 +1,15 @@
-import type { BackgroundJob, JobTransaction } from "@rakazo/adapter-kit";
+import type { BackgroundJob, JobTransaction } from "@opendesignbot/adapter-kit";
 import {
   messagingReplyJob,
   messagingReplyJobKey,
   teamChatAmbientJob,
   teamChatEngageJob,
   teamChatEngageJobKey,
-} from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { teamChatAmbientPrompt, teamChatPrompt } from "@rakazo/core";
-import type { Prisma, PrismaClient, SendUserMessageInput, SendUserMessageResult } from "@rakazo/db";
-import { SendClaimLostError, SpaceDeletionInProgressError } from "@rakazo/db";
+} from "@opendesignbot/adapter-kit";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import { teamChatAmbientPrompt, teamChatPrompt } from "@opendesignbot/core";
+import type { Prisma, PrismaClient, SendUserMessageInput, SendUserMessageResult } from "@opendesignbot/db";
+import { SendClaimLostError, SpaceDeletionInProgressError } from "@opendesignbot/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   inboundDeliveryClientNonce,

@@ -1,8 +1,8 @@
-import type { SandboxProvider } from "@rakazo/adapter-kit";
-import type { ByokTier } from "@rakazo/contracts";
-import { SANDBOX_HOURLY_COST_MICROS } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { planComputerSize } from "@rakazo/db";
+import type { SandboxProvider } from "@opendesignbot/adapter-kit";
+import type { ByokTier } from "@opendesignbot/contracts";
+import { SANDBOX_HOURLY_COST_MICROS } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { planComputerSize } from "@opendesignbot/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   sandboxAllowance,

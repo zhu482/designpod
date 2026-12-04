@@ -1,7 +1,7 @@
-import type { TransactionalEmailProvider } from "@rakazo/adapter-kit";
-import { writeEmailCopyDir } from "@rakazo/auth/test-email-copy";
-import type { PrismaClient } from "@rakazo/db";
-import { asSystem, createDb } from "@rakazo/db";
+import type { TransactionalEmailProvider } from "@opendesignbot/adapter-kit";
+import { writeEmailCopyDir } from "@opendesignbot/auth/test-email-copy";
+import type { PrismaClient } from "@opendesignbot/db";
+import { asSystem, createDb } from "@opendesignbot/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendReferralEmails } from "./referral-email.js";
 

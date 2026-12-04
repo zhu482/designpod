@@ -1,9 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ConnectionCatalogItem } from "@rakazo/contracts";
-import { CONNECTION_LABEL_MAX_LENGTH } from "@rakazo/contracts";
-import type { ConnectionOwnerChoice } from "@rakazo/core";
-import { catalogItemAccounts, catalogItemKey } from "@rakazo/core";
-import { Button, FieldGroup, Input, Spinner } from "@rakazo/ui-web";
+import type { ConnectionCatalogItem } from "@opendesignbot/contracts";
+import { CONNECTION_LABEL_MAX_LENGTH } from "@opendesignbot/contracts";
+import type { ConnectionOwnerChoice } from "@opendesignbot/core";
+import { catalogItemAccounts, catalogItemKey } from "@opendesignbot/core";
+import { Button, FieldGroup, Input, Spinner } from "@opendesignbot/ui-web";
 import { ChevronLeft, Plus } from "lucide-react";
 import { useState } from "react";
 import { ConnectionOwnerPicker } from "../../components/integrations/connection-owner-picker";

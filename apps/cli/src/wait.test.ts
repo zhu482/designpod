@@ -1,4 +1,4 @@
-import type { PublicTask } from "@rakazo/contracts";
+import type { PublicTask } from "@opendesignbot/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { waitFor } from "./wait.js";
 

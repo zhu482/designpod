@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
-import { estimateTextTokens, listPiCatalog } from "@rakazo/adapters";
-import type { Actor, MeetingTurn } from "@rakazo/contracts";
-import { anySignal, ClientError, deadlineSignal, MISSING_MODEL_RUN_ERROR } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { memberHasModelAccess, recordUsage } from "@rakazo/db";
+import type { AgentRunRequest, AgentRuntime } from "@opendesignbot/adapter-kit";
+import { estimateTextTokens, listPiCatalog } from "@opendesignbot/adapters";
+import type { Actor, MeetingTurn } from "@opendesignbot/contracts";
+import { anySignal, ClientError, deadlineSignal, MISSING_MODEL_RUN_ERROR } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { memberHasModelAccess, recordUsage } from "@opendesignbot/db";
 import * as z from "zod";
 import {
   MEETING_ANSWER_INSTRUCTIONS,

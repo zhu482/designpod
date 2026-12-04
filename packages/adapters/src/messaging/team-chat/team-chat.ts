@@ -1,27 +1,27 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
+import type { JobPublisher } from "@opendesignbot/adapter-kit";
 import {
   messagingReplyJob,
   teamChatAmbientJob,
   teamChatEngageJob,
   teamChatEngageJobKey,
-} from "@rakazo/adapter-kit";
-import type { AutomatedSenderPolicies } from "@rakazo/contracts";
-import { ATTACHMENT_MAX_COUNT, AutomatedSenderPoliciesSchema } from "@rakazo/contracts";
+} from "@opendesignbot/adapter-kit";
+import type { AutomatedSenderPolicies } from "@opendesignbot/contracts";
+import { ATTACHMENT_MAX_COUNT, AutomatedSenderPoliciesSchema } from "@opendesignbot/contracts";
 import {
   messageBlockForArtifact,
   promptTextForAttachments,
   teamChatAmbientPrompt,
   teamChatPrompt,
-} from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   runAsSystem,
   SendClaimLostError,
   SpaceDeletionInProgressError,
   storedMessageBlocks,
   teamChatRunClientNonce,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { wakeRun } from "../../runs/wakeups/wake-run.js";
 import {
   inboundDeliveryClientNonce,

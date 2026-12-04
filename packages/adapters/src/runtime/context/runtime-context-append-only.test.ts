@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Api, Context, Message, Model } from "@earendil-works/pi-ai";
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
+import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ContextCacheTracker,

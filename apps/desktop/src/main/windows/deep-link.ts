@@ -1,5 +1,5 @@
-import { isBotChatRouteId, isReservedAppSegment } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+import { isBotChatRouteId, isReservedAppSegment } from "@opendesignbot/core";
+import { bestEffort } from "@opendesignbot/logging";
 import type { BrowserWindow } from "electron";
 
 export const DEEP_LINK_SCHEME = "rakazo";

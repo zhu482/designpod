@@ -3,19 +3,19 @@ import type {
   MeetingCalendarEvent,
   MeetingCalendarProvider,
   MeetingJoinRequest,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import {
   MeetingCalendarConnectRejected,
   MeetingCalendarConnectUnavailable,
   MeetingCalendarScheduleRejected,
   RetryJobLaterError,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import {
   cancelResponseBody,
   parseRetryAfter,
   readBoundedJsonResponse,
   sliceWellFormed,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import { z } from "zod";
 import { buildRecallBotConfig } from "./recall-meeting.js";
 

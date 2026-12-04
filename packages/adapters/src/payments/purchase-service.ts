@@ -8,18 +8,18 @@ import type {
   PurchaseCredentialKind,
   PurchaseSnapshot,
   PurchaseStatus,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import {
   PaymentWalletDisconnected,
   PaymentWalletRequestRejected,
   purchasePollJob,
-} from "@rakazo/adapter-kit";
-import type { PurchaseCardField } from "@rakazo/contracts";
-import { PurchaseIdInput, PurchaseRequestInput } from "@rakazo/contracts";
-import { deadlineSignal, withAbort } from "@rakazo/core";
-import type { Purchase } from "@rakazo/db";
-import { recordPayment, releasePayment } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import type { PurchaseCardField } from "@opendesignbot/contracts";
+import { PurchaseIdInput, PurchaseRequestInput } from "@opendesignbot/contracts";
+import { deadlineSignal, withAbort } from "@opendesignbot/core";
+import type { Purchase } from "@opendesignbot/db";
+import { recordPayment, releasePayment } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { releaseUnpaidPurchase, spendingRefusalError } from "../billing/spending-gate.js";
 import { cardRedactionForms } from "../secrets/bot-secrets.js";
 import {

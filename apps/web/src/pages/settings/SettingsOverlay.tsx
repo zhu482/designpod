@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@rakazo/chat-ui/hooks";
-import type { BotAvatarSet, LabFeature, SpaceMemoryConfig } from "@rakazo/contracts";
-import { Button } from "@rakazo/ui-web";
+import { useTimeout } from "@opendesignbot/chat-ui/hooks";
+import type { BotAvatarSet, LabFeature, SpaceMemoryConfig } from "@opendesignbot/contracts";
+import { Button } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import {
   ChevronLeft as CaretLeft,

@@ -1,8 +1,8 @@
 import { Handle, Position } from "@loom/canvas-workbench";
 import type { LoomPersonalAsset } from "@loom/contracts/ipc";
 import type { LoomWorkflowNode, LoomWorkflowStepRun } from "@loom/contracts/workflow-graph";
-import type { ConnectedModelChoice } from "@rakazo/core";
-import { BotAvatar, toast } from "@rakazo/ui-web";
+import type { ConnectedModelChoice } from "@opendesignbot/core";
+import { BotAvatar, toast } from "@opendesignbot/ui-web";
 import {
   Bot,
   Check,

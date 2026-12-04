@@ -1,4 +1,4 @@
-import { humanizeUiError, InlineFieldError, toast } from "@rakazo/ui-web";
+import { humanizeUiError, InlineFieldError, toast } from "@opendesignbot/ui-web";
 import { Bookmark as BookmarkPlus, Loader2, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";

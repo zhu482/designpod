@@ -8,12 +8,12 @@ import type {
   SecretCleanupKind,
   SecretPutOptions,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import { SecretNotFoundError } from "@rakazo/adapter-kit";
-import { deadlineSignal } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { Prisma, runAsSystem } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { SecretNotFoundError } from "@opendesignbot/adapter-kit";
+import { deadlineSignal } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { Prisma, runAsSystem } from "@opendesignbot/db";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import { credentialDigest } from "./credential-digest.js";
 import holderColumns from "./secret-holder-columns.json" with { type: "json" };
 

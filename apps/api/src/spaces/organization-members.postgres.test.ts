@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import type { TransactionalEmail } from "@rakazo/adapter-kit";
-import type { ProtectedBrowserLauncher } from "@rakazo/adapters";
-import { EncryptedSecretStore, ProtectedBrowserError } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient } from "@rakazo/db";
+import type { TransactionalEmail } from "@opendesignbot/adapter-kit";
+import type { ProtectedBrowserLauncher } from "@opendesignbot/adapters";
+import { EncryptedSecretStore, ProtectedBrowserError } from "@opendesignbot/adapters";
+import type { Actor } from "@opendesignbot/contracts";
+import { deferred } from "@opendesignbot/core/test-async";
+import type { PrismaClient } from "@opendesignbot/db";
 import {
   acceptOrganizationInvitation,
   asSystem,
@@ -20,7 +20,7 @@ import {
   OwnedOrganizationHasMembersError,
   publishOrganizationChange,
   revokeOrganizationMember,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

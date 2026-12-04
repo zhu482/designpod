@@ -5,10 +5,10 @@ import {
   MAX_SKILL_FILES_BYTES,
   renameSkillInRoutines,
   signalRenamedRoutines,
-} from "@rakazo/adapters";
-import type { Actor, AgentSkill, AgentSkillSource } from "@rakazo/contracts";
-import { UpdateAgentSkillInput } from "@rakazo/contracts";
-import type { SkillSource } from "@rakazo/core";
+} from "@opendesignbot/adapters";
+import type { Actor, AgentSkill, AgentSkillSource } from "@opendesignbot/contracts";
+import { UpdateAgentSkillInput } from "@opendesignbot/contracts";
+import type { SkillSource } from "@opendesignbot/core";
 import {
   buildSkillMd,
   ClientError,
@@ -16,8 +16,8 @@ import {
   isSkillReadOnly,
   mergeBuiltinSkills,
   parseSkillMd,
-} from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/core";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   AVAILABILITY_SELECT,
   assertNameFreeWhereAvailable,
@@ -34,7 +34,7 @@ import {
   spaceAvailability,
   TransactionConflictError,
   withTransactionRetry,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import { z } from "zod";
 import { userAddedAvailability } from "../spaces/name-claims.js";
 import { signalOrganizationCapabilities } from "../spaces/organization-capabilities.js";

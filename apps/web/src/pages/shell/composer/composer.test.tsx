@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 
 import { i18n } from "@lingui/core";
-import type { AgentSkillCatalogEntry, BillingStatus, ThreadMessage } from "@rakazo/contracts";
-import type { ComposerMention } from "@rakazo/core";
-import { MODEL_REQUIRED_SEND_ERROR, resolveComposerSendPlan } from "@rakazo/core";
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred } from "@rakazo/core/test-async";
+import type { AgentSkillCatalogEntry, BillingStatus, ThreadMessage } from "@opendesignbot/contracts";
+import type { ComposerMention } from "@opendesignbot/core";
+import { MODEL_REQUIRED_SEND_ERROR, resolveComposerSendPlan } from "@opendesignbot/core";
+import type { Deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@opendesignbot/core/test-async";
 import type { ComponentProps, ReactNode } from "react";
 import { act, createRef } from "react";
 import type { Root } from "react-dom/client";

@@ -5,17 +5,17 @@ import type {
   JobPublisher,
   SandboxProvider,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import type { MeetingCalendarService, MemoryProviderResolver } from "@rakazo/adapters";
+} from "@opendesignbot/adapter-kit";
+import type { MeetingCalendarService, MemoryProviderResolver } from "@opendesignbot/adapters";
 import {
   destroyBot,
   forgetPageShareSecrets,
   removeAgentHome,
   toComputerRef,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { HeldLease, PrismaClient } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import type { Actor } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import type { HeldLease, PrismaClient } from "@opendesignbot/db";
 import {
   assertLeaseHeld,
   assertSpaceDeletable,
@@ -32,8 +32,8 @@ import {
   SPACE_DELETION_CLAIM_TIMEOUT_MS,
   SpaceDeletionInProgressError,
   withLease,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { rehomeItemsLeaving } from "./name-claims.js";
 import type { afterSpaceDeparture } from "./space-departure.js";
 

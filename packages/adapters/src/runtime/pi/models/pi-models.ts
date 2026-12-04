@@ -7,14 +7,14 @@ import type {
   ModelOAuthSignInMode,
   ModelRoutingField,
   ThinkingLevel,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   assertHeaderSafeApiKey,
   ConnectionSetupError,
   canonicalPiProviderId,
   MODEL_KEY_REJECTED_ERROR,
   trimEndChars,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   approvedModelCreditOffering,
   modelCreditOfferings,

@@ -1,10 +1,10 @@
-import type { KeyProvider } from "@rakazo/adapter-kit";
+import type { KeyProvider } from "@opendesignbot/adapter-kit";
 import {
   LocalKeyProvider,
   lazyKeyProvider,
   masterKeysFromEnv,
   withLocalMasterKeys,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import {
   AwsKmsKeyProvider,
   awsKmsConfigFromEnv,

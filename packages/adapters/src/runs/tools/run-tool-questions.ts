@@ -1,10 +1,10 @@
-import type { ToolAsk } from "@rakazo/adapter-kit";
-import type { ToolQuestion, ToolQuestionAnswer } from "@rakazo/contracts";
-import { checkToolQuestionValues } from "@rakazo/contracts";
-import { deadlineSignal, displayName } from "@rakazo/core";
-import { createSealedBoxKey } from "@rakazo/core/node/sealed-box";
-import { takeToolQuestionAnswer } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import type { ToolAsk } from "@opendesignbot/adapter-kit";
+import type { ToolQuestion, ToolQuestionAnswer } from "@opendesignbot/contracts";
+import { checkToolQuestionValues } from "@opendesignbot/contracts";
+import { deadlineSignal, displayName } from "@opendesignbot/core";
+import { createSealedBoxKey } from "@opendesignbot/core/node/sealed-box";
+import { takeToolQuestionAnswer } from "@opendesignbot/db";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import type { RunContext } from "../assembly/run-context.js";
 import { publishMessage } from "../assembly/run-messages.js";
 import { notifyRun } from "../lifecycle/run-notifications.js";

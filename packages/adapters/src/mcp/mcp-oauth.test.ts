@@ -1,8 +1,8 @@
-import { MCP_OAUTH_CLIENT_REQUIRED, MOBILE_MCP_OAUTH_STATE_PREFIX } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred } from "@rakazo/core/test-async";
-import { getLogger } from "@rakazo/logging";
+import { MCP_OAUTH_CLIENT_REQUIRED, MOBILE_MCP_OAUTH_STATE_PREFIX } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import type { Deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@opendesignbot/core/test-async";
+import { getLogger } from "@opendesignbot/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OAuthMaterial } from "./mcp-oauth.js";
 import {

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { Actor, MessageBlock, OutgoingDraft } from "@rakazo/contracts";
-import { outgoingDraftAnswer } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
+import type { Actor, MessageBlock, OutgoingDraft } from "@opendesignbot/contracts";
+import { outgoingDraftAnswer } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
 import {
   answerRunInput,
   asSystem,
@@ -14,7 +14,7 @@ import {
   runAsSystem,
   runAsTenant,
   SpaceDeletionInProgressError,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadTarget } from "./thread-target.js";
 import { sendThreadMessage } from "./thread-target.js";

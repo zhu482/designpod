@@ -1,9 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@rakazo/chat-ui/web";
-import type { Bot, BotTemplateListing, ConnectionCatalogItem } from "@rakazo/contracts";
-import { isBotTemplateChanged } from "@rakazo/contracts";
-import { botTemplateApps, formatCron } from "@rakazo/core";
-import { cronLabels } from "@rakazo/i18n/cron";
+import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
+import type { Bot, BotTemplateListing, ConnectionCatalogItem } from "@opendesignbot/contracts";
+import { isBotTemplateChanged } from "@opendesignbot/contracts";
+import { botTemplateApps, formatCron } from "@opendesignbot/core";
+import { cronLabels } from "@opendesignbot/i18n/cron";
 import {
   Button,
   Dialog,
@@ -13,7 +13,7 @@ import {
   DialogTitle,
   SectionHeading,
   Spinner,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import type { LucideIcon as LucideIcon } from "lucide-react";
 import {

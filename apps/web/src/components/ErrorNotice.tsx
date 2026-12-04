@@ -1,5 +1,5 @@
 import { Trans } from "@lingui/react/macro";
-import { InlineFieldError } from "@rakazo/ui-web";
+import { InlineFieldError } from "@opendesignbot/ui-web";
 import type { ReactNode } from "react";
 import type { ErrorDetails } from "../lib/query/user-error";
 

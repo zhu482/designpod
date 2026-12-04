@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { getLogger } from "@rakazo/logging";
+import { getLogger } from "@opendesignbot/logging";
 import { app, shell } from "electron";
 import { pageAppBundleId, pageAppName, uniqueBundleName } from "./bundle-name.js";
 import { applicationsDir, desktopEntry, desktopFileName } from "./desktop-entry.js";

@@ -1,4 +1,4 @@
-import { LOCAL_SIGNUP_COOKIE, localSignupKey } from "@rakazo/core/node/local-signup";
+import { LOCAL_SIGNUP_COOKIE, localSignupKey } from "@opendesignbot/core/node/local-signup";
 import type { Session } from "electron";
 
 const LOCAL_SIGNUP_PATH = "/api/auth";

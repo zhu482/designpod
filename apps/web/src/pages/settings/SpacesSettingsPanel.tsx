@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { Button } from "@rakazo/ui-web";
+import { Button } from "@opendesignbot/ui-web";
 import { ChevronRight, Plus } from "lucide-react";
 import { SETTINGS_PILL_BUTTON } from "../../components/settings/SettingsRows";
 

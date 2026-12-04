@@ -2,10 +2,10 @@
 
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { contentKeyProviderFromEnv, unwrapEnvFromKeyManager } from "@rakazo/adapters";
-import type { PrismaClient } from "@rakazo/db";
-import { createDb, runAsSystem } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+import { contentKeyProviderFromEnv, unwrapEnvFromKeyManager } from "@opendesignbot/adapters";
+import type { PrismaClient } from "@opendesignbot/db";
+import { createDb, runAsSystem } from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import type { AppEnv } from "../env.js";
 import { loadEnv } from "../env.js";
 import type { DiagnosticsInput } from "../telemetry/diagnostics.js";

@@ -3,8 +3,8 @@ import {
   isSignInRetryRequest,
   isTransientModelError,
   SecretStoreUnavailableError,
-} from "@rakazo/adapter-kit";
-import type { CatalogReads, PiOAuthPersist } from "@rakazo/adapters";
+} from "@opendesignbot/adapter-kit";
+import type { CatalogReads, PiOAuthPersist } from "@opendesignbot/adapters";
 import {
   assertModelProviderAllowed,
   catalogProviderProbeBaseUrl,
@@ -28,17 +28,17 @@ import {
   subscriptionSignInChoice,
   UNAVAILABLE_MODEL_FOR_AUTH_MESSAGE,
   verifyCatalogProviderApiKey,
-} from "@rakazo/adapters";
-import type { Actor, ModelCredential, ThinkingLevel } from "@rakazo/contracts";
+} from "@opendesignbot/adapters";
+import type { Actor, ModelCredential, ThinkingLevel } from "@opendesignbot/contracts";
 import {
   backupChoiceKey,
   ConnectionSetupError,
   canonicalPiProviderId,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   usableModelId,
-} from "@rakazo/contracts";
-import { ClientError, clampCatalogThinkingLevel } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import { ClientError, clampCatalogThinkingLevel } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
 import {
   accountPreferencesChangesScope,
   appliedModelRole,
@@ -55,9 +55,9 @@ import {
   updateModelRole,
   withTransactionRetry,
   writeModelRole,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
-import { markExpectedFailure } from "@rakazo/logging/hono";
+} from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
+import { markExpectedFailure } from "@opendesignbot/logging/hono";
 import {
   assertCompatibleDefaultChange,
   disconnectedModelChoices,

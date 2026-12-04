@@ -1,6 +1,6 @@
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { disabledBuiltinToolSet } from "@rakazo/contracts";
+import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import { disabledBuiltinToolSet } from "@opendesignbot/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   chatAppConnectNote,
@@ -11,9 +11,9 @@ import {
   messagingChannelPrivacyBlock,
   messagingDmSurfaceNote,
   nonOwnerChatPrivacyBlock,
-} from "@rakazo/core";
-import { mayBeChannelMessage, parseComputerMode } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@opendesignbot/core";
+import { mayBeChannelMessage, parseComputerMode } from "@opendesignbot/db";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import { createApprovedEffectReplayQueue } from "../../approvals/approval-effect.js";
 import { appendOutsideText, taskPromptIsOutside } from "../../approvals/review-target-sources.js";
 import { loadGroupContext } from "../../bots/group-handoff.js";

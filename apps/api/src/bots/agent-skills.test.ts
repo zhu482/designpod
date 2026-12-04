@@ -1,8 +1,8 @@
-import { skillReadFromTool } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { buildSkillMd, parseSkillMd } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { Prisma } from "@rakazo/db";
+import { skillReadFromTool } from "@opendesignbot/adapters";
+import type { Actor } from "@opendesignbot/contracts";
+import { buildSkillMd, parseSkillMd } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { Prisma } from "@opendesignbot/db";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, handle } from "../router-test-support.js";

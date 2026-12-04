@@ -18,9 +18,9 @@ import type {
   SecretStore,
   TransactionalEmailProvider,
   WebProvider,
-} from "@rakazo/adapter-kit";
-import type { LabFeature } from "@rakazo/contracts";
-import type { PrismaClient, RunLease, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/adapter-kit";
+import type { LabFeature } from "@opendesignbot/contracts";
+import type { PrismaClient, RunLease, ThreadEvents } from "@opendesignbot/db";
 import type {
   CloudAgentConnection,
   UserCloudAgents,

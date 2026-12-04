@@ -1,9 +1,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FakeSandboxProvider } from "@rakazo/adapters";
-import { LOCAL_SIGNUP_COOKIE, localSignupKey } from "@rakazo/core/node/local-signup";
-import { runAsSystem } from "@rakazo/db";
+import { FakeSandboxProvider } from "@opendesignbot/adapters";
+import { LOCAL_SIGNUP_COOKIE, localSignupKey } from "@opendesignbot/core/node/local-signup";
+import { runAsSystem } from "@opendesignbot/db";
 import { expect, it } from "vitest";
 import { sessionCookieHeader } from "../../../../packages/testkit/src/index.js";
 import { createApp } from "../app.js";

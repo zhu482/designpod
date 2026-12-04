@@ -12,22 +12,22 @@ type CatalogModule = { messages: CatalogMessages };
 type CatalogLoader = () => Promise<CatalogModule>;
 
 const defaultCatalogLoaders: Record<UiLocale, CatalogLoader> = {
-  en: () => import("@rakazo/i18n/locales/en/messages.po") as Promise<CatalogModule>,
-  de: () => import("@rakazo/i18n/locales/de/messages.po") as Promise<CatalogModule>,
-  ko: () => import("@rakazo/i18n/locales/ko/messages.po") as Promise<CatalogModule>,
-  tr: () => import("@rakazo/i18n/locales/tr/messages.po") as Promise<CatalogModule>,
-  hi: () => import("@rakazo/i18n/locales/hi/messages.po") as Promise<CatalogModule>,
-  "pt-BR": () => import("@rakazo/i18n/locales/pt-BR/messages.po") as Promise<CatalogModule>,
-  "zh-TW": () => import("@rakazo/i18n/locales/zh-TW/messages.po") as Promise<CatalogModule>,
-  "zh-CN": () => import("@rakazo/i18n/locales/zh-CN/messages.po") as Promise<CatalogModule>,
-  es: () => import("@rakazo/i18n/locales/es/messages.po") as Promise<CatalogModule>,
-  ru: () => import("@rakazo/i18n/locales/ru/messages.po") as Promise<CatalogModule>,
-  fr: () => import("@rakazo/i18n/locales/fr/messages.po") as Promise<CatalogModule>,
-  he: () => import("@rakazo/i18n/locales/he/messages.po") as Promise<CatalogModule>,
-  nl: () => import("@rakazo/i18n/locales/nl/messages.po") as Promise<CatalogModule>,
-  ja: () => import("@rakazo/i18n/locales/ja/messages.po") as Promise<CatalogModule>,
-  pl: () => import("@rakazo/i18n/locales/pl/messages.po") as Promise<CatalogModule>,
-  th: () => import("@rakazo/i18n/locales/th/messages.po") as Promise<CatalogModule>,
+  en: () => import("@opendesignbot/i18n/locales/en/messages.po") as Promise<CatalogModule>,
+  de: () => import("@opendesignbot/i18n/locales/de/messages.po") as Promise<CatalogModule>,
+  ko: () => import("@opendesignbot/i18n/locales/ko/messages.po") as Promise<CatalogModule>,
+  tr: () => import("@opendesignbot/i18n/locales/tr/messages.po") as Promise<CatalogModule>,
+  hi: () => import("@opendesignbot/i18n/locales/hi/messages.po") as Promise<CatalogModule>,
+  "pt-BR": () => import("@opendesignbot/i18n/locales/pt-BR/messages.po") as Promise<CatalogModule>,
+  "zh-TW": () => import("@opendesignbot/i18n/locales/zh-TW/messages.po") as Promise<CatalogModule>,
+  "zh-CN": () => import("@opendesignbot/i18n/locales/zh-CN/messages.po") as Promise<CatalogModule>,
+  es: () => import("@opendesignbot/i18n/locales/es/messages.po") as Promise<CatalogModule>,
+  ru: () => import("@opendesignbot/i18n/locales/ru/messages.po") as Promise<CatalogModule>,
+  fr: () => import("@opendesignbot/i18n/locales/fr/messages.po") as Promise<CatalogModule>,
+  he: () => import("@opendesignbot/i18n/locales/he/messages.po") as Promise<CatalogModule>,
+  nl: () => import("@opendesignbot/i18n/locales/nl/messages.po") as Promise<CatalogModule>,
+  ja: () => import("@opendesignbot/i18n/locales/ja/messages.po") as Promise<CatalogModule>,
+  pl: () => import("@opendesignbot/i18n/locales/pl/messages.po") as Promise<CatalogModule>,
+  th: () => import("@opendesignbot/i18n/locales/th/messages.po") as Promise<CatalogModule>,
 };
 
 let catalogLoaders: Record<UiLocale, CatalogLoader> = defaultCatalogLoaders;

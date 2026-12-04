@@ -1,13 +1,13 @@
-import type { AgentRunRequest, ComputerRef } from "@rakazo/adapter-kit";
+import type { AgentRunRequest, ComputerRef } from "@opendesignbot/adapter-kit";
 import {
   SandboxDamagedError,
   SandboxProviderAccountError,
   SandboxRateLimitError,
   SandboxUnresponsiveError,
-} from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { COMPUTER_DAMAGED_ERROR, COMPUTER_START_FAILED_ERROR } from "@rakazo/contracts";
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import { COMPUTER_DAMAGED_ERROR, COMPUTER_START_FAILED_ERROR } from "@opendesignbot/contracts";
+import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "../../computers/computer-lifecycle.js";
 import { VaultKeyUnavailableError } from "../../secrets/bot-secrets.js";

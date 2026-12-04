@@ -6,14 +6,14 @@ import type {
   MeetingJoinRequest,
   MeetingObservation,
   MeetingProvider,
-} from "@rakazo/adapter-kit";
-import { MeetingJoinRejected } from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
-import { MeetingPlatformSchema, MeetingStatusSchema } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { LeaseHeldError, runAsSystem, runAsSystemInTransaction, withLease } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { MeetingJoinRejected } from "@opendesignbot/adapter-kit";
+import type { Actor } from "@opendesignbot/contracts";
+import { MeetingPlatformSchema, MeetingStatusSchema } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import { LeaseHeldError, runAsSystem, runAsSystemInTransaction, withLease } from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import { parseMeetingUrl } from "./meeting-link.js";
 import { meetingTranscriptArtifact, readMeetingTurns } from "./meeting-transcript.js";
 

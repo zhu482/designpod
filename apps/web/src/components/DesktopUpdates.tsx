@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@rakazo/chat-ui/hooks";
-import type { DesktopUpdateState } from "@rakazo/contracts";
-import { Button, toast } from "@rakazo/ui-web";
+import { useTimeout } from "@opendesignbot/chat-ui/hooks";
+import type { DesktopUpdateState } from "@opendesignbot/contracts";
+import { Button, toast } from "@opendesignbot/ui-web";
 import { CloudDownload } from "lucide-react";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";

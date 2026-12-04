@@ -1,12 +1,12 @@
-import type { MemoryProviderDescriptor, ProviderSettingsField } from "@rakazo/contracts";
-import { MemoryProviderDescriptorSchema } from "@rakazo/contracts";
+import type { MemoryProviderDescriptor, ProviderSettingsField } from "@opendesignbot/contracts";
+import { MemoryProviderDescriptorSchema } from "@opendesignbot/contracts";
 import {
   initialSettingsValues,
   keepsSavedSecrets,
   settingsFormReady,
   settingsSubmission,
   visibleSettingsFields,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import { describe, expect, it } from "vitest";
 import { isReservedHonchoPeerId } from "../providers/memory/honcho/honcho-memory-provider.js";
 import {

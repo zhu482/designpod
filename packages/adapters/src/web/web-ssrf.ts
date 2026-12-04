@@ -6,8 +6,8 @@ import {
   isInternalHostname,
   isNonPublicAddress,
   normalizeHost,
-} from "@rakazo/contracts";
-import { ResponseTooLargeError, readBoundedResponseBytes } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import { ResponseTooLargeError, readBoundedResponseBytes } from "@opendesignbot/core";
 import type { Dispatcher } from "undici";
 import type { ResolvedAddress, ResolveHostname } from "../network/network-address.js";
 import { egressRefused } from "../network/network-address.js";

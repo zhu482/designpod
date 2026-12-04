@@ -1,4 +1,4 @@
-import type { BillingStatus } from "@rakazo/contracts";
+import type { BillingStatus } from "@opendesignbot/contracts";
 import { describe, expect, it } from "vitest";
 import {
   billingDate,

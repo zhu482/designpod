@@ -3,8 +3,8 @@ import {
   ResponseBodyTooLargeError,
   readBoundedJsonResponse,
   withAbort,
-} from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/core";
+import { bestEffort } from "@opendesignbot/logging";
 import { EventSourceParserStream, ParseError } from "eventsource-parser/stream";
 import * as z from "zod";
 import { encodeMcpHeader } from "./event-headers.js";

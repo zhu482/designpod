@@ -1,4 +1,4 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
+import type { ConnectorTool } from "@opendesignbot/adapter-kit";
 import {
   BOT_MEMORY_MAX_BYTES,
   BotSecretName,
@@ -10,7 +10,7 @@ import {
   PAGE_LIST_MAX_LIMIT,
   SecretAskPurpose,
   SecretHttpRequest,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import { z } from "zod";
 import { messageUserMaxLength } from "../runs/lifecycle/user-progress.js";
 import { allowPrivateHttpSecretOrigins } from "../secrets/bot-secrets.js";

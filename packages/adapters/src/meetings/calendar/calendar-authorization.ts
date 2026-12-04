@@ -1,17 +1,17 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
-import type { BackgroundJob } from "@rakazo/adapter-kit";
+import type { BackgroundJob } from "@opendesignbot/adapter-kit";
 import {
   MeetingCalendarConnectRejected,
   MeetingCalendarConnectUnavailable,
-} from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
+} from "@opendesignbot/adapter-kit";
+import type { Actor } from "@opendesignbot/contracts";
 import {
   DESKTOP_MEETING_CALENDAR_LAUNCH_PATH,
   MEETING_CALENDAR_CALLBACK_PATH,
-} from "@rakazo/contracts";
-import { ClientError, deadlineSignal } from "@rakazo/core";
-import { assertLeaseHeld, runAsSystem, runAsTenant, withLease } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { ClientError, deadlineSignal } from "@opendesignbot/core";
+import { assertLeaseHeld, runAsSystem, runAsTenant, withLease } from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import type { MeetingCalendarOptions } from "./calendar-service.js";
 
 const OAUTH_SESSION_MS = 10 * 60_000;

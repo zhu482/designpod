@@ -7,7 +7,7 @@ const DIST_DIR = path.dirname(fileURLToPath(import.meta.url));
 import type {
   RakazoDesktopScreenshotAction,
   RakazoDesktopScreenshotCaptureResult,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   BrowserWindow,
   clipboard,

@@ -1,6 +1,6 @@
-import type { RealtimeFanout } from "@rakazo/adapter-kit";
-import { SpaceChangeKind } from "@rakazo/contracts";
-import { getLogger } from "@rakazo/logging";
+import type { RealtimeFanout } from "@opendesignbot/adapter-kit";
+import { SpaceChangeKind } from "@opendesignbot/contracts";
+import { getLogger } from "@opendesignbot/logging";
 import { retryWhileDatabaseUnavailable } from "../database/database-outage.js";
 import { ChangeLatch } from "../threads/event-stream.js";
 

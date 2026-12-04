@@ -7,16 +7,16 @@ import type {
   ComputerRef,
   UnreferencedMachine,
   UnreferencedMachineRecords,
-} from "@rakazo/adapter-kit";
-import { machineCleanupJobKey } from "@rakazo/adapter-kit";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/adapter-kit";
+import { machineCleanupJobKey } from "@opendesignbot/adapter-kit";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   asSystem,
   createDb,
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeSandboxProvider } from "../providers/computer/fake/fake-sandbox.js";
 import { GraphileJobPublisher } from "../runs/wakeups/wakeup.js";

@@ -11,8 +11,8 @@ import {
   ErrorCode,
   McpError,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { ToolAsk } from "@rakazo/adapter-kit";
-import type { ToolQuestion, ToolQuestionField } from "@rakazo/contracts";
+import type { ToolAsk } from "@opendesignbot/adapter-kit";
+import type { ToolQuestion, ToolQuestionField } from "@opendesignbot/contracts";
 import {
   TOOL_QUESTION_DESCRIPTION_MAX,
   TOOL_QUESTION_FIELDS_MAX,
@@ -20,9 +20,9 @@ import {
   TOOL_QUESTION_MESSAGE_MAX,
   TOOL_QUESTION_OPTIONS_MAX,
   TOOL_QUESTION_TEXT_MAX,
-} from "@rakazo/contracts";
-import { isRecord } from "@rakazo/core";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { isRecord } from "@opendesignbot/core";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import { MCP_APP_CLIENT_CAPABILITIES } from "./mcp-app.js";
 import { createMcpClient } from "./mcp-output-schema.js";
 

@@ -1,10 +1,10 @@
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
+import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
 import {
   appendRoutineActivity,
   matchesRoutineWebhookFilter,
   readRoutineExtras,
-} from "@rakazo/adapters";
-import { hasValidBearerToken } from "@rakazo/core/node/secrets-guard";
+} from "@opendesignbot/adapters";
+import { hasValidBearerToken } from "@opendesignbot/core/node/secrets-guard";
 import type { Hono } from "hono";
 import { readBoundedBytes } from "../http/http-body.js";
 import { formatWebhookPrompt } from "../messaging/inbound-delivery.prompt.js";

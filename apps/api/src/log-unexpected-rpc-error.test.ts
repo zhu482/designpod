@@ -8,10 +8,10 @@ import {
   SandboxUnavailableError,
   SandboxUnresponsiveError,
   VoiceAccountError,
-} from "@rakazo/adapter-kit";
-import { ThreadMessagePageSchema } from "@rakazo/contracts";
-import { ClientError, MODEL_IMAGE_INPUT_ERROR } from "@rakazo/core";
-import { IsolationError, SpaceDeletionInProgressError } from "@rakazo/db";
+} from "@opendesignbot/adapter-kit";
+import { ThreadMessagePageSchema } from "@opendesignbot/contracts";
+import { ClientError, MODEL_IMAGE_INPUT_ERROR } from "@opendesignbot/core";
+import { IsolationError, SpaceDeletionInProgressError } from "@opendesignbot/db";
 import {
   createLogger,
   createTestSink,
@@ -19,8 +19,8 @@ import {
   installLogger,
   runWithLogContext,
   warnExpectedFailure,
-} from "@rakazo/logging";
-import { markExpectedFailure, requestLogging } from "@rakazo/logging/hono";
+} from "@opendesignbot/logging";
+import { markExpectedFailure, requestLogging } from "@opendesignbot/logging/hono";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it } from "vitest";
 import { handleHttpError, handleRpcError, logUnexpectedRpcError } from "./rpc-errors.js";

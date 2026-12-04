@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { AuditEvent } from "@rakazo/contracts";
-import { Button } from "@rakazo/ui-web";
+import type { AuditEvent } from "@opendesignbot/contracts";
+import { Button } from "@opendesignbot/ui-web";
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { downloadArtifactBytes } from "../../lib/pages/artifact-open";

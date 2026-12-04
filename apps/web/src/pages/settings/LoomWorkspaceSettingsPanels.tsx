@@ -7,7 +7,7 @@ import {
   Switch,
   ToggleGroup,
   ToggleGroupItem,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,

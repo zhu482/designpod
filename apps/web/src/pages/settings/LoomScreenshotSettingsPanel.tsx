@@ -1,5 +1,5 @@
-import type { RakazoDesktopScreenshotPermissionStatus } from "@rakazo/contracts";
-import { Switch, toast } from "@rakazo/ui-web";
+import type { RakazoDesktopScreenshotPermissionStatus } from "@opendesignbot/contracts";
+import { Switch, toast } from "@opendesignbot/ui-web";
 import {
   CircleCheck as CheckCircle2,
   ExternalLink,

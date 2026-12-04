@@ -18,19 +18,19 @@ import type {
   ConnectorProvider,
   ConnectorTool,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { McpOAuthEnvField } from "@rakazo/contracts";
+} from "@opendesignbot/adapter-kit";
+import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
+import type { McpOAuthEnvField } from "@opendesignbot/contracts";
 import {
   isLocalhostOrLoopbackIp,
   mcpOAuthEnvReferences,
   resolveMcpOAuthEnv,
   resolveMcpOAuthFileTemplate,
-} from "@rakazo/contracts";
-import type { McpServer, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { personalOrOrganizationItemIn, serverSecretIn } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
-import { sanitizedError } from "@rakazo/logging/monitoring";
+} from "@opendesignbot/contracts";
+import type { McpServer, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import { personalOrOrganizationItemIn, serverSecretIn } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
+import { sanitizedError } from "@opendesignbot/logging/monitoring";
 import { catalogToolPrefix } from "../approvals/approval-effect.js";
 import {
   combineSignals,

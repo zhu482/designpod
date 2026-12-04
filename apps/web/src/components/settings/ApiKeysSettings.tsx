@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ApiKey, CreatedApiKey } from "@rakazo/contracts";
-import { API_KEY_NAME_LIMIT, isIdentityConfirmationRequired } from "@rakazo/contracts";
-import { Button, Field, FieldGroup, FieldLabel, Input } from "@rakazo/ui-web";
+import type { ApiKey, CreatedApiKey } from "@opendesignbot/contracts";
+import { API_KEY_NAME_LIMIT, isIdentityConfirmationRequired } from "@opendesignbot/contracts";
+import { Button, Field, FieldGroup, FieldLabel, Input } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, Trash2 } from "lucide-react";
 import { useId, useState } from "react";

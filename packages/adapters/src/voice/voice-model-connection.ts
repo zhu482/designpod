@@ -1,7 +1,7 @@
-import type { SecretStore } from "@rakazo/adapter-kit";
-import { VoiceAccountError } from "@rakazo/adapter-kit";
-import type { PrismaClient } from "@rakazo/db";
-import { findModelCredential, findModelCredentialById } from "@rakazo/db";
+import type { SecretStore } from "@opendesignbot/adapter-kit";
+import { VoiceAccountError } from "@opendesignbot/adapter-kit";
+import type { PrismaClient } from "@opendesignbot/db";
+import { findModelCredential, findModelCredentialById } from "@opendesignbot/db";
 import {
   resolveStoredModelAuth,
   withModelCredentialLock,

@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { SpaceMember } from "@rakazo/contracts";
-import { accountDisplay, spaceInvitee } from "@rakazo/core";
+import type { SpaceMember } from "@opendesignbot/contracts";
+import { accountDisplay, spaceInvitee } from "@opendesignbot/core";
 import {
   Badge,
   Button,
@@ -15,7 +15,7 @@ import {
   InputGroupButton,
   InputGroupInput,
   toast,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import {
   Copy,

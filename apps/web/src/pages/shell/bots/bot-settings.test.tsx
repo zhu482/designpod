@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import type { Bot } from "@rakazo/contracts";
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred, flush } from "@rakazo/core/test-async";
-import type * as UiWeb from "@rakazo/ui-web";
+import type { Bot } from "@opendesignbot/contracts";
+import type { Deferred } from "@opendesignbot/core/test-async";
+import { deferred, flush } from "@opendesignbot/core/test-async";
+import type * as UiWeb from "@opendesignbot/ui-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -36,7 +36,7 @@ vi.mock("@lingui/react/macro", () => {
     parts.reduce((text, part, index) => `${text}${index > 0 ? values[index - 1] : ""}${part}`, "");
   return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
 });
-vi.mock("@rakazo/ui-web", async (importOriginal) => ({
+vi.mock("@opendesignbot/ui-web", async (importOriginal) => ({
   OptionSelect: (await importOriginal<typeof UiWeb>()).OptionSelect,
   SectionHeading: ({ variant, ...props }: ComponentProps<"h3"> & { variant?: string }) => (
     <h3 data-variant={variant} {...props} />

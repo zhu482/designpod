@@ -1,6 +1,6 @@
-import type { UnreferencedMachine, UnreferencedMachineRecords } from "@rakazo/adapter-kit";
-import { deadlineSignal, retry, withAbort } from "@rakazo/core";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import type { UnreferencedMachine, UnreferencedMachineRecords } from "@opendesignbot/adapter-kit";
+import { deadlineSignal, retry, withAbort } from "@opendesignbot/core";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 
 const ATTEMPTS = 4;
 /**

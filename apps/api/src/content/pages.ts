@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { AdapterContext, ArtifactStore, SecretStore } from "@rakazo/adapter-kit";
-import { forgetPageShareSecrets } from "@rakazo/adapters";
+import type { AdapterContext, ArtifactStore, SecretStore } from "@opendesignbot/adapter-kit";
+import { forgetPageShareSecrets } from "@opendesignbot/adapters";
 import type {
   Actor,
   PageDetail,
@@ -8,22 +8,22 @@ import type {
   PageSummary,
   PageVisibility,
   SharedPage,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   knownPageAbilities,
   PageIconColorSchema,
   pageReviewPath,
   pageShareTokenFromSlug,
   pageShareUrl,
-} from "@rakazo/contracts";
-import { ClientError, escapeSearchWildcards } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import { ClientError, escapeSearchWildcards } from "@opendesignbot/core";
 import type {
   PageShareSecret,
   Prisma,
   PrismaClient,
   StoredPageImage,
   ThreadEvents,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import {
   cancelPageGrantRequests,
   findPageVersionImage,
@@ -37,8 +37,8 @@ import {
   runAsSystem,
   signalPage,
   signalPageUsers,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 
 const PAGE_SHARE_SECRET_KIND = "page_share";
 const DEFAULT_LIST_LIMIT = 30;

@@ -3,10 +3,10 @@ import type {
   ModelCredentialFailedState,
   ModelCredentialRetireReason,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import type { Prisma, PrismaClient } from "@rakazo/db";
-import { retireModelCredential } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import type { Prisma, PrismaClient } from "@opendesignbot/db";
+import { retireModelCredential } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { advisoryLock } from "../locks/advisory-lock.js";
 import { REFRESH_REQUEST_TIMEOUT_MS, withRefreshLock } from "../locks/refresh-lock.js";
 import { toOAuthCredential } from "../runtime/pi/models/pi-credentials.js";

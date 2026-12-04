@@ -7,9 +7,9 @@ import {
   ElicitResultSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { ToolAsk } from "@rakazo/adapter-kit";
-import type { ToolQuestion, ToolQuestionAnswer } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
+import type { ToolAsk } from "@opendesignbot/adapter-kit";
+import type { ToolQuestion, ToolQuestionAnswer } from "@opendesignbot/contracts";
+import { deferred } from "@opendesignbot/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   MCP_CALL_ROUNDS_MAX,

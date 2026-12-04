@@ -1,4 +1,4 @@
-import type { RakazoDesktop, RakazoSetup } from "@rakazo/contracts";
+import type { RakazoDesktop, RakazoSetup } from "@opendesignbot/contracts";
 import type { PageAppShell } from "../page-apps/app/page-app-shell.js";
 
 /**

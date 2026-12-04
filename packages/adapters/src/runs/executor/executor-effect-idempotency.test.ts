@@ -4,12 +4,12 @@ import type {
   MemoryCommitRequest,
   MemoryReadRequest,
   MemorySnapshot,
-} from "@rakazo/adapter-kit";
-import { MemoryRevisionConflictError, TransientModelError } from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
+import { MemoryRevisionConflictError, TransientModelError } from "@opendesignbot/adapter-kit";
 import {
   legacyScopedToolEffectIdempotencyKey,
   toolEffectIdempotencyKey,
-} from "@rakazo/core/node/approval-effect-key";
+} from "@opendesignbot/core/node/approval-effect-key";
 import { describe, expect, it, vi } from "vitest";
 import type * as AutoReviewModule from "../../approvals/auto-review.js";
 import type * as ComputerLifecycleModule from "../../computers/computer-lifecycle.js";

@@ -8,16 +8,16 @@ import type {
   ComputerRef,
   JobPublisher,
   SandboxProvider,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import {
   BillingEmulator,
   ObjectAgentHomeStore,
   PrismaAgentHomeRecords,
   PrismaPushTokenStore,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient, SpaceKeyRecord, SpaceKeyStore } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import type { Actor } from "@opendesignbot/contracts";
+import { deferred } from "@opendesignbot/core/test-async";
+import type { PrismaClient, SpaceKeyRecord, SpaceKeyStore } from "@opendesignbot/db";
 import {
   asSystem,
   billingAccountForOrganization,
@@ -37,7 +37,7 @@ import {
   requireMembership,
   runAsSystem,
   setOrganizationDeletionLease,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryObjectStorage } from "../../../../packages/adapters/src/storage/object-storage.test-support.js";
 import {

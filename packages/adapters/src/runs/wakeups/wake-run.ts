@@ -1,6 +1,6 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import { runContinueJob } from "@rakazo/adapter-kit";
-import { getLogger } from "@rakazo/logging";
+import type { JobPublisher } from "@opendesignbot/adapter-kit";
+import { runContinueJob } from "@opendesignbot/adapter-kit";
+import { getLogger } from "@opendesignbot/logging";
 
 /**
  * Nudges a committed run to start now, or at `at`. It never rejects: the run row is the durable

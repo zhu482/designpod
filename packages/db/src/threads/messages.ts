@@ -1,5 +1,5 @@
-import type { MessageAuthor, MessageBlock, ToolHistory } from "@rakazo/contracts";
-import { splitToolHistory } from "@rakazo/core";
+import type { MessageAuthor, MessageBlock, ToolHistory } from "@opendesignbot/contracts";
+import { splitToolHistory } from "@opendesignbot/core";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import {

@@ -1,5 +1,5 @@
-import type { PageAppView } from "@rakazo/contracts";
-import { pageAskAnswer } from "@rakazo/core";
+import type { PageAppView } from "@opendesignbot/contracts";
+import { pageAskAnswer } from "@opendesignbot/core";
 import { describe, expect, it, vi } from "vitest";
 import type { PageAppApi } from "../page-app-api.js";
 import { PageAppRequestError } from "../page-app-api.js";

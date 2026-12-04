@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, NavLink } from "@rakazo/contracts";
-import { canonicalPiProviderId, planUsagePercent } from "@rakazo/contracts";
+import type { Bot, NavLink } from "@opendesignbot/contracts";
+import { canonicalPiProviderId, planUsagePercent } from "@opendesignbot/contracts";
 import {
   accountDisplay,
   botModelPick,
@@ -8,8 +8,8 @@ import {
   formatTimeUntil,
   groupModelChoices,
   modelOptionKey,
-} from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
+} from "@opendesignbot/core";
+import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
 import {
   Button,
   Popover,
@@ -19,7 +19,7 @@ import {
   TooltipContent,
   TooltipTrigger,
   toast,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bot as BotIcon,

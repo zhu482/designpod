@@ -1,14 +1,14 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import type { ConnectorRegistry } from "@rakazo/adapters";
-import { wakeRun } from "@rakazo/adapters";
-import type { Actor, ConnectionCatalogItem, MessageBlock } from "@rakazo/contracts";
+import type { JobPublisher } from "@opendesignbot/adapter-kit";
+import type { ConnectorRegistry } from "@opendesignbot/adapters";
+import { wakeRun } from "@opendesignbot/adapters";
+import type { Actor, ConnectionCatalogItem, MessageBlock } from "@opendesignbot/contracts";
 import {
   APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX,
   appConnectCard,
   connectedAppBlock,
   matchAppCatalog,
-} from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   appendEventInTransaction,
   changeMessageBlocks,
@@ -17,8 +17,8 @@ import {
   organizationItemIn,
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import { requireBotThread } from "../bots/bot-thread.js";
 import { appConnectedPrompt } from "../bots/hidden-turns.prompt.js";
 import { queueConnectionFollowUp } from "../integrations/connection-follow-up.js";

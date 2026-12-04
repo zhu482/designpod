@@ -1,7 +1,7 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Routine, RoutineEmailSenders } from "@rakazo/contracts";
-import { ROUTINE_WATCH_MIN_MINUTES } from "@rakazo/contracts";
+import type { Routine, RoutineEmailSenders } from "@opendesignbot/contracts";
+import { ROUTINE_WATCH_MIN_MINUTES } from "@opendesignbot/contracts";
 import {
   Button,
   cn,
@@ -13,7 +13,7 @@ import {
   OptionSelect,
   Switch,
   Textarea,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import {
   Check,
   ChevronUp,

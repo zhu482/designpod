@@ -1,14 +1,14 @@
 import { ORPCError } from "@orpc/server";
-import type { AccessGrant, AccessGrantInput, ByokTier } from "@rakazo/contracts";
-import { AccessGrantInputSchema, ByokTierSchema } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { Prisma, PrismaClient } from "@rakazo/db";
+import type { AccessGrant, AccessGrantInput, ByokTier } from "@opendesignbot/contracts";
+import { AccessGrantInputSchema, ByokTierSchema } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import type { Prisma, PrismaClient } from "@opendesignbot/db";
 import {
   extendByokFreePeriod,
   FREE_MONTH_DAYS,
   isUniqueViolation,
   reconcileCreditPurchase,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import type { CreditCode } from "../billing/credit-codes.js";
 
 const LIST_LIMIT = 200;

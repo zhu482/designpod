@@ -2,18 +2,18 @@ import type {
   JobPublisher,
   MessagingInboundAttachment,
   TeamChatInboundMessage,
-} from "@rakazo/adapter-kit";
-import { teamChatEngageJob } from "@rakazo/adapter-kit";
-import type { TeamChat } from "@rakazo/adapters";
+} from "@opendesignbot/adapter-kit";
+import { teamChatEngageJob } from "@opendesignbot/adapter-kit";
+import type { TeamChat } from "@opendesignbot/adapters";
 import {
   TEAM_CHAT_ENGAGE_BACKUP_MS,
   TEAM_CHAT_ROUTING_MS,
   teamChatAttachmentNonce,
-} from "@rakazo/adapters";
-import { ATTACHMENT_MAX_COUNT } from "@rakazo/contracts";
-import type { Prisma, PrismaClient } from "@rakazo/db";
-import { isUniqueViolation } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapters";
+import { ATTACHMENT_MAX_COUNT } from "@opendesignbot/contracts";
+import type { Prisma, PrismaClient } from "@opendesignbot/db";
+import { isUniqueViolation } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import type { InboundAttachmentStore } from "./inbound-attachments.js";
 import { storeInboundAttachments } from "./inbound-attachments.js";
 import type { MessagingReceipts } from "./messaging-receipts.js";

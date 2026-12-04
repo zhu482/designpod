@@ -1,19 +1,19 @@
 import { randomBytes } from "node:crypto";
-import type { BackgroundJob, QueuedAhead } from "@rakazo/adapter-kit";
+import type { BackgroundJob, QueuedAhead } from "@opendesignbot/adapter-kit";
 import {
   MESSAGING_INBOUND_SETTLE_MAX_ATTACHMENTS,
   MESSAGING_INBOUND_SETTLE_MAX_ATTEMPTS,
   messagingInboundSettleJobKey,
-} from "@rakazo/adapter-kit";
-import type { OutboundLane, OutboundRow } from "@rakazo/adapters";
+} from "@opendesignbot/adapter-kit";
+import type { OutboundLane, OutboundRow } from "@opendesignbot/adapters";
 import {
   inboundDeliveryClientNonce,
   MESSAGING_DM_OUTBOUND_CAP,
   messagingWakeIdempotencyKey,
-} from "@rakazo/adapters";
-import { ATTACHMENT_MAX_COUNT } from "@rakazo/contracts";
-import { deferred, flush } from "@rakazo/core/test-async";
-import { decryptText, SendClaimLostError, SpaceDeletionInProgressError } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import { ATTACHMENT_MAX_COUNT } from "@opendesignbot/contracts";
+import { deferred, flush } from "@opendesignbot/core/test-async";
+import { decryptText, SendClaimLostError, SpaceDeletionInProgressError } from "@opendesignbot/db";
 import type { Mock } from "vitest";
 import { describe, expect, it, vi } from "vitest";
 import { storeInboundAttachment } from "../content/artifacts.js";

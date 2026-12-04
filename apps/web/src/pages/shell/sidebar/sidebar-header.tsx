@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Bot } from "@rakazo/contracts";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@rakazo/ui-web";
+import type { Bot } from "@opendesignbot/contracts";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@opendesignbot/ui-web";
 import {
   ArrowLeft,
   ArrowRight,

@@ -24,8 +24,8 @@ import type {
   LoomWorkflowRun,
   LoomWorkflowSummary,
 } from "@loom/contracts/workflow-graph";
-import type { ConnectedModelChoice } from "@rakazo/core";
-import { toast } from "@rakazo/ui-web";
+import type { ConnectedModelChoice } from "@opendesignbot/core";
+import { toast } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bot,

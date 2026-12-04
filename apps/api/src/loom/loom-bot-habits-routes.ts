@@ -22,9 +22,9 @@ import {
   type LoomHabitSynthesisProposals,
 } from "@loom/engine/bot-habits";
 import type { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
-import type { Actor } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { runAsTenant } from "@rakazo/db";
+import type { Actor } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { runAsTenant } from "@opendesignbot/db";
 import type { Context, Hono } from "hono";
 
 export type LoomBotHabitsAiRunner = (

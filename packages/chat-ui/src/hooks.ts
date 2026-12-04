@@ -1,5 +1,5 @@
-import type { ListSearchOptions } from "@rakazo/core";
-import { listSearch } from "@rakazo/core";
+import type { ListSearchOptions } from "@opendesignbot/core";
+import { listSearch } from "@opendesignbot/core";
 import { useEffect, useEffectEvent, useState } from "react";
 
 /**

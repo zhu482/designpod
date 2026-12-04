@@ -1,8 +1,8 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import { routineWakeupJob } from "@rakazo/adapter-kit";
-import { firstWatchCheck } from "@rakazo/adapters";
-import { isOneShotRoutineCrons, nextCronDateAcross } from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+import type { JobPublisher } from "@opendesignbot/adapter-kit";
+import { routineWakeupJob } from "@opendesignbot/adapter-kit";
+import { firstWatchCheck } from "@opendesignbot/adapters";
+import { isOneShotRoutineCrons, nextCronDateAcross } from "@opendesignbot/core";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
 
 interface ResumeDeps {
   prisma: PrismaClient;

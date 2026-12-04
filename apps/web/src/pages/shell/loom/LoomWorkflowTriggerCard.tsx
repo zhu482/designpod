@@ -1,6 +1,6 @@
 import { Handle, Position } from "@loom/canvas-workbench";
 import type { LoomWorkflowNode, LoomWorkflowStepRun } from "@loom/contracts/workflow-graph";
-import { toast } from "@rakazo/ui-web";
+import { toast } from "@opendesignbot/ui-web";
 import {
   CalendarClock,
   Check,

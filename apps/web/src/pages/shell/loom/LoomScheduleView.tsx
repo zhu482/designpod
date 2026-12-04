@@ -1,6 +1,6 @@
-import type { Bot, Group, Routine, RoutineRun } from "@rakazo/contracts";
-import { formatRoutineRunAt, normalizeRunError, routineRunAt } from "@rakazo/core";
-import { translateRunError } from "@rakazo/i18n/run-error";
+import type { Bot, Group, Routine, RoutineRun } from "@opendesignbot/contracts";
+import { formatRoutineRunAt, normalizeRunError, routineRunAt } from "@opendesignbot/core";
+import { translateRunError } from "@opendesignbot/i18n/run-error";
 import {
   BotAvatar,
   Button,
@@ -11,7 +11,7 @@ import {
   PopoverTrigger,
   Spinner,
   toast,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import {
   CalendarClock,
   CalendarPlus,

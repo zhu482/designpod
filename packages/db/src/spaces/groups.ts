@@ -1,6 +1,6 @@
-import type { Actor, Group, GroupMember, SpaceGroup } from "@rakazo/contracts";
-import { GROUP_MEMBER_MAX, GROUP_MEMBER_MIN, resolveBotAvatarSet } from "@rakazo/contracts";
-import { displayName } from "@rakazo/core";
+import type { Actor, Group, GroupMember, SpaceGroup } from "@opendesignbot/contracts";
+import { GROUP_MEMBER_MAX, GROUP_MEMBER_MIN, resolveBotAvatarSet } from "@opendesignbot/contracts";
+import { displayName } from "@opendesignbot/core";
 import { deletePageShareSecrets } from "../artifacts/page-shares.js";
 import {
   expireComputerExecutionLeases,

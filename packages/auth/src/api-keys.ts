@@ -1,5 +1,5 @@
 import { apiKey } from "@better-auth/api-key";
-import { API_KEY_NAME_LIMIT } from "@rakazo/contracts";
+import { API_KEY_NAME_LIMIT } from "@opendesignbot/contracts";
 import type { BetterAuthPlugin } from "better-auth";
 
 /** Marks a Rakazo key in logs and secret scanners. */

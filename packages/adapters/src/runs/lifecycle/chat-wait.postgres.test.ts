@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { BackgroundJob } from "@rakazo/adapter-kit";
-import { APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX } from "@rakazo/core";
-import type { Prisma, PrismaClient } from "@rakazo/db";
+import type { BackgroundJob } from "@opendesignbot/adapter-kit";
+import { APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX } from "@opendesignbot/core";
+import type { Prisma, PrismaClient } from "@opendesignbot/db";
 import {
   asSystem,
   claimSteering,
@@ -11,7 +11,7 @@ import {
   finalizeRun,
   provisionMessagingIdentity,
   runAsSystem,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ROUTINE_WATCH_NOTE_START } from "../../routines/routine-watch.prompt.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";

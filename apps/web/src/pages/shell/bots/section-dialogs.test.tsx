@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import { i18n } from "@lingui/core";
-import type { AccountItem } from "@rakazo/contracts";
-import { deferred, flush } from "@rakazo/core/test-async";
+import type { AccountItem } from "@opendesignbot/contracts";
+import { deferred, flush } from "@opendesignbot/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";

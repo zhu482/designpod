@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
-import type { WorkspaceExportLimits } from "@rakazo/adapter-kit";
+import type { WorkspaceExportLimits } from "@opendesignbot/adapter-kit";
 import type {
   ApnsVoipConfig,
   MessagingEnvironmentValues,
   SandboxProviderOptions,
-} from "@rakazo/adapters";
+} from "@opendesignbot/adapters";
 import {
   absoluteHttpOrigin,
   apnsVoipConfig,
@@ -22,37 +22,37 @@ import {
   secretStoreOptionsFromEnv,
   webOriginFromEnv,
   workspaceSaveLimits,
-} from "@rakazo/adapters";
-import type { OidcConfig, SocialAuthConfig } from "@rakazo/auth";
-import { oidcAuthorizationParams, socialAuthFromFields } from "@rakazo/auth";
-import type { LabFeature, MinimumClientBuilds, NavLink } from "@rakazo/contracts";
-import { isPrivateNetworkHost, parseMinimumClientBuilds, parseNavLinks } from "@rakazo/contracts";
-import { parseCrispWebsiteId } from "@rakazo/contracts/content-security-policy";
+} from "@opendesignbot/adapters";
+import type { OidcConfig, SocialAuthConfig } from "@opendesignbot/auth";
+import { oidcAuthorizationParams, socialAuthFromFields } from "@opendesignbot/auth";
+import type { LabFeature, MinimumClientBuilds, NavLink } from "@opendesignbot/contracts";
+import { isPrivateNetworkHost, parseMinimumClientBuilds, parseNavLinks } from "@opendesignbot/contracts";
+import { parseCrispWebsiteId } from "@opendesignbot/contracts/content-security-policy";
 import {
   attachmentCountFromEnv,
   parseEnvFlag,
   phoneCallSettings,
   SIGNUPS_ENABLED_VALUES,
   uploadSizeFromEnv,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import {
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
   sandboxCommandTimeoutExceedsMax,
-} from "@rakazo/core/node/sandbox-command";
+} from "@opendesignbot/core/node/sandbox-command";
 import {
   resolveAuthSecret,
   resolveContentEncryption,
   resolveEncryptionKey,
   resolveScreenProxySecret,
   resolveSupervisorToken,
-} from "@rakazo/core/node/secrets-guard";
-import { getLogger, monitoringPseudonymSecret } from "@rakazo/logging";
+} from "@opendesignbot/core/node/secrets-guard";
+import { getLogger, monitoringPseudonymSecret } from "@opendesignbot/logging";
 import type { CreditCode } from "./billing/credit-codes.js";
 import { parseCreditCodes } from "./billing/credit-codes.js";
 import type { DeploymentVoice } from "./voice/deployment-config.js";
 import { deploymentVoiceFromEnv } from "./voice/deployment-config.js";
 
-export { resolveCloudAgentProvider, resolveSandboxProvider } from "@rakazo/adapters";
+export { resolveCloudAgentProvider, resolveSandboxProvider } from "@opendesignbot/adapters";
 
 export interface AppEnv extends MessagingEnvironmentValues {
   deploymentVoice?: DeploymentVoice;

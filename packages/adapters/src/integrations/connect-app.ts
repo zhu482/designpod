@@ -1,13 +1,13 @@
-import type { AdapterContext, ManagedConnectorProvider } from "@rakazo/adapter-kit";
-import { appConnectCard, matchAppCatalog, matchesAppConnection } from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+import type { AdapterContext, ManagedConnectorProvider } from "@opendesignbot/adapter-kit";
+import { appConnectCard, matchAppCatalog, matchesAppConnection } from "@opendesignbot/core";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import { loadOrganizationReconnectCheck } from "./connection-context.js";
 import { DEFAULT_CONNECTOR_ID } from "./connector-registry.js";
 

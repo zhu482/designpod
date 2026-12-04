@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { Routine } from "@rakazo/contracts";
+import type { Routine } from "@opendesignbot/contracts";
 import {
   captureScreenshot,
   completeOnboarding,

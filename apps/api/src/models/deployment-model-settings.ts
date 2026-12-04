@@ -1,4 +1,4 @@
-import type { SecretCleanup } from "@rakazo/adapters";
+import type { SecretCleanup } from "@opendesignbot/adapters";
 import {
   adminDeploymentModel,
   assertModelProviderAllowed,
@@ -11,11 +11,11 @@ import {
   recordSecretCleanup,
   savedSecretIn,
   verifyCatalogProviderApiKey,
-} from "@rakazo/adapters";
-import type { Actor, DeploymentModelSettings, DeploymentModelUpdate } from "@rakazo/contracts";
-import { canonicalPiProviderId } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import { Prisma, recordSecurityEvent, runAsSystem, withTransactionRetry } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import type { Actor, DeploymentModelSettings, DeploymentModelUpdate } from "@opendesignbot/contracts";
+import { canonicalPiProviderId } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import { Prisma, recordSecurityEvent, runAsSystem, withTransactionRetry } from "@opendesignbot/db";
 import { requireAdmin } from "../auth/admins.js";
 import type { RouterDeps } from "../router.js";
 import { modelConnectionErrorMessage } from "./model-credentials.js";

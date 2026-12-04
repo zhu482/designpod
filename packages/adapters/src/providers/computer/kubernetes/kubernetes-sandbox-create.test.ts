@@ -1,7 +1,7 @@
 import type { ConfigurationOptions, V1Pod } from "@kubernetes/client-node";
-import type { AdapterContext } from "@rakazo/adapter-kit";
-import { deferred } from "@rakazo/core/test-async";
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+import type { AdapterContext } from "@opendesignbot/adapter-kit";
+import { deferred } from "@opendesignbot/core/test-async";
+import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { providerFor, readyPod } from "./kubernetes-sandbox.test-support.js";
 

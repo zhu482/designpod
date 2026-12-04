@@ -11,10 +11,10 @@ import type {
   ConnectorEvent,
   ConnectorTool,
   ManagedConnectorProvider,
-} from "@rakazo/adapter-kit";
-import { ConnectorAuthUnavailableError } from "@rakazo/adapter-kit";
-import { isVitestRuntime } from "@rakazo/core/node/test-runtime";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { ConnectorAuthUnavailableError } from "@opendesignbot/adapter-kit";
+import { isVitestRuntime } from "@opendesignbot/core/node/test-runtime";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import { collectPages, filterCatalog } from "../../../integrations/connector-catalog.js";
 import { isLazyCatalogControlRoute } from "../../../tools/lazy-tool-catalog.js";
 import { connectedCalendarProvider } from "./calendar.js";

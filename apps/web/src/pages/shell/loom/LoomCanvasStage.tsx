@@ -41,8 +41,8 @@ import {
   isBinarySpreadsheetFile,
   isSpreadsheetFile,
 } from "@loom/contracts";
-import type { Bot, ThreadMessage } from "@rakazo/contracts";
-import { humanizeUiError, PageCrashFallback, toast } from "@rakazo/ui-web";
+import type { Bot, ThreadMessage } from "@opendesignbot/contracts";
+import { humanizeUiError, PageCrashFallback, toast } from "@opendesignbot/ui-web";
 import {
   Film as Clapperboard,
   Eye,

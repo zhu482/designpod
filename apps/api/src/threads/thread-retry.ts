@@ -1,7 +1,7 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
-import { ACTIVE_RUN_STATUSES, ClientError, canRetryRun } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+import type { JobPublisher } from "@opendesignbot/adapter-kit";
+import type { Actor } from "@opendesignbot/contracts";
+import { ACTIVE_RUN_STATUSES, ClientError, canRetryRun } from "@opendesignbot/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   appendEventInTransaction,
   IsolationError,
@@ -11,7 +11,7 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
   withTransactionRetry,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import * as z from "zod";
 import { assertTeachingSendAllowed } from "../bots/taught-skills.js";
 import type { ThreadTarget } from "./thread-target.js";

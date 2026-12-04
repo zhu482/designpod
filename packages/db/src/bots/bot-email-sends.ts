@@ -1,4 +1,4 @@
-import { BotEmailRecipientSchema } from "@rakazo/contracts";
+import { BotEmailRecipientSchema } from "@opendesignbot/contracts";
 import type { PrismaClient } from "../database/client.js";
 import { runAsSystem } from "../database/row-security.js";
 

@@ -1,6 +1,6 @@
-import type { NotificationMessage } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { isToolActivityBlock } from "@rakazo/core";
+import type { NotificationMessage } from "@opendesignbot/adapter-kit";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import { isToolActivityBlock } from "@opendesignbot/core";
 import type { Criterion, EvalCase, Evidence } from "../cases.js";
 import type { ServiceCall } from "../services.js";
 

@@ -2,8 +2,8 @@ import type * as NodeFsPromises from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { resolveSupervisorToken } from "@rakazo/core/node/secrets-guard";
-import { deferred } from "@rakazo/core/test-async";
+import { resolveSupervisorToken } from "@opendesignbot/core/node/secrets-guard";
+import { deferred } from "@opendesignbot/core/test-async";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -2439,7 +2439,7 @@ describe("computer network reclaim", () => {
       const network = botNetwork();
       network.remove.mockRejectedValue(error);
       mocks.docker.getNetwork.mockReturnValue(network);
-      const { getLogger } = await import("@rakazo/logging");
+      const { getLogger } = await import("@opendesignbot/logging");
       const logError = vi.spyOn(getLogger(), "error").mockImplementation(() => undefined);
 
       expect((await stop()).status).toBe(200);

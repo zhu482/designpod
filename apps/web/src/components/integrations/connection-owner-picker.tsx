@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ConnectionOwnerChoice } from "@rakazo/core";
-import { Field, FieldLabel, OptionSelect } from "@rakazo/ui-web";
+import type { ConnectionOwnerChoice } from "@opendesignbot/core";
+import { Field, FieldLabel, OptionSelect } from "@opendesignbot/ui-web";
 import { useId } from "react";
 
 export function ConnectionOwnerPicker({

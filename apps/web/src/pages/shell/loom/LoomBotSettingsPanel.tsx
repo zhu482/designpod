@@ -5,11 +5,11 @@ import type {
   ComputerMode,
   ModelCatalogEntry,
   ThinkingLevel,
-} from "@rakazo/contracts";
-import { BUILTIN_TOOL_NAMES, BOT_NAME_MAX_LENGTH, resolveBotAvatarSet } from "@rakazo/contracts";
-import { botModelState, modelOptionKey } from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
-import { Button, Input, Switch, Textarea } from "@rakazo/ui-web";
+} from "@opendesignbot/contracts";
+import { BUILTIN_TOOL_NAMES, BOT_NAME_MAX_LENGTH, resolveBotAvatarSet } from "@opendesignbot/contracts";
+import { botModelState, modelOptionKey } from "@opendesignbot/core";
+import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
+import { Button, Input, Switch, Textarea } from "@opendesignbot/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LucideIcon as LucideIcon } from "lucide-react";
 import {

@@ -1,13 +1,13 @@
-import type { TransactionalEmailProvider } from "@rakazo/adapter-kit";
-import { EmailRecipientRejectedError } from "@rakazo/adapter-kit";
+import type { TransactionalEmailProvider } from "@opendesignbot/adapter-kit";
+import { EmailRecipientRejectedError } from "@opendesignbot/adapter-kit";
 import {
   configuredBotEmailProvider,
   EmailEmulator,
   configuredEmailProvider as providerFor,
-} from "@rakazo/adapters";
-import { emailCopyAvailable } from "@rakazo/auth";
-import { isLocalhostOrLoopbackIp, LIFECYCLE_EMAIL_KINDS } from "@rakazo/contracts";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapters";
+import { emailCopyAvailable } from "@opendesignbot/auth";
+import { isLocalhostOrLoopbackIp, LIFECYCLE_EMAIL_KINDS } from "@opendesignbot/contracts";
+import { getLogger } from "@opendesignbot/logging";
 import type { AppEnv } from "../env.js";
 
 export function configuredEmailProvider(

@@ -8,11 +8,11 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 import { serve } from "@hono/node-server";
 import type { ElectronApplication, Page } from "@playwright/test";
 import { _electron as electron, expect } from "@playwright/test";
-import type { createApp } from "@rakazo/api/app";
-import { abortableDelay } from "@rakazo/core";
-import { loadRootEnv } from "@rakazo/core/node/load-root-env";
-import type { PrismaClient } from "@rakazo/db";
-import { createThreadMessage } from "@rakazo/db";
+import type { createApp } from "@opendesignbot/api/app";
+import { abortableDelay } from "@opendesignbot/core";
+import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
+import type { PrismaClient } from "@opendesignbot/db";
+import { createThreadMessage } from "@opendesignbot/db";
 import { startPostgres } from "../cli/postgres.js";
 import type { PerformanceReport } from "./performance-report.js";
 import {
@@ -74,7 +74,7 @@ try {
   if (!skipBuild) buildProductionArtifacts(benchmarkEnv);
   migrateDatabase(benchmarkEnv);
 
-  const { createApp } = await import("@rakazo/api/app");
+  const { createApp } = await import("@opendesignbot/api/app");
   handles = await createApp({ databaseUrl, prisma: undefined });
   server = serve({
     fetch: (request) => handles!.app.fetch(request),
@@ -173,7 +173,7 @@ function performanceEnvironment(databaseUrl: string): NodeJS.ProcessEnv {
 }
 
 function buildProductionArtifacts(env: NodeJS.ProcessEnv) {
-  run("pnpm", ["--filter", "@rakazo/desktop", "pack:dir"], env);
+  run("pnpm", ["--filter", "@opendesignbot/desktop", "pack:dir"], env);
 }
 
 async function packagedExecutable() {

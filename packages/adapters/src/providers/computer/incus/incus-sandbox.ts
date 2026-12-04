@@ -8,10 +8,10 @@ import type {
   ComputerRef,
   UnreferencedMachine,
   UnreferencedMachineRecords,
-} from "@rakazo/adapter-kit";
-import { SandboxUnavailableError } from "@rakazo/adapter-kit";
-import { COMPUTER_CACHE_ENV } from "@rakazo/core/node/desktop-runtime";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { SandboxUnavailableError } from "@opendesignbot/adapter-kit";
+import { COMPUTER_CACHE_ENV } from "@opendesignbot/core/node/desktop-runtime";
+import { getLogger } from "@opendesignbot/logging";
 import { Agent, request as httpRequest } from "undici";
 import WebSocket from "ws";
 import type { RawExecEvent } from "../../../computers/sandbox/exec-computer.js";

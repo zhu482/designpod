@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { deferred } from "@rakazo/core/test-async";
+import { deferred } from "@opendesignbot/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createLocaleHandler,

@@ -1,7 +1,7 @@
 import path from "node:path";
-import type { DesktopReachability, DesktopSetup } from "@rakazo/contracts";
-import { parseServerHeaders } from "@rakazo/contracts";
-import { bestEffort } from "@rakazo/logging";
+import type { DesktopReachability, DesktopSetup } from "@opendesignbot/contracts";
+import { parseServerHeaders } from "@opendesignbot/contracts";
+import { bestEffort } from "@opendesignbot/logging";
 import type { Session } from "electron";
 import { app, BrowserWindow, screen, shell } from "electron";
 import { desktop } from "../desktop-state.js";

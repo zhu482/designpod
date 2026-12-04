@@ -1,4 +1,4 @@
-import type { Routine, RoutineRun } from "@rakazo/contracts";
+import type { Routine, RoutineRun } from "@opendesignbot/contracts";
 import { describe, expect, it } from "vitest";
 import {
   addDaysToKey,

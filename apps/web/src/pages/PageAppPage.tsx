@@ -3,8 +3,8 @@ import {
   PAGE_WEB_APP_SPACE_PARAM,
   pageWebAppIconUrl,
   pageWebAppManifestUrl,
-} from "@rakazo/contracts";
-import { Button } from "@rakazo/ui-web";
+} from "@opendesignbot/contracts";
+import { Button } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";

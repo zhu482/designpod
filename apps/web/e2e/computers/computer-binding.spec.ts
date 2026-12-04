@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { createDb, runAsSystem } from "@rakazo/db";
+import { createDb, runAsSystem } from "@opendesignbot/db";
 import {
   captureScreenshot,
   completeOnboarding,

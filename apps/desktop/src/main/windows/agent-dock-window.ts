@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { RakazoDesktopAgentDockConfig } from "@rakazo/contracts";
+import type { RakazoDesktopAgentDockConfig } from "@opendesignbot/contracts";
 import { BrowserWindow, globalShortcut, screen } from "electron";
 import { appWindowTargets, desktop } from "../desktop-state.js";
 import { handleIpc } from "../ipc/ipc.js";

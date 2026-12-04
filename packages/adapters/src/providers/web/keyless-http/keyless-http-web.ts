@@ -6,7 +6,7 @@ import type {
   WebProvider,
   WebSearchHit,
   WebSearchRequest,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import { isToolImage } from "../../../media/tool-result-image.js";
 import {
   clampMaxChars,

@@ -1,4 +1,4 @@
-import { flush } from "@rakazo/core/test-async";
+import { flush } from "@opendesignbot/core/test-async";
 import { describe, expect, it } from "vitest";
 import { createBoardEvents } from "./board-live.js";
 

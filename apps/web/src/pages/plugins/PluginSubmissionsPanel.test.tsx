@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { PluginSubmission } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
+import type { PluginSubmission } from "@opendesignbot/contracts";
+import { deferred } from "@opendesignbot/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -44,7 +44,7 @@ vi.mock("@lingui/react/macro", () => ({
   }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@rakazo/ui-web", () => {
+vi.mock("@opendesignbot/ui-web", () => {
   const Pass = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     Button: ({

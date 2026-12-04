@@ -8,9 +8,9 @@ import type {
   DesktopSetup,
   DesktopSetupState,
   RakazoSetup,
-} from "@rakazo/contracts";
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred } from "@rakazo/core/test-async";
+} from "@opendesignbot/contracts";
+import type { Deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@opendesignbot/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 type DesktopSetupResult = Awaited<ReturnType<RakazoSetup["save"]>>;

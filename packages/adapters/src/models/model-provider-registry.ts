@@ -1,11 +1,11 @@
-import type { MediaGenerationProvider, ModelUsageLookup } from "@rakazo/adapter-kit";
+import type { MediaGenerationProvider, ModelUsageLookup } from "@opendesignbot/adapter-kit";
 import type {
   ModelCatalogEntry,
   ModelOAuthSignInMode,
   ModelRoutingField,
   ThinkingLevel,
-} from "@rakazo/contracts";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { bestEffort } from "@opendesignbot/logging";
 import type { MediaModelList } from "../media/media-models.js";
 import {
   ANTIGRAVITY_CLI_CREDENTIAL_SOURCE,

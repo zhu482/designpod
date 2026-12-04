@@ -3,7 +3,7 @@ import type {
   LoomNotificationChannel,
   LoomNotificationChannelProvider,
 } from "@loom/contracts/workflow-graph";
-import { Button, Input, Switch, toast } from "@rakazo/ui-web";
+import { Button, Input, Switch, toast } from "@opendesignbot/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CircleCheck as CheckCircle2,

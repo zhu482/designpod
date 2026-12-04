@@ -1,5 +1,5 @@
-import type { ComposerMention } from "@rakazo/core";
-import { newClientId } from "@rakazo/core";
+import type { ComposerMention } from "@opendesignbot/core";
+import { newClientId } from "@opendesignbot/core";
 import { useSyncExternalStore } from "react";
 import { LOOM_HIDDEN_CONTEXT_START } from "../loom/chat-message-display";
 

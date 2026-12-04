@@ -4,7 +4,7 @@ import {
   normalizeCanvasCardKind,
   resolveCanvasCardKindLabel,
 } from "@loom/contracts";
-import type { CanvasCardRef } from "@rakazo/chat-ui/web";
+import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpRight as ArrowUpRightIcon,

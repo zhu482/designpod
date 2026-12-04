@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { SANDBOXED_ARTIFACT_CSP } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+import { SANDBOXED_ARTIFACT_CSP } from "@opendesignbot/core";
+import { bestEffort } from "@opendesignbot/logging";
 import type { MenuItemConstructorOptions, Rectangle } from "electron";
 import { app, BrowserWindow, Menu, nativeTheme, protocol, screen, session } from "electron";
 import { t } from "../../i18n.js";

@@ -1,4 +1,4 @@
-import type { IncomingBotCall } from "@rakazo/contracts";
+import type { IncomingBotCall } from "@opendesignbot/contracts";
 import { useEffect, useState } from "react";
 import { followStream } from "../../lib/query/follow-stream";
 import { rpc } from "../../lib/query/rpc";

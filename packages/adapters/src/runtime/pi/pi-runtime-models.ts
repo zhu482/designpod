@@ -8,8 +8,8 @@ import type {
 } from "@earendil-works/pi-ai";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
-import { canonicalPiProviderId, DEFAULT_THINKING_LEVEL, usableModelId } from "@rakazo/contracts";
+import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
+import { canonicalPiProviderId, DEFAULT_THINKING_LEVEL, usableModelId } from "@opendesignbot/contracts";
 import { DEFAULT_OPENROUTER_MODEL_ID } from "../../models/deployment-model.js";
 import { withDataRetention } from "../../models/endpoints/data-retention.js";
 import { withVertexRouting } from "../../models/endpoints/google-vertex-routing.js";

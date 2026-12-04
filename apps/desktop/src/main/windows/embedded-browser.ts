@@ -6,7 +6,7 @@ import type {
   RakazoDesktopBrowserExtractResult,
   RakazoDesktopBrowserFetchedImage,
   RakazoDesktopBrowserState,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import type { WebContents } from "electron";
 import { app, BrowserWindow, clipboard, ipcMain, Menu, WebContentsView } from "electron";
 import { handleIpc } from "../ipc/ipc.js";

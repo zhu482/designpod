@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
-import { accountSecuritySchema, legacyAccountSecurity } from "@rakazo/contracts";
-import { readBoundedJsonResponse } from "@rakazo/core";
+import { accountSecuritySchema, legacyAccountSecurity } from "@opendesignbot/contracts";
+import { readBoundedJsonResponse } from "@opendesignbot/core";
 import { authErrorText } from "../query/user-error";
 
 export async function fetchAccountSecurity() {

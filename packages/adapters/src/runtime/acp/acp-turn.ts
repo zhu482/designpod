@@ -3,8 +3,8 @@ import type {
   AgentInputImage,
   AgentRunRequest,
   AgentSteeringMessage,
-} from "@rakazo/adapter-kit";
-import { STEERING_CONTINUATION_PROMPT } from "@rakazo/core";
+} from "@opendesignbot/adapter-kit";
+import { STEERING_CONTINUATION_PROMPT } from "@opendesignbot/core";
 import type { AgentSession } from "./acp-sessions.js";
 import {
   conversationClose,

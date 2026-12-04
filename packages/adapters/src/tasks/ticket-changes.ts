@@ -1,6 +1,6 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import type { LabFeature } from "@rakazo/contracts";
-import type { BoardEvents, PrismaClient } from "@rakazo/db";
+import type { JobPublisher } from "@opendesignbot/adapter-kit";
+import type { LabFeature } from "@opendesignbot/contracts";
+import type { BoardEvents, PrismaClient } from "@opendesignbot/db";
 import { wakeTicketAssignee } from "./ticket-wake.js";
 
 export type TicketChange = {

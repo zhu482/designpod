@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { isIdentityConfirmationRequired } from "@rakazo/contracts";
-import { Button, Spinner } from "@rakazo/ui-web";
+import { isIdentityConfirmationRequired } from "@opendesignbot/contracts";
+import { Button, Spinner } from "@opendesignbot/ui-web";
 import { useRef, useState } from "react";
 import { reportClientError } from "../../lib/platform/monitoring";
 import { useSave } from "../../lib/query/query";

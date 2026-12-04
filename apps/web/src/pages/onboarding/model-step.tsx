@@ -6,8 +6,8 @@ import type {
   LoomCliProviderId,
   LoomCliProviderStatus,
 } from "@loom/contracts/ipc";
-import type { ModelCredential, ModelRoleChoice } from "@rakazo/contracts";
-import { isUnlistedCompatibleModel, pickCatalogModelId } from "@rakazo/core";
+import type { ModelCredential, ModelRoleChoice } from "@opendesignbot/contracts";
+import { isUnlistedCompatibleModel, pickCatalogModelId } from "@opendesignbot/core";
 import {
   Button,
   Disclosure,
@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import {
   ArrowLeft,
   Copy,

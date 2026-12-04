@@ -1,6 +1,6 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import type { RakazoDesktopSpeechEvent } from "@rakazo/contracts";
-import { secureHttpOrigin } from "@rakazo/contracts/network-host";
+import type { RakazoDesktopSpeechEvent } from "@opendesignbot/contracts";
+import { secureHttpOrigin } from "@opendesignbot/contracts/network-host";
 import type { WebContents } from "electron";
 import { isLanguageTag } from "../i18n.js";
 import type { IpcCaller } from "../ipc/ipc.js";

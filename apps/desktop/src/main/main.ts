@@ -3,15 +3,15 @@ import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { HostScreen } from "@rakazo/adapters/host-screen";
-import { startUserDeviceClient } from "@rakazo/adapters/user-device-client";
+import type { HostScreen } from "@opendesignbot/adapters/host-screen";
+import { startUserDeviceClient } from "@opendesignbot/adapters/user-device-client";
 import type {
   DesktopLocalStackState,
   DesktopReachability,
   DesktopSetup,
   RakazoDesktopDevice,
-} from "@rakazo/contracts";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { bestEffort } from "@opendesignbot/logging";
 import type { Session } from "electron";
 import {
   app,

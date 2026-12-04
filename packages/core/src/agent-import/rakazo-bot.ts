@@ -1,4 +1,4 @@
-import type { RakazoBotImport } from "@rakazo/contracts";
+import type { RakazoBotImport } from "@opendesignbot/contracts";
 import {
   AGENT_IMPORT_MAX_FILES,
   AGENT_IMPORT_MAX_PATH_LENGTH,
@@ -9,7 +9,7 @@ import {
   MEMORY_INDEX_PATH,
   RakazoBotImportSchema,
   ROUTINE_NAME_MAX_LENGTH,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import { isRecord } from "../primitives/records.js";
 import {
   InvalidRecurringCronError,

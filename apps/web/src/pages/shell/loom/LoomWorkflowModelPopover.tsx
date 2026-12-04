@@ -7,7 +7,7 @@ import {
   groupModelChoices,
   modelChoiceSearchText,
   modelMark,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ModelMarkIcon } from "../../../components/models/ModelMarkIcon";

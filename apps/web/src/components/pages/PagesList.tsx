@@ -1,9 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { PageIcon } from "@rakazo/chat-ui/web";
-import type { PageSummary, PageVisibility } from "@rakazo/contracts";
-import { PAGE_TITLE_MAX_LENGTH } from "@rakazo/contracts";
-import { uniquePages } from "@rakazo/core";
-import { pageSharingLabel } from "@rakazo/i18n/page-review";
+import { PageIcon } from "@opendesignbot/chat-ui/web";
+import type { PageSummary, PageVisibility } from "@opendesignbot/contracts";
+import { PAGE_TITLE_MAX_LENGTH } from "@opendesignbot/contracts";
+import { uniquePages } from "@opendesignbot/core";
+import { pageSharingLabel } from "@opendesignbot/i18n/page-review";
 import {
   Button,
   DropdownMenu,
@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
   SectionHeading,
   Spinner,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronRight,

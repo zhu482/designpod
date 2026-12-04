@@ -13,7 +13,7 @@ import type {
   ToolQuestion,
   ToolQuestionAnswer,
   VoiceAccountErrorCode,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 
 export interface AdapterContext {
   operationId: string;

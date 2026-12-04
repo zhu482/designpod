@@ -7,10 +7,10 @@ import {
   migrateLocalPushTokens,
   PrismaPushTokenStore,
   unwrapEnvFromKeyManager,
-} from "@rakazo/adapters";
-import { loadRootEnv } from "@rakazo/core/node/load-root-env";
-import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
-import { createDb } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
+import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+import { createDb } from "@opendesignbot/db";
 
 loadRootEnv();
 await unwrapEnvFromKeyManager();

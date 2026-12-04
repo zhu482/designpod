@@ -1,5 +1,5 @@
-import type { DecisionProvider, DecisionProviderOptions } from "@rakazo/adapter-kit";
-import type { ModelCatalogEntry } from "@rakazo/contracts";
+import type { DecisionProvider, DecisionProviderOptions } from "@opendesignbot/adapter-kit";
+import type { ModelCatalogEntry } from "@opendesignbot/contracts";
 
 /** How a decision model's `confidence` relates to p, the probability of the answer it chose. */
 export interface DecisionCalibration {

@@ -1,5 +1,5 @@
-import type { Actor, Bot } from "@rakazo/contracts";
-import { FIRST_BOT_SPAWN_KEY } from "@rakazo/contracts";
+import type { Actor, Bot } from "@opendesignbot/contracts";
+import { FIRST_BOT_SPAWN_KEY } from "@opendesignbot/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { FirstBotDeps } from "./first-bot.js";
 import {

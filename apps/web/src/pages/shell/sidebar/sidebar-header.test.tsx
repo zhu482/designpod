@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { RakazoDesktop } from "@rakazo/contracts";
+import type { RakazoDesktop } from "@opendesignbot/contracts";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@rakazo/contracts";
+import type { MessageBlock } from "@opendesignbot/contracts";
 import {
   Id,
   IsoDate,
@@ -9,14 +9,14 @@ import {
   PAGE_TITLE_MAX_LENGTH,
   PageIconColorSchema,
   PageTitleSchema,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   CARD_TITLE_ESCAPED_CHARACTERS,
   containsSecret,
   escapeSearchWildcards,
   redactSecrets,
-} from "@rakazo/core";
-import type { Prisma } from "@rakazo/db";
+} from "@opendesignbot/core";
+import type { Prisma } from "@opendesignbot/db";
 import {
   isUniqueViolation,
   pageImageNames,
@@ -26,10 +26,10 @@ import {
   runAsSystem,
   signalPage,
   signalPageUsers,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
-import { isPageIcon } from "@rakazo/page-kit/icon-names";
-import { checkPageSource, PAGE_KIT_GUIDE } from "@rakazo/page-kit/validate";
+} from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
+import { isPageIcon } from "@opendesignbot/page-kit/icon-names";
+import { checkPageSource, PAGE_KIT_GUIDE } from "@opendesignbot/page-kit/validate";
 import { z } from "zod";
 import { MAX_APPROVAL_DETAIL_LENGTH } from "../../approvals/approval-ask.js";
 import { argumentGiven } from "../../bots/update-bot-patch.js";

@@ -10,13 +10,13 @@ import type {
   StreamedPortableFile,
   WorkspaceDirectoryRequest,
   WorkspaceExportLimits,
-} from "@rakazo/adapter-kit";
-import { WorkspaceTooLargeError } from "@rakazo/adapter-kit";
-import type { ComputerMode } from "@rakazo/contracts";
-import { browserProfilePathForScreen } from "@rakazo/core/node/desktop-runtime";
-import { parseScreenLeaseId } from "@rakazo/core/node/screen-lease";
-import type { PrismaClient } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { WorkspaceTooLargeError } from "@opendesignbot/adapter-kit";
+import type { ComputerMode } from "@opendesignbot/contracts";
+import { browserProfilePathForScreen } from "@opendesignbot/core/node/desktop-runtime";
+import { parseScreenLeaseId } from "@opendesignbot/core/node/screen-lease";
+import type { PrismaClient } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { createStagingDirectory, LocalAgentHomeStore } from "../storage/home.js";
 import {
   shouldSkipPortableWorkspaceFile,

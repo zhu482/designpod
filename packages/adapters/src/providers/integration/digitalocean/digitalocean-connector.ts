@@ -5,10 +5,10 @@ import type {
   ConnectorEvent,
   ConnectorTool,
   ManagedConnectorProvider,
-} from "@rakazo/adapter-kit";
-import { readResponseWithin } from "@rakazo/core";
-import { isVitestRuntime } from "@rakazo/core/node/test-runtime";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { readResponseWithin } from "@opendesignbot/core";
+import { isVitestRuntime } from "@opendesignbot/core/node/test-runtime";
+import { getLogger } from "@opendesignbot/logging";
 import { catalogToolPrefix } from "../../../approvals/approval-effect.js";
 import {
   approvedAccounts,

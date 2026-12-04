@@ -1,13 +1,13 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { PageComment, PageReview, PageSectionAnchor } from "@rakazo/contracts";
-import type { PageCommentSubmission } from "@rakazo/core";
+import type { PageComment, PageReview, PageSectionAnchor } from "@opendesignbot/contracts";
+import type { PageCommentSubmission } from "@opendesignbot/core";
 import {
   ensureAiDataConsent,
   pageCommentActions,
   pageCommentSubmission,
   pageSectionChoices,
-} from "@rakazo/core";
-import { pageCommentStatusLabel } from "@rakazo/i18n/page-review";
+} from "@opendesignbot/core";
+import { pageCommentStatusLabel } from "@opendesignbot/i18n/page-review";
 import {
   Button,
   DropdownMenu,
@@ -18,7 +18,7 @@ import {
   OptionSelect,
   Spinner,
   Textarea,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Ellipsis } from "lucide-react";
 import { useRef, useState } from "react";

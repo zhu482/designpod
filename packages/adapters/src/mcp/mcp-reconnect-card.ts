@@ -1,14 +1,14 @@
-import type { MessageBlock } from "@rakazo/contracts";
-import { McpTransportSchema } from "@rakazo/contracts";
-import type { McpServer, PrismaClient, ThreadEvents } from "@rakazo/db";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import { McpTransportSchema } from "@opendesignbot/contracts";
+import type { McpServer, PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   otherMembersRuns,
   readMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import { McpReauthorizationRequiredError } from "./mcp-oauth.js";
 
 const RECENT_MESSAGES = 50;

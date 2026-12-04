@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { LoomProjectCoverPreview, LoomProjectSummary } from "@loom/contracts/ipc";
-import type { Bot, Group, Space } from "@rakazo/contracts";
-import { BotAvatar, GroupAvatar } from "@rakazo/ui-web";
+import type { Bot, Group, Space } from "@opendesignbot/contracts";
+import { BotAvatar, GroupAvatar } from "@opendesignbot/ui-web";
 import {
   CalendarClock,
   FileText,

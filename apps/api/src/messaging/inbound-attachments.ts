@@ -1,8 +1,8 @@
-import type { MessagingInboundAttachment } from "@rakazo/adapter-kit";
-import { unavailableFileLine } from "@rakazo/adapters";
-import { isAttachmentAudioMimeType } from "@rakazo/contracts";
-import { AttachmentValidationError } from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+import type { MessagingInboundAttachment } from "@opendesignbot/adapter-kit";
+import { unavailableFileLine } from "@opendesignbot/adapters";
+import { isAttachmentAudioMimeType } from "@opendesignbot/contracts";
+import { AttachmentValidationError } from "@opendesignbot/core";
+import { getLogger } from "@opendesignbot/logging";
 
 type InboundArtifact = { id: string; name: string; mimeType: string; size: number };
 

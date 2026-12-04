@@ -9,10 +9,10 @@ import type {
   AutoReviewRequest,
   AutoReviewResult,
   CacheCapabilities,
-} from "@rakazo/adapter-kit";
-import type { AutoReviewJudgeDecision } from "@rakazo/core";
-import { redactSecrets } from "@rakazo/core";
-import { sitesInText } from "@rakazo/core/egress";
+} from "@opendesignbot/adapter-kit";
+import type { AutoReviewJudgeDecision } from "@opendesignbot/core";
+import { redactSecrets } from "@opendesignbot/core";
+import { sitesInText } from "@opendesignbot/core/egress";
 import { z } from "zod";
 import { resolveDeploymentModel } from "../models/deployment-model.js";
 import { parseModelJson } from "../models/model-json.js";

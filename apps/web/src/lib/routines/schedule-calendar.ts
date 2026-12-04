@@ -1,4 +1,4 @@
-import type { Routine, RoutineRun } from "@rakazo/contracts";
+import type { Routine, RoutineRun } from "@opendesignbot/contracts";
 import {
   formatCron,
   isOneShotRoutineCrons,
@@ -6,7 +6,7 @@ import {
   validTimezoneOrUtc,
   wallClock,
   zonedDateTime,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 
 export type CalendarViewMode = "day" | "week" | "month";
 

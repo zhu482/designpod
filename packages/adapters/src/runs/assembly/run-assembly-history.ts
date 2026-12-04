@@ -1,10 +1,10 @@
-import { botMessageAllowsSilence, userTurnMessageForRun } from "@rakazo/core";
+import { botMessageAllowsSilence, userTurnMessageForRun } from "@opendesignbot/core";
 import {
   isPartialReplyClientNonce,
   loadCurrentRunImageMessages,
   storedMessageBlocks,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { loadAgentMemoryContext } from "../../memory/memory-context.js";
 import { latestEndedDate } from "../../memory/memory-expiry.js";
 import { reportRecallFailure } from "../../memory/memory-failures.js";

@@ -10,9 +10,9 @@ import type {
   SemanticMemoryResponse,
   SemanticMemoryResult,
   SemanticMemorySaveRequest,
-} from "@rakazo/adapter-kit";
-import { byteLength, truncateUtf8 } from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { byteLength, truncateUtf8 } from "@opendesignbot/core";
+import { getLogger } from "@opendesignbot/logging";
 import { warnMemoryAccountRefused } from "../../../memory/memory-failures.js";
 import { memoryConnectionIdentity } from "../../../memory/memory-provider-descriptor.js";
 import {

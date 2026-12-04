@@ -1,13 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
-import type { ReplyPreview, ThreadMessage } from "@rakazo/contracts";
+import type { ReplyPreview, ThreadMessage } from "@opendesignbot/contracts";
 import {
   formatTimeSeparator,
   isPageOriginReply,
   isPeerReceiptBlocks,
   replyLabel,
   replyLineLabel,
-} from "@rakazo/core";
-import { cn } from "@rakazo/ui-web";
+} from "@opendesignbot/core";
+import { cn } from "@opendesignbot/ui-web";
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";

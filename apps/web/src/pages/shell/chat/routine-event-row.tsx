@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
-import { useTimeout } from "@rakazo/chat-ui/hooks";
-import type { MessageBlock, Routine } from "@rakazo/contracts";
-import { isIdentityConfirmationRequired } from "@rakazo/contracts";
-import { Button } from "@rakazo/ui-web";
+import { useTimeout } from "@opendesignbot/chat-ui/hooks";
+import type { MessageBlock, Routine } from "@opendesignbot/contracts";
+import { isIdentityConfirmationRequired } from "@opendesignbot/contracts";
+import { Button } from "@opendesignbot/ui-web";
 import { CalendarClock, Clock, KeyRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";

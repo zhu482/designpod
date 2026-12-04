@@ -4,7 +4,7 @@ import type {
   UsageBreakdownBot,
   UsageBreakdownModel,
   UsageDateRange,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   OptionSelect,
   ToggleGroup,
@@ -12,7 +12,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import {
   Table,
   TableBody,
@@ -20,7 +20,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@rakazo/ui-web/components/ui/table";
+} from "@opendesignbot/ui-web/components/ui/table";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Info, RefreshCw } from "lucide-react";
 import type { RefObject } from "react";

@@ -1,11 +1,11 @@
-import { isAttachmentImageMimeType } from "@rakazo/contracts";
-import { inferAttachmentMimeType } from "@rakazo/core";
+import { isAttachmentImageMimeType } from "@opendesignbot/contracts";
+import { inferAttachmentMimeType } from "@opendesignbot/core";
 import {
   type LoomPersonalAsset,
   normalizeCanvasCardKind,
   resolveCanvasCardKindLabel,
 } from "@loom/contracts";
-import { Button, cn, Input } from "@rakazo/ui-web";
+import { Button, cn, Input } from "@opendesignbot/ui-web";
 import {
   Check,
   Film as Clapperboard,

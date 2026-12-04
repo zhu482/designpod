@@ -1,7 +1,7 @@
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
-import { isQuestionAskBlock, resolveAskChoice } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { storedMessageBlocks } from "@rakazo/db";
+import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
+import { isQuestionAskBlock, resolveAskChoice } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { storedMessageBlocks } from "@opendesignbot/db";
 import { neutralizeSpeakerLabels } from "../../runtime/context/history-speakers.js";
 import { messageToAgentHistoryText } from "./reply-context.js";
 

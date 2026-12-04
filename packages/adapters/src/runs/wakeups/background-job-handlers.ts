@@ -12,7 +12,7 @@ import type {
   PaymentWalletProvider,
   SandboxProvider,
   SecretStore,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import {
   memoryRetainTurnJob,
   memoryRetainTurnRecoveryJobKey,
@@ -20,10 +20,10 @@ import {
   SandboxRateLimitError,
   SandboxUnavailableError,
   SandboxUnresponsiveError,
-} from "@rakazo/adapter-kit";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { runAsSystem, runAsTenant } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import { runAsSystem, runAsTenant } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { expireApprovalCard } from "../../approvals/approval-expiry.js";
 import { expireTaughtSkillTeaching } from "../../bots/teaching-session.js";
 import { settleCallRequest } from "../../calls/call-request.js";

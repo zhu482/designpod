@@ -1,5 +1,5 @@
-import type { NotificationMessage } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
+import type { NotificationMessage } from "@opendesignbot/adapter-kit";
+import type { MessageBlock } from "@opendesignbot/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   displayName,
@@ -8,10 +8,10 @@ import {
   redactSecrets,
   truncatedPlainText,
   truncatePlainText,
-} from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { countUnreadInboxChats, membersSnoozing } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/core";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import { countUnreadInboxChats, membersSnoozing } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { notificationIdentity } from "../../notifications/notification-identity.js";
 import { messageBlocksText } from "../assembly/run-replies.prompt.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";

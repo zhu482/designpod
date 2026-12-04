@@ -6,7 +6,7 @@ import type {
   LoomCliProviderId,
   LoomCliProviderStatus,
 } from "@loom/contracts/ipc";
-import { Button, FailureStateCard, humanizeUiError, Spinner, Switch, toast } from "@rakazo/ui-web";
+import { Button, FailureStateCard, humanizeUiError, Spinner, Switch, toast } from "@opendesignbot/ui-web";
 import {
   CircleAlert as AlertCircle,
   ArrowUpCircle,

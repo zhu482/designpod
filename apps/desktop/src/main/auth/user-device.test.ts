@@ -1,9 +1,9 @@
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { MAX_RETRY_AFTER_MS } from "@rakazo/core";
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred } from "@rakazo/core/test-async";
+import { MAX_RETRY_AFTER_MS } from "@opendesignbot/core";
+import type { Deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@opendesignbot/core/test-async";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { serverHeadersFor } from "../setup/setup-config.js";
 import * as setupStore from "../setup/setup-store.js";

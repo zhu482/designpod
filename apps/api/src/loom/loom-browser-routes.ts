@@ -10,7 +10,7 @@ import {
 } from "@loom/engine/browser/agent-browser-service";
 import type { LoomCanvasStore } from "@loom/engine/canvas-store";
 import type { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
-import type { Actor } from "@rakazo/contracts";
+import type { Actor } from "@opendesignbot/contracts";
 import type { Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 

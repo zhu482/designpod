@@ -7,23 +7,23 @@ import type {
   MessagingSendRequest,
   MessagingSendResult,
   MessagingSurface,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import {
   MESSAGING_SEND_MAX_ATTEMPTS,
   messagingReplyJob,
   messagingReplyJobKey,
   messagingSendJobKey,
   RetryJobLaterError,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import {
   BOT_MESSAGE_MAX_HOPS,
   CHAT_APP_ASK_NOTE,
   CHAT_APP_TAKEOVER_NOTE,
   TAKEOVER_COMPUTER_PENDING_STATE,
-} from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
-import type { Prisma, PrismaClient } from "@rakazo/db";
-import { SpaceDeletionInProgressError } from "@rakazo/db";
+} from "@opendesignbot/core";
+import { deferred } from "@opendesignbot/core/test-async";
+import type { Prisma, PrismaClient } from "@opendesignbot/db";
+import { SpaceDeletionInProgressError } from "@opendesignbot/db";
 import type { Adapter } from "chat";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SlackInstallProvider } from "../providers/messaging/slack/slack-install-provider.js";

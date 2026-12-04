@@ -1,13 +1,13 @@
-import type { SpeechClip } from "@rakazo/adapter-kit";
+import type { SpeechClip } from "@opendesignbot/adapter-kit";
 import {
   MEETING_MEDIA_PATH,
   meetingMediaPageUrl,
   meetingMediaSignature,
-} from "@rakazo/adapters/meeting-media";
-import type { Actor } from "@rakazo/contracts";
-import { pollUntil, requestDeadline } from "@rakazo/core";
-import { timingSafeStringEqual } from "@rakazo/core/node/secrets-guard";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapters/meeting-media";
+import type { Actor } from "@opendesignbot/contracts";
+import { pollUntil, requestDeadline } from "@opendesignbot/core";
+import { timingSafeStringEqual } from "@opendesignbot/core/node/secrets-guard";
+import { getLogger } from "@opendesignbot/logging";
 import type { Hono } from "hono";
 import * as z from "zod";
 import { parseJson, readBoundedBody, readBoundedBytes } from "../../http/http-body.js";

@@ -7,7 +7,7 @@ import {
   FieldLabel,
   Input,
   SectionHeading,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { passwordManagerIgnore } from "../../components/vault/password-manager-ignore";

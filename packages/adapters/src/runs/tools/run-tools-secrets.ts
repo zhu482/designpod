@@ -1,6 +1,6 @@
-import { BotSecretName, botSecretSubmissionSchema } from "@rakazo/contracts";
-import { createStreamingRedactor, displayName, redactSecrets } from "@rakazo/core";
-import { runCodeKind, runLoginKind, runSecretKind, spaceIsShared } from "@rakazo/db";
+import { BotSecretName, botSecretSubmissionSchema } from "@opendesignbot/contracts";
+import { createStreamingRedactor, displayName, redactSecrets } from "@opendesignbot/core";
+import { runCodeKind, runLoginKind, runSecretKind, spaceIsShared } from "@opendesignbot/db";
 import {
   completeExternalEffect,
   replaceCompletedExternalEffectResult,

@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { AppIcon } from "@rakazo/contracts";
+import type { AppIcon } from "@opendesignbot/contracts";
 
 export function appIconLabel(icon: AppIcon): string {
   switch (icon) {

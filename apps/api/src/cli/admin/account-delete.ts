@@ -13,7 +13,7 @@ import {
   SpaceMemoryProviderResolver,
   UserDevices,
   userDeviceForwardSecret,
-} from "@rakazo/adapters";
+} from "@opendesignbot/adapters";
 import {
   assertNoOwnedOrganizationWithMembers,
   clearAccountIdentity,
@@ -23,8 +23,8 @@ import {
   personalOrganizationIds,
   recordAuditEvent,
   recordSecurityEvent,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import { accountDeletionHooks } from "../../auth/session-hooks.js";
 import { revokeUserDevices } from "../../auth/user-devices.js";
 import { createBillingService } from "../../billing/billing.js";

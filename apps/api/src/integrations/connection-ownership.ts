@@ -1,9 +1,9 @@
-import type { Actor, Connection } from "@rakazo/contracts";
-import { ORGANIZATION_CONNECTION_NAME_TAKEN } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { Prisma } from "@rakazo/db";
-import { connectionIn, isUniqueViolation, managedOrganizationId, runAsSystem } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+import type { Actor, Connection } from "@opendesignbot/contracts";
+import { ORGANIZATION_CONNECTION_NAME_TAKEN } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import type { Prisma } from "@opendesignbot/db";
+import { connectionIn, isUniqueViolation, managedOrganizationId, runAsSystem } from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import type { RouterDeps } from "../router.js";
 
 type ConnectionRow = Prisma.ConnectionGetPayload<Record<string, never>>;

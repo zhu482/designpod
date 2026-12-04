@@ -11,7 +11,7 @@ import type {
   SandboxProvider,
   SecretStore,
   TransactionalEmailProvider,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import type {
   CloudAgentConnection,
   CodexLiveCatalog,
@@ -42,11 +42,11 @@ import type {
   UserDeviceGateway,
   verifyModelServesAgents,
   WorkActivities,
-} from "@rakazo/adapters";
-import { computerProviderRegistry, computerSignInClient } from "@rakazo/adapters";
-import type { Auth } from "@rakazo/auth";
-import type { LabFeature, ModelCredential, NavLink } from "@rakazo/contracts";
-import type { BoardEvents, PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import { computerProviderRegistry, computerSignInClient } from "@opendesignbot/adapters";
+import type { Auth } from "@opendesignbot/auth";
+import type { LabFeature, ModelCredential, NavLink } from "@opendesignbot/contracts";
+import type { BoardEvents, PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import type { BillingService } from "./billing/billing.js";
 import type { CreditCode } from "./billing/credit-codes.js";
 import { apiKeysRoutes } from "./bot-access/api-key-routes.js";

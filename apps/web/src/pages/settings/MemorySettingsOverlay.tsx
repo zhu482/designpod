@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { SpaceMemoryConfig } from "@rakazo/contracts";
+import type { SpaceMemoryConfig } from "@opendesignbot/contracts";
 import {
   Button,
   Dialog,
@@ -12,7 +12,7 @@ import {
   SectionHeading,
   Spinner,
   Toggle,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, X as XIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";

@@ -8,11 +8,11 @@ import type {
   JobTransaction,
   JobWorkerHost,
   QueuedAhead,
-} from "@rakazo/adapter-kit";
-import { RetryJobLaterError } from "@rakazo/adapter-kit";
-import type { DatabaseOutage, PrismaClient } from "@rakazo/db";
-import { databaseCapacityBackoffMs, databaseOutage } from "@rakazo/db";
-import { getLogger, runCorrelatedJob, unwrapJobPayload, wrapJobPayload } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { RetryJobLaterError } from "@opendesignbot/adapter-kit";
+import type { DatabaseOutage, PrismaClient } from "@opendesignbot/db";
+import { databaseCapacityBackoffMs, databaseOutage } from "@opendesignbot/db";
+import { getLogger, runCorrelatedJob, unwrapJobPayload, wrapJobPayload } from "@opendesignbot/logging";
 import type { JobHelpers, Runner, WorkerUtils } from "graphile-worker";
 import { Logger, makeWorkerUtils, run } from "graphile-worker";
 import type { Pool } from "pg";

@@ -1,15 +1,15 @@
 import { createHash, createHmac } from "node:crypto";
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import { taskCallbackJob } from "@rakazo/adapter-kit";
-import type { PublicTask, TaskCallbackBody } from "@rakazo/contracts";
+import type { JobPublisher } from "@opendesignbot/adapter-kit";
+import { taskCallbackJob } from "@opendesignbot/adapter-kit";
+import type { PublicTask, TaskCallbackBody } from "@opendesignbot/contracts";
 import {
   TASK_CALLBACK_DELIVERY_HEADER,
   TASK_CALLBACK_SIGNATURE_HEADER,
   taskSettled,
-} from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { isEgressRefused } from "../network/network-address.js";
 import type { SafeWebFetchOptions } from "../web/web-ssrf.js";
 import { assertSafeWebUrl, fetchSafeHttpRequest } from "../web/web-ssrf.js";

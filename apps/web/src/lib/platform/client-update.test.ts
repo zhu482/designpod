@@ -1,5 +1,5 @@
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred, flush } from "@rakazo/core/test-async";
+import type { Deferred } from "@opendesignbot/core/test-async";
+import { deferred, flush } from "@opendesignbot/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../query/rpc", () => ({ onRpcResponse: () => () => {} }));

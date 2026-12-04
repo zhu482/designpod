@@ -1,4 +1,4 @@
-import { FailureStateCard } from "@rakazo/ui-web";
+import { FailureStateCard } from "@opendesignbot/ui-web";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 

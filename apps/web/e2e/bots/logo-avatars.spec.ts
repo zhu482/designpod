@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { BOT_COLORS } from "@rakazo/contracts";
+import { BOT_COLORS } from "@opendesignbot/contracts";
 import { captureScreenshot } from "../helpers/helpers";
 
 test.use({ viewport: { width: 1260, height: 1000 } });

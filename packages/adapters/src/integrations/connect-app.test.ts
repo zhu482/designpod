@@ -1,13 +1,13 @@
-import type { AdapterContext, ManagedConnectorProvider } from "@rakazo/adapter-kit";
-import type { ConnectionCatalogItem, MessageBlock } from "@rakazo/contracts";
-import type * as db from "@rakazo/db";
+import type { AdapterContext, ManagedConnectorProvider } from "@opendesignbot/adapter-kit";
+import type { ConnectionCatalogItem, MessageBlock } from "@opendesignbot/contracts";
+import type * as db from "@opendesignbot/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { connectApp } from "./connect-app.js";
 
 const stored = vi.hoisted(
   () => [] as { blocks: MessageBlock[]; clientNonce: string; runId: string }[],
 );
-vi.mock("@rakazo/db", async (original) => ({
+vi.mock("@opendesignbot/db", async (original) => ({
   ...(await original<typeof db>()),
   createThreadMessageInTransaction: vi.fn(async (_tx, input) => {
     stored.push(input);

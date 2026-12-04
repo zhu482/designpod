@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { join, resolve } from "node:path";
 import { LoomWorkflowRunner } from "@loom/engine/workflows/workflow-runner";
 import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
-import type { JobPublisher } from "@rakazo/adapter-kit";
+import type { JobPublisher } from "@opendesignbot/adapter-kit";
 import {
   appendRoutineActivity,
   deliverRoutineResultWebhook,
@@ -16,17 +16,17 @@ import {
   resolveSharedLoomDataDir,
   rotateRoutineFeed,
   updateRoutineExtrasConfig,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { isOneShotRoutineCrons, nextCronDateAcross } from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import type { Actor } from "@opendesignbot/contracts";
+import { isOneShotRoutineCrons, nextCronDateAcross } from "@opendesignbot/core";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   appendEventInTransaction,
   createThreadMessageInTransaction,
   runAsSystem,
   runAsTenant,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import type { Hono } from "hono";
 import * as z from "zod";
 import { formatWebhookPrompt } from "../webhooks/webhook.js";

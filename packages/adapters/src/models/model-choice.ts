@@ -1,6 +1,6 @@
-import type { Actor } from "@rakazo/contracts";
-import { canonicalPiProviderId } from "@rakazo/contracts";
-import { connectedModelChoices as pickerModelChoices } from "@rakazo/core";
+import type { Actor } from "@opendesignbot/contracts";
+import { canonicalPiProviderId } from "@opendesignbot/contracts";
+import { connectedModelChoices as pickerModelChoices } from "@opendesignbot/core";
 import { listAvailablePiCatalog } from "../runtime/pi/models/pi-catalog-availability.js";
 import type { PiCatalogEntry } from "../runtime/pi/models/pi-models.js";
 import { listPiCatalog, offeredCatalog } from "../runtime/pi/models/pi-models.js";

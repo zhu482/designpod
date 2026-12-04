@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { CodexLiveCatalog } from "@rakazo/adapters";
+import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
+import type { CodexLiveCatalog } from "@opendesignbot/adapters";
 import {
   assertModelProviderAllowed,
   buildModelConnectPlaintext,
@@ -26,14 +26,14 @@ import {
   verifyCatalogProviderApiKey,
   verifyOpenAiCompatibleApiKey,
   withModelSettings,
-} from "@rakazo/adapters";
+} from "@opendesignbot/adapters";
 import type {
   Actor,
   ModelConnectInput,
   ModelSettingsSave,
   SettingsScope,
   ThinkingLevel,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   canonicalPiProviderId,
   MAX_MODEL_SETTINGS_PER_CONNECTION,
@@ -41,13 +41,13 @@ import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
   storedPiProviderIds,
   usableModelId,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   catalogEntryFor,
   clampCatalogThinkingLevel,
   modelSettingsDefaults,
   sanitizeModelConnectionError,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import {
   deleteUnreferencedCredentialSecret,
   findNewestUserModelCredential,
@@ -59,8 +59,8 @@ import {
   saveModelPreference,
   withTransactionRetry,
   writeModelRole,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import { assertNoDanglingModelPins } from "../bots/model-pins.js";
 import { mayUsePrivateEndpoint } from "../integrations/mcp-servers.js";
 import type { RouterDeps } from "../router.js";

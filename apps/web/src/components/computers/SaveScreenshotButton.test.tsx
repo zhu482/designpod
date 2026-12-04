@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { deferred } from "@rakazo/core/test-async";
+import { deferred } from "@opendesignbot/core/test-async";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -21,7 +21,7 @@ vi.mock("../../lib/pages/artifact-open", async (importOriginal) => ({
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: (parts: TemplateStringsArray) => parts.join("") }),
 }));
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@opendesignbot/ui-web", () => ({
   Button: ({
     variant: _variant,
     size: _size,

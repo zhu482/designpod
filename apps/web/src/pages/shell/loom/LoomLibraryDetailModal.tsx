@@ -1,6 +1,6 @@
-import { ChatMarkdown } from "@rakazo/chat-ui/web";
-import type { Artifact, Bot } from "@rakazo/contracts";
-import { humanizeUiError, InlineFieldError } from "@rakazo/ui-web";
+import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
+import type { Artifact, Bot } from "@opendesignbot/contracts";
+import { humanizeUiError, InlineFieldError } from "@opendesignbot/ui-web";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,

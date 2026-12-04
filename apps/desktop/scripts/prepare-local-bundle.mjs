@@ -292,8 +292,8 @@ async function prepareServerBundle() {
 
   // Ensure web build exists before bundling the server archive.
   if (!existsSync(path.join(repoRoot, "apps", "web", "dist", "index.html"))) {
-    process.stdout.write("Building @rakazo/web before server bundle...\n");
-    execFileSync("pnpm", ["--filter", "@rakazo/web", "build"], {
+    process.stdout.write("Building @opendesignbot/web before server bundle...\n");
+    execFileSync("pnpm", ["--filter", "@opendesignbot/web", "build"], {
       cwd: repoRoot,
       stdio: "inherit",
     });

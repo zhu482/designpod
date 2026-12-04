@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import type { RakazoDesktop } from "@rakazo/contracts";
-import { flush } from "@rakazo/core/test-async";
+import type { RakazoDesktop } from "@opendesignbot/contracts";
+import { flush } from "@opendesignbot/core/test-async";
 import { QueryClient } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -19,7 +19,7 @@ vi.mock("@lingui/react/macro", () => ({
   }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@opendesignbot/ui-web", () => ({
   Button: ({
     variant: _variant,
     size: _size,

@@ -1,7 +1,7 @@
-import type { ProductAnalytics } from "@rakazo/adapter-kit";
-import { createProductAnalytics } from "@rakazo/adapters";
-import type { PrismaClient } from "@rakazo/db";
-import { organizationOwnerId } from "@rakazo/db";
+import type { ProductAnalytics } from "@opendesignbot/adapter-kit";
+import { createProductAnalytics } from "@opendesignbot/adapters";
+import type { PrismaClient } from "@opendesignbot/db";
+import { organizationOwnerId } from "@opendesignbot/db";
 import type { AdminCommand, AdminResult } from "./admin-command.js";
 import { AdminCommandError } from "./admin-command.js";
 

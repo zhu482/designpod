@@ -1,9 +1,9 @@
-import type { PrismaPushTokenStore, WorkActivities } from "@rakazo/adapters";
-import { removePiUserSessions } from "@rakazo/adapters";
-import type { AuthEnv } from "@rakazo/auth";
-import type { ThreadEvents } from "@rakazo/db";
-import { fullMembershipOrganizationIds } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import type { PrismaPushTokenStore, WorkActivities } from "@opendesignbot/adapters";
+import { removePiUserSessions } from "@opendesignbot/adapters";
+import type { AuthEnv } from "@opendesignbot/auth";
+import type { ThreadEvents } from "@opendesignbot/db";
+import { fullMembershipOrganizationIds } from "@opendesignbot/db";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import { deleteAccountContent } from "../account/account-deletion.js";
 import type { BillingService } from "../billing/billing.js";
 import type { SpaceDeletionDeps } from "../spaces/space-deletion.js";

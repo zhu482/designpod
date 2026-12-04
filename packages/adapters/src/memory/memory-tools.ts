@@ -1,6 +1,6 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
-import { BOT_MEMORY_MAX_BYTES } from "@rakazo/contracts";
-import { byteLength, unescapePromptData } from "@rakazo/core";
+import type { ConnectorTool } from "@opendesignbot/adapter-kit";
+import { BOT_MEMORY_MAX_BYTES } from "@opendesignbot/contracts";
+import { byteLength, unescapePromptData } from "@opendesignbot/core";
 import type { z } from "zod";
 import type { RememberInputSchema } from "../tools/builtin-conversation.tool-definition.js";
 import { withoutSavedDate } from "./memory-expiry.js";

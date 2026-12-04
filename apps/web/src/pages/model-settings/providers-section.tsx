@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { LoomCliProviderId, LoomCliProviderStatus } from "@loom/contracts/ipc";
-import { useListSearch } from "@rakazo/chat-ui/hooks";
-import { MAX_MODEL_CONNECTION_LABEL, OPENAI_COMPATIBLE_PROVIDER_ID } from "@rakazo/contracts";
+import { useListSearch } from "@opendesignbot/chat-ui/hooks";
+import { MAX_MODEL_CONNECTION_LABEL, OPENAI_COMPATIBLE_PROVIDER_ID } from "@opendesignbot/contracts";
 import {
   Button,
   Command,
@@ -17,7 +17,7 @@ import {
   PopoverTrigger,
   SectionHeading,
   Switch,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { ChevronRight, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";

@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ProviderSettingsField } from "@rakazo/contracts";
-import type { SettingsFieldProblem } from "@rakazo/core";
+import type { ProviderSettingsField } from "@opendesignbot/contracts";
+import type { SettingsFieldProblem } from "@opendesignbot/core";
 import {
   initialSettingsValues,
   keepsSavedSecrets,
@@ -8,7 +8,7 @@ import {
   settingsFormReady,
   settingsSubmission,
   visibleSettingsFields,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import {
   Button,
   Collapsible,
@@ -22,7 +22,7 @@ import {
   Switch,
   ToggleGroup,
   ToggleGroupItem,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { ChevronDown as ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";

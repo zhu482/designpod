@@ -1,10 +1,10 @@
 import { buildLoomFileUrl, type LoomCanvasJsonValue } from "@loom/canvas-host/canvas";
 import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
 import { mutateCanvasStateWithRetry } from "./canvas-state-mutator";
-import type { CanvasCardRef } from "@rakazo/chat-ui/web";
-import { isAttachmentImageMimeType, type ThreadMessage } from "@rakazo/contracts";
-import { inferAttachmentMimeType } from "@rakazo/core";
-import { toast } from "@rakazo/ui-web";
+import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
+import { isAttachmentImageMimeType, type ThreadMessage } from "@opendesignbot/contracts";
+import { inferAttachmentMimeType } from "@opendesignbot/core";
+import { toast } from "@opendesignbot/ui-web";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchArtifactBytes, type ArtifactTarget } from "../pages/artifact-open";
 import {

@@ -1,5 +1,5 @@
 import { I18nProvider } from "@lingui/react";
-import type { ProductEvent } from "@rakazo/contracts";
+import type { ProductEvent } from "@opendesignbot/contracts";
 import { createRoot } from "react-dom/client";
 import { bootstrapI18n, i18n } from "../../src/lib/locale/i18n";
 import "../../src/styles.css";

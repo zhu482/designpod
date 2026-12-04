@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { CapabilityInstall } from "@rakazo/contracts";
+import type { CapabilityInstall } from "@opendesignbot/contracts";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -28,7 +28,7 @@ vi.mock("@lingui/react/macro", () => ({
   Plural: () => null,
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@rakazo/ui-web", async () => {
+vi.mock("@opendesignbot/ui-web", async () => {
   const { createElement } = await import("react");
   return {
     Button: ({

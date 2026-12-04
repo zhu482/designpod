@@ -1,4 +1,4 @@
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   auditEventDto,

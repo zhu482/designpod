@@ -1,9 +1,9 @@
-import type { ProductAnalytics } from "@rakazo/adapter-kit";
-import { BillingEmulator } from "@rakazo/adapters";
-import type { Actor, AnalyticsEvent, AnalyticsPersonProperties } from "@rakazo/contracts";
-import { BYOK_TIERS } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { asSystem, billingAccountForOrganization, createDb } from "@rakazo/db";
+import type { ProductAnalytics } from "@opendesignbot/adapter-kit";
+import { BillingEmulator } from "@opendesignbot/adapters";
+import type { Actor, AnalyticsEvent, AnalyticsPersonProperties } from "@opendesignbot/contracts";
+import { BYOK_TIERS } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { asSystem, billingAccountForOrganization, createDb } from "@opendesignbot/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createBillingService, TRIAL_DAYS } from "./billing.js";
 

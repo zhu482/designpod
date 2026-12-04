@@ -1,15 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import type { Actor, PageAbility, PageAppInstall } from "@rakazo/contracts";
+import type { JobPublisher } from "@opendesignbot/adapter-kit";
+import type { Actor, PageAbility, PageAppInstall } from "@opendesignbot/contracts";
 import {
   knownPageAbilities,
   PAGE_APP_TOKEN,
   PAGE_APP_TOKEN_PREFIX,
   PageIconColorSchema,
-} from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { IsolationError, requireMembership, runAsSystem } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { IsolationError, requireMembership, runAsSystem } from "@opendesignbot/db";
 import { actorFromMembership } from "../auth/request-session.js";
 
 /** Enough for every device someone keeps; a runaway client stops here. */

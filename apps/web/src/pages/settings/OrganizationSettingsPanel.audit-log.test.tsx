@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { AuditEvent } from "@rakazo/contracts";
-import { deferred, flush } from "@rakazo/core/test-async";
+import type { AuditEvent } from "@opendesignbot/contracts";
+import { deferred, flush } from "@opendesignbot/core/test-async";
 import type { ReactNode } from "react";
 import { act, useState } from "react";
 import type { Root } from "react-dom/client";

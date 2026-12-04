@@ -3,10 +3,10 @@ import type {
   PaymentWalletCredential,
   PaymentWalletProvider,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import { PaymentWalletDisconnected } from "@rakazo/adapter-kit";
-import { deferred } from "@rakazo/core/test-async";
-import type { PaymentWallet, PrismaClient } from "@rakazo/db";
+} from "@opendesignbot/adapter-kit";
+import { PaymentWalletDisconnected } from "@opendesignbot/adapter-kit";
+import { deferred } from "@opendesignbot/core/test-async";
+import type { PaymentWallet, PrismaClient } from "@opendesignbot/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeCleanupJobs } from "../secrets/secret-cleanup.test-support.js";
 import type { PaymentWalletDeps } from "./payment-wallets.js";

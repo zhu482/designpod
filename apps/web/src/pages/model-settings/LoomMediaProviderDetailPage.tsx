@@ -8,7 +8,7 @@ import type {
   LoomMediaProviderSpec,
   LoomMediaTestResult,
 } from "@loom/contracts/ipc";
-import { Button, FailureStateCard, humanizeUiError, Spinner, toast } from "@rakazo/ui-web";
+import { Button, FailureStateCard, humanizeUiError, Spinner, toast } from "@opendesignbot/ui-web";
 import {
   Check,
   ExternalLink,

@@ -19,7 +19,7 @@ import {
   type ExistingCanvasBasicNodeLike,
   type ExistingCanvasImageLike,
 } from "@loom/contracts/canvas-layout";
-import type { ThreadMessage } from "@rakazo/contracts";
+import type { ThreadMessage } from "@opendesignbot/contracts";
 import { classifyImportableFile, type SyncableModality } from "./chat-file-parser";
 
 export type ChatCanvasSyncKind = SyncableModality;

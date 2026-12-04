@@ -1,8 +1,8 @@
-import type { AdapterContext, ArtifactStore, JobPublisher } from "@rakazo/adapter-kit";
-import { mediaPollJob } from "@rakazo/adapter-kit";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { chargeMedia } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { AdapterContext, ArtifactStore, JobPublisher } from "@opendesignbot/adapter-kit";
+import { mediaPollJob } from "@opendesignbot/adapter-kit";
+import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import { chargeMedia } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { persistMessageInTransaction } from "../runs/assembly/run-messages.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 import { mediaVideoWakePrompt } from "../runs/wakeups/wakes.prompt.js";

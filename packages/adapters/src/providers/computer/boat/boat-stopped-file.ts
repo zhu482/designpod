@@ -1,12 +1,12 @@
-import { SandboxFileTooLargeError } from "@rakazo/adapter-kit";
+import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
 import {
   anySignal,
   cancelResponseBody,
   deadlineSignal,
   ResponseTooLargeError,
   readResponseWithin,
-} from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/core";
+import { getLogger } from "@opendesignbot/logging";
 import type { BoatSandboxSdk } from "./boat-client.js";
 import { BoatApiError } from "./boat-errors.js";
 

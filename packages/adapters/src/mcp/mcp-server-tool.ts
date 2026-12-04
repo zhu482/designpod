@@ -1,16 +1,16 @@
-import type { McpTransport, MessageBlock } from "@rakazo/contracts";
-import { McpRemoteEndpointSchema, McpTransportSchema } from "@rakazo/contracts";
-import { deriveMcpSlug } from "@rakazo/core";
-import type { McpServer } from "@rakazo/db";
-import { availableInSpace, isUniqueViolation, organizationServerAt } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { McpTransport, MessageBlock } from "@opendesignbot/contracts";
+import { McpRemoteEndpointSchema, McpTransportSchema } from "@opendesignbot/contracts";
+import { deriveMcpSlug } from "@opendesignbot/core";
+import type { McpServer } from "@opendesignbot/db";
+import { availableInSpace, isUniqueViolation, organizationServerAt } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { toStringRecord } from "../memory/memory-provider-factory.js";
 import { persistMessageInTransaction, runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { removeMcpServerInTransaction } from "./mcp-server-removal.js";
 import { assertNoMcpEndpointCredential, assertSafeRemoteUrl } from "./remote-mcp.js";
 
-export { deriveMcpSlug } from "@rakazo/core";
+export { deriveMcpSlug } from "@opendesignbot/core";
 
 const MAX_HEADERS = 32;
 

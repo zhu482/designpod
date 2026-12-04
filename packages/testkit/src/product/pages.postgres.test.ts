@@ -2,14 +2,14 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { AdapterContext, AgentRunRequest, AgentRuntimeEvent } from "@rakazo/adapter-kit";
+import type { AdapterContext, AgentRunRequest, AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
 import {
   EncryptedSecretStore,
   listPiCatalog,
   pageRevisionJob,
   ScriptedAgentRuntime,
-} from "@rakazo/adapters";
-import type { createApp } from "@rakazo/api/app";
+} from "@opendesignbot/adapters";
+import type { createApp } from "@opendesignbot/api/app";
 import type {
   AiConsentStatus,
   PageAppInstall,
@@ -19,15 +19,15 @@ import type {
   PageReview,
   PageSummary,
   ThreadSnapshot,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   PAGE_APP_API_PATH,
   PAGE_APP_TOKEN_PREFIX,
   SHARED_PAGE_PATH_PREFIX,
-} from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
-import { deletePageShareSecrets, pageRevisionPendingCutoff } from "@rakazo/db";
-import { pageViewerCode } from "@rakazo/page-kit/compile";
+} from "@opendesignbot/contracts";
+import { deferred } from "@opendesignbot/core/test-async";
+import { deletePageShareSecrets, pageRevisionPendingCutoff } from "@opendesignbot/db";
+import { pageViewerCode } from "@opendesignbot/page-kit/compile";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
@@ -70,7 +70,7 @@ describePages("pages", () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-pages-"));
 
   beforeAll(async () => {
-    const { createApp } = await import("@rakazo/api/app");
+    const { createApp } = await import("@opendesignbot/api/app");
     const handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,

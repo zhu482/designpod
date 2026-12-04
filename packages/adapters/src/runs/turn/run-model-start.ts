@@ -1,10 +1,10 @@
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
-import { isModelCredentialRejected } from "@rakazo/adapter-kit";
-import type { ModelRoleChoice } from "@rakazo/contracts";
-import { creditOfferingFromConnectionId, modelRoleConnectionId } from "@rakazo/contracts";
-import { MISSING_MODEL_RUN_ERROR, MODEL_ACCESS_REQUIRED_RUN_ERROR } from "@rakazo/core";
-import { memberHasModelAccess } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
+import { isModelCredentialRejected } from "@opendesignbot/adapter-kit";
+import type { ModelRoleChoice } from "@opendesignbot/contracts";
+import { creditOfferingFromConnectionId, modelRoleConnectionId } from "@opendesignbot/contracts";
+import { MISSING_MODEL_RUN_ERROR, MODEL_ACCESS_REQUIRED_RUN_ERROR } from "@opendesignbot/core";
+import { memberHasModelAccess } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { HostedModelCreditsRequiredError } from "../../models/credits/model-credit-observer.js";
 import type { SavedDeploymentModel } from "../../models/deployment-model.js";
 import { withoutDeclinedModels } from "../../models/model-ai-recipient.js";

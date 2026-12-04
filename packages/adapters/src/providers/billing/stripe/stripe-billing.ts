@@ -10,22 +10,22 @@ import type {
   BillingProvider,
   BillingSubscriptionSnapshot,
   BillingSubscriptionStatus,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import {
   BillingCheckoutCompletedError,
   BillingCustomerNotFoundError,
   BillingNoMonthlyCreditsError,
   BillingPaymentNotCompletedError,
-} from "@rakazo/adapter-kit";
-import type { BillingCancellationReason, ByokTier } from "@rakazo/contracts";
+} from "@opendesignbot/adapter-kit";
+import type { BillingCancellationReason, ByokTier } from "@opendesignbot/contracts";
 import {
   BILLING_CANCELLATION_REASONS,
   BYOK_TIERS,
   ByokTierSchema,
   HeldCreditAmountSchema,
   ModelCreditAmountSchema,
-} from "@rakazo/contracts";
-import { readBoundedJsonResponse } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import { readBoundedJsonResponse } from "@opendesignbot/core";
 import { z } from "zod";
 import { stripeInvoiceRefund } from "./stripe-invoice-refund.js";
 

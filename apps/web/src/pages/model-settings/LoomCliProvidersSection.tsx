@@ -1,5 +1,5 @@
 import type { LoomCliCatalogSnapshot, LoomCliProviderId } from "@loom/contracts/ipc";
-import { Button, SectionHeading, Switch } from "@rakazo/ui-web";
+import { Button, SectionHeading, Switch } from "@opendesignbot/ui-web";
 import { ChevronRight, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ProviderBrandIcon } from "../../components/models/ProviderBrandIcon";

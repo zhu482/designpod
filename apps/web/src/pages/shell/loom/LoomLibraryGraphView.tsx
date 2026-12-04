@@ -10,8 +10,8 @@ import {
   type LoomStoredFileRow,
   type ManualGraphLink,
 } from "@loom/contracts/library";
-import type { Bot } from "@rakazo/contracts";
-import { BotAvatar } from "@rakazo/ui-web";
+import type { Bot } from "@opendesignbot/contracts";
+import { BotAvatar } from "@opendesignbot/ui-web";
 import {
   Bot as BotIcon,
   Check,

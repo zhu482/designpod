@@ -4,10 +4,10 @@ import type {
   ArtifactStore,
   SandboxProvider,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { createDb, runAsSystem, runAsTenant } from "@rakazo/db";
+} from "@opendesignbot/adapter-kit";
+import { deferred } from "@opendesignbot/core/test-async";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import { createDb, runAsSystem, runAsTenant } from "@opendesignbot/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { InMemoryRealtimeFanout } from "../../notifications/realtime.js";
 import { createBackgroundJobHandlers } from "../wakeups/background-job-handlers.js";

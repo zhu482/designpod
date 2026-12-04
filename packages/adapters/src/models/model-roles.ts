@@ -1,13 +1,13 @@
-import type { AgentRunRequest, SecretStore } from "@rakazo/adapter-kit";
+import type { AgentRunRequest, SecretStore } from "@opendesignbot/adapter-kit";
 import type {
   ModelRole,
   ModelRoleChoice,
   ModelRoleSettings,
   SettingsScope,
-} from "@rakazo/contracts";
-import { backupChoiceKey, modelRoleConnectionId, usableModelId } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { appliedModelRole, organizationModelConnectionIn, runAsSystem } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import { backupChoiceKey, modelRoleConnectionId, usableModelId } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { appliedModelRole, organizationModelConnectionIn, runAsSystem } from "@opendesignbot/db";
 import { resolveAutoReviewChecker } from "../approvals/auto-review.js";
 import { isLocalCliProvider } from "../cli-models/agent-clis.js";
 import { approvedModelCreditOffering, modelCreditOfferings } from "../model-credits/offerings.js";

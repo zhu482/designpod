@@ -8,13 +8,13 @@ import {
   SandboxUnavailableError,
   SandboxUnresponsiveError,
   VoiceAccountError,
-} from "@rakazo/adapter-kit";
-import { ComputerRecoveryRequiredError } from "@rakazo/adapters";
-import { ConnectionSetupError } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import { databaseOutage, IsolationError, ProviderTransactionBusyError } from "@rakazo/db";
-import { enrichLogContext, getLogContext, getLogger, wasReportedError } from "@rakazo/logging";
-import { markExpectedFailure } from "@rakazo/logging/hono";
+} from "@opendesignbot/adapter-kit";
+import { ComputerRecoveryRequiredError } from "@opendesignbot/adapters";
+import { ConnectionSetupError } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import { databaseOutage, IsolationError, ProviderTransactionBusyError } from "@opendesignbot/db";
+import { enrichLogContext, getLogContext, getLogger, wasReportedError } from "@opendesignbot/logging";
+import { markExpectedFailure } from "@opendesignbot/logging/hono";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { clientErrorStatus } from "./client-error-status.js";

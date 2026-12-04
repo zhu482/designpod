@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { networkInterfaces } from "node:os";
-import { getLogger } from "@rakazo/logging";
+import { getLogger } from "@opendesignbot/logging";
 import { z } from "zod";
 import type { HostComputerRequest } from "../../computers/host/host-computer-protocol.js";
 import {

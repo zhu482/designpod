@@ -1,9 +1,9 @@
-import type { ModelCatalogEntry, ModelCredential } from "@rakazo/contracts";
-import type { ConnectedModelChoice } from "@rakazo/core";
-import { connectedModelChoices } from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
+import type { ModelCatalogEntry, ModelCredential } from "@opendesignbot/contracts";
+import type { ConnectedModelChoice } from "@opendesignbot/core";
+import { connectedModelChoices } from "@opendesignbot/core";
+import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
 
-export { modelOptionKey, parseModelOptionKey } from "@rakazo/core";
+export { modelOptionKey, parseModelOptionKey } from "@opendesignbot/core";
 
 /** The models the connected credentials can run, as one list for a picker. */
 export function connectedModelOptions(

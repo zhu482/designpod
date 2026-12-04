@@ -6,9 +6,9 @@ import type {
   RakazoDesktopAppBehavior,
   RakazoDesktopScreenshotCaptureResult,
   RakazoDesktopScreenshotConfig,
-} from "@rakazo/contracts";
-import { DEFAULT_APP_ICON } from "@rakazo/contracts";
-import { requestDeadline, withAbort } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import { DEFAULT_APP_ICON } from "@opendesignbot/contracts";
+import { requestDeadline, withAbort } from "@opendesignbot/core";
 import type { Session } from "electron";
 import {
   app,

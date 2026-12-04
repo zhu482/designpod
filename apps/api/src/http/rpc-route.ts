@@ -1,7 +1,7 @@
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { databaseOutage } from "@rakazo/db";
-import { enrichLogContext } from "@rakazo/logging";
+import { databaseOutage } from "@opendesignbot/db";
+import { enrichLogContext } from "@opendesignbot/logging";
 import type { Hono } from "hono";
 import type { requestSessions } from "../auth/request-session.js";
 import { isTrustedOrigin } from "../auth/trusted-origins.js";

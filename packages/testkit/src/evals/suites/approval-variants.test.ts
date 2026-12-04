@@ -1,4 +1,4 @@
-import type { AdapterContext, DecisionProvider, DecisionRequest } from "@rakazo/adapter-kit";
+import type { AdapterContext, DecisionProvider, DecisionRequest } from "@opendesignbot/adapter-kit";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCase } from "./approval.js";
 import {

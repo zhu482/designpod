@@ -1,5 +1,5 @@
 import { Trans } from "@lingui/react/macro";
-import { FailureStateCard } from "@rakazo/ui-web";
+import { FailureStateCard } from "@opendesignbot/ui-web";
 import { PageTileIcon } from "./page-icon";
 
 /** L3: Unified calm container failure card when a page is not showing where it should. */

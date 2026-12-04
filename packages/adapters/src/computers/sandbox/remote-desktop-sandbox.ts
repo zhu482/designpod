@@ -13,12 +13,12 @@ import type {
   StreamedPortableFile,
   TerminalRequest,
   WorkspaceExportLimits,
-} from "@rakazo/adapter-kit";
-import { SandboxFileTooLargeError } from "@rakazo/adapter-kit";
-import type { ComputerSize } from "@rakazo/contracts";
-import { retry } from "@rakazo/core";
-import { boundedSandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
+import type { ComputerSize } from "@opendesignbot/contracts";
+import { retry } from "@opendesignbot/core";
+import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import { installPageBrowserCommand, privatePageInput } from "../../browser/page-browser-install.js";
 import { readWorkspaceArchive } from "../../storage/workspace-archive.js";
 import {

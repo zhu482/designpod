@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ORPCError } from "@orpc/server";
-import type { AgentHomeStore, SandboxProvider } from "@rakazo/adapter-kit";
-import { computerControlExpireJobKey, SandboxFileTooLargeError } from "@rakazo/adapter-kit";
+import type { AgentHomeStore, SandboxProvider } from "@opendesignbot/adapter-kit";
+import { computerControlExpireJobKey, SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
 import {
   applyTeachingDesktopInput,
   ComputerScreenUnavailableError,
@@ -29,24 +29,24 @@ import {
   touchRunningComputer,
   WorkspacePathError,
   wakeableComputerRef,
-} from "@rakazo/adapters";
+} from "@opendesignbot/adapters";
 import {
   attachmentMaxBytes,
   attachmentSizeLabel,
   ComputerCommandSchema,
   foldComputerCommands,
-} from "@rakazo/contracts";
-import { ACTIVE_RUN_STATUSES, ClientError, computerUsingRuns, scrollDirection } from "@rakazo/core";
-import { addScreenProxyCapability } from "@rakazo/core/node/screen-capability";
-import type { ComputerRunEnd } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import { ACTIVE_RUN_STATUSES, ClientError, computerUsingRuns, scrollDirection } from "@opendesignbot/core";
+import { addScreenProxyCapability } from "@opendesignbot/core/node/screen-capability";
+import type { ComputerRunEnd } from "@opendesignbot/db";
 import {
   expireComputerExecutionLeases,
   IsolationError,
   isRecordNotFound,
   parseComputerMode,
   recordComputerRunEnd,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import {
   acquireBootLease,
   answerComputerRequest,

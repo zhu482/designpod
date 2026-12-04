@@ -3,14 +3,14 @@ import type {
   JobQueueOrder,
   MessagingInboundMessage,
   SandboxProvider,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import {
   MESSAGING_INBOUND_SETTLE_MAX_ATTACHMENTS,
   messagingInboundSettleJobKey,
   messagingInboundSettleQueue,
   teamChatEngageJobKey,
-} from "@rakazo/adapter-kit";
-import type { MessagingDelivery, OutboundLane } from "@rakazo/adapters";
+} from "@opendesignbot/adapter-kit";
+import type { MessagingDelivery, OutboundLane } from "@opendesignbot/adapters";
 import {
   filesNotReceivedReply,
   inboundArrivalTime,
@@ -22,10 +22,10 @@ import {
   sealSettleText,
   stoppedSince,
   wakeRun,
-} from "@rakazo/adapters";
-import type { MessageBlock } from "@rakazo/contracts";
-import { ATTACHMENT_MAX_COUNT, isAttachmentAudioMimeType } from "@rakazo/contracts";
-import type { MessagingCommand } from "@rakazo/core";
+} from "@opendesignbot/adapters";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import { ATTACHMENT_MAX_COUNT, isAttachmentAudioMimeType } from "@opendesignbot/contracts";
+import type { MessagingCommand } from "@opendesignbot/core";
 import {
   abortableDelay,
   displayName,
@@ -34,14 +34,14 @@ import {
   parseMessagingCommand,
   promptTextForAttachments,
   sanitizeMessagingLabel,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import type {
   MessagingIdentityRequest,
   Prisma,
   PrismaClient,
   ProvisionedMessagingIdentity,
   ThreadEvents,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import {
   accountDeactivated,
   createThreadMessage,
@@ -51,8 +51,8 @@ import {
   SendClaimLostError,
   SpaceDeletionInProgressError,
   THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import {
   cancelThreadRuns,
   finishThreadStop,

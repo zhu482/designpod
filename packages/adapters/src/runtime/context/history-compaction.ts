@@ -1,9 +1,9 @@
-import type { AgentRunRequest, AgentRuntime, JobPublisher } from "@rakazo/adapter-kit";
-import { historyCompactJob } from "@rakazo/adapter-kit";
-import { blocksToAgentHistoryText, botMessageContext } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { recordUsage, runAsTenant, storedMessageBlocks } from "@rakazo/db";
-import { getLogger, unwrapJobPayload } from "@rakazo/logging";
+import type { AgentRunRequest, AgentRuntime, JobPublisher } from "@opendesignbot/adapter-kit";
+import { historyCompactJob } from "@opendesignbot/adapter-kit";
+import { blocksToAgentHistoryText, botMessageContext } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { recordUsage, runAsTenant, storedMessageBlocks } from "@opendesignbot/db";
+import { getLogger, unwrapJobPayload } from "@opendesignbot/logging";
 import type {
   ConfiguredMemoryProvider,
   MemoryProviderResolver,

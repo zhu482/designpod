@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@rakazo/contracts";
-import type { ActionApprovalRule } from "@rakazo/core";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import type { ActionApprovalRule } from "@opendesignbot/core";
 import {
   BACKGROUND_HELPER_TRIGGER,
   connectorKindFromToolName,
@@ -7,15 +7,15 @@ import {
   inboundRoutinePrompts,
   SITE_SENDING_TOOLS,
   siteAlwaysAllowed,
-} from "@rakazo/core";
-import { sitesInText, urlSite } from "@rakazo/core/egress";
+} from "@opendesignbot/core";
+import { sitesInText, urlSite } from "@opendesignbot/core/egress";
 import {
   findAutoReviewPreference,
   listApprovalRules,
   readMessageBlocks,
   storedBatchActions,
   storedMessageBlocks,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import {
   boundDirectApprovalDetails,
   catalogApprovalDetails,

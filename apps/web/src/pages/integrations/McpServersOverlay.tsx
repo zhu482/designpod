@@ -1,14 +1,14 @@
 import { t } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { BotMcpServer, McpServer } from "@rakazo/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED } from "@rakazo/contracts";
+import type { BotMcpServer, McpServer } from "@opendesignbot/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED } from "@opendesignbot/contracts";
 import {
   connectionSharingOrganization,
   isRetryableError,
   organizationOfSpace,
   sameMcpServerAccess,
-} from "@rakazo/core";
-import { fetchFresh, writeSaved } from "@rakazo/core/query";
+} from "@opendesignbot/core";
+import { fetchFresh, writeSaved } from "@opendesignbot/core/query";
 import {
   Button,
   Dialog,
@@ -23,7 +23,7 @@ import {
   DropdownMenuTrigger,
   FailureStateCard,
   toast,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";

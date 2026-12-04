@@ -1,8 +1,8 @@
-import { planLimitsReader, readMemberPlanLimits, resolveBotWorkspacePath } from "@rakazo/adapters";
-import type { ExportManifest, UsageRecord } from "@rakazo/contracts";
-import { attachmentMaxBytes, resolveBotAvatarSet } from "@rakazo/contracts";
-import { AttachmentValidationError, ClientError } from "@rakazo/core";
-import { IsolationError, LISTED_ARTIFACT, parseComputerMode } from "@rakazo/db";
+import { planLimitsReader, readMemberPlanLimits, resolveBotWorkspacePath } from "@opendesignbot/adapters";
+import type { ExportManifest, UsageRecord } from "@opendesignbot/contracts";
+import { attachmentMaxBytes, resolveBotAvatarSet } from "@opendesignbot/contracts";
+import { AttachmentValidationError, ClientError } from "@opendesignbot/core";
+import { IsolationError, LISTED_ARTIFACT, parseComputerMode } from "@opendesignbot/db";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import { MEDIA_OPERATION_KINDS, readUsageBreakdown } from "../billing/usage-breakdown.js";
 import {

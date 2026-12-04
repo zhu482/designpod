@@ -1,5 +1,5 @@
-import type { AgentRuntime } from "@rakazo/adapter-kit";
-import type { PrismaClient } from "@rakazo/db";
+import type { AgentRuntime } from "@opendesignbot/adapter-kit";
+import type { PrismaClient } from "@opendesignbot/db";
 import type { RunRuntimeEnv } from "../runs/assembly/run-runtime.js";
 import { personalCliAccessCheck } from "./personal-access.js";
 import { localCliChatRuntime, personalCliRuntime } from "./personal-cli-runtime.js";

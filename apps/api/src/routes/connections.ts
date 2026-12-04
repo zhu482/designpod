@@ -1,28 +1,28 @@
-import type { ConnectorCatalogItem } from "@rakazo/adapter-kit";
+import type { ConnectorCatalogItem } from "@opendesignbot/adapter-kit";
 import {
   connectedContext,
   isLazyCatalogControlRoute,
   loadOrganizationReconnectCheck,
   planLiveConnectionSync,
   sanitizeIntegrationError,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import type { AppPermissionTool } from "@rakazo/core";
+} from "@opendesignbot/adapters";
+import type { Actor } from "@opendesignbot/contracts";
+import type { AppPermissionTool } from "@opendesignbot/core";
 import {
   appToolApprovalKey,
   availableChatApps,
   deadlineSignal,
   isAvailableChatApp,
   withAbort,
-} from "@rakazo/core";
-import type { Prisma } from "@rakazo/db";
+} from "@opendesignbot/core";
+import type { Prisma } from "@opendesignbot/db";
 import {
   connectionIn,
   IsolationError,
   managedOrganizationId,
   recordSecurityEvent,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import { connectionCreatedEvent } from "../auth/security-audit.js";
 import {
   completeConnection,

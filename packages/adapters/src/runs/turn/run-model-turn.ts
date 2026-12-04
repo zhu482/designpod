@@ -1,9 +1,9 @@
 import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
-import { modelRoleConnectionId } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isAppConnectionFollowUp, redactSecrets } from "@rakazo/core";
-import { isDatabaseUnavailable, recordUsage } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
+import { modelRoleConnectionId } from "@opendesignbot/contracts";
+import { BACKGROUND_HELPER_TRIGGER, isAppConnectionFollowUp, redactSecrets } from "@opendesignbot/core";
+import { isDatabaseUnavailable, recordUsage } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import { personSpeaker } from "../../runtime/context/history-speakers.js";
 import { backgroundHelpersAllowed } from "../../tasks/background-helpers.js";

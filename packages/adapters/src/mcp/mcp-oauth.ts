@@ -18,25 +18,25 @@ import type {
   OAuthClientMetadata,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { SecretStore } from "@rakazo/adapter-kit";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { McpOAuthClientKind } from "@rakazo/contracts";
+import type { SecretStore } from "@opendesignbot/adapter-kit";
+import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
+import type { McpOAuthClientKind } from "@opendesignbot/contracts";
 import {
   isLocalhostOrLoopbackIp,
   MCP_OAUTH_CLIENT_REQUIRED,
   MOBILE_MCP_OAUTH_STATE_PREFIX,
   mcpOAuthEnvReferences,
   parseMcpOAuthAuthorizationParams,
-} from "@rakazo/contracts";
-import { ClientError, readBoundedResponseBytes } from "@rakazo/core";
-import type { Prisma, PrismaClient } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import { ClientError, readBoundedResponseBytes } from "@opendesignbot/core";
+import type { Prisma, PrismaClient } from "@opendesignbot/db";
 import {
   personalOrOrganizationItemIn,
   runAsSystem,
   serverSecretIn,
   serverSecretOwner,
-} from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import { sanitizeConnectorError } from "../integrations/connector-safety.js";
 import { isUnreachableHost } from "../integrations/connector-source.js";
 import { advisoryLock } from "../locks/advisory-lock.js";

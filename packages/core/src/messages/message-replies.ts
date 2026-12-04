@@ -1,5 +1,5 @@
-import type { MessageAuthor, MessageBlock, ReplyPreview } from "@rakazo/contracts";
-import { MessageAuthorSchema, ReplyPreviewSchema } from "@rakazo/contracts";
+import type { MessageAuthor, MessageBlock, ReplyPreview } from "@opendesignbot/contracts";
+import { MessageAuthorSchema, ReplyPreviewSchema } from "@opendesignbot/contracts";
 import { isQuestionAskBlock } from "../asks/ask-kind.js";
 import { displayName } from "../bots/display-name.js";
 import type { ThreadItem, VoiceChatMessage } from "../calls/voice-chat-groups.js";

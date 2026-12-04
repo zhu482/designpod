@@ -1,5 +1,5 @@
 import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
-import { humanizeUiError, InlineFieldError } from "@rakazo/ui-web";
+import { humanizeUiError, InlineFieldError } from "@opendesignbot/ui-web";
 import type { DesignSystemAsset } from "@loom/contracts/design-system";
 import {
   ArrowLeft,

@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import type { PageComment, PageVisibility } from "@rakazo/contracts";
+import type { PageComment, PageVisibility } from "@opendesignbot/contracts";
 
 export function pageSharingLabel(visibility?: PageVisibility) {
   if (visibility === "people") return t`Specific people`;

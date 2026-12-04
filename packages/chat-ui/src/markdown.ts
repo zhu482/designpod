@@ -1,8 +1,8 @@
 /// <reference path="./linkify-it.d.ts" />
 
-import type { MessageBlock } from "@rakazo/contracts";
-import { httpUrl } from "@rakazo/contracts";
-import { urlSite } from "@rakazo/core/egress";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import { httpUrl } from "@opendesignbot/contracts";
+import { urlSite } from "@opendesignbot/core/egress";
 import LinkifyIt from "linkify-it";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";

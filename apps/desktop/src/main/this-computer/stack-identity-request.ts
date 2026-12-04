@@ -2,14 +2,14 @@ import { randomBytes } from "node:crypto";
 import { get as getHttp } from "node:http";
 import { get as getHttps } from "node:https";
 import { connect } from "node:net";
-import { withAbort } from "@rakazo/core";
+import { withAbort } from "@opendesignbot/core";
 import {
   DESKTOP_STACK_CHALLENGE_HEADER,
   DESKTOP_STACK_PROOF_HEADER,
   loopbackIpAddress,
   provesStackIdentity,
-} from "@rakazo/core/node/desktop-stack-identity";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/core/node/desktop-stack-identity";
+import { bestEffort } from "@opendesignbot/logging";
 import type { Session } from "electron";
 import {
   desktopStackImageTag,

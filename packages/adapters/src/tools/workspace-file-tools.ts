@@ -1,11 +1,11 @@
 import path from "node:path";
-import type { AdapterContext, ComputerRef, SandboxProvider } from "@rakazo/adapter-kit";
-import { isSandboxProviderOutage, SandboxFileTooLargeError } from "@rakazo/adapter-kit";
-import type { ComputerMode } from "@rakazo/contracts";
-import { ATTACHMENT_MAX_BYTES } from "@rakazo/contracts";
-import { inferAttachmentMimeType, redactSecrets } from "@rakazo/core";
-import { PLOT_TOOL_GUIDE, searchChartCatalog } from "@rakazo/core/plot-catalog";
-import { getLogger } from "@rakazo/logging";
+import type { AdapterContext, ComputerRef, SandboxProvider } from "@opendesignbot/adapter-kit";
+import { isSandboxProviderOutage, SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
+import type { ComputerMode } from "@opendesignbot/contracts";
+import { ATTACHMENT_MAX_BYTES } from "@opendesignbot/contracts";
+import { inferAttachmentMimeType, redactSecrets } from "@opendesignbot/core";
+import { PLOT_TOOL_GUIDE, searchChartCatalog } from "@opendesignbot/core/plot-catalog";
+import { getLogger } from "@opendesignbot/logging";
 import {
   displayBotWorkspacePath,
   resolveBotWorkspacePath,

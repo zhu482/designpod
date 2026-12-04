@@ -3,7 +3,7 @@ import type {
   AgentRunRequest,
   AgentRuntime,
   AgentRuntimeEvent,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import { defaultCatalogModelId } from "./model-selection.js";
 

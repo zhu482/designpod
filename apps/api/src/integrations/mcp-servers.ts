@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import type { McpOAuthBroker, McpOAuthSummary, McpStdioPolicy } from "@rakazo/adapters";
+import type { McpOAuthBroker, McpOAuthSummary, McpStdioPolicy } from "@opendesignbot/adapters";
 import {
   assertNoMcpEndpointCredential,
   assertSafeRemoteUrl,
@@ -8,23 +8,23 @@ import {
   mcpStdioRefusal,
   recordMcpServerHealth,
   removeMcpServerInTransaction,
-} from "@rakazo/adapters";
-import type { Actor, McpServer, McpServerConfigInput } from "@rakazo/contracts";
+} from "@opendesignbot/adapters";
+import type { Actor, McpServer, McpServerConfigInput } from "@opendesignbot/contracts";
 import {
   ConnectionSetupError,
   MCP_SERVER_IN_ORGANIZATION,
   mcpOAuthEnvReferences,
-} from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { McpServer as McpServerRow, Prisma } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import type { McpServer as McpServerRow, Prisma } from "@opendesignbot/db";
 import {
   assertNameFreeWhereAvailable,
   managedOrganizationId,
   organizationServerAt,
   serverSecretIn,
   spaceAvailability,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { isAdmin } from "../auth/admins.js";
 import type { RouterDeps } from "../router.js";
 import { computerContext } from "../routes/shared.js";

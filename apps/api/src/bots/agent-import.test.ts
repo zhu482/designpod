@@ -1,9 +1,9 @@
-import type { Actor, Bot } from "@rakazo/contracts";
+import type { Actor, Bot } from "@opendesignbot/contracts";
 import {
   AgentImportCreateInput,
   GROK_BOT_EXPORT_PATH,
   RAKAZO_BOT_EXPORT_PATH,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentImportServices } from "./agent-import.js";
 import {

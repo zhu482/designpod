@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { PageAbility } from "@rakazo/contracts";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import type { PageAbility } from "@opendesignbot/contracts";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import type { BrowserWindow, MessageBoxOptions } from "electron";
 import { app, clipboard, dialog, Notification, nativeTheme, shell } from "electron";
 import { desktop } from "./desktop-state.js";

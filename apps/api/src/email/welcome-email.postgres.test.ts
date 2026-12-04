@@ -1,9 +1,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EmailEmulator, FakeSandboxProvider } from "@rakazo/adapters";
-import { writeEmailCopyDir } from "@rakazo/auth/test-email-copy";
-import { runAsSystem } from "@rakazo/db";
+import { EmailEmulator, FakeSandboxProvider } from "@opendesignbot/adapters";
+import { writeEmailCopyDir } from "@opendesignbot/auth/test-email-copy";
+import { runAsSystem } from "@opendesignbot/db";
 import { expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 

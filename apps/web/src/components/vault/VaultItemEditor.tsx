@@ -5,7 +5,7 @@ import type {
   LoginFieldInput,
   VaultKind,
   VaultPolicy,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   BotSecretName,
   CardSecretValue as CardSecretValueSchema,
@@ -17,8 +17,8 @@ import {
   encodeContactSecret,
   parseCardExpiry,
   VAULT_ALSO_ON_LIMIT,
-} from "@rakazo/contracts";
-import { vaultLoginSave } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import { vaultLoginSave } from "@opendesignbot/core";
 import {
   Button,
   Dialog,
@@ -29,7 +29,7 @@ import {
   Label,
   OptionSelect,
   Switch,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import type { ComponentProps, ReactNode } from "react";
 import { useId, useRef, useState } from "react";
 import type { AgentAccess } from "../integrations/agent-access";

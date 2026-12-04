@@ -9,7 +9,7 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
   useLingui: () => ({ t: (parts: TemplateStringsArray) => parts.join("") }),
 }));
-vi.mock("@rakazo/i18n/app-icon", () => ({ appIconLabel: (icon: string) => icon }));
+vi.mock("@opendesignbot/i18n/app-icon", () => ({ appIconLabel: (icon: string) => icon }));
 vi.mock("../../lib/query/rpc", () => ({
   rpc: {},
   rpcForSpace: () => ({}),

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { ThreadSnapshot } from "@rakazo/contracts";
+import type { ThreadSnapshot } from "@opendesignbot/contracts";
 import {
   activeBotId,
   captureScreenshot,

@@ -1,7 +1,7 @@
 import type {
   RakazoDesktopScreenshotCaptureResult,
   RakazoDesktopScreenshotConfig,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import { desktopBridge } from "../platform/desktop";
 
 export type LoomScreenshotConfig = RakazoDesktopScreenshotConfig;

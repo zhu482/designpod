@@ -1,15 +1,15 @@
 import { ORPCError } from "@orpc/server";
-import type { Actor, PageAppView, PageAskEvent } from "@rakazo/contracts";
+import type { Actor, PageAppView, PageAskEvent } from "@opendesignbot/contracts";
 import {
   PAGE_APP_API_PATH,
   PAGE_STATE_MAX_BYTES,
   PageAppAbilitiesBodySchema,
   PageAppStateBodySchema,
   PageAskInputSchema,
-} from "@rakazo/contracts";
-import { abortableDelay, ClientError } from "@rakazo/core";
-import { IsolationError, pageChangesScope, runAsTenant } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { abortableDelay, ClientError } from "@opendesignbot/core";
+import { IsolationError, pageChangesScope, runAsTenant } from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import type { Context, Hono } from "hono";
 import { clientErrorStatus } from "../client-error-status.js";
 import { readBoundedBody } from "../http/http-body.js";

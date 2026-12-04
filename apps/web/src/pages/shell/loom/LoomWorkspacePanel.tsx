@@ -26,8 +26,8 @@ import {
   isSpreadsheetFile,
 } from "@loom/contracts";
 import type { LoomProjectMeta, LoomProjectMetaPatchInput, LoomProjectSummary } from "@loom/contracts/ipc";
-import type { Bot, Group, ThreadMessage } from "@rakazo/contracts";
-import { BotAvatar, Button, GroupAvatar, humanizeUiError, toast } from "@rakazo/ui-web";
+import type { Bot, Group, ThreadMessage } from "@opendesignbot/contracts";
+import { BotAvatar, Button, GroupAvatar, humanizeUiError, toast } from "@opendesignbot/ui-web";
 import {
   CalendarClock,
   ClipboardList,

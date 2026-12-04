@@ -6,12 +6,12 @@ import type {
   JobPublisher,
   JobQueueOrder,
   SandboxProvider,
-} from "@rakazo/adapter-kit";
-import { memoryRetainTurnJob, SandboxUnresponsiveError } from "@rakazo/adapter-kit";
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { currentDbContext } from "@rakazo/db";
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { memoryRetainTurnJob, SandboxUnresponsiveError } from "@opendesignbot/adapter-kit";
+import { deferred } from "@opendesignbot/core/test-async";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import { currentDbContext } from "@opendesignbot/db";
+import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
 import { describe, expect, it, vi } from "vitest";
 import type * as ComputerControl from "../../computers/screens/computer-control.js";
 import { expireComputerControl } from "../../computers/screens/computer-control.js";

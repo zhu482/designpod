@@ -1,8 +1,8 @@
-import type { ProductAnalytics } from "@rakazo/adapter-kit";
-import { BillingEmulator } from "@rakazo/adapters";
-import type { Actor, AnalyticsEvent, AnalyticsPersonProperties } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { billingAccountForOrganization, createBillingAccount, createDb } from "@rakazo/db";
+import type { ProductAnalytics } from "@opendesignbot/adapter-kit";
+import { BillingEmulator } from "@opendesignbot/adapters";
+import type { Actor, AnalyticsEvent, AnalyticsPersonProperties } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { billingAccountForOrganization, createBillingAccount, createDb } from "@opendesignbot/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   BILLING_RETURN_PATH,

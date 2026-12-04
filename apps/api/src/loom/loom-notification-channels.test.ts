@@ -8,7 +8,7 @@ import type {
   LoomWorkflowDefinition,
   LoomWorkflowRun,
 } from "@loom/contracts/workflow-graph";
-import type { Actor } from "@rakazo/contracts";
+import type { Actor } from "@opendesignbot/contracts";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mountLoomRoutes } from "./loom-routes.js";

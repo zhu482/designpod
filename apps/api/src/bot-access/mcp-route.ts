@@ -1,14 +1,14 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { API_KEY_PREFIX } from "@rakazo/auth";
-import type { McpOAuthAccess } from "@rakazo/auth/mcp-oauth";
-import type { PublicTask } from "@rakazo/contracts";
+import { API_KEY_PREFIX } from "@opendesignbot/auth";
+import type { McpOAuthAccess } from "@opendesignbot/auth/mcp-oauth";
+import type { PublicTask } from "@opendesignbot/contracts";
 import {
   BOT_MCP_ISSUER_METADATA_PATH,
   BOT_MCP_PATH,
   BOT_MCP_RESOURCE_METADATA_PATH,
-} from "@rakazo/contracts";
-import { runAsSystem } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import { runAsSystem } from "@opendesignbot/db";
 import type { Hono } from "hono";
 import { withAuthLibraryFailures } from "../auth/auth-library-failures.js";
 import { requestBodyLimit } from "../http/request-body-limit.js";

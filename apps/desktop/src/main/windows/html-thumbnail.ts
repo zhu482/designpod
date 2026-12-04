@@ -1,7 +1,7 @@
 import type {
   RakazoDesktopHtmlThumbnailInput,
   RakazoDesktopHtmlThumbnailResult,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import type { Session } from "electron";
 import { app, BrowserWindow } from "electron";
 

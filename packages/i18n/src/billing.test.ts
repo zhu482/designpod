@@ -1,5 +1,5 @@
 import { i18n } from "@lingui/core";
-import type { BillingStatus } from "@rakazo/contracts";
+import type { BillingStatus } from "@opendesignbot/contracts";
 import { beforeAll, expect, it } from "vitest";
 import { messages as french } from "../locales/fr/messages.po";
 import {

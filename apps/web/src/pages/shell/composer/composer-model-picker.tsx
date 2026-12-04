@@ -1,10 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Bot, ThinkingLevel } from "@rakazo/contracts";
-import { canonicalPiProviderId, planUsagePercent } from "@rakazo/contracts";
-import { botModelPick, botModelState, formatTimeUntil, modelOptionKey } from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
-import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
-import { Kbd, toast } from "@rakazo/ui-web";
+import type { Bot, ThinkingLevel } from "@opendesignbot/contracts";
+import { canonicalPiProviderId, planUsagePercent } from "@opendesignbot/contracts";
+import { botModelPick, botModelState, formatTimeUntil, modelOptionKey } from "@opendesignbot/core";
+import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
+import { thinkingLevelLabel } from "@opendesignbot/i18n/thinking-level";
+import { Kbd, toast } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";

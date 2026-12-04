@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
-import type { Actor } from "@rakazo/contracts";
+import type { Actor } from "@opendesignbot/contracts";
 import type { Hono } from "hono";
 
 export type LoomCanvasTextJobStatus = "running" | "succeeded" | "failed";

@@ -1,11 +1,11 @@
 import { createRouterClient } from "@orpc/server";
-import type { McpOAuthSummary } from "@rakazo/adapters";
-import { McpOAuthClientRequiredError, McpOAuthRefusedError } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED, mcpServerConnection } from "@rakazo/contracts";
-import { flush } from "@rakazo/core/test-async";
-import type { PrismaClient } from "@rakazo/db";
-import { createLogger, createTestSink, getLogger, installLogger } from "@rakazo/logging";
+import type { McpOAuthSummary } from "@opendesignbot/adapters";
+import { McpOAuthClientRequiredError, McpOAuthRefusedError } from "@opendesignbot/adapters";
+import type { Actor } from "@opendesignbot/contracts";
+import { MCP_OAUTH_CLIENT_REQUIRED, mcpServerConnection } from "@opendesignbot/contracts";
+import { flush } from "@opendesignbot/core/test-async";
+import type { PrismaClient } from "@opendesignbot/db";
+import { createLogger, createTestSink, getLogger, installLogger } from "@opendesignbot/logging";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, createRouter, handle } from "../router-test-support.js";

@@ -1,8 +1,8 @@
-import type { SecretStore } from "@rakazo/adapter-kit";
-import { lockMcpOAuthMaterial, persistPreparedSecret } from "@rakazo/adapters";
-import type { PrismaClient } from "@rakazo/db";
-import { serverSecretOwner } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { SecretStore } from "@opendesignbot/adapter-kit";
+import { lockMcpOAuthMaterial, persistPreparedSecret } from "@opendesignbot/adapters";
+import type { PrismaClient } from "@opendesignbot/db";
+import { serverSecretOwner } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import type { McpSecretMaterial } from "./mcp-material.js";
 import { legacyMcpArgs } from "./mcp-material.js";
 

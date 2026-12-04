@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ModelCredential, ModelSettings } from "@rakazo/contracts";
-import { MAX_MODEL_CONTEXT_WINDOW, MAX_MODEL_MAX_TOKENS } from "@rakazo/contracts";
-import type { ModelSettingsFields as Fields } from "@rakazo/core";
+import type { ModelCredential, ModelSettings } from "@opendesignbot/contracts";
+import { MAX_MODEL_CONTEXT_WINDOW, MAX_MODEL_MAX_TOKENS } from "@opendesignbot/contracts";
+import type { ModelSettingsFields as Fields } from "@opendesignbot/core";
 import {
   credentialModelSettings,
   modelCapabilitiesConfigurable,
@@ -11,10 +11,10 @@ import {
   modelSettingsFields,
   modelSettingsRequest,
   modelSettingsThinkingLevels,
-} from "@rakazo/core";
-import { writeSaved } from "@rakazo/core/query";
-import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
-import { Button, ModelSettingsFields } from "@rakazo/ui-web";
+} from "@opendesignbot/core";
+import { writeSaved } from "@opendesignbot/core/query";
+import { thinkingLevelLabel } from "@opendesignbot/i18n/thinking-level";
+import { Button, ModelSettingsFields } from "@opendesignbot/ui-web";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";

@@ -5,7 +5,7 @@ import type {
   LoomMediaProviderId,
   LoomMediaProviderSpec,
 } from "@loom/contracts/ipc";
-import { Button, FailureStateCard, humanizeUiError, Spinner, toast } from "@rakazo/ui-web";
+import { Button, FailureStateCard, humanizeUiError, Spinner, toast } from "@opendesignbot/ui-web";
 import { ChevronRight, Image as ImageIcon, RefreshCw, Video } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ProviderBrandIcon } from "../../components/models/ProviderBrandIcon";

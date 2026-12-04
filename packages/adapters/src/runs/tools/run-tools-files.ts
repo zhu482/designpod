@@ -1,13 +1,13 @@
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { ATTACHMENT_MAX_BYTES } from "@rakazo/contracts";
+import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import { ATTACHMENT_MAX_BYTES } from "@opendesignbot/contracts";
 import {
   inferAttachmentMimeType,
   isBackgroundRunTrigger,
   messageBlockForArtifact,
-} from "@rakazo/core";
-import type { Artifact, Prisma } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/core";
+import type { Artifact, Prisma } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { resolveBotWorkspacePath } from "../../computers/screens/computer-support.js";
 import {
   generateMediaFromTool,

@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
-import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@rakazo/adapter-kit";
-import { ModelAccountError, VoiceAccountError } from "@rakazo/adapter-kit";
+import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
+import { ModelAccountError, VoiceAccountError } from "@opendesignbot/adapter-kit";
 import {
   isRetiredModelCredentialError,
   NoVoiceConfigured,
   UnavailableModelForAuthError,
-} from "@rakazo/adapters";
-import { parseModelJson } from "@rakazo/adapters/model-json";
-import type { Actor } from "@rakazo/contracts";
-import { ClientError, MISSING_MODEL_RUN_ERROR, truncatePlainText } from "@rakazo/core";
-import { LeaseHeldError, LeaseLostError, recordUsage, runAsTenant, withLease } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapters";
+import { parseModelJson } from "@opendesignbot/adapters/model-json";
+import type { Actor } from "@opendesignbot/contracts";
+import { ClientError, MISSING_MODEL_RUN_ERROR, truncatePlainText } from "@opendesignbot/core";
+import { LeaseHeldError, LeaseLostError, recordUsage, runAsTenant, withLease } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import * as z from "zod";
 import type { VoiceDeps } from "../../calls/voice.js";
 import {

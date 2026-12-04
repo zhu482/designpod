@@ -1,4 +1,4 @@
-import type { AdapterContext } from "@rakazo/adapter-kit";
+import type { AdapterContext } from "@opendesignbot/adapter-kit";
 import {
   computerControlExpireJobKey,
   isSandboxProviderOutage,
@@ -6,13 +6,13 @@ import {
   SandboxUnavailableError,
   SandboxUnresponsiveError,
   WorkspaceTooLargeError,
-} from "@rakazo/adapter-kit";
-import type { ComputerUpdate } from "@rakazo/contracts";
-import { ComputerUpdateSchema } from "@rakazo/contracts";
-import { ACTIVE_RUN_STATUSES, computerUsingRuns } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { draftRecordingsOfLeaseInTransaction, spaceTakesWork } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import type { ComputerUpdate } from "@opendesignbot/contracts";
+import { ComputerUpdateSchema } from "@opendesignbot/contracts";
+import { ACTIVE_RUN_STATUSES, computerUsingRuns } from "@opendesignbot/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import { draftRecordingsOfLeaseInTransaction, spaceTakesWork } from "@opendesignbot/db";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import { announceUnsavedHome, scheduleComputerSleep } from "./computer-idle.js";
 import {
   ComputerBusyError,

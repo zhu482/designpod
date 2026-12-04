@@ -1,7 +1,7 @@
 import type { ConnectedAccountStatus } from "@composio/core";
-import type { AdapterContext, ConnectorEvent } from "@rakazo/adapter-kit";
-import { ConnectorAuthUnavailableError } from "@rakazo/adapter-kit";
-import { CONNECTOR_AUTH_UNAVAILABLE } from "@rakazo/contracts";
+import type { AdapterContext, ConnectorEvent } from "@opendesignbot/adapter-kit";
+import { ConnectorAuthUnavailableError } from "@opendesignbot/adapter-kit";
+import { CONNECTOR_AUTH_UNAVAILABLE } from "@opendesignbot/contracts";
 import { describe, expect, it } from "vitest";
 import { createConnectorStack } from "../../../integrations/connector-registry.js";
 import { ComposioConnector } from "./composio-connector.js";

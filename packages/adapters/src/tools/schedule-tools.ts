@@ -1,13 +1,13 @@
-import type { ConnectorProvider, JobPublisher, SecretStore } from "@rakazo/adapter-kit";
-import { routineJobKey, routineWakeupJob } from "@rakazo/adapter-kit";
-import type { ChatPreferencesPatch, RoutineWatch } from "@rakazo/contracts";
+import type { ConnectorProvider, JobPublisher, SecretStore } from "@opendesignbot/adapter-kit";
+import { routineJobKey, routineWakeupJob } from "@opendesignbot/adapter-kit";
+import type { ChatPreferencesPatch, RoutineWatch } from "@opendesignbot/contracts";
 import {
   ROUTINE_NAME_MAX_LENGTH,
   ROUTINE_WATCH_MIN_MINUTES,
   RoutineEmailSendersSchema,
   RoutineWatchSchema,
   TimeZoneSchema,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   cronFromPreset,
   isOneShotRoutineCron,
@@ -18,10 +18,10 @@ import {
   unevenInterval,
   wallClock,
   zonedDateTime,
-} from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { Prisma, runAsSystemInTransaction } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/core";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import { Prisma, runAsSystemInTransaction } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import {
   newRoutineEnd,
   routineEndError,

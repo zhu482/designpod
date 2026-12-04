@@ -16,7 +16,7 @@ import type {
   ScreenSession,
   TerminalRequest,
   WorkspaceExportLimits,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import {
   INVALID_BROWSER_REQUEST,
   SandboxDamagedError,
@@ -24,18 +24,18 @@ import {
   SandboxRequestRejectedError,
   SandboxUnresponsiveError,
   WorkspaceTooLargeError,
-} from "@rakazo/adapter-kit";
-import { COMPUTER_UNRESPONSIVE_ERROR } from "@rakazo/contracts";
+} from "@opendesignbot/adapter-kit";
+import { COMPUTER_UNRESPONSIVE_ERROR } from "@opendesignbot/contracts";
 import {
   cancelResponseBody,
   deadlineSignal,
   readErrorTextWithin,
   readResponseWithin,
   requestDeadline,
-} from "@rakazo/core";
-import { boundedSandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
-import { resolveSupervisorToken } from "@rakazo/core/node/secrets-guard";
-import { outgoingCorrelationHeaders } from "@rakazo/logging";
+} from "@opendesignbot/core";
+import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
+import { resolveSupervisorToken } from "@opendesignbot/core/node/secrets-guard";
+import { outgoingCorrelationHeaders } from "@opendesignbot/logging";
 import { sandboxCommandArgv } from "../../../computers/sandbox/sandbox-command-environment.js";
 import {
   isSandboxGoneError,

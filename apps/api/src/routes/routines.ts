@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { routineJobKey, routineWakeupJob } from "@rakazo/adapter-kit";
+import { routineJobKey, routineWakeupJob } from "@opendesignbot/adapter-kit";
 import {
   botEventRoutines,
   deleteRoutineExtras,
@@ -23,17 +23,17 @@ import {
   stableStringify,
   validateRoutineWatch,
   wakeRun,
-} from "@rakazo/adapters";
-import type { Actor, RoutineWatch } from "@rakazo/contracts";
-import { canonicalPiProviderId, ROUTINE_TRIGGER_REQUIRED } from "@rakazo/contracts";
+} from "@opendesignbot/adapters";
+import type { Actor, RoutineWatch } from "@opendesignbot/contracts";
+import { canonicalPiProviderId, ROUTINE_TRIGGER_REQUIRED } from "@opendesignbot/contracts";
 import {
   ClientError,
   expandSkillReferencesInPrompt,
   hasMixedOneShotSchedule,
   isOneShotRoutineCrons,
-} from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { IsolationError, isRecordNotFound, Prisma } from "@rakazo/db";
+} from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { IsolationError, isRecordNotFound, Prisma } from "@opendesignbot/db";
 import { assertRoutineModel } from "../bots/model-pins.js";
 import { assertEmailTrigger } from "../email/bot-email-address.js";
 import { listRoutineRuns } from "../routines/routine-runs.js";

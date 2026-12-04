@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { CronFreq } from "@rakazo/core";
+import type { CronFreq } from "@opendesignbot/core";
 
 /** `CRON_FREQ_LABELS` from core, translated. */
 export function cronFreqLabel(freq: CronFreq): string {

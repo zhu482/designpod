@@ -10,8 +10,8 @@ import type {
   DesktopLocalStackPhase,
   DesktopLocalStackState,
   DesktopUpdateState,
-} from "@rakazo/contracts";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { bestEffort } from "@opendesignbot/logging";
 import { t } from "../i18n.js";
 import { readPrivateFile, writePrivateFile } from "../setup/setup-store.js";
 import type { RunDocker } from "./docker-cli.js";

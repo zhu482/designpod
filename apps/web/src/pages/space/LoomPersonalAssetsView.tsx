@@ -1,5 +1,5 @@
 import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@loom/contracts/ipc";
-import { Button, FailureStateCard, humanizeUiError, Spinner } from "@rakazo/ui-web";
+import { Button, FailureStateCard, humanizeUiError, Spinner } from "@opendesignbot/ui-web";
 import {
   FileText,
   Image as ImageIcon,

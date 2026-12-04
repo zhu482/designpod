@@ -1,5 +1,5 @@
-import type { AccountExportManifest, AccountExportRecord } from "@rakazo/contracts";
-import { PageIconColorSchema } from "@rakazo/contracts";
+import type { AccountExportManifest, AccountExportRecord } from "@opendesignbot/contracts";
+import { PageIconColorSchema } from "@opendesignbot/contracts";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { runAsTenant } from "../database/row-security.js";
 

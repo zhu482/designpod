@@ -14,7 +14,7 @@ export {
   parseCardExpiry,
   toolQuestionInitialDraft,
   toolQuestionSentValues,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 export {
   answerableAskMessageIds,
   dismissableAskMessageIds,

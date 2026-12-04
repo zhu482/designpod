@@ -15,9 +15,9 @@ import type {
   PageBrowserCommand,
   PageBrowserResult,
   SandboxProvider,
-} from "@rakazo/adapter-kit";
-import { SandboxRequestRejectedError } from "@rakazo/adapter-kit";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { SandboxRequestRejectedError } from "@opendesignbot/adapter-kit";
+import { getLogger } from "@opendesignbot/logging";
 import type { FakeBrowserProviderOptions } from "../../browser/fake-browser.js";
 import { FakeBrowserProvider } from "../../browser/fake-browser.js";
 import { PAGE_BROWSER_TIMED_OUT } from "./computer-screens.js";

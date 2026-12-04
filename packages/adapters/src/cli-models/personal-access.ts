@@ -1,6 +1,6 @@
-import { MESSAGING_EMAIL_SUFFIX } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { runAsSystem } from "@rakazo/db";
+import { MESSAGING_EMAIL_SUFFIX } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { runAsSystem } from "@opendesignbot/db";
 import { modelCreditBillingEnabled } from "../runs/turn/run-model.js";
 
 export type PersonalCliAccessCheck = () => Promise<string | undefined>;

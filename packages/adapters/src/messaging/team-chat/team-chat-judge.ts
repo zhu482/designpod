@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { AgentRunModel, AgentRuntime, SecretStore } from "@rakazo/adapter-kit";
-import { redactSecrets, savedThinkingLevel } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { findModelCredential, recordUsage } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { AgentRunModel, AgentRuntime, SecretStore } from "@opendesignbot/adapter-kit";
+import { redactSecrets, savedThinkingLevel } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { findModelCredential, recordUsage } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import {
   approvedModelCreditOffering,
   modelCreditOfferings,

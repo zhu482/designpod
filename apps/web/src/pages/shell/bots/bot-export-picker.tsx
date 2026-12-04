@@ -1,13 +1,13 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, GROK_BOT_EXPORT_PATH } from "@rakazo/contracts";
+import type { Bot, GROK_BOT_EXPORT_PATH } from "@opendesignbot/contracts";
 import {
   AGENT_IMPORT_MAX_BATCH,
   AGENT_IMPORT_MAX_TOTAL_LENGTH,
   GROK_BOT_EXPORT_MAX_LENGTH,
   RAKAZO_BOT_EXPORT_PATH,
-} from "@rakazo/contracts";
-import { AGENT_IMPORT_NOT_FOUND, newClientId } from "@rakazo/core";
-import { Button, Checkbox, Label } from "@rakazo/ui-web";
+} from "@opendesignbot/contracts";
+import { AGENT_IMPORT_NOT_FOUND, newClientId } from "@opendesignbot/core";
+import { Button, Checkbox, Label } from "@opendesignbot/ui-web";
 import { Check, ChevronRight } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import {

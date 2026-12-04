@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { SemanticMemoryProvider } from "@rakazo/adapter-kit";
-import { hasLab, resolveLabs } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isMessagingChannelRun, messagingChannelId } from "@rakazo/core";
+import type { SemanticMemoryProvider } from "@opendesignbot/adapter-kit";
+import { hasLab, resolveLabs } from "@opendesignbot/contracts";
+import { BACKGROUND_HELPER_TRIGGER, isMessagingChannelRun, messagingChannelId } from "@opendesignbot/core";
 import {
   connectionIn,
   effectiveMemoryScope,
@@ -11,8 +11,8 @@ import {
   loadRunTurnState,
   readMessageBlocks,
   teamChatRunFromOwner,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import { cloudAgentForActor } from "../../cloud-agents/cloud-agent-service.js";
 import { screenLeaseIdForRun } from "../../computers/computer-lifecycle.js";
 import {

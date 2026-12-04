@@ -1,8 +1,8 @@
-import type { JobPublisher, JobTransaction } from "@rakazo/adapter-kit";
-import { approvalExpireJob } from "@rakazo/adapter-kit";
-import { approvalCardExpires, unattendedApprovalExpireAfterMs } from "@rakazo/core";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { storedMessageBlocks } from "@rakazo/db";
+import type { JobPublisher, JobTransaction } from "@opendesignbot/adapter-kit";
+import { approvalExpireJob } from "@opendesignbot/adapter-kit";
+import { approvalCardExpires, unattendedApprovalExpireAfterMs } from "@opendesignbot/core";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import { storedMessageBlocks } from "@opendesignbot/db";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 
 /**

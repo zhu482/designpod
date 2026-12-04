@@ -55,9 +55,9 @@ import {
 } from "@loom/engine/workflows/workflow-runner";
 import { getPdfInfo, renderPdfPage } from "./loom-pdf-renderer.js";
 import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
-import type { Actor } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { runAsTenant } from "@rakazo/db";
+import type { Actor } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { runAsTenant } from "@opendesignbot/db";
 import type { Context, Hono } from "hono";
 import { mountLoomBotHabitsRoutes } from "./loom-bot-habits-routes.js";
 import { createPluginMarketplaceMirror } from "../integrations/plugin-marketplace-mirror.js";

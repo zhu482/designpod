@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { TaughtSkill } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
+import type { TaughtSkill } from "@opendesignbot/contracts";
+import { deferred } from "@opendesignbot/core/test-async";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -16,7 +16,7 @@ vi.mock("@lingui/react/macro", () => {
   const t = (parts: TemplateStringsArray) => parts.join("");
   return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
 });
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@opendesignbot/ui-web", () => ({
   Button: ({
     variant: _variant,
     size: _size,

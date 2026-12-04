@@ -1,4 +1,4 @@
-import type { ConnectorTool } from "@rakazo/adapter-kit";
+import type { ConnectorTool } from "@opendesignbot/adapter-kit";
 
 export const LOOM_TOOL_NAMES = [
   "loom_list_projects",

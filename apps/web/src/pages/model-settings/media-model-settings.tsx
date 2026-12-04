@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { MediaModelOption, MediaModelRole, SettingsScope } from "@rakazo/contracts";
-import { SectionHeading } from "@rakazo/ui-web";
+import type { MediaModelOption, MediaModelRole, SettingsScope } from "@opendesignbot/contracts";
+import { SectionHeading } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { spaceQueries, useSave } from "../../lib/query/query";
 import { useSpaceRpc } from "../../lib/query/space-rpc";

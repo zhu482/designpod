@@ -16,20 +16,20 @@ import type {
   ScreenSession,
   UnreferencedMachine,
   UnreferencedMachineRecords,
-} from "@rakazo/adapter-kit";
-import { SandboxFileTooLargeError, SandboxUnavailableError } from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
+import { SandboxFileTooLargeError, SandboxUnavailableError } from "@opendesignbot/adapter-kit";
 import {
   deadlineSignal,
   ResponseTooLargeError,
   readErrorTextWithin,
   readResponseWithin,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import {
   browserProfilePathForScreen,
   DEFAULT_DESKTOP_ENV,
   quiesceBrowserProfilesCommand,
-} from "@rakazo/core/node/desktop-runtime";
-import { boundedSandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
+} from "@opendesignbot/core/node/desktop-runtime";
+import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
 import { computerIdleSleepEnabled, sandboxIdleMs } from "../../../computers/computer-idle.js";
 import {
   deleteUnreferencedMachine,

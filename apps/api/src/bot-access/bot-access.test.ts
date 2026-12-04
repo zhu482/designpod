@@ -1,7 +1,7 @@
 import { os } from "@orpc/server";
-import type { VerifiedApiKey } from "@rakazo/auth";
-import type { Actor } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
+import type { VerifiedApiKey } from "@opendesignbot/auth";
+import type { Actor } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
 import { describe, expect, it, vi } from "vitest";
 import type { BotAccessDeps } from "./bot-access.js";
 import { createBotAccess, presentedApiKey } from "./bot-access.js";

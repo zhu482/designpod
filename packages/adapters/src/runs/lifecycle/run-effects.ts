@@ -1,11 +1,11 @@
-import { CATALOG_APPROVAL_TOOL } from "@rakazo/contracts";
+import { CATALOG_APPROVAL_TOOL } from "@opendesignbot/contracts";
 import {
   isToolEffectIdempotencyKey,
   legacyScopedToolEffectIdempotencyKey,
   stableJsonValue,
-} from "@rakazo/core/node/approval-effect-key";
-import type { Prisma } from "@rakazo/db";
-import { assertRunCanWriteHistory, RUN_TURN_CHECKPOINT_KIND } from "@rakazo/db";
+} from "@opendesignbot/core/node/approval-effect-key";
+import type { Prisma } from "@opendesignbot/db";
+import { assertRunCanWriteHistory, RUN_TURN_CHECKPOINT_KIND } from "@opendesignbot/db";
 import {
   boundDirectApprovalDetails,
   catalogApprovalConnectorId,
@@ -29,7 +29,7 @@ export const PASSED_EFFECT_STATUSES = ["approved", "executing", "uncertain", "co
 
 export const APPROVED_EFFECT_REPLAY_ORDER = [{ createdAt: "asc" as const }, { id: "asc" as const }];
 
-export { CATALOG_APPROVAL_TOOL } from "@rakazo/contracts";
+export { CATALOG_APPROVAL_TOOL } from "@opendesignbot/contracts";
 
 export function approvalReplayEffectToolName(
   liveName: string,

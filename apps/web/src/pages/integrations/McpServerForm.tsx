@@ -1,11 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, McpServer, McpTransport } from "@rakazo/contracts";
+import type { Bot, McpServer, McpTransport } from "@opendesignbot/contracts";
 import {
   deriveMcpSlug,
   mcpHeaderEditValid,
   mcpOAuthClientInput,
   mcpServerHeaders,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import {
   Button,
   Checkbox,
@@ -22,8 +22,8 @@ import {
   TabsTrigger,
   Textarea,
   Toggle,
-} from "@rakazo/ui-web";
-import { Disclosure } from "@rakazo/ui-web/components/ui/disclosure";
+} from "@opendesignbot/ui-web";
+import { Disclosure } from "@opendesignbot/ui-web/components/ui/disclosure";
 import { ChevronLeft, X } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { AgentAccess } from "../../components/integrations/agent-access";

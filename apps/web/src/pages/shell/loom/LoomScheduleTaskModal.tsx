@@ -6,16 +6,16 @@ import type {
   ModelCredential,
   Routine,
   RoutineEmailSenders,
-} from "@rakazo/contracts";
-import { isIdentityConfirmationRequired, ROUTINE_NAME_MAX_LENGTH } from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
+import { isIdentityConfirmationRequired, ROUTINE_NAME_MAX_LENGTH } from "@opendesignbot/contracts";
 import {
   credentialForModel,
   modelDefaultThinkingLevel,
   modelThinkingLevels,
   routineEventTriggered,
   wallClock,
-} from "@rakazo/core";
-import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
+} from "@opendesignbot/core";
+import { thinkingLevelLabel } from "@opendesignbot/i18n/thinking-level";
 import {
   BotAvatar,
   Dialog,
@@ -26,7 +26,7 @@ import {
   Input,
   Switch,
   Textarea,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import {
   CalendarClock,

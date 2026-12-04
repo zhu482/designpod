@@ -1,11 +1,11 @@
-import type { AdapterContext } from "@rakazo/adapter-kit";
+import type { AdapterContext } from "@opendesignbot/adapter-kit";
 import {
   appToolApprovalKey,
   connectorToolApprovalIdentity,
   ResponseTooLargeError,
   resolveActionApprovalDetail,
-} from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
+} from "@opendesignbot/core";
+import { deferred } from "@opendesignbot/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThirdPartyConnectorEmulator } from "../../../integrations/third-party-connector-emulator.js";
 import {

@@ -1,7 +1,7 @@
-import type { AppBootstrap, LabFeature, Me } from "@rakazo/contracts";
-import { ATTACHMENT_MAX_BYTES, attachmentMaxBytes, parseLabs } from "@rakazo/contracts";
-import { displayIdentityResult } from "@rakazo/core";
-import { identityLabels } from "@rakazo/i18n/identity-display";
+import type { AppBootstrap, LabFeature, Me } from "@opendesignbot/contracts";
+import { ATTACHMENT_MAX_BYTES, attachmentMaxBytes, parseLabs } from "@opendesignbot/contracts";
+import { displayIdentityResult } from "@opendesignbot/core";
+import { identityLabels } from "@opendesignbot/i18n/identity-display";
 import { initialBootstrapTarget } from "./bootstrap-target";
 import { markOnce } from "./platform/performance";
 import { rpc, selectedSpaceId } from "./query/rpc";

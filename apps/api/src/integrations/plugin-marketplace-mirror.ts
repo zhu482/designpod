@@ -3,10 +3,10 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { resolvePluginMarketplaceMirrorBase } from "@loom/engine";
-import type { PluginRepoFetcher, PluginRepoFile, PluginSourceRef } from "@rakazo/adapters";
-import { fetchGitHubRepo } from "@rakazo/adapters";
-import type { PluginMarketplaceEntry } from "@rakazo/contracts";
-import { pluginCategory } from "@rakazo/core";
+import type { PluginRepoFetcher, PluginRepoFile, PluginSourceRef } from "@opendesignbot/adapters";
+import { fetchGitHubRepo } from "@opendesignbot/adapters";
+import type { PluginMarketplaceEntry } from "@opendesignbot/contracts";
+import { pluginCategory } from "@opendesignbot/core";
 
 interface MirroredCatalogEntry extends PluginMarketplaceEntry {
   logoFile?: string | null;

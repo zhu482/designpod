@@ -1,4 +1,4 @@
-import type { PageSectionAnchor, PageState } from "@rakazo/contracts";
+import type { PageSectionAnchor, PageState } from "@opendesignbot/contracts";
 import {
   PAGE_ASK_MAX_LENGTH,
   PAGE_STATE_MAX_BYTES,
@@ -6,7 +6,7 @@ import {
   PageSectionOccurrence,
   PageStateSchema,
   pageStateBytes,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 
 // Same policy as the web preview: nothing loads from the network, so a script
 // cannot send what it reads to a remote image or font URL.

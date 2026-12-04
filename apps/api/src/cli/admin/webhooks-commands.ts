@@ -1,7 +1,7 @@
-import type { IngressProvider } from "@rakazo/adapter-kit";
-import { createIngressProvider } from "@rakazo/adapters";
-import { botInboundUrl } from "@rakazo/contracts";
-import { deadlineSignal } from "@rakazo/core";
+import type { IngressProvider } from "@opendesignbot/adapter-kit";
+import { createIngressProvider } from "@opendesignbot/adapters";
+import { botInboundUrl } from "@opendesignbot/contracts";
+import { deadlineSignal } from "@opendesignbot/core";
 import type { AdminCommand, AdminResult } from "./admin-command.js";
 import { AdminCommandError } from "./admin-command.js";
 

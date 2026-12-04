@@ -1,8 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@rakazo/chat-ui/web";
-import type { AskReceipt, LoginFieldInput, ThreadMessage } from "@rakazo/contracts";
-import { AGENT_IMPORT_ASK_ACTION_ID, BOT_INSTRUCTIONS_MAX_LENGTH } from "@rakazo/contracts";
+import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
+import type { AskReceipt, LoginFieldInput, ThreadMessage } from "@opendesignbot/contracts";
+import { AGENT_IMPORT_ASK_ACTION_ID, BOT_INSTRUCTIONS_MAX_LENGTH } from "@opendesignbot/contracts";
 import {
   askOptionLetter,
   isApprovalAskBlock,
@@ -11,8 +11,8 @@ import {
   receiptItems,
   resolveAskChoice,
   selectedAskActionLabel,
-} from "@rakazo/core";
-import { routineApprovalActionLabel } from "@rakazo/i18n/routine-approval";
+} from "@opendesignbot/core";
+import { routineApprovalActionLabel } from "@opendesignbot/i18n/routine-approval";
 import {
   Button,
   cn,
@@ -21,7 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Textarea,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { Check, Ellipsis as MoreHorizontal, Paperclip, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { loomProjectsApi } from "../../lib/loom/loom-api-client";

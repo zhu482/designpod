@@ -13,10 +13,10 @@ import {
   vaultItemsNotUnderKeys,
   vaultItemsUnderOlderKeys,
   withSecretPersistence,
-} from "@rakazo/adapters";
-import { loadRootEnv } from "@rakazo/core/node/load-root-env";
-import { resolveContentEncryption, resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
-import type { ContentMigrationMode } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
+import { resolveContentEncryption, resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+import type { ContentMigrationMode } from "@opendesignbot/db";
 import {
   contentEncryptionStatus,
   createDb,
@@ -25,8 +25,8 @@ import {
   rewrapSpaceKeys,
   rotateSpaceDataKeys,
   runAsSystem,
-} from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import { moveMcpArgsIntoSecrets } from "../integrations/mcp-args-migration.js";
 import { createSecretMigrationRepository } from "./secret-migration.js";
 

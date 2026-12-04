@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { createAdapterContext, runJobKey } from "@rakazo/adapter-kit";
+import { createAdapterContext, runJobKey } from "@opendesignbot/adapter-kit";
 import {
   claimNativeCalendar,
   finishNativeCalendar,
@@ -8,16 +8,16 @@ import {
   pendingNativeCalendar,
   settleCallRequest,
   wakeRun,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
+} from "@opendesignbot/adapters";
+import type { Actor } from "@opendesignbot/contracts";
 import {
   CALL_CLIENT_NONCE_PREFIX,
   ClientError,
   callClientNonce,
   expandSkillReferencesInPrompt,
   QUEUE_HOLDING_RUN_STATUSES,
-} from "@rakazo/core";
-import type { Prisma } from "@rakazo/db";
+} from "@opendesignbot/core";
+import type { Prisma } from "@opendesignbot/db";
 import {
   AnswerTooLongError,
   answerToolQuestion,
@@ -31,7 +31,7 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
   withTransactionRetry,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import { HANG_UP_PROMPT } from "../bots/hidden-turns.prompt.js";
 import { assertTeachingSendAllowed } from "../bots/taught-skills.js";
 import {

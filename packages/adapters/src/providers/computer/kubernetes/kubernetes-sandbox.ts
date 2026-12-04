@@ -15,9 +15,9 @@ import type {
   ComputerRef,
   PageBrowserCommand,
   PageBrowserResult,
-} from "@rakazo/adapter-kit";
-import { COMPUTER_CACHE_ENV } from "@rakazo/core/node/desktop-runtime";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { COMPUTER_CACHE_ENV } from "@opendesignbot/core/node/desktop-runtime";
+import { bestEffort } from "@opendesignbot/logging";
 import type { RawExecEvent } from "../../../computers/sandbox/exec-computer.js";
 import {
   RawExecChannel,

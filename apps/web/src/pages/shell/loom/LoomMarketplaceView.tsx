@@ -5,9 +5,9 @@ import type {
   CapabilityInstall,
   ConnectionCatalogItem,
   PluginMarketplaceEntry,
-} from "@rakazo/contracts";
-import { BOT_COLOR_LIST, mcpServerConnection } from "@rakazo/contracts";
-import type { connectedAppMarks } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import { BOT_COLOR_LIST, mcpServerConnection } from "@opendesignbot/contracts";
+import type { connectedAppMarks } from "@opendesignbot/core";
 import {
   catalogItemKey,
   connectionSharingOrganization,
@@ -20,7 +20,7 @@ import {
   managedAppFor,
   matchesPluginQuery,
   organizationOfSpace,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import {
   BotAvatar,
   Button,
@@ -28,7 +28,7 @@ import {
   humanizeUiError,
   InlineFieldError,
   Spinner,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LucideIcon as LucideIcon } from "lucide-react";
 import {

@@ -1,16 +1,16 @@
 import { createHmac } from "node:crypto";
-import type { UserDeviceHub, UserDeviceRevokeReason, UserDevices } from "@rakazo/adapters";
-import { createUserDeviceToken, hashUserDeviceToken, USER_DEVICE_LIMIT } from "@rakazo/adapters";
-import type { UserDeviceList, UserDevicePairResponse } from "@rakazo/contracts";
+import type { UserDeviceHub, UserDeviceRevokeReason, UserDevices } from "@opendesignbot/adapters";
+import { createUserDeviceToken, hashUserDeviceToken, USER_DEVICE_LIMIT } from "@opendesignbot/adapters";
+import type { UserDeviceList, UserDevicePairResponse } from "@opendesignbot/contracts";
 import {
   USER_DEVICE_CONNECT_PATH,
   USER_DEVICE_PAIR_PATH,
   USER_DEVICE_PATH,
   USER_DEVICE_SESSION_PATH,
   userDevicePairRequest,
-} from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { lockOwner, recordSecurityEvent, runAsSystem } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { lockOwner, recordSecurityEvent, runAsSystem } from "@opendesignbot/db";
 import type { Hono } from "hono";
 import { mountUserDeviceForwardingRoutes } from "../devices/desktop-forwarding.js";
 import { parseJson, readBoundedBody } from "../http/http-body.js";

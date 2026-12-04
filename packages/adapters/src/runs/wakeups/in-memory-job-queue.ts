@@ -8,10 +8,10 @@ import type {
   JobTransaction,
   JobWorkerHost,
   QueuedAhead,
-} from "@rakazo/adapter-kit";
-import { dispatchBackgroundJob } from "@rakazo/adapter-kit";
-import { runAsSystem } from "@rakazo/db";
-import { runCorrelatedJob, unwrapJobPayload, wrapJobPayload } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { dispatchBackgroundJob } from "@opendesignbot/adapter-kit";
+import { runAsSystem } from "@opendesignbot/db";
+import { runCorrelatedJob, unwrapJobPayload, wrapJobPayload } from "@opendesignbot/logging";
 import type { OrderedJob } from "./named-queue-order.js";
 import { headFollowers, isFollowerPayload, queuedAhead } from "./named-queue-order.js";
 

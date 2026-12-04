@@ -4,15 +4,15 @@ import type {
   AgentImportMemoryDestination,
   AgentImportPlan,
   Bot,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   AGENT_IMPORT_MAX_BATCH,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   GROK_BOT_EXPORT_MAX_LENGTH,
   GROK_BOT_EXPORT_PATH,
   RAKAZO_BOT_EXPORT_PATH,
-} from "@rakazo/contracts";
-import type { AgentImportReader, GrokBot } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import type { AgentImportReader, GrokBot } from "@opendesignbot/core";
 import {
   AGENT_IMPORT_ARCHIVE_LIMITS,
   AGENT_IMPORT_NOT_FOUND,
@@ -31,7 +31,7 @@ import {
   parseGrokBotExport,
   readRakazoBotExport,
   textHash,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import { useEffect, useRef, useState } from "react";
 import { readAgentDocument } from "../../../lib/bots/agent-document";
 import {

@@ -1,10 +1,10 @@
 import { setImmediate } from "node:timers/promises";
-import type { JobPublisher, NotificationProvider } from "@rakazo/adapter-kit";
-import { routineWakeupJob, runContinueJob } from "@rakazo/adapter-kit";
-import { BACKGROUND_HELPER_TRIGGER, stuckWorkStatusMessages } from "@rakazo/core";
-import type { DatabaseOutage, Pool, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { databaseOutage, reconcileComputerRuns, storedMessageBlocks } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { JobPublisher, NotificationProvider } from "@opendesignbot/adapter-kit";
+import { routineWakeupJob, runContinueJob } from "@opendesignbot/adapter-kit";
+import { BACKGROUND_HELPER_TRIGGER, stuckWorkStatusMessages } from "@opendesignbot/core";
+import type { DatabaseOutage, Pool, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import { databaseOutage, reconcileComputerRuns, storedMessageBlocks } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import type { PoolClient } from "pg";
 import { reconcileCallRequests } from "../../calls/call-request.js";
 import { scheduleComputerControlExpiry } from "../../computers/screens/computer-control.js";

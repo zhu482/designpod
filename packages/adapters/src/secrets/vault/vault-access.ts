@@ -1,14 +1,14 @@
-import type { SettingsScope, VaultPolicy } from "@rakazo/contracts";
+import type { SettingsScope, VaultPolicy } from "@opendesignbot/contracts";
 import {
   BLOCKED_ITEM_ANSWER,
   BotSecretAuth,
   FULL_VAULT_ANSWER,
   otherSiteOrigin,
   UNCHOSEN_ITEM_ANSWER,
-} from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { Prisma, PrismaClient } from "@rakazo/db";
-import { currentDbContext, lockSpaceSettings, settingsTarget } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import type { Prisma, PrismaClient } from "@opendesignbot/db";
+import { currentDbContext, lockSpaceSettings, settingsTarget } from "@opendesignbot/db";
 
 /**
  * The member a credential call acts for, in one Space. `vault` picks the account's vault or the

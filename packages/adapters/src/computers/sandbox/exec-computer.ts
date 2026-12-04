@@ -8,10 +8,10 @@ import type {
   ComputerRef,
   PortableFile,
   ProcessEvent,
-} from "@rakazo/adapter-kit";
-import { SandboxFileTooLargeError } from "@rakazo/adapter-kit";
-import { COMPUTER_CACHE_ENV } from "@rakazo/core/node/desktop-runtime";
-import { boundedSandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
+} from "@opendesignbot/adapter-kit";
+import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
+import { COMPUTER_CACHE_ENV } from "@opendesignbot/core/node/desktop-runtime";
+import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
 import {
   shouldSkipPortableWorkspaceFile,
   workspaceSaveFindCommand,

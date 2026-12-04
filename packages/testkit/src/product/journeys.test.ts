@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runJobKey } from "@rakazo/adapter-kit";
+import { runJobKey } from "@opendesignbot/adapter-kit";
 import {
   ComposioConnector,
   createJobReconciler,
@@ -18,26 +18,26 @@ import {
   returnHelperOutcome,
   startBackgroundHelper,
   toComputerRef,
-} from "@rakazo/adapters";
-import type { createApp } from "@rakazo/api/app";
-import type { MessageBlock, ThreadSnapshot } from "@rakazo/contracts";
+} from "@opendesignbot/adapters";
+import type { createApp } from "@opendesignbot/api/app";
+import type { MessageBlock, ThreadSnapshot } from "@opendesignbot/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   answerableAskMessageIds,
   ONCE_ROUTINE_CRON,
   settleRunSubagents,
   stuckWorkStatusMessages,
-} from "@rakazo/core";
-import { openScreenCapability } from "@rakazo/core/node/screen-capability";
-import { resolveScreenProxySecret } from "@rakazo/core/node/secrets-guard";
-import { deferred } from "@rakazo/core/test-async";
+} from "@opendesignbot/core";
+import { openScreenCapability } from "@opendesignbot/core/node/screen-capability";
+import { resolveScreenProxySecret } from "@opendesignbot/core/node/secrets-guard";
+import { deferred } from "@opendesignbot/core/test-async";
 import {
   appendEvent,
   createThreadEvents,
   createThreadMessage,
   RunHistoryWriteError,
   runAsSystem,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
@@ -150,7 +150,7 @@ describeJourneys("required product journeys", () => {
   }
 
   beforeAll(async () => {
-    const { createApp } = await import("@rakazo/api/app");
+    const { createApp } = await import("@opendesignbot/api/app");
     const handles = await createApp({
       modelConnectionFetch: createModelConnectionFixtureFetch(listPiCatalog()),
       databaseUrl: process.env.DATABASE_URL!,

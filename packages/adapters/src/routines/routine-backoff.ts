@@ -1,9 +1,9 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
-import { ModelAccountError, routineWakeupJob } from "@rakazo/adapter-kit";
-import type { RunErrorKind } from "@rakazo/contracts";
-import { nextCronDateAcross, nextRoutineRunDateAcross, normalizeRunError } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { JobPublisher } from "@opendesignbot/adapter-kit";
+import { ModelAccountError, routineWakeupJob } from "@opendesignbot/adapter-kit";
+import type { RunErrorKind } from "@opendesignbot/contracts";
+import { nextCronDateAcross, nextRoutineRunDateAcross, normalizeRunError } from "@opendesignbot/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { appendRoutineActivity, readRoutineExtras } from "./routine-extras-store.js";
 
 /** The first account-error failure holds the routine this long; each further one doubles it. */

@@ -3,8 +3,8 @@ import {
   DESKTOP_MEETING_CALENDAR_DENIED,
   DESKTOP_MEETING_CALENDAR_FAILED,
   DESKTOP_MEETING_CALENDAR_UNAVAILABLE,
-} from "@rakazo/contracts";
-import { deadlineSignal, withAbort } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import { deadlineSignal, withAbort } from "@opendesignbot/core";
 import { desktopBridge } from "../platform/desktop";
 import type { RpcClient } from "../query/rpc";
 

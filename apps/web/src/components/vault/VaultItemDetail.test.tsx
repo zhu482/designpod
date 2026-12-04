@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { BotSecretMetadata, VaultRevealed } from "@rakazo/contracts";
+import type { BotSecretMetadata, VaultRevealed } from "@opendesignbot/contracts";
 import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";

@@ -7,7 +7,7 @@ import {
 } from "@loom/engine/canvas-context";
 import { LoomDesignSystemStore } from "@loom/engine/design-system";
 import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
-import type { AgentInputImage } from "@rakazo/adapter-kit";
+import type { AgentInputImage } from "@opendesignbot/adapter-kit";
 import { resolveLoomWorkspacePathForRun } from "../tools/run-tools-loom.js";
 import { sanitizeSegment } from "../tools/run-tools-loom-shared.js";
 

@@ -14,15 +14,15 @@ import {
   FakeSandboxProvider,
   UserDevices,
   userDeviceForwardSecret,
-} from "@rakazo/adapters";
-import { startUserDeviceClient } from "@rakazo/adapters/user-device-client";
-import type { AppHandles } from "@rakazo/api/app";
-import { createApp } from "@rakazo/api/app";
-import type { UserDevicePairResponse } from "@rakazo/contracts/user-devices";
-import { USER_DEVICE_PAIR_PATH } from "@rakazo/contracts/user-devices";
-import { withAbort } from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
-import { runAsSystem } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import { startUserDeviceClient } from "@opendesignbot/adapters/user-device-client";
+import type { AppHandles } from "@opendesignbot/api/app";
+import { createApp } from "@opendesignbot/api/app";
+import type { UserDevicePairResponse } from "@opendesignbot/contracts/user-devices";
+import { USER_DEVICE_PAIR_PATH } from "@opendesignbot/contracts/user-devices";
+import { withAbort } from "@opendesignbot/core";
+import { deferred } from "@opendesignbot/core/test-async";
+import { runAsSystem } from "@opendesignbot/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionCookieHeader } from "../index.js";
 

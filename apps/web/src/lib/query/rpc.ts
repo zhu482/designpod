@@ -1,11 +1,11 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import type { AppContract, ProductEvent } from "@rakazo/contracts";
-import { CLIENT_BUILD_HEADER, formatClientBuild } from "@rakazo/contracts";
-import { displayIdentityEvent, displayIdentityResult } from "@rakazo/core";
-import { identityLabels } from "@rakazo/i18n/identity-display";
-import { clientCorrelationHeaders, responseCorrelation } from "@rakazo/logging/monitoring";
+import type { AppContract, ProductEvent } from "@opendesignbot/contracts";
+import { CLIENT_BUILD_HEADER, formatClientBuild } from "@opendesignbot/contracts";
+import { displayIdentityEvent, displayIdentityResult } from "@opendesignbot/core";
+import { identityLabels } from "@opendesignbot/i18n/identity-display";
+import { clientCorrelationHeaders, responseCorrelation } from "@opendesignbot/logging/monitoring";
 import { authClient } from "../auth/auth";
 import { i18n } from "../locale/i18n";
 import { CLIENT_BUILD } from "../platform/client-build";

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { MessageBlock } from "@rakazo/contracts";
+import type { MessageBlock } from "@opendesignbot/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";

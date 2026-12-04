@@ -1,4 +1,4 @@
-import { BotAvatarValueSchema, parseBotAvatarValue } from "@rakazo/contracts";
+import { BotAvatarValueSchema, parseBotAvatarValue } from "@opendesignbot/contracts";
 import { resolvePersonaColorDef } from "./bot-avatar-colors.js";
 import {
   CROODLES_AVATAR_VIEWBOX,

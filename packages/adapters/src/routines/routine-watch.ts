@@ -8,23 +8,23 @@ import type {
   PaymentWalletProvider,
   SandboxProvider,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import { routineJobKey, routineWakeupJob } from "@rakazo/adapter-kit";
-import type { RoutineWatch, RoutineWatchState, StoredRoutineWatchState } from "@rakazo/contracts";
+} from "@opendesignbot/adapter-kit";
+import { routineJobKey, routineWakeupJob } from "@opendesignbot/adapter-kit";
+import type { RoutineWatch, RoutineWatchState, StoredRoutineWatchState } from "@opendesignbot/contracts";
 import {
   ROUTINE_WATCH_MIN_MINUTES,
   RoutineWatchSchema,
   RoutineWatchStateSchema,
-} from "@rakazo/contracts";
-import type { ActionApprovalRule } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import type { ActionApprovalRule } from "@opendesignbot/core";
 import {
   connectorKindFromToolName,
   connectorToolApprovalIdentity,
   isAbandonedRequest,
   redactSecrets,
   watchToolRefusal,
-} from "@rakazo/core";
-import type { ComputerMode, PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/core";
+import type { ComputerMode, PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   appendEventInTransaction,
   connectionIn,
@@ -33,8 +33,8 @@ import {
   listApprovalRules,
   parseComputerMode,
   reportJsonColumnOnce,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { scheduleComputerSleep } from "../computers/computer-idle.js";
 import { ComputerBusyError, provisionComputer } from "../computers/computer-lifecycle.js";
 import { nativeShellCommandArgv } from "../computers/host/native-shell.js";

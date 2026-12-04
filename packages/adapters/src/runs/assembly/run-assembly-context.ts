@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { extractProjectIdFromPromptText } from "@loom/engine/canvas-context";
-import type { AgentRunRequest } from "@rakazo/adapter-kit";
+import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
 import {
   expandSkillReferencesInPrompt,
   formatSkillRunPrompt,
@@ -8,8 +8,8 @@ import {
   promptInvokesSkill,
   redactSecrets,
   renderBotDirectory,
-} from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/core";
+import { bestEffort } from "@opendesignbot/logging";
 import { loadBotGroupDirectory } from "../../bots/group-handoff.js";
 import { parsePlaybook } from "../../bots/teaching-session.js";
 import type { RunMediaSources } from "../../media/media-sources.js";

@@ -1,5 +1,5 @@
 {
-  "name": "@rakazo/cli",
+  "name": "@opendesignbot/cli",
   "version": "0.1.2",
   "private": true,
   "license": "Apache-2.0",
@@ -20,8 +20,8 @@
     "test": "vitest run --root ../.. apps/cli/src"
   },
   "dependencies": {
-    "@rakazo/contracts": "workspace:*",
-    "@rakazo/core": "workspace:*"
+    "@opendesignbot/contracts": "workspace:*",
+    "@opendesignbot/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

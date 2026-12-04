@@ -1,8 +1,8 @@
-import type { AdapterContext, ConnectorTool } from "@rakazo/adapter-kit";
-import { CloudAgentRequestRejected } from "@rakazo/adapter-kit";
-import type { McpServer, PrismaClient } from "@rakazo/db";
-import { personalOrOrganizationItemIn } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { AdapterContext, ConnectorTool } from "@opendesignbot/adapter-kit";
+import { CloudAgentRequestRejected } from "@opendesignbot/adapter-kit";
+import type { McpServer, PrismaClient } from "@opendesignbot/db";
+import { personalOrOrganizationItemIn } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import type {
   CloudAgentActor,
   CloudAgentConnection,

@@ -4,15 +4,15 @@ import type {
   RoutineEmailSenders,
   RoutineRun,
   ThinkingLevel,
-} from "@rakazo/contracts";
-import { ROUTINE_MENTION_BATCH_MAX } from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
+import { ROUTINE_MENTION_BATCH_MAX } from "@opendesignbot/contracts";
 import {
   isOneShotRoutineCrons,
   routineCanEnd,
   routineComputerUpdate,
   routineEventTriggered,
   zonedDateTime,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { parseModelOptionKey } from "../../../lib/models/model-catalog";

@@ -124,7 +124,7 @@ describe("development icon", () => {
 
 describe("window background", () => {
   it("matches the web background token for the system appearance so the app does not flash", async () => {
-    const { webDarkTokens, webLightTokens } = await import("@rakazo/ui-tokens");
+    const { webDarkTokens, webLightTokens } = await import("@opendesignbot/ui-tokens");
     expect(appWindowBackground(null, true)).toBe(webDarkTokens.background);
     expect(appWindowBackground(null, false)).toBe(webLightTokens.background);
   });

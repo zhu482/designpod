@@ -1,15 +1,15 @@
 import { createHash, createHmac } from "node:crypto";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
+import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
 import {
   ComposedSecretStore,
   EncryptedSecretStore,
   GithubWebhookEmulator,
   InfisicalSecretStore,
-} from "@rakazo/adapters";
-import { deferred } from "@rakazo/core/test-async";
-import { SpaceDeletionInProgressError } from "@rakazo/db";
-import { createLogger, createTestSink } from "@rakazo/logging";
-import { requestLogging } from "@rakazo/logging/hono";
+} from "@opendesignbot/adapters";
+import { deferred } from "@opendesignbot/core/test-async";
+import { SpaceDeletionInProgressError } from "@opendesignbot/db";
+import { createLogger, createTestSink } from "@opendesignbot/logging";
+import { requestLogging } from "@opendesignbot/logging/hono";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { infisicalFake } from "../../../../packages/adapters/src/secrets/secret-store-fake.js";

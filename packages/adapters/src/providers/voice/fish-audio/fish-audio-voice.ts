@@ -8,9 +8,9 @@ import type {
   VoiceSynthesizeRequest,
   VoiceTranscribeRequest,
   VoiceVerifyResult,
-} from "@rakazo/adapter-kit";
-import { deadlineSignal, ResponseTooLargeError } from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { deadlineSignal, ResponseTooLargeError } from "@opendesignbot/core";
+import { getLogger } from "@opendesignbot/logging";
 import {
   isSpeechModelId,
   readVoiceAudio,

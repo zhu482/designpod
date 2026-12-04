@@ -1,5 +1,5 @@
-import { redactSecrets } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+import { redactSecrets } from "@opendesignbot/core";
+import { bestEffort } from "@opendesignbot/logging";
 import { reviewOwnerMessages } from "../../approvals/review-owner-messages.js";
 import { outsideOnlyTargets, taskPromptIsOutside } from "../../approvals/review-target-sources.js";
 import { findRoutinesTarget } from "../../routines/routine-target.js";

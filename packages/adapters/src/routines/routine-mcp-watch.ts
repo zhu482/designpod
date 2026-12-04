@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import type { McpRoutineEvent, StoredRoutineWatchState } from "@rakazo/contracts";
-import { StoredRoutineWatchStateSchema } from "@rakazo/contracts";
-import { readJsonColumn } from "@rakazo/db";
+import type { McpRoutineEvent, StoredRoutineWatchState } from "@opendesignbot/contracts";
+import { StoredRoutineWatchStateSchema } from "@opendesignbot/contracts";
+import { readJsonColumn } from "@opendesignbot/db";
 import type { McpEventClient } from "../mcp/events/event-client.js";
 import { isMcpEventRetryable, McpEventRequestError } from "../mcp/events/event-client.js";
 import type { RoutineWatchTarget } from "./routine-watch.js";

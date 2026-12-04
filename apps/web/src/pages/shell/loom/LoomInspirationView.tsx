@@ -7,9 +7,9 @@ import type {
   PromptGalleryListItem,
   WebInspirationItem,
 } from "@loom/contracts/inspiration";
-import type { Bot } from "@rakazo/contracts";
-import type { connectedAppMarks } from "@rakazo/core";
-import { humanizeUiError, toast } from "@rakazo/ui-web";
+import type { Bot } from "@opendesignbot/contracts";
+import type { connectedAppMarks } from "@opendesignbot/core";
+import { humanizeUiError, toast } from "@opendesignbot/ui-web";
 import {
   LayoutGrid as Blocks,
   Bot as BotIcon,

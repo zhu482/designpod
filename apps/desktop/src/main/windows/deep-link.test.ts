@@ -1,5 +1,5 @@
-import { flush } from "@rakazo/core/test-async";
-import { getLogger } from "@rakazo/logging";
+import { flush } from "@opendesignbot/core/test-async";
+import { getLogger } from "@opendesignbot/logging";
 import type { BrowserWindow } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
-import type { AdapterContext, SecretStore } from "@rakazo/adapter-kit";
-import type { RoutineEmailSenders } from "@rakazo/contracts";
-import { RoutineEmailSendersSchema } from "@rakazo/contracts";
-import { messagingProviderName, messagingProviderNamed } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
+import type { AdapterContext, SecretStore } from "@opendesignbot/adapter-kit";
+import type { RoutineEmailSenders } from "@opendesignbot/contracts";
+import { RoutineEmailSendersSchema } from "@opendesignbot/contracts";
+import { messagingProviderName, messagingProviderNamed } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
 import { persistPreparedSecret } from "../secrets/secret-persistence.js";
 
 export const EMAIL_NOT_RECEIVED = "This server doesn't receive email.";

@@ -13,7 +13,7 @@ import type {
   SandboxProvider,
   TransactionalEmailProvider,
   WebProvider,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import type {
   ComposioProvider,
   ConnectorRegistry,
@@ -23,7 +23,7 @@ import type {
   RemoteConnectorDependencies,
   RunRuntimeEnv,
   UserDeviceGateway,
-} from "@rakazo/adapters";
+} from "@opendesignbot/adapters";
 import {
   BillingEmulator,
   CodexCatalogCache,
@@ -71,16 +71,16 @@ import {
   userDeviceInternalAddress,
   verifyModelServesAgents,
   withHostComputerScreen,
-} from "@rakazo/adapters";
-import { createAuth, emailCopyAvailable, isBlockedAuthPath } from "@rakazo/auth";
-import type { ModelCredential } from "@rakazo/contracts";
+} from "@opendesignbot/adapters";
+import { createAuth, emailCopyAvailable, isBlockedAuthPath } from "@opendesignbot/auth";
+import type { ModelCredential } from "@opendesignbot/contracts";
 import {
   isLocalhostOrLoopbackIp,
   PLUGIN_SUBMISSIONS_PATH,
   SERVER_BUILD_HEADER,
-} from "@rakazo/contracts";
-import { encryptionKeyWarning } from "@rakazo/core/node/secrets-guard";
-import type { Pool, PrismaClient } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import { encryptionKeyWarning } from "@opendesignbot/core/node/secrets-guard";
+import type { Pool, PrismaClient } from "@opendesignbot/db";
 import {
   configureProviderTransactionPool,
   createBoardEvents,
@@ -89,17 +89,17 @@ import {
   parsePositiveInteger,
   runAsSystem,
   runAsTenant,
-} from "@rakazo/db";
-import type { Logger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import type { Logger } from "@opendesignbot/logging";
 import {
   bestEffort,
   createServiceLogger,
   getLogger,
   installLogger,
   SERVICE_NAMES,
-} from "@rakazo/logging";
-import { requestLogging } from "@rakazo/logging/hono";
-import { MarkdownMemoryStore } from "@rakazo/memory";
+} from "@opendesignbot/logging";
+import { requestLogging } from "@opendesignbot/logging/hono";
+import { MarkdownMemoryStore } from "@opendesignbot/memory";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { finishStalledOrganizationDeletions } from "./account/account-deletion.js";

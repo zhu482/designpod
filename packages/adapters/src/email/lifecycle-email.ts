@@ -3,13 +3,13 @@ import type {
   JobPublisher,
   ProductAnalytics,
   TransactionalEmailProvider,
-} from "@rakazo/adapter-kit";
-import { lifecycleEmailJob } from "@rakazo/adapter-kit";
-import type { LifecycleEmailKind } from "@rakazo/contracts";
-import { ActorSchema } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { claimProductEmail, hasBillingAccess, isOwnerRole } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { lifecycleEmailJob } from "@opendesignbot/adapter-kit";
+import type { LifecycleEmailKind } from "@opendesignbot/contracts";
+import { ActorSchema } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { claimProductEmail, hasBillingAccess, isOwnerRole } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 
 /** No person gets two of our mails closer together than this, whichever kinds they are. */
 export const LIFECYCLE_EMAIL_GAP_MS = 24 * 60 * 60 * 1000;

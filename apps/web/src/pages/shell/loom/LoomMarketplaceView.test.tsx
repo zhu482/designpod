@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import type { Bot, BotTemplateListing, ConnectionCatalogItem } from "@rakazo/contracts";
-import { flush } from "@rakazo/core/test-async";
+import type { Bot, BotTemplateListing, ConnectionCatalogItem } from "@opendesignbot/contracts";
+import { flush } from "@opendesignbot/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -90,7 +90,7 @@ vi.mock("@lingui/react/macro", () => ({
   }),
 }));
 
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@opendesignbot/ui-web", () => ({
   BotAvatar: ({ identity }: { identity?: string }) => (
     <span data-testid={`bot-avatar-${identity ?? "unknown"}`} />
   ),

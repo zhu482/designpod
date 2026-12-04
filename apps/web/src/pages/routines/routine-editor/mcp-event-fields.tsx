@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { McpEventArgumentField } from "@rakazo/contracts";
-import { humanizeToolName } from "@rakazo/core";
+import type { McpEventArgumentField } from "@opendesignbot/contracts";
+import { humanizeToolName } from "@opendesignbot/core";
 import {
   Disclosure,
   Field,
@@ -10,7 +10,7 @@ import {
   Input,
   OptionSelect,
   Textarea,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { useSpaceQueries } from "../../../lib/query/query";

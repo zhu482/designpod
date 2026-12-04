@@ -7,11 +7,11 @@ import {
   PostgresRealtimeFanout,
   secretStoreOptionsFromEnv,
   unwrapEnvFromKeyManager,
-} from "@rakazo/adapters";
-import { loadRootEnv } from "@rakazo/core/node/load-root-env";
-import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
-import { createDb, runAsSystem } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/adapters";
+import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
+import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+import { createDb, runAsSystem } from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import { createSecretMigrationRepository } from "./secret-migration.js";
 
 loadRootEnv();

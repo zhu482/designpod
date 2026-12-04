@@ -1,8 +1,8 @@
-import type { Auth } from "@rakazo/auth";
-import type { Actor } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { IsolationError, requireMembership } from "@rakazo/db";
-import { enrichLogContext } from "@rakazo/logging";
+import type { Auth } from "@opendesignbot/auth";
+import type { Actor } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { IsolationError, requireMembership } from "@opendesignbot/db";
+import { enrichLogContext } from "@opendesignbot/logging";
 import type { MiddlewareHandler } from "hono";
 
 /**

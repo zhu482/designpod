@@ -24,7 +24,7 @@ import {
   type WebEvalPayload,
   writeTempMediaFile,
 } from "@loom/engine/design-system";
-import type { Actor } from "@rakazo/contracts";
+import type { Actor } from "@opendesignbot/contracts";
 import type { Context, Hono } from "hono";
 
 export interface MountLoomDesignSystemRoutesDeps {

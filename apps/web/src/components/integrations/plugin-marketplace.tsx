@@ -1,13 +1,13 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { useLinkFavicon } from "@rakazo/chat-ui/web";
+import { useLinkFavicon } from "@opendesignbot/chat-ui/web";
 import type {
   CapabilityInstall,
   McpServer,
   PluginMarketplaceEntry,
   PluginPart,
   PluginPreview,
-} from "@rakazo/contracts";
-import { mcpServerConnection, mcpServerNeedsSignIn, PluginPreviewSchema } from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
+import { mcpServerConnection, mcpServerNeedsSignIn, PluginPreviewSchema } from "@opendesignbot/contracts";
 import {
   activeOrganizationForSpace,
   canShareWithOrganization,
@@ -16,8 +16,8 @@ import {
   pluginInstallScope,
   pluginSite,
   selectPluginInstall,
-} from "@rakazo/core";
-import { Button, Checkbox, Field, FieldLabel, Spinner } from "@rakazo/ui-web";
+} from "@opendesignbot/core";
+import { Button, Checkbox, Field, FieldLabel, Spinner } from "@opendesignbot/ui-web";
 import {
   ArrowUpRight,
   Check,

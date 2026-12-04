@@ -1,5 +1,5 @@
-import type { BillingInvoiceRefund } from "@rakazo/adapter-kit";
-import { ClientError } from "@rakazo/core";
+import type { BillingInvoiceRefund } from "@opendesignbot/adapter-kit";
+import { ClientError } from "@opendesignbot/core";
 import { z } from "zod";
 
 const invoiceSchema = z.object({

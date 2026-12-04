@@ -1,12 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@rakazo/chat-ui/hooks";
-import type { ComputerStatus } from "@rakazo/contracts";
+import { useTimeout } from "@opendesignbot/chat-ui/hooks";
+import type { ComputerStatus } from "@opendesignbot/contracts";
 import {
   abortableDelay,
   createScreenReconnects,
   screenProbeUrl,
   waitForScreenPage,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComputerScreenResult } from "../../../lib/computers/computer-screen";

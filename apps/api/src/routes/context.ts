@@ -1,6 +1,6 @@
 import { implement, ORPCError } from "@orpc/server";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { CatalogReads } from "@rakazo/adapters";
+import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
+import type { CatalogReads } from "@opendesignbot/adapters";
 import {
   adminDeploymentModel,
   applyCodexLiveCatalog,
@@ -41,7 +41,7 @@ import {
   validateConnectedModelChoice,
   validateCreditOfferingChoice,
   withLiveModelSettings,
-} from "@rakazo/adapters";
+} from "@opendesignbot/adapters";
 import type {
   Actor,
   ModelCatalogEntry,
@@ -49,7 +49,7 @@ import type {
   ModelRoleChoice,
   ModelRoleView,
   ThinkingLevel,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   appContract,
   canonicalPiProviderId,
@@ -57,9 +57,9 @@ import {
   modelSupportsRole,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   ThinkingLevelSchema,
-} from "@rakazo/contracts";
-import { createGroupRepos, createRepos, recordSecurityEvent, runAsTenant } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { createGroupRepos, createRepos, recordSecurityEvent, runAsTenant } from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import { procedureSecurityEvent } from "../auth/security-audit.js";
 import { createAgentImportServices } from "../bots/agent-import-services.js";
 import { createAgentSkillsService } from "../bots/agent-skills.js";

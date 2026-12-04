@@ -1,11 +1,11 @@
-import type { MessageBlock } from "@rakazo/contracts";
-import type { Prisma } from "@rakazo/db";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import type { Prisma } from "@opendesignbot/db";
 import {
   appendEventInTransaction,
   changeMessageBlocks,
   organizationItemIn,
   runAsSystemInTransaction,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 
 type OwnerScope = { spaceId: string; userId: string };
 type ApprovalBlock = Extract<MessageBlock, { kind: "mcp_approval" }>;

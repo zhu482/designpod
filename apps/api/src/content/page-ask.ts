@@ -1,9 +1,9 @@
-import type { CodexLiveCatalog } from "@rakazo/adapters";
-import { readPublicTask } from "@rakazo/adapters";
-import type { Actor, PageAskEvent, PageAskInput, PublicTask } from "@rakazo/contracts";
-import { AI_CONSENT_REQUIRED, PAGE_ANSWER_MAX_LENGTH, taskSettled } from "@rakazo/contracts";
-import { ClientError, deadlineSignal, pageReply } from "@rakazo/core";
-import { IsolationError } from "@rakazo/db";
+import type { CodexLiveCatalog } from "@opendesignbot/adapters";
+import { readPublicTask } from "@opendesignbot/adapters";
+import type { Actor, PageAskEvent, PageAskInput, PublicTask } from "@opendesignbot/contracts";
+import { AI_CONSENT_REQUIRED, PAGE_ANSWER_MAX_LENGTH, taskSettled } from "@opendesignbot/contracts";
+import { ClientError, deadlineSignal, pageReply } from "@opendesignbot/core";
+import { IsolationError } from "@opendesignbot/db";
 import { aiConsentStatus } from "../account/ai-consent.js";
 import { taskAnswer } from "../bot-access/openai-compat.js";
 import type { RouterDeps } from "../router.js";

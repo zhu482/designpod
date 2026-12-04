@@ -5,9 +5,9 @@ import type {
   CredentialStore,
   OAuthCredential,
 } from "@earendil-works/pi-ai";
-import type { AgentModelOAuthCredential, AgentRunRequest } from "@rakazo/adapter-kit";
-import { canonicalPiProviderId } from "@rakazo/contracts";
-import { withAbort } from "@rakazo/core";
+import type { AgentModelOAuthCredential, AgentRunRequest } from "@opendesignbot/adapter-kit";
+import { canonicalPiProviderId } from "@opendesignbot/contracts";
+import { withAbort } from "@opendesignbot/core";
 import type { RetireModelCredential } from "./pi-oauth.js";
 import {
   isRetiredModelCredentialError,

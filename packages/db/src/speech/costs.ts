@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { VoiceUsage } from "@rakazo/adapter-kit";
-import { ClientError } from "@rakazo/core";
+import type { VoiceUsage } from "@opendesignbot/adapter-kit";
+import { ClientError } from "@opendesignbot/core";
 import { speechAllowancePlan } from "../billing/sandbox-allowance.js";
 import type { PrismaClient } from "../database/client.js";
 import { currentDbContext, runAsSystem } from "../database/row-security.js";

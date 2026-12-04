@@ -6,7 +6,7 @@
  *   Source: https://www.figma.com/community/file/966199982810283152
  *   License: https://creativecommons.org/licenses/by/4.0/
  */
-import { parseBotAvatarValue } from "@rakazo/contracts";
+import { parseBotAvatarValue } from "@opendesignbot/contracts";
 import { avatarIdentitySeed } from "./avatar-shape.js";
 
 export const CROODLES_AVATAR_VIEWBOX = "0 0 256 256";

@@ -1,5 +1,5 @@
-import { isRecord } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+import { isRecord } from "@opendesignbot/core";
+import { bestEffort } from "@opendesignbot/logging";
 import { createRowId } from "../database/row-id.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { Prisma } from "../generated/prisma/client.js";

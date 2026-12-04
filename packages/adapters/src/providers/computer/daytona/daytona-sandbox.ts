@@ -14,11 +14,11 @@ import type {
   UnreferencedMachine,
   UnreferencedMachineRecords,
   WorkspaceExportLimits,
-} from "@rakazo/adapter-kit";
-import { SandboxFileTooLargeError } from "@rakazo/adapter-kit";
-import { abortableDelay } from "@rakazo/core";
-import { boundedSandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { SandboxFileTooLargeError } from "@opendesignbot/adapter-kit";
+import { abortableDelay } from "@opendesignbot/core";
+import { boundedSandboxCommandTimeoutMs } from "@opendesignbot/core/node/sandbox-command";
+import { getLogger } from "@opendesignbot/logging";
 import {
   installPageBrowserCommand,
   privatePageInput,

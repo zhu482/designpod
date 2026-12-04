@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { COMPUTER_START_FAILED_ERROR } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { asSystem, createDb, provisionMessagingIdentity, runAsSystem } from "@rakazo/db";
+import { COMPUTER_START_FAILED_ERROR } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { asSystem, createDb, provisionMessagingIdentity, runAsSystem } from "@opendesignbot/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   pauseRoutineAfterRepeatedFailures,

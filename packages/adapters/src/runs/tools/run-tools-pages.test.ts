@@ -1,5 +1,5 @@
-import type { PageVisibility } from "@rakazo/contracts";
-import { PAGE_LIST_MAX_LIMIT, PAGE_TITLE_MAX_LENGTH } from "@rakazo/contracts";
+import type { PageVisibility } from "@opendesignbot/contracts";
+import { PAGE_LIST_MAX_LIMIT, PAGE_TITLE_MAX_LENGTH } from "@opendesignbot/contracts";
 import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TOOL_RESULT_TEXT_LIMIT } from "../../runtime/pi/pi-runtime-limits.js";

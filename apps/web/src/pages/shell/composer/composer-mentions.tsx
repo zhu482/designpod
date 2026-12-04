@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
-import type { ComposerMention, ComposerMentionBinding, SlashActionId } from "@rakazo/core";
-import { composerMentionSegments, mentionChipKey } from "@rakazo/core";
-import { BotAvatar, resolvePersonaColorDef } from "@rakazo/ui-web";
+import type { ComposerMention, ComposerMentionBinding, SlashActionId } from "@opendesignbot/core";
+import { composerMentionSegments, mentionChipKey } from "@opendesignbot/core";
+import { BotAvatar, resolvePersonaColorDef } from "@opendesignbot/ui-web";
 import {
   Film as Clapperboard,
   Clock,

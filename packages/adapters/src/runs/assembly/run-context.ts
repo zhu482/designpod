@@ -10,23 +10,23 @@ import type {
   SandboxProvider,
   SemanticMemoryProvider,
   WebProvider,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 import type {
   AttachmentImageMimeType,
   ComputerMode,
   MessageBlock,
   ReplyMode,
   ToolStepCall,
-} from "@rakazo/contracts";
-import type { ToolStepOutcome } from "@rakazo/core";
-import { createStreamingRedactor, toolResultTaintsRun } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import type { ToolStepOutcome } from "@opendesignbot/core";
+import { createStreamingRedactor, toolResultTaintsRun } from "@opendesignbot/core";
 import {
   isToolEffectIdempotencyKey,
   toolEffectIdempotencyKey,
-} from "@rakazo/core/node/approval-effect-key";
-import type { Bot, Computer, effectiveMemoryScope, Run, Task, Thread } from "@rakazo/db";
-import { dropRunTurnCheckpoint, saveRunTurnCheckpoint } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/core/node/approval-effect-key";
+import type { Bot, Computer, effectiveMemoryScope, Run, Task, Thread } from "@opendesignbot/db";
+import { dropRunTurnCheckpoint, saveRunTurnCheckpoint } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import type {
   ApprovalPausedToolResult,
   ApprovedEffectReplayQueue,

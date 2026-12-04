@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { PageAbility, PageIconColor } from "@rakazo/contracts";
-import { pageWebAppUrl } from "@rakazo/contracts";
+import type { PageAbility, PageIconColor } from "@opendesignbot/contracts";
+import { pageWebAppUrl } from "@opendesignbot/contracts";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -11,7 +11,7 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
   Button,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { AppWindow, MonitorDown } from "lucide-react";
 import { useState } from "react";

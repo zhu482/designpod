@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import { useNow, useTimeout } from "@rakazo/chat-ui/hooks";
-import { Button, cn } from "@rakazo/ui-web";
+import { useNow, useTimeout } from "@opendesignbot/chat-ui/hooks";
+import { Button, cn } from "@opendesignbot/ui-web";
 import {
   ArrowUp,
   ChevronUp,

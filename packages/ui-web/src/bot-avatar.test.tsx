@@ -1,4 +1,4 @@
-import { WORKING_RUN_STATUSES } from "@rakazo/core";
+import { WORKING_RUN_STATUSES } from "@opendesignbot/core";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {

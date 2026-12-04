@@ -1,7 +1,7 @@
-import { COMPUTER_RECOVERY_REQUIRED_ERROR, COMPUTER_RUNNING_ERROR } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { runAsSystem } from "@rakazo/db";
+import { COMPUTER_RECOVERY_REQUIRED_ERROR, COMPUTER_RUNNING_ERROR } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { runAsSystem } from "@opendesignbot/db";
 
 /** The newest saves are kept whatever their day, so a bad last save can be undone at once. */
 const RECENT_HOME_VERSIONS = 2;

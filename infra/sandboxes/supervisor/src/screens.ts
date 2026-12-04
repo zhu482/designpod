@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { deadlineSignal } from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+import { deadlineSignal } from "@opendesignbot/core";
+import { getLogger } from "@opendesignbot/logging";
 import type Docker from "dockerode";
 import { screenPorts } from "./computer-spec.js";
 import { docker, teamScreenLimit } from "./context.js";

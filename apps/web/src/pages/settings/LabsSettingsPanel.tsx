@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import type { LabFeature } from "@rakazo/contracts";
-import { withLab } from "@rakazo/contracts";
-import { Label, Switch } from "@rakazo/ui-web";
+import type { LabFeature } from "@opendesignbot/contracts";
+import { withLab } from "@opendesignbot/contracts";
+import { Label, Switch } from "@opendesignbot/ui-web";
 import { useId } from "react";
 import { SettingsGroup, SettingsRow } from "../../components/settings/SettingsRows";
 import { useSave } from "../../lib/query/query";

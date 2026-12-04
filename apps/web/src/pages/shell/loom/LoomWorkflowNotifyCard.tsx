@@ -4,7 +4,7 @@ import type {
   LoomWorkflowNode,
   LoomWorkflowStepRun,
 } from "@loom/contracts/workflow-graph";
-import { BotAvatar, toast } from "@rakazo/ui-web";
+import { BotAvatar, toast } from "@opendesignbot/ui-web";
 import {
   TriangleAlert as AlertTriangle,
   Bell,

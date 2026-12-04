@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { createRouterClient } from "@orpc/server";
-import type { ManagedConnectorProvider } from "@rakazo/adapter-kit";
-import { ConnectorRegistry, retryConnectionCleanup } from "@rakazo/adapters";
-import { ORGANIZATION_CONNECTION_NAME_TAKEN } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
-import type { PrismaClient } from "@rakazo/db";
-import { createDb, releaseOrganizationDeletionClaim, runAsSystem, runAsTenant } from "@rakazo/db";
+import type { ManagedConnectorProvider } from "@opendesignbot/adapter-kit";
+import { ConnectorRegistry, retryConnectionCleanup } from "@opendesignbot/adapters";
+import { ORGANIZATION_CONNECTION_NAME_TAKEN } from "@opendesignbot/contracts";
+import { deferred } from "@opendesignbot/core/test-async";
+import type { PrismaClient } from "@opendesignbot/db";
+import { createDb, releaseOrganizationDeletionClaim, runAsSystem, runAsTenant } from "@opendesignbot/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { deleteOrganization } from "../account/account-deletion.js";
 import type { RouterDeps } from "../router.js";

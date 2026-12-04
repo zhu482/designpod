@@ -19,11 +19,11 @@ import type {
   ComputerRef,
   SandboxProvider,
   WorkspaceExportLimits,
-} from "@rakazo/adapter-kit";
-import { SandboxDamagedError, WorkspaceTooLargeError } from "@rakazo/adapter-kit";
-import { flush } from "@rakazo/core/test-async";
-import type { PrismaClient } from "@rakazo/db";
-import * as Logging from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { SandboxDamagedError, WorkspaceTooLargeError } from "@opendesignbot/adapter-kit";
+import { flush } from "@opendesignbot/core/test-async";
+import type { PrismaClient } from "@opendesignbot/db";
+import * as Logging from "@opendesignbot/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeSandboxProvider } from "../providers/computer/fake/fake-sandbox.js";
 import { LocalAgentHomeStore } from "../storage/home.js";

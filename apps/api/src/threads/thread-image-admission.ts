@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import type { SecretStore } from "@rakazo/adapter-kit";
-import type { CodexLiveCatalog } from "@rakazo/adapters";
+import type { SecretStore } from "@opendesignbot/adapter-kit";
+import type { CodexLiveCatalog } from "@opendesignbot/adapters";
 import {
   CHATGPT_OAUTH_PROVIDER,
   codexLiveModel,
@@ -18,12 +18,12 @@ import {
   runtimeModelAcceptsImages,
   selectConfiguredModel,
   selectedOrganizationModelConnection,
-} from "@rakazo/adapters";
-import type { Actor, MessageBlock } from "@rakazo/contracts";
-import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@rakazo/contracts";
-import { MODEL_IMAGE_INPUT_ERROR, MODEL_IMAGE_INPUT_UNKNOWN } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { appliedModelRole, findModelCredential, findModelCredentialById } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import type { Actor, MessageBlock } from "@opendesignbot/contracts";
+import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@opendesignbot/contracts";
+import { MODEL_IMAGE_INPUT_ERROR, MODEL_IMAGE_INPUT_UNKNOWN } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { appliedModelRole, findModelCredential, findModelCredentialById } from "@opendesignbot/db";
 
 type ModelChoice = {
   modelProvider: string | null;

@@ -9,9 +9,9 @@ import type {
   VoiceTranscribeRequest,
   VoiceUsage,
   VoiceVerifyResult,
-} from "@rakazo/adapter-kit";
-import { VoiceAccountError } from "@rakazo/adapter-kit";
-import { deadlineSignal } from "@rakazo/core";
+} from "@opendesignbot/adapter-kit";
+import { VoiceAccountError } from "@opendesignbot/adapter-kit";
+import { deadlineSignal } from "@opendesignbot/core";
 import {
   readVoiceAudio,
   readVoiceJson,

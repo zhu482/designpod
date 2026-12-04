@@ -1,11 +1,11 @@
-import { taskCallbackRootKey } from "@rakazo/adapters";
-import type { Auth } from "@rakazo/auth";
-import { mcpOAuthConfig } from "@rakazo/auth/mcp-oauth-config";
-import type { PublicTask } from "@rakazo/contracts";
-import { CreateTaskInputSchema, TaskMessageInputSchema } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import { taskCallbackRootKey } from "@opendesignbot/adapters";
+import type { Auth } from "@opendesignbot/auth";
+import { mcpOAuthConfig } from "@opendesignbot/auth/mcp-oauth-config";
+import type { PublicTask } from "@opendesignbot/contracts";
+import { CreateTaskInputSchema, TaskMessageInputSchema } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import type { Context, Hono } from "hono";
 import type * as z from "zod";
 import { requestBodyLimit } from "../http/request-body-limit.js";
@@ -265,7 +265,7 @@ export async function prepareMcpAuthorization(
 ) {
   const config = mcpOAuthConfig(webOrigin, authUrl);
   if (!config) return undefined;
-  const { mcpOAuthAccess, mcpOAuthPlugins } = await import("@rakazo/auth/mcp-oauth");
+  const { mcpOAuthAccess, mcpOAuthPlugins } = await import("@opendesignbot/auth/mcp-oauth");
   return {
     plugins: mcpOAuthPlugins(config, prisma),
     access: (auth: Auth) => mcpOAuthAccess(auth, prisma, config),

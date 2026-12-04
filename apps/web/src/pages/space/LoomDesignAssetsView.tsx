@@ -10,7 +10,7 @@ import {
   InlineFieldError,
   Spinner,
   toast,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import {
   ArrowLeft,
   Download,

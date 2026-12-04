@@ -4,14 +4,14 @@ import type {
   NotificationProvider,
   ProductAnalytics,
   SandboxProvider,
-} from "@rakazo/adapter-kit";
-import { notifyMemberMessage, wakeRun } from "@rakazo/adapters";
-import type { Actor, GroupMember, MessageBlock, ReplyPreview } from "@rakazo/contracts";
+} from "@opendesignbot/adapter-kit";
+import { notifyMemberMessage, wakeRun } from "@opendesignbot/adapters";
+import type { Actor, GroupMember, MessageBlock, ReplyPreview } from "@opendesignbot/contracts";
 import {
   GROUP_MEMBER_MIN,
   MessageBlock as MessageBlockSchema,
   resolveBotAvatarSet,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
@@ -25,9 +25,9 @@ import {
   QUEUE_HOLDING_RUN_STATUSES,
   resolveGroupTargetBotIds,
   runReadsThreadHistory,
-} from "@rakazo/core";
-import { deriveMessageQuote, messageReplyPreview } from "@rakazo/core/message-quote";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/core";
+import { deriveMessageQuote, messageReplyPreview } from "@opendesignbot/core/message-quote";
+import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   answerWaitingRunWithTextInTransaction,
   appendEventInTransaction,
@@ -48,8 +48,8 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
   withTransactionRetry,
-} from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import {
   buildSendPrompt,
   buildUserMessageBlocks,

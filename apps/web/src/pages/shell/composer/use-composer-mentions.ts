@@ -1,13 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { onLoomCanvasEvent } from "@loom/canvas-workbench";
-import type { Bot, Connection, ConnectionCatalogItem, Group, Routine } from "@rakazo/contracts";
+import type { Bot, Connection, ConnectionCatalogItem, Group, Routine } from "@opendesignbot/contracts";
 import {
   buildComposerMentionOptions,
   connectedAppMarks,
   createRoutineMentionBatcher,
   mentionConnectorsFrom,
-} from "@rakazo/core";
-import { cronLabels } from "@rakazo/i18n/cron";
+} from "@opendesignbot/core";
+import { cronLabels } from "@opendesignbot/i18n/cron";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {

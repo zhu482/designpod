@@ -1,5 +1,5 @@
 {
-  "name": "@rakazo/desktop",
+  "name": "@opendesignbot/desktop",
   "productName": "Open DesignBot",
   "version": "0.16.0",
   "author": {
@@ -12,12 +12,12 @@
     "dev": "pnpm build && electron .",
     "build": "node scripts/build.mjs && node scripts/copy-static.mjs && node scripts/build-speech.mjs",
     "prepare:local": "node scripts/prepare-local-bundle.mjs",
-    "pack": "pnpm --filter @rakazo/web build && pnpm build && pnpm prepare:local && electron-builder --mac --win --linux",
-    "pack:dir": "pnpm --filter @rakazo/web build && pnpm build && pnpm prepare:local && electron-builder --dir",
+    "pack": "pnpm --filter @opendesignbot/web build && pnpm build && pnpm prepare:local && electron-builder --mac --win --linux",
+    "pack:dir": "pnpm --filter @opendesignbot/web build && pnpm build && pnpm prepare:local && electron-builder --dir",
     "check": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p tsconfig.jsdom.json && tsrs --noEmit -p e2e/tsconfig.json && tsrs --noEmit -p scripts/tsconfig.json",
     "test": "vitest run --root ../.. apps/desktop/src",
     "test:e2e": "pnpm build && playwright test --config e2e/playwright.config.ts",
-    "release": "pnpm --filter @rakazo/web build && pnpm build && pnpm prepare:local && electron-builder --publish never"
+    "release": "pnpm --filter @opendesignbot/web build && pnpm build && pnpm prepare:local && electron-builder --publish never"
   },
   "dependencies": {
     "@sentry/electron": "8.3.0",
@@ -26,11 +26,11 @@
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
-    "@rakazo/adapters": "workspace:*",
-    "@rakazo/contracts": "workspace:*",
-    "@rakazo/core": "workspace:*",
-    "@rakazo/logging": "workspace:*",
-    "@rakazo/ui-tokens": "workspace:*",
+    "@opendesignbot/adapters": "workspace:*",
+    "@opendesignbot/contracts": "workspace:*",
+    "@opendesignbot/core": "workspace:*",
+    "@opendesignbot/logging": "workspace:*",
+    "@opendesignbot/ui-tokens": "workspace:*",
     "electron": "45.2.3",
     "electron-builder": "26.18.1",
     "esbuild": "0.28.2",

@@ -1,4 +1,4 @@
-import { LifecycleEmailKind } from "@rakazo/contracts";
+import { LifecycleEmailKind } from "@opendesignbot/contracts";
 import { z } from "zod";
 import type {
   BackgroundJob,

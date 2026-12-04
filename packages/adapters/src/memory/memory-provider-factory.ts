@@ -1,8 +1,8 @@
-import type { DurableMemoryScope, SecretStore, SemanticMemoryProvider } from "@rakazo/adapter-kit";
-import type { MemoryProviderDescriptor } from "@rakazo/contracts";
-import { settingsFieldProblem, visibleSettingsFields } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { DurableMemoryScope, SecretStore, SemanticMemoryProvider } from "@opendesignbot/adapter-kit";
+import type { MemoryProviderDescriptor } from "@opendesignbot/contracts";
+import { settingsFieldProblem, visibleSettingsFields } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import type { MemoryProviderDefinition } from "./memory-provider-descriptor.js";
 import { knownMemoryProvider, memoryProviders } from "./memory-providers.js";
 

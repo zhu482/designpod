@@ -1,5 +1,5 @@
-import { routineWakeupJob } from "@rakazo/adapter-kit";
-import { MISSING_MODEL_RUN_ERROR, ONCE_ROUTINE_CRON } from "@rakazo/core";
+import { routineWakeupJob } from "@opendesignbot/adapter-kit";
+import { MISSING_MODEL_RUN_ERROR, ONCE_ROUTINE_CRON } from "@opendesignbot/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ROUTINE_CHAT_TRIGGER_NOTE,

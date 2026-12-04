@@ -1,5 +1,5 @@
-import type { AskAction } from "@rakazo/contracts";
-import { resolveAskChoice } from "@rakazo/core";
+import type { AskAction } from "@opendesignbot/contracts";
+import { resolveAskChoice } from "@opendesignbot/core";
 import type { AskBlock } from "./AskCard";
 
 export type AskResolvedAssetForAnswer = {

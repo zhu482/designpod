@@ -4,8 +4,8 @@ import type {
   Connection,
   ConnectionCatalogItem,
   McpSourcePreset,
-} from "@rakazo/contracts";
-import type { CatalogConnectionTarget } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import type { CatalogConnectionTarget } from "@opendesignbot/core";
 import {
   catalogConnectionBegin,
   catalogItemAccounts,
@@ -14,9 +14,9 @@ import {
   connectCatalogItem,
   connectedAppMarks,
   isCatalogItemConnected,
-} from "@rakazo/core";
-import { fetchFresh, writeSaved } from "@rakazo/core/query";
-import { bestEffort } from "@rakazo/logging/best-effort";
+} from "@opendesignbot/core";
+import { fetchFresh, writeSaved } from "@opendesignbot/core/query";
+import { bestEffort } from "@opendesignbot/logging/best-effort";
 import { queryOptions, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { optionalCatalogFeedProbe } from "../../lib/integrations/optional-catalog-feed";

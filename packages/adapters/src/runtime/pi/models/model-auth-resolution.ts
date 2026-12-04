@@ -1,9 +1,9 @@
 import type { OAuthAuth, OAuthCredential } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import type { ModelCredentialFailedState, ModelCredentialRetireReason } from "@rakazo/adapter-kit";
-import { canonicalPiProviderId } from "@rakazo/contracts";
-import { MODEL_SIGN_IN_EXPIRED_ERROR } from "@rakazo/core";
-import { getLogger } from "@rakazo/logging";
+import type { ModelCredentialFailedState, ModelCredentialRetireReason } from "@opendesignbot/adapter-kit";
+import { canonicalPiProviderId } from "@opendesignbot/contracts";
+import { MODEL_SIGN_IN_EXPIRED_ERROR } from "@opendesignbot/core";
+import { getLogger } from "@opendesignbot/logging";
 import type { StoredModelSecret } from "../../../models/model-secret.js";
 import {
   keptModelSettings,

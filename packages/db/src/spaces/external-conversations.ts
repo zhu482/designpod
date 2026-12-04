@@ -1,5 +1,5 @@
-import type { Actor, ExternalConversation, ExternalConversationPolicy } from "@rakazo/contracts";
-import { AutomatedSenderPoliciesSchema } from "@rakazo/contracts";
+import type { Actor, ExternalConversation, ExternalConversationPolicy } from "@opendesignbot/contracts";
+import { AutomatedSenderPoliciesSchema } from "@opendesignbot/contracts";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { IsolationError } from "../database/scope.js";

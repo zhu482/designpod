@@ -1,17 +1,17 @@
 import { ORPCError } from "@orpc/server";
-import type { CodexLiveCatalog, parseModelSecret } from "@rakazo/adapters";
+import type { CodexLiveCatalog, parseModelSecret } from "@opendesignbot/adapters";
 import {
   assertModelProviderAllowed,
   findConnectedModelCredential,
   validateConnectedModelChoice,
-} from "@rakazo/adapters";
-import type { Actor, ModelDisconnectPreview } from "@rakazo/contracts";
+} from "@opendesignbot/adapters";
+import type { Actor, ModelDisconnectPreview } from "@opendesignbot/contracts";
 import {
   MAX_MODEL_DISCONNECT_NAMES,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   usableModelId,
-} from "@rakazo/contracts";
-import { modelCredentialProviderFilter, modelRoleTarget, runAsSystem } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import { modelCredentialProviderFilter, modelRoleTarget, runAsSystem } from "@opendesignbot/db";
 import type { RouterDeps } from "../router.js";
 
 /**

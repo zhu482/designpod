@@ -7,8 +7,8 @@ import type {
   SemanticMemoryResponse,
   SemanticMemoryResult,
   SemanticMemorySaveRequest,
-} from "@rakazo/adapter-kit";
-import { byteLength } from "@rakazo/core";
+} from "@opendesignbot/adapter-kit";
+import { byteLength } from "@opendesignbot/core";
 import {
   assertLocalServiceBaseUrlSync,
   LocalServiceHost,

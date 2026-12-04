@@ -4,22 +4,22 @@ import type {
   LoomCliProviderId,
   LoomMediaProviderId,
 } from "@loom/contracts/ipc";
-import type { ModelSignInCancelReason, SettingsScope } from "@rakazo/contracts";
+import type { ModelSignInCancelReason, SettingsScope } from "@opendesignbot/contracts";
 import {
   canonicalPiProviderId,
   modelConnectionNames,
   modelRoleChoiceKey,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   savedCompatibleEndpointMatches,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   catalogEntryFor,
   connectionModels,
   connectionServesModel,
   isFirstModelConnection,
   popularModelProvidersFirst,
-} from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
+} from "@opendesignbot/core";
+import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
 import {
   Button,
   Dialog,
@@ -29,7 +29,7 @@ import {
   DialogTitle,
   DropdownMenuItem,
   Spinner,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Unplug, X } from "lucide-react";
 import type { ReactNode } from "react";

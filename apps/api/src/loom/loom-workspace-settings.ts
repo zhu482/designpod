@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { statfs, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { PrismaClient } from "@rakazo/db";
-import { runAsTenant } from "@rakazo/db";
+import type { PrismaClient } from "@opendesignbot/db";
+import { runAsTenant } from "@opendesignbot/db";
 
 const execFileAsync = promisify(execFile);
 const STORAGE_SNAPSHOT_TTL_MS = 60_000;

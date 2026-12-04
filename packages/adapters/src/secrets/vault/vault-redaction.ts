@@ -1,16 +1,16 @@
-import type { SecretStore } from "@rakazo/adapter-kit";
-import type { BotSecretDestination, LoginField } from "@rakazo/contracts";
+import type { SecretStore } from "@opendesignbot/adapter-kit";
+import type { BotSecretDestination, LoginField } from "@opendesignbot/contracts";
 import {
   authenticatorKey,
   BotSecretAuth,
   decodeCardSecret,
   decodeLoginSecret,
   ONE_TIME_CODE_MIN_LENGTH,
-} from "@rakazo/contracts";
-import { mapConcurrent } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import { ContentDecryptionError, ciphertextKeyId } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { mapConcurrent } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import { ContentDecryptionError, ciphertextKeyId } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import { credentialHeader, percentEncoded } from "../bot-secret-destination.js";
 import type { BotSecretScope } from "./vault-access.js";
 import { VAULT_UNLOCK_CONCURRENCY, vaultFields, vaultRow } from "./vault-access.js";

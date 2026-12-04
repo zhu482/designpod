@@ -1,8 +1,8 @@
 import { createRouterClient } from "@orpc/server";
-import type { SecretStore } from "@rakazo/adapter-kit";
-import { BUILTIN_AGENT_SKILLS, previewPluginInstall } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+import type { SecretStore } from "@opendesignbot/adapter-kit";
+import { BUILTIN_AGENT_SKILLS, previewPluginInstall } from "@opendesignbot/adapters";
+import type { Actor } from "@opendesignbot/contracts";
+import { createLogger, createTestSink, installLogger } from "@opendesignbot/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";

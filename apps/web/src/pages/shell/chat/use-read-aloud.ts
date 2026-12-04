@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
-import type { Bot, ThreadMessage, ThreadSnapshot } from "@rakazo/contracts";
-import { speechFromBlocks } from "@rakazo/core";
-import { toast } from "@rakazo/ui-web";
+import type { Bot, ThreadMessage, ThreadSnapshot } from "@opendesignbot/contracts";
+import { speechFromBlocks } from "@opendesignbot/core";
+import { toast } from "@opendesignbot/ui-web";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { speaker, voiceNotReadyText } from "../../../lib/calls/tts";

@@ -5,7 +5,7 @@ import type {
   VaultCsv,
   VaultKind,
   VaultRevealed,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   isIdentityConfirmationRequired,
   parseVaultCsv,
@@ -13,10 +13,10 @@ import {
   VAULT_IMPORT_FILE_LIMIT,
   VAULT_KINDS,
   vaultKind,
-} from "@rakazo/contracts";
-import { vaultBotsChoosable } from "@rakazo/core";
-import { fetchFresh, writeSaved } from "@rakazo/core/query";
-import { vaultBotsNote, vaultOwnSpaceNote, vaultSaveNotice } from "@rakazo/i18n/vault";
+} from "@opendesignbot/contracts";
+import { vaultBotsChoosable } from "@opendesignbot/core";
+import { fetchFresh, writeSaved } from "@opendesignbot/core/query";
+import { vaultBotsNote, vaultOwnSpaceNote, vaultSaveNotice } from "@opendesignbot/i18n/vault";
 import {
   Button,
   DropdownMenu,
@@ -26,7 +26,7 @@ import {
   DropdownMenuTrigger,
   ListSearchInput,
   SectionHeading,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, FileUp, Plus } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";

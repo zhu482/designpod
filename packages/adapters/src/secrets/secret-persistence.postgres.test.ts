@@ -3,11 +3,11 @@ import type {
   JobPublisher,
   SecretPutOptions,
   SecretStore,
-} from "@rakazo/adapter-kit";
-import { dispatchBackgroundJob } from "@rakazo/adapter-kit";
-import type { PrismaClient } from "@rakazo/db";
-import { asSystem, createDb, runAsSystem, runAsTenant } from "@rakazo/db";
-import { unwrapJobPayload } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { dispatchBackgroundJob } from "@opendesignbot/adapter-kit";
+import type { PrismaClient } from "@opendesignbot/db";
+import { asSystem, createDb, runAsSystem, runAsTenant } from "@opendesignbot/db";
+import { unwrapJobPayload } from "@opendesignbot/logging";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBackgroundJobHandlers } from "../runs/wakeups/background-job-handlers.js";

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { COMPUTER_RUNNING_ERROR } from "@rakazo/contracts";
+import { COMPUTER_RUNNING_ERROR } from "@opendesignbot/contracts";
 import { QueryClient } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -11,7 +11,7 @@ vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: (strings: TemplateStringsArray) => strings.join("") }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@rakazo/ui-web", () => ({
+vi.mock("@opendesignbot/ui-web", () => ({
   Button: (props: ComponentProps<"button">) => <button {...props} />,
   RadioGroup: ({
     children,

@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@rakazo/adapter-kit";
+import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loomTools } from "../../tools/builtin-loom.tool-definition.js";
 import { partitionTools } from "../../tools/builtin-tool-bridge.js";

@@ -5,11 +5,11 @@ import {
   modelProviderAllowlist,
   parseModelConnectionVoiceSecret,
   voiceCatalogEntry,
-} from "@rakazo/adapters";
-import type { Actor, VoiceCatalogEntry } from "@rakazo/contracts";
-import { connectionDisplayName } from "@rakazo/contracts";
-import { modelCredentialProviderFilter, newestModelCredentialOrder } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapters";
+import type { Actor, VoiceCatalogEntry } from "@opendesignbot/contracts";
+import { connectionDisplayName } from "@opendesignbot/contracts";
+import { modelCredentialProviderFilter, newestModelCredentialOrder } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import type { VoiceDeps } from "./voice.js";
 
 /**

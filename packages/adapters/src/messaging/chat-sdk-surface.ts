@@ -14,11 +14,11 @@ import type {
   MessagingSendRequest,
   MessagingSendResult,
   MessagingSurface,
-} from "@rakazo/adapter-kit";
+} from "@opendesignbot/adapter-kit";
 
-import { trimEndChars } from "@rakazo/contracts";
-import { deadlineSignal, MAX_RETRY_AFTER_MS, withAbort } from "@rakazo/core";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import { trimEndChars } from "@opendesignbot/contracts";
+import { deadlineSignal, MAX_RETRY_AFTER_MS, withAbort } from "@opendesignbot/core";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import type { Adapter, Attachment, Message, PostableMarkdown, Root, Thread } from "chat";
 import { Chat, isLinkNode, paragraph, parseMarkdown, root, text, toPlainText, walkAst } from "chat";
 import { getLarkTextParts } from "../providers/messaging/lark/text-parts.js";

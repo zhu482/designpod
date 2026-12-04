@@ -1,8 +1,8 @@
-import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
-import { estimateTextTokens } from "@rakazo/adapters";
-import type { Actor, MeetingTurn } from "@rakazo/contracts";
-import { MISSING_MODEL_RUN_ERROR } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
+import type { AgentRunRequest, AgentRuntime } from "@opendesignbot/adapter-kit";
+import { estimateTextTokens } from "@opendesignbot/adapters";
+import type { Actor, MeetingTurn } from "@opendesignbot/contracts";
+import { MISSING_MODEL_RUN_ERROR } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
 import { describe, expect, it, vi } from "vitest";
 import { createMeetingAnswers } from "./meeting-answers.js";
 

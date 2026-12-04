@@ -1,5 +1,5 @@
 import type { LoomLocalModelProbeResponse } from "@loom/contracts/ipc";
-import { Button, SectionHeading, Spinner } from "@rakazo/ui-web";
+import { Button, SectionHeading, Spinner } from "@opendesignbot/ui-web";
 import { Radar, HardDrive as Server } from "lucide-react";
 import { useState } from "react";
 import { loomLocalModelsApi } from "../../lib/loom/loom-api-client";

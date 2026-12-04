@@ -1,5 +1,5 @@
-import { routineWakeupJob } from "@rakazo/adapter-kit";
-import { ChatPreferencesSchema } from "@rakazo/contracts";
+import { routineWakeupJob } from "@opendesignbot/adapter-kit";
+import { ChatPreferencesSchema } from "@opendesignbot/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
 import { preferenceTools } from "./run-tools-preferences.js";

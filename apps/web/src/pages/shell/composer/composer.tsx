@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
 import { onLoomCanvasEvent } from "@loom/canvas-workbench";
-import { useTimeout } from "@rakazo/chat-ui/hooks";
-import type { AgentSkillCatalogEntry, ThreadMessage } from "@rakazo/contracts";
-import type { ComposerMention, ComposerMentionRange, SlashActionId } from "@rakazo/core";
+import { useTimeout } from "@opendesignbot/chat-ui/hooks";
+import type { AgentSkillCatalogEntry, ThreadMessage } from "@opendesignbot/contracts";
+import type { ComposerMention, ComposerMentionRange, SlashActionId } from "@opendesignbot/core";
 import {
   composerMentionQuery,
   composerMentionsForPrompt,
@@ -14,8 +14,8 @@ import {
   resolveMentionPickerKey,
   serializeComposerPrompt,
   updateComposerMentionBindings,
-} from "@rakazo/core";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@rakazo/ui-web";
+} from "@opendesignbot/core";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@opendesignbot/ui-web";
 import {
   Check,
   CircleDot,

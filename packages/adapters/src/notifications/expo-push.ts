@@ -6,11 +6,11 @@ import type {
   JobPublisher,
   NotificationMessage,
   NotificationProvider,
-} from "@rakazo/adapter-kit";
-import { pushReceiptJob } from "@rakazo/adapter-kit";
-import { chatAlertNeedsAttention } from "@rakazo/contracts";
-import { ResponseTooLargeError, readResponseWithin } from "@rakazo/core";
-import { bestEffort, getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import { pushReceiptJob } from "@opendesignbot/adapter-kit";
+import { chatAlertNeedsAttention } from "@opendesignbot/contracts";
+import { ResponseTooLargeError, readResponseWithin } from "@opendesignbot/core";
+import { bestEffort, getLogger } from "@opendesignbot/logging";
 import type { IncomingCallPush, VoipPushProvider } from "../calls/apns-voip.js";
 import { combineSignals } from "../integrations/connector-safety.js";
 import { credentialDigest } from "../secrets/credential-digest.js";

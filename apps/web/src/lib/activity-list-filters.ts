@@ -1,5 +1,5 @@
-import type { RunActivityRow, RunStatus } from "@rakazo/contracts";
-import { activityPreview } from "@rakazo/i18n/activity";
+import type { RunActivityRow, RunStatus } from "@opendesignbot/contracts";
+import { activityPreview } from "@opendesignbot/i18n/activity";
 
 export type ActivityStatusFilter = RunStatus | "all";
 

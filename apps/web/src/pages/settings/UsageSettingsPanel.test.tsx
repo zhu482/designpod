@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import type { UsageBreakdown, UsageDateRange } from "@rakazo/contracts";
-import { deferred, flush } from "@rakazo/core/test-async";
-import type * as UiWeb from "@rakazo/ui-web";
+import type { UsageBreakdown, UsageDateRange } from "@opendesignbot/contracts";
+import { deferred, flush } from "@opendesignbot/core/test-async";
+import type * as UiWeb from "@opendesignbot/ui-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -19,7 +19,7 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
 
-vi.mock("@rakazo/ui-web", async (importOriginal) => ({
+vi.mock("@opendesignbot/ui-web", async (importOriginal) => ({
   Field: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   FieldLabel: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   OptionSelect: (await importOriginal<typeof UiWeb>()).OptionSelect,

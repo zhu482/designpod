@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { deferred, flush } from "@rakazo/core/test-async";
-import type * as UiWeb from "@rakazo/ui-web";
+import { deferred, flush } from "@opendesignbot/core/test-async";
+import type * as UiWeb from "@opendesignbot/ui-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -52,7 +52,7 @@ vi.mock("@lingui/react/macro", () => {
       (value === 1 ? one : other).replace("#", String(value)),
   };
 });
-vi.mock("@rakazo/ui-web", async (importOriginal) => {
+vi.mock("@opendesignbot/ui-web", async (importOriginal) => {
   const { buttonVariants, Disclosure, OptionSelect, Stepper, Switch, useCopyText } =
     await importOriginal<typeof UiWeb>();
   const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>;

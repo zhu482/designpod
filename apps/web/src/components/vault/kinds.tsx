@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
-import { useLinkFavicon } from "@rakazo/chat-ui/web";
-import type { BotSecretMetadata, VaultKind } from "@rakazo/contracts";
-import { vaultItemSubtitle } from "@rakazo/contracts";
-import { registrableDomain } from "@rakazo/core/egress";
-import { cn } from "@rakazo/ui-web";
+import { useLinkFavicon } from "@opendesignbot/chat-ui/web";
+import type { BotSecretMetadata, VaultKind } from "@opendesignbot/contracts";
+import { vaultItemSubtitle } from "@opendesignbot/contracts";
+import { registrableDomain } from "@opendesignbot/core/egress";
+import { cn } from "@opendesignbot/ui-web";
 import type { LucideIcon as LucideIcon } from "lucide-react";
 import {
   Braces,

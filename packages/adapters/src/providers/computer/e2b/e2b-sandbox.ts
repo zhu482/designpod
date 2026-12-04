@@ -1,4 +1,4 @@
-import { SandboxRateLimitError } from "@rakazo/adapter-kit";
+import { SandboxRateLimitError } from "@opendesignbot/adapter-kit";
 import type {
   RemoteDesktop,
   RemoteDesktopSdk,

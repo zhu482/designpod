@@ -1,6 +1,6 @@
-import type { ModelMark } from "@rakazo/core";
-import { modelMark } from "@rakazo/core";
-import { cn } from "@rakazo/ui-web";
+import type { ModelMark } from "@opendesignbot/core";
+import { modelMark } from "@opendesignbot/core";
+import { cn } from "@opendesignbot/ui-web";
 import { Cpu as CpuIcon, Image as ImageIcon, HardDrive as Server, Terminal } from "lucide-react";
 import { ModelMarkIcon } from "./ModelMarkIcon";
 

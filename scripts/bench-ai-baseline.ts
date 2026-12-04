@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
-import type { AgentRunRequest, AgentRuntime, ConnectorTool } from "@rakazo/adapter-kit";
+import type { AgentRunRequest, AgentRuntime, ConnectorTool } from "@opendesignbot/adapter-kit";
 import { buildLoomCanvasMapForPrompt } from "../packages/loom-engine/src/canvas-context.js";
 import { streamSimple as streamOpenAiCompletions } from "../packages/adapters/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js";
 import type { Api, Context, Model } from "../packages/adapters/node_modules/@earendil-works/pi-ai/dist/types.js";

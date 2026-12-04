@@ -13,8 +13,8 @@ import {
   ConnectionSetupError,
   ModelConnectInputSchema,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-} from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
+} from "@opendesignbot/contracts";
+import { deferred } from "@opendesignbot/core/test-async";
 import { fetch as undiciFetch } from "undici";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

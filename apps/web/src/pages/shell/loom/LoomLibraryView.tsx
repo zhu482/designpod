@@ -6,8 +6,8 @@ import type {
 } from "@loom/contracts/ipc";
 import type { LibraryGraphLineageData } from "@loom/contracts/library";
 import { StaticHtmlThumb } from "@loom/canvas-host/workspace";
-import type { Bot } from "@rakazo/contracts";
-import { BotAvatar, humanizeUiError, toast } from "@rakazo/ui-web";
+import type { Bot } from "@opendesignbot/contracts";
+import { BotAvatar, humanizeUiError, toast } from "@opendesignbot/ui-web";
 import {
   AudioLines,
   Check,

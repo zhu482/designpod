@@ -1,5 +1,5 @@
-import type { PrismaClient } from "@rakazo/db";
-import { recordSecurityEvent, runAsSystem } from "@rakazo/db";
+import type { PrismaClient } from "@opendesignbot/db";
+import { recordSecurityEvent, runAsSystem } from "@opendesignbot/db";
 
 /** Sessions among these that were deleted or have expired. */
 async function endedSessions(prisma: PrismaClient, sessionIds: string[]): Promise<Set<string>> {

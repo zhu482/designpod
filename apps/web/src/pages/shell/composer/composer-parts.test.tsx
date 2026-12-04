@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { ComposerMention } from "@rakazo/core";
+import type { ComposerMention } from "@opendesignbot/core";
 import { createRef } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

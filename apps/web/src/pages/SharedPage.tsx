@@ -1,7 +1,7 @@
 import { Trans } from "@lingui/react/macro";
-import type { PageImageSource, SharedPage } from "@rakazo/contracts";
-import { pageShareTokenFromSlug, SHARED_PAGE_PATH_PREFIX } from "@rakazo/contracts";
-import { Button, buttonVariants, Spinner } from "@rakazo/ui-web";
+import type { PageImageSource, SharedPage } from "@opendesignbot/contracts";
+import { pageShareTokenFromSlug, SHARED_PAGE_PATH_PREFIX } from "@opendesignbot/contracts";
+import { Button, buttonVariants, Spinner } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useParams } from "react-router-dom";

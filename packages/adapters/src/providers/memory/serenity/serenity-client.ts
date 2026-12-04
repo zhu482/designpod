@@ -6,9 +6,9 @@ import {
   isCloudMetadataAddress,
   isLocalhostOrLoopbackIp,
   isNonPublicAddress,
-} from "@rakazo/contracts";
-import { cancelResponseBody } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { cancelResponseBody } from "@opendesignbot/core";
+import { bestEffort } from "@opendesignbot/logging";
 import { Agent } from "undici";
 import {
   combineSignals,

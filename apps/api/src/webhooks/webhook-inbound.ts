@@ -1,16 +1,16 @@
-import type { JobPublisher, SecretStore } from "@rakazo/adapter-kit";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { InboundSource } from "@rakazo/adapters";
+import type { JobPublisher, SecretStore } from "@opendesignbot/adapter-kit";
+import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
+import type { InboundSource } from "@opendesignbot/adapters";
 import {
   inboundDeliveryClientNonce,
   inboundRoutineModelPin,
   isPermanentDecryptFailure,
   wakeRun,
-} from "@rakazo/adapters";
-import type { MessageBlock } from "@rakazo/contracts";
-import { inboundRoutineBlock } from "@rakazo/core";
-import type { PrismaClient, SendUserMessageInput } from "@rakazo/db";
-import { accountDeactivated, SpaceDeletionInProgressError } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import { inboundRoutineBlock } from "@opendesignbot/core";
+import type { PrismaClient, SendUserMessageInput } from "@opendesignbot/db";
+import { accountDeactivated, SpaceDeletionInProgressError } from "@opendesignbot/db";
 import type { Context } from "hono";
 
 export const WEBHOOK_MAX_BODY_BYTES = 64 * 1024;

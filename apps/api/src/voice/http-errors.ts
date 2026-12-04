@@ -1,12 +1,12 @@
 import { ORPCError } from "@orpc/server";
-import { VoiceAccountError } from "@rakazo/adapter-kit";
-import { NoVoiceConfigured, VoiceProviderRefusedError } from "@rakazo/adapters";
-import type { VoiceAccountErrorCode } from "@rakazo/contracts";
-import { ConnectionSetupError } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import { IsolationError } from "@rakazo/db";
-import { getLogContext, getLogger } from "@rakazo/logging";
-import { markExpectedFailure } from "@rakazo/logging/hono";
+import { VoiceAccountError } from "@opendesignbot/adapter-kit";
+import { NoVoiceConfigured, VoiceProviderRefusedError } from "@opendesignbot/adapters";
+import type { VoiceAccountErrorCode } from "@opendesignbot/contracts";
+import { ConnectionSetupError } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import { IsolationError } from "@opendesignbot/db";
+import { getLogContext, getLogger } from "@opendesignbot/logging";
+import { markExpectedFailure } from "@opendesignbot/logging/hono";
 import type { Context } from "hono";
 import { clientErrorStatus } from "../client-error-status.js";
 

@@ -1,6 +1,6 @@
-import { MEETING_MEDIA_PATH } from "@rakazo/adapters/meeting-media";
-import { deferred } from "@rakazo/core/test-async";
-import { getLogger } from "@rakazo/logging";
+import { MEETING_MEDIA_PATH } from "@opendesignbot/adapters/meeting-media";
+import { deferred } from "@opendesignbot/core/test-async";
+import { getLogger } from "@opendesignbot/logging";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_MEETING_AUDIO_BYTES, MEETING_SAMPLE_RATE } from "./meeting-audio.js";

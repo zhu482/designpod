@@ -4,7 +4,7 @@ import type {
   PromptGalleryListItem,
 } from "@loom/contracts/inspiration";
 import type { LoomPersonalAssetSpace } from "@loom/contracts/ipc";
-import { humanizeUiError, InlineFieldError } from "@rakazo/ui-web";
+import { humanizeUiError, InlineFieldError } from "@opendesignbot/ui-web";
 import {
   ArrowLeft,
   Bookmark as BookmarkCheck,

@@ -1,6 +1,6 @@
-import type { Bot, ComputerStatus } from "@rakazo/contracts";
-import { foldPeerReplies, jumpTargetId, searchHitThreadTarget } from "@rakazo/core";
-import { fetchFresh } from "@rakazo/core/query";
+import type { Bot, ComputerStatus } from "@opendesignbot/contracts";
+import { foldPeerReplies, jumpTargetId, searchHitThreadTarget } from "@opendesignbot/core";
+import { fetchFresh } from "@opendesignbot/core/query";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SetURLSearchParams } from "react-router-dom";

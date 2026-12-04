@@ -5,8 +5,8 @@ import type {
   BotAvatarSet,
   RakazoDesktopAgentDockConfig,
   SignInProvider,
-} from "@rakazo/contracts";
-import { accountDisplay, displayName, localTimezone, sameTimeZone } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import { accountDisplay, displayName, localTimezone, sameTimeZone } from "@opendesignbot/core";
 import {
   BotAvatar,
   Button,
@@ -18,7 +18,7 @@ import {
   Switch,
   ToggleGroup,
   ToggleGroupItem,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, PanelRight, Volume2 } from "lucide-react";
 import type { ReactNode } from "react";

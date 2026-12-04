@@ -1,9 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
-import type { UnreferencedMachine, UnreferencedMachineRecords } from "@rakazo/adapter-kit";
-import { SandboxRateLimitError, SandboxSizeUnavailableError } from "@rakazo/adapter-kit";
-import type { ComputerSize } from "@rakazo/contracts";
-import { COMPUTER_SIZE_SPECS, ComputerSizeSchema } from "@rakazo/contracts";
-import { withAbort } from "@rakazo/core";
+import type { UnreferencedMachine, UnreferencedMachineRecords } from "@opendesignbot/adapter-kit";
+import { SandboxRateLimitError, SandboxSizeUnavailableError } from "@opendesignbot/adapter-kit";
+import type { ComputerSize } from "@opendesignbot/contracts";
+import { COMPUTER_SIZE_SPECS, ComputerSizeSchema } from "@opendesignbot/contracts";
+import { withAbort } from "@opendesignbot/core";
 import type {
   CommandResult,
   CommandStartOpts,

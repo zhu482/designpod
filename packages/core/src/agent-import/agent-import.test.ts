@@ -1,11 +1,11 @@
-import type { AgentImportFile } from "@rakazo/contracts";
+import type { AgentImportFile } from "@opendesignbot/contracts";
 import {
   AGENT_IMPORT_MAX_FILES,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   RAKAZO_BOT_EXPORT_PATH,
   ROUTINE_NAME_MAX_LENGTH,
-} from "@rakazo/contracts";
-import { expectLinearTime } from "@rakazo/contracts/test-timing";
+} from "@opendesignbot/contracts";
+import { expectLinearTime } from "@opendesignbot/contracts/test-timing";
 import { describe, expect, it } from "vitest";
 import { parseSkillMd } from "../skills/agent-skill.js";
 import {

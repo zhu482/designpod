@@ -1,9 +1,9 @@
-import type { AgentRunModel } from "@rakazo/adapter-kit";
-import { isModelCredentialRejected } from "@rakazo/adapter-kit";
-import { modelRoleConnectionId } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { appliedModelRole } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import type { AgentRunModel } from "@opendesignbot/adapter-kit";
+import { isModelCredentialRejected } from "@opendesignbot/adapter-kit";
+import { modelRoleConnectionId } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { appliedModelRole } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import {
   PINNED_PROVIDER_NOT_CONNECTED,
   UNKNOWN_PROVIDER_MODEL,

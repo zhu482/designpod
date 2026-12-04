@@ -4,16 +4,16 @@ import type {
   CalendarOperation as Operation,
   NativeCalendarRequest as Request,
   CalendarResponse as Response,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   CalendarOperation,
   CalendarResponse,
   CalendarResults,
   calendarOperationSource,
   NATIVE_CALENDAR_WINDOW_MS,
-} from "@rakazo/contracts";
-import { deadlineSignal } from "@rakazo/core";
-import type { NativeCalendarRequest, PrismaClient, RunLease, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/contracts";
+import { deadlineSignal } from "@opendesignbot/core";
+import type { NativeCalendarRequest, PrismaClient, RunLease, ThreadEvents } from "@opendesignbot/db";
 import {
   assertRunCanWriteHistory,
   JsonColumnMismatchError,
@@ -21,7 +21,7 @@ import {
   readJsonColumn,
   reportJsonColumnOnce,
   runAsSystem,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import { calendarWriteKey } from "./calendar-write-key.js";
 
 type Store = Pick<PrismaClient, "run" | "nativeCalendarRequest">;

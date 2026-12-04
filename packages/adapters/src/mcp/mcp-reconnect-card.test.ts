@@ -1,5 +1,5 @@
-import type { MessageBlock } from "@rakazo/contracts";
-import type * as db from "@rakazo/db";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import type * as db from "@opendesignbot/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { McpReauthorizationRequiredError } from "./mcp-oauth.js";
 import {
@@ -10,7 +10,7 @@ import {
 
 type Stored = { blocks: MessageBlock[]; clientNonce: string };
 const stored = vi.hoisted(() => [] as { blocks: unknown; clientNonce: string; runId?: string }[]);
-vi.mock("@rakazo/db", async (original) => ({
+vi.mock("@opendesignbot/db", async (original) => ({
   ...(await original<typeof db>()),
   createThreadMessageInTransaction: vi.fn(async (_tx, input) => {
     // Newest first, as the recent-messages read orders them.

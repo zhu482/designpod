@@ -1,12 +1,12 @@
-import type { JobPublisher } from "@rakazo/adapter-kit";
+import type { JobPublisher } from "@opendesignbot/adapter-kit";
 import {
   pageRevisionAuthorized,
   pageRevisionJob,
   pageRevisionRequestSelect,
-} from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/adapters";
+import type { Actor } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   canPageRequestRevision,
   IsolationError,
@@ -15,8 +15,8 @@ import {
   pageVersionImages,
   signalPage,
   verifiedPageAccount,
-} from "@rakazo/db";
-import { pageAbilities } from "@rakazo/page-kit/validate";
+} from "@opendesignbot/db";
+import { pageAbilities } from "@opendesignbot/page-kit/validate";
 import type { RouterDeps } from "../router.js";
 import { readPageReview, StalePageReviewError, writePageReview } from "./page-collaboration.js";
 

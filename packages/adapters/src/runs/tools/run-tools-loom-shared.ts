@@ -18,7 +18,7 @@ import { createLocalCliMediaAdapter } from "@loom/engine/media/local-cli-adapter
 import { LoomMediaService } from "@loom/engine/media/media-service";
 import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
 import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
-import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
+import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
 import type { PrecreatedCanvasCard, RunContext } from "../assembly/run-context.js";
 import type { StreamableLoomCardPreview } from "./loom-card-stream-preview.js";
 import { defaultGeneratingStatusText, inferArtifactKind } from "./loom-card-stream-preview.js";

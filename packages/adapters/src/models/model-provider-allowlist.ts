@@ -1,5 +1,5 @@
-import { canonicalPiProviderId } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
+import { canonicalPiProviderId } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
 
 /**
  * Catalog provider ids a deployment lets its users connect, read from the environment the

@@ -1,17 +1,17 @@
 import { t } from "@lingui/core/macro";
-import type { Routine, RoutineWatch, RoutineWatchInput } from "@rakazo/contracts";
+import type { Routine, RoutineWatch, RoutineWatchInput } from "@opendesignbot/contracts";
 import {
   McpRoutineEventSchema,
   ROUTINE_WATCH_DEFAULT_MINUTES,
   RoutineWatchSchema,
-} from "@rakazo/contracts";
-import type { RoutineDraft } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import type { RoutineDraft } from "@opendesignbot/core";
 import {
   draftFromRoutine,
   emptyRoutineDraft,
   isOneShotRoutineCrons,
   routineEventTriggered,
-} from "@rakazo/core";
+} from "@opendesignbot/core";
 import { modelOptionKey } from "../models/model-catalog";
 
 /** Core's `ROUTINE_DEFAULT_NAME` and `ROUTINE_DEFAULT_PROMPT`, translated. */

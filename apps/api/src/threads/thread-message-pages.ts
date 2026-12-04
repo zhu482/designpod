@@ -1,15 +1,15 @@
-import type { MessageAuthor, ThreadMessage, ThreadMessagePage } from "@rakazo/contracts";
-import { MessageBlock as MessageBlockSchema } from "@rakazo/contracts";
+import type { MessageAuthor, ThreadMessage, ThreadMessagePage } from "@opendesignbot/contracts";
+import { MessageBlock as MessageBlockSchema } from "@opendesignbot/contracts";
 import {
   BACKGROUND_RUN_TRIGGERS,
   callIdFromClientNonce,
   isBackgroundInputBlock,
   isBackgroundRunTrigger,
   isPeerReceiptBlocks,
-} from "@rakazo/core";
-import { messageReplyPreview } from "@rakazo/core/message-quote";
-import type { Prisma, PrismaClient } from "@rakazo/db";
-import { loadMessageAuthors, storedMessageBlocks } from "@rakazo/db";
+} from "@opendesignbot/core";
+import { messageReplyPreview } from "@opendesignbot/core/message-quote";
+import type { Prisma, PrismaClient } from "@opendesignbot/db";
+import { loadMessageAuthors, storedMessageBlocks } from "@opendesignbot/db";
 
 type MessageDb = PrismaClient | Prisma.TransactionClient;
 

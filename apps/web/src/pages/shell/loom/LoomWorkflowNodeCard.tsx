@@ -1,7 +1,7 @@
 import type { FlowNodeProps } from "@loom/canvas-workbench";
 import type { LoomMediaModelsResult, LoomPersonalAsset } from "@loom/contracts/ipc";
-import type { Bot } from "@rakazo/contracts";
-import type { ConnectedModelChoice } from "@rakazo/core";
+import type { Bot } from "@opendesignbot/contracts";
+import type { ConnectedModelChoice } from "@opendesignbot/core";
 import type {
   LoomNotificationChannel,
   LoomWorkflowApprovalSubmitInput,

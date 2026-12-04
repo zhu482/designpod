@@ -1,9 +1,9 @@
 import type { AssistantMessage, Context, Model, ToolCall } from "@earendil-works/pi-ai";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import type { AgentRunRequest, AgentRuntimeEvent } from "@rakazo/adapter-kit";
-import type { MessageBlock } from "@rakazo/contracts";
-import { isConversationalRun } from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
+import type { AgentRunRequest, AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import { isConversationalRun } from "@opendesignbot/core";
+import { deferred } from "@opendesignbot/core/test-async";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkpointAnswerHistory } from "../../../runs/assembly/checkpoint-answer-history.js";
 import { readThreadHistory } from "../../../runs/assembly/run-assembly-history.js";

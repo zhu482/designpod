@@ -1,10 +1,10 @@
-import type { Actor } from "@rakazo/contracts";
-import { AI_DISCLOSURE_VERSION } from "@rakazo/contracts";
-import type * as Database from "@rakazo/db";
-import { remainingSpeechAllowance } from "@rakazo/db";
+import type { Actor } from "@opendesignbot/contracts";
+import { AI_DISCLOSURE_VERSION } from "@opendesignbot/contracts";
+import type * as Database from "@opendesignbot/db";
+import { remainingSpeechAllowance } from "@opendesignbot/db";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@rakazo/db", async (original) => ({
+vi.mock("@opendesignbot/db", async (original) => ({
   ...(await original<typeof Database>()),
   remainingSpeechAllowance: vi.fn(async () => 1000n),
 }));

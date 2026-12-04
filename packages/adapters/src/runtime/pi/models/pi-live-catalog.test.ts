@@ -1,6 +1,6 @@
-import { DEFAULT_MODEL_CONTEXT_WINDOW } from "@rakazo/contracts";
-import type { Deferred } from "@rakazo/core/test-async";
-import { deferred } from "@rakazo/core/test-async";
+import { DEFAULT_MODEL_CONTEXT_WINDOW } from "@opendesignbot/contracts";
+import type { Deferred } from "@opendesignbot/core/test-async";
+import { deferred } from "@opendesignbot/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveRuntimeModel } from "../pi-runtime-models.js";
 import { CodexCatalogCache } from "./pi-codex-catalog.js";

@@ -1,8 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { JobPublisher, JobQueueOrder, JobWorkerHost } from "@rakazo/adapter-kit";
-import { liveModelCatalogEnabled, unwrapEnvFromKeyManager } from "@rakazo/adapters";
-import { loadRootEnv } from "@rakazo/core/node/load-root-env";
-import { stopOnShutdownSignals } from "@rakazo/core/node/shutdown-signals";
+import type { JobPublisher, JobQueueOrder, JobWorkerHost } from "@opendesignbot/adapter-kit";
+import { liveModelCatalogEnabled, unwrapEnvFromKeyManager } from "@opendesignbot/adapters";
+import { loadRootEnv } from "@opendesignbot/core/node/load-root-env";
+import { stopOnShutdownSignals } from "@opendesignbot/core/node/shutdown-signals";
 import { startWorkerHealth } from "./health.js";
 
 loadRootEnv();
@@ -59,15 +59,15 @@ import {
   userDeviceForwardSecret,
   withHostComputerScreen,
   withRunWorker,
-} from "@rakazo/adapters";
-import { emailCopyAvailable } from "@rakazo/auth/email-copy";
-import { LIFECYCLE_EMAIL_KINDS } from "@rakazo/contracts";
-import { abortableDelay, parseEnvFlag } from "@rakazo/core";
+} from "@opendesignbot/adapters";
+import { emailCopyAvailable } from "@opendesignbot/auth/email-copy";
+import { LIFECYCLE_EMAIL_KINDS } from "@opendesignbot/contracts";
+import { abortableDelay, parseEnvFlag } from "@opendesignbot/core";
 import {
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
   sandboxCommandTimeoutExceedsMax,
-} from "@rakazo/core/node/sandbox-command";
-import { resolveEncryptionKey, resolveSupervisorToken } from "@rakazo/core/node/secrets-guard";
+} from "@opendesignbot/core/node/sandbox-command";
+import { resolveEncryptionKey, resolveSupervisorToken } from "@opendesignbot/core/node/secrets-guard";
 import {
   createBoardEvents,
   createDb,
@@ -75,11 +75,11 @@ import {
   databaseOutage,
   parsePositiveInteger,
   runAsSystem,
-} from "@rakazo/db";
-import { bestEffort, SERVICE_NAMES } from "@rakazo/logging";
-import { createRootLogger } from "@rakazo/logging/axiom";
-import { watchEventLoopStalls } from "@rakazo/logging/event-loop";
-import { MarkdownMemoryStore } from "@rakazo/memory";
+} from "@opendesignbot/db";
+import { bestEffort, SERVICE_NAMES } from "@opendesignbot/logging";
+import { createRootLogger } from "@opendesignbot/logging/axiom";
+import { watchEventLoopStalls } from "@opendesignbot/logging/event-loop";
+import { MarkdownMemoryStore } from "@opendesignbot/memory";
 
 const logger = await createRootLogger(SERVICE_NAMES.worker);
 

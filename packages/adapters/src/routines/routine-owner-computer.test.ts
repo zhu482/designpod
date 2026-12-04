@@ -1,7 +1,7 @@
-import type { SkillRecord } from "@rakazo/core";
-import { expandSkillReferencesInPrompt } from "@rakazo/core";
-import type { PrismaClient } from "@rakazo/db";
-import * as Logging from "@rakazo/logging";
+import type { SkillRecord } from "@opendesignbot/core";
+import { expandSkillReferencesInPrompt } from "@opendesignbot/core";
+import type { PrismaClient } from "@opendesignbot/db";
+import * as Logging from "@opendesignbot/logging";
 import { describe, expect, it, vi } from "vitest";
 import {
   routineComputerFingerprint,

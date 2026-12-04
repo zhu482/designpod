@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const ALLOWLIST_FILE = "scripts/checks/import-boundaries.allowlist.json";
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|astro)$/;
-const SCOPE = "@rakazo/";
+const SCOPE = "@opendesignbot/";
 
 const LEAF_PACKAGES = ["packages/contracts", "packages/logging", "packages/ui-tokens"];
 const CORE = "packages/core";
@@ -98,7 +98,7 @@ const RULES = {
   },
   server: {
     title: "UI packages and client apps never import server packages",
-    fix: "Client code reaches this through the API: add it in apps/api and call it over RPC, with shared types in @rakazo/contracts.",
+    fix: "Client code reaches this through the API: add it in apps/api and call it over RPC, with shared types in @opendesignbot/contracts.",
   },
   vendor: {
     title: "a provider's folder never imports another provider's folder",
@@ -509,25 +509,25 @@ test("resolves specifiers to packages and reports each rule", () => {
       .map((violation) => `${violation.rule}: ${entry(violation)}`)
       .sort(),
     [
-      "app: packages/db/src/index.ts -> @rakazo/api",
-      "app: packages/testkit/src/browser.ts -> @rakazo/web",
+      "app: packages/db/src/index.ts -> @opendesignbot/api",
+      "app: packages/testkit/src/browser.ts -> @opendesignbot/web",
       "app: packages/testkit/src/index.ts -> ../../../apps/api/src/app.ts",
-      "bundled: apps/desktop/package.json -> @rakazo/contracts",
-      "core: packages/core/src/index.ts -> @rakazo/db",
-      "exports: apps/web/src/app.tsx -> @rakazo/ui-web/src/internal",
-      "leaf: packages/contracts/src/index.ts -> @rakazo/core",
+      "bundled: apps/desktop/package.json -> @opendesignbot/contracts",
+      "core: packages/core/src/index.ts -> @opendesignbot/db",
+      "exports: apps/web/src/app.tsx -> @opendesignbot/ui-web/src/internal",
+      "leaf: packages/contracts/src/index.ts -> @opendesignbot/core",
       "relative: apps/web/src/app.tsx -> ../../../packages/contracts/src/index.ts",
       "relative: packages/testkit/src/index.ts -> ../../../apps/api/src/app.ts",
       "relative: scripts/build.mjs -> ../packages/core/src/index.ts",
       "runtime: apps/desktop/src/preload/preload.cjs -> ../main/ipc.js",
       "runtime: apps/web/src/page.tsx -> ../server/proxy.js",
-      "runtime: apps/web/src/page.tsx -> @rakazo/core/node/screen",
-      "server: apps/desktop/src/preload/bridge.cjs -> @rakazo/db",
-      "server: apps/web/src/app.tsx -> @rakazo/db",
-      "testkit: apps/api/src/index.ts -> @rakazo/testkit",
-      "undeclared: apps/desktop/package.json -> @rakazo/db",
-      "undeclared: apps/web/package.json -> @rakazo/core",
-      "unused: packages/ui-web/package.json -> @rakazo/contracts",
+      "runtime: apps/web/src/page.tsx -> @opendesignbot/core/node/screen",
+      "server: apps/desktop/src/preload/bridge.cjs -> @opendesignbot/db",
+      "server: apps/web/src/app.tsx -> @opendesignbot/db",
+      "testkit: apps/api/src/index.ts -> @opendesignbot/testkit",
+      "undeclared: apps/desktop/package.json -> @opendesignbot/db",
+      "undeclared: apps/web/package.json -> @opendesignbot/core",
+      "unused: packages/ui-web/package.json -> @opendesignbot/contracts",
       "vendor: packages/adapters/src/providers/computer/one/one-sandbox.ts -> ../two/two-sandbox.js",
     ],
   );

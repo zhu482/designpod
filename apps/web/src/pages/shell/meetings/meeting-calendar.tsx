@@ -1,13 +1,13 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { showCalendarStatusRetry } from "@rakazo/core";
-import type { MeetingCalendarAction } from "@rakazo/i18n/meeting";
+import { showCalendarStatusRetry } from "@opendesignbot/core";
+import type { MeetingCalendarAction } from "@opendesignbot/i18n/meeting";
 import {
   meetingCalendarActionLabel,
   meetingCalendarActions,
   meetingCalendarSharingNotice,
   meetingCalendarStatusLabel,
   meetingPlatformLabel,
-} from "@rakazo/i18n/meeting";
+} from "@opendesignbot/i18n/meeting";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,7 +25,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
   SectionHeading,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronDown, Ellipsis } from "lucide-react";
 import { useEffect, useRef, useState } from "react";

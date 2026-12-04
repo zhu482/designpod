@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { bestEffort } from "@rakazo/logging";
+import { bestEffort } from "@opendesignbot/logging";
 import { app, shell } from "electron";
 import { desktop } from "../desktop-state.js";
 import type { IpcCaller } from "../ipc/ipc.js";

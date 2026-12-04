@@ -10,25 +10,25 @@ import type {
   MessagingSurface,
   SecretStore,
   WorkspaceExportLimits,
-} from "@rakazo/adapter-kit";
-import type { LabFeature } from "@rakazo/contracts";
-import { isLocalhostOrLoopbackIp } from "@rakazo/contracts";
+} from "@opendesignbot/adapter-kit";
+import type { LabFeature } from "@opendesignbot/contracts";
+import { isLocalhostOrLoopbackIp } from "@opendesignbot/contracts";
 import {
   attachmentCountFromEnv,
   availableChatApps,
   messagingProviderName,
   phoneCallSettings,
   uploadSizeFromEnv,
-} from "@rakazo/core";
-import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
-import type { PrismaClient, ThreadEvents } from "@rakazo/db";
+} from "@opendesignbot/core";
+import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   chatHistoryRetentionDays,
   createChatHistoryPruner,
   createRetentionPruner,
   createSecurityEventPruner,
   securityEventRetentionDays,
-} from "@rakazo/db";
+} from "@opendesignbot/db";
 import { cliModelRuntime } from "../../cli-models/runtime.js";
 import { reconcileCloudAgents } from "../../cloud-agents/cloud-agent-service.js";
 import { createIdleComputerSweeper } from "../../computers/computer-idle.js";

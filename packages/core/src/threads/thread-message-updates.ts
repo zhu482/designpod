@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@rakazo/contracts";
+import type { MessageBlock } from "@opendesignbot/contracts";
 import { cloudAgentBlockFromPayload } from "../integrations/cloud-agent.js";
 
 /** Computer-card state while a takeover is still waiting on the user. */

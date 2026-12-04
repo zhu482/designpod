@@ -1,14 +1,14 @@
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import * as adapters from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
+import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
+import * as adapters from "@opendesignbot/adapters";
+import type { Actor } from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
 import {
   createLogger,
   createTestSink,
   getLogContext,
   installLogger,
   runWithLogContext,
-} from "@rakazo/logging";
+} from "@opendesignbot/logging";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VoiceDeps } from "./voice.js";

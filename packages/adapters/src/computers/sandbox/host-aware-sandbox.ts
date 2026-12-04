@@ -14,10 +14,10 @@ import type {
   TerminalRequest,
   WorkspaceDirectoryRequest,
   WorkspaceExportLimits,
-} from "@rakazo/adapter-kit";
-import type { PrismaClient } from "@rakazo/db";
-import { draftRecordingsOfLease, runAsSystem } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+} from "@opendesignbot/adapter-kit";
+import type { PrismaClient } from "@opendesignbot/db";
+import { draftRecordingsOfLease, runAsSystem } from "@opendesignbot/db";
+import { getLogger } from "@opendesignbot/logging";
 import {
   assertHostCommandsAllowed,
   DesktopSandboxProvider,

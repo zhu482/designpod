@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { SearchHit } from "@rakazo/contracts";
+import type { SearchHit } from "@opendesignbot/contracts";
 
 /** What kind of result a search hit is, shown beside its title. */
 export function searchKindLabel(hit: SearchHit): string {

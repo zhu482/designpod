@@ -3,8 +3,8 @@ import type {
   OrganizationInvitation,
   OrganizationMember,
   OrganizationMembers,
-} from "@rakazo/contracts";
-import { accountDisplay } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import { accountDisplay } from "@opendesignbot/core";
 import {
   Badge,
   Button,
@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
   Input,
   toast,
-} from "@rakazo/ui-web";
+} from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { Ellipsis as MoreHorizontal } from "lucide-react";
 import { useState } from "react";

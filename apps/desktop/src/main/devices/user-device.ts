@@ -3,20 +3,20 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import { hostname } from "node:os";
 import path from "node:path";
-import type { UserDeviceClientOptions } from "@rakazo/adapters/user-device-client";
+import type { UserDeviceClientOptions } from "@opendesignbot/adapters/user-device-client";
 import type {
   RakazoDesktopDevice,
   UserDevicePairRequest,
   UserDevicePairResponse,
-} from "@rakazo/contracts";
+} from "@opendesignbot/contracts";
 import {
   USER_DEVICE_PAIR_PATH,
   USER_DEVICE_PATH,
   USER_DEVICE_SESSION_PATH,
-} from "@rakazo/contracts";
-import { secureHttpOrigin } from "@rakazo/contracts/network-host";
-import { isRetryableError, parseRetryAfter } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
+} from "@opendesignbot/contracts";
+import { secureHttpOrigin } from "@opendesignbot/contracts/network-host";
+import { isRetryableError, parseRetryAfter } from "@opendesignbot/core";
+import { bestEffort } from "@opendesignbot/logging";
 import { readPrivateFile, writePrivateFile } from "../setup/setup-store.js";
 
 export interface DeviceTokenCipher {

@@ -1,13 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
-import type { PageState } from "@rakazo/contracts";
+import type { PageState } from "@opendesignbot/contracts";
 import {
   PAGE_STATE_KEY,
   PAGE_STATE_MAX_BYTES,
   PAGE_STATE_MAX_KEYS,
   PageStateSchema,
   pageStateBytes,
-} from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
+} from "@opendesignbot/contracts";
+import { ClientError } from "@opendesignbot/core";
 import * as z from "zod";
 import { readJsonColumn } from "../database/json-column.js";
 import type { Prisma } from "../generated/prisma/client.js";

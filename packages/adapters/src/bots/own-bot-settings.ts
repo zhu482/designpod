@@ -1,9 +1,9 @@
-import type { AdapterContext, SecretStore } from "@rakazo/adapter-kit";
-import { VoiceAccountError } from "@rakazo/adapter-kit";
-import type { Actor, BotSettingsValues, VoiceInfo } from "@rakazo/contracts";
-import { ThinkingLevelSchema } from "@rakazo/contracts";
-import type { PrismaClient } from "@rakazo/db";
-import { findDefaultVoiceCredential } from "@rakazo/db";
+import type { AdapterContext, SecretStore } from "@opendesignbot/adapter-kit";
+import { VoiceAccountError } from "@opendesignbot/adapter-kit";
+import type { Actor, BotSettingsValues, VoiceInfo } from "@opendesignbot/contracts";
+import { ThinkingLevelSchema } from "@opendesignbot/contracts";
+import type { PrismaClient } from "@opendesignbot/db";
+import { findDefaultVoiceCredential } from "@opendesignbot/db";
 import {
   connectedModelChoices,
   echoedQuery,

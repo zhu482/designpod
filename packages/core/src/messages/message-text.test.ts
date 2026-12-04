@@ -1,4 +1,4 @@
-import type { ThreadMessage } from "@rakazo/contracts";
+import type { ThreadMessage } from "@opendesignbot/contracts";
 import { describe, expect, it } from "vitest";
 import {
   copyableMessagesText,
