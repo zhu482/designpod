@@ -21,7 +21,7 @@ describe("parseDeepLink", () => {
       search: "?m=msg_42&routine=r1",
       hash: "#bottom",
     });
-    expect(parseDeepLink("ODB://APP/BotCase123")).toEqual({
+    expect(parseDeepLink("OPENDESIGNBOT://APP/BotCase123")).toEqual({
       botId: "BotCase123",
       search: "",
       hash: "",

@@ -41,7 +41,7 @@ describe("passkeyEntitlements", () => {
     const plist = passkeyEntitlements(base, "ABCDE12345", pkg.build.appId);
     expect(plist.startsWith(base.slice(0, base.lastIndexOf("</dict>")).trimEnd())).toBe(true);
     expect(plist).toContain(
-      "<key>com.apple.application-identifier</key>\n    <string>ABCDE12345.dev.odb.desktop</string>",
+      "<key>com.apple.application-identifier</key>\n    <string>ABCDE12345.dev.opendesignbot.desktop</string>",
     );
     expect(plist).toContain(
       `<key>com.apple.developer.associated-domains</key>\n    <array>\n      <string>webcredentials:${PASSKEY_RP_ID}</string>\n    </array>\n  </dict>\n</plist>`,
@@ -87,11 +87,13 @@ describe("self-hosted passkey domain", () => {
 
   it("defaults to the hosted server's domain", async () => {
     const passkeys = await load("");
-    expect(passkeys.PASSKEY_RP_ID).toBe(new URL(ODB_CLOUD_URL).hostname);
+    expect(passkeys.PASSKEY_RP_ID).toBe(
+      ODB_CLOUD_URL ? new URL(ODB_CLOUD_URL).hostname : "opendesignbot.dev",
+    );
   });
 
   it("associates the build with ODB_PASSKEY_RP_ID", async () => {
-    const passkeys = await load(" Open DesignBot.Example.org ");
+    const passkeys = await load(" Odb.Example.org ");
     expect(passkeys.PASSKEY_RP_ID).toBe("odb.example.org");
     expect(passkeys.passkeyEntitlements(base, "ABCDE12345", pkg.build.appId)).toContain(
       "<string>webcredentials:odb.example.org</string>",

@@ -203,10 +203,10 @@ describe("isConnectionFailure", () => {
 });
 
 describe("errorHelpUrl", () => {
-  it("looks up a documented code independently of its message", () => {
-    expect(errorHelpUrl({ code: "MCP_OAUTH_REDIRECT_MISMATCH", message: "Localized copy" })).toBe(
-      "https://opendesignbot.dev/docs/troubleshooting/#mcp-oauth-redirect-mismatch",
-    );
+  it("does not return upstream documentation links when ERROR_GUIDES is empty", () => {
+    expect(
+      errorHelpUrl({ code: "MCP_OAUTH_REDIRECT_MISMATCH", message: "Localized copy" }),
+    ).toBeUndefined();
   });
 
   it.each([

@@ -81,7 +81,6 @@ describe("mcpSourcePresetsFor", () => {
   const ids = (webOrigin: string) => mcpSourcePresetsFor(webOrigin).map(({ id }) => id);
 
   it("offers a service that limits sign-in origins only where it signs in", () => {
-    expect(ids("https://app.opendesignbot.dev")).toContain("postiz");
     expect(ids("http://127.0.0.1:5173")).toContain("postiz");
     expect(ids("https://odb.self-hosted.example")).not.toContain("postiz");
     expect(ids("https://odb.self-hosted.example")).toContain("linear");

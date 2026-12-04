@@ -1,6 +1,6 @@
-/** Repository tracked for self-update (blank until Open DesignBot publishes an official release repo). */
-export const OFFICIAL_REPO_URL = "";
-const OFFICIAL_REPO_URLS: readonly string[] = [];
+/** Repository tracked for self-update. */
+export const OFFICIAL_REPO_URL = "https://github.com/opendesignbot/open-designbot";
+const OFFICIAL_REPO_URLS: readonly string[] = [OFFICIAL_REPO_URL];
 export const DEFAULT_UPDATE_REMOTE = "origin";
 
 const SCP_LIKE = /^(?<user>[A-Za-z0-9._-]+)@(?<host>[A-Za-z0-9._-]+):(?<path>[^:]+)$/;

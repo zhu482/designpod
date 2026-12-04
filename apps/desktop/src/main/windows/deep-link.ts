@@ -2,9 +2,9 @@ import { isBotChatRouteId, isReservedAppSegment } from "@opendesignbot/core";
 import { bestEffort } from "@opendesignbot/logging";
 import type { BrowserWindow } from "electron";
 
-export const DEEP_LINK_SCHEME = "odb";
+export const DEEP_LINK_SCHEME = "opendesignbot";
 
-const BOT_LINK = /^odb:\/\/app\/([^/?#]+)(?:[?#].*)?$/i;
+const BOT_LINK = /^opendesignbot:\/\/app\/([^/?#]+)(?:[?#].*)?$/i;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: reject raw controls before URL normalization.
 const CONTROL_OR_WHITESPACE = /[\u0000-\u0020\u007f\s]/u;
 

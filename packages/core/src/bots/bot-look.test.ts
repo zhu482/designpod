@@ -40,6 +40,7 @@ describe("botLookState", () => {
     expect(botLookWithColor("#00C972", "#FF781C")).toBe("#FF781C");
     expect(botLookState(botLookWithShape("#FF781C", 5))).toEqual({
       photo: false,
+      croodles: false,
       shapeIndex: 5,
       color: "#FF781C",
       defaultLook: false,
@@ -54,6 +55,7 @@ describe("botLookState", () => {
     const photo = "data:image/webp;base64,AAAA";
     expect(botLookState(photo)).toEqual({
       photo: true,
+      croodles: false,
       shapeIndex: null,
       color: DEFAULT_BOT_AVATAR_COLOR,
       defaultLook: false,

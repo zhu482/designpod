@@ -25,7 +25,7 @@ describe("desktop package metadata", () => {
   it("registers the opendesignbot:// protocol scheme for packaged installers", () => {
     expect(packageJson.build?.protocols).toContainEqual({
       name: "Open DesignBot",
-      schemes: ["odb"],
+      schemes: ["opendesignbot"],
     });
   });
 

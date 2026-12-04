@@ -6,7 +6,8 @@ import { ODB_CLOUD_URL } from "../setup/setup-config.js";
  * inlines `ODB_PASSKEY_RP_ID`, so the app and its entitlements must be built with the same value.
  */
 export const PASSKEY_RP_ID =
-  process.env.ODB_PASSKEY_RP_ID?.trim().toLowerCase() || new URL(ODB_CLOUD_URL).hostname;
+  process.env.ODB_PASSKEY_RP_ID?.trim().toLowerCase() ||
+  (ODB_CLOUD_URL ? new URL(ODB_CLOUD_URL).hostname : "opendesignbot.dev");
 
 /**
  * Relying parties whose passkeys this build can use through the system passkey sheet. The

@@ -69,7 +69,7 @@ describe("repoIdentity", () => {
     expect(repoIdentity("https://github.com/opendesignbot/open-designbot")).toBe(identity);
     expect(repoIdentity("https://github.com/opendesignbot/open-designbot.git")).toBe(identity);
     expect(repoIdentity("git@github.com:opendesignbot/open-designbot.git")).toBe(identity);
-    expect(repoIdentity("ssh://git@github.com/Elie222/Open DesignBot")).toBe(identity);
+    expect(repoIdentity("ssh://git@github.com/OpenDesignBot/Open-DesignBot")).toBe(identity);
     expect(repoIdentity("not a url")).toBeNull();
   });
 
