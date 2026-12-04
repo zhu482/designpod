@@ -15,7 +15,7 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get inst
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 COPY xcapture.c .
-RUN cc -O3 -fPIC -shared -Wall -Wextra -Werror -o librakazo-xcapture.so xcapture.c \
+RUN cc -O3 -fPIC -shared -Wall -Wextra -Werror -o libodb-xcapture.so xcapture.c \
     -lX11 -lXext -lXdamage -lXfixes -lXtst -lpng
 
 # Google's Linux package signing key, checked by fingerprint, for BROWSER=chrome.
@@ -108,9 +108,9 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get inst
   && fd --version \
   && file --version \
   && sqlite3 --version \
-  && groupadd --gid 1000 rakazo \
-  && useradd --uid 1000 --gid rakazo --create-home --shell /bin/bash rakazo \
-  && mkdir -p /etc/rakazo/fluxbox /etc/chromium/policies/managed /etc/brave/policies/managed /etc/opt/chrome/policies/managed \
+  && groupadd --gid 1000 odb \
+  && useradd --uid 1000 --gid odb --create-home --shell /bin/bash odb \
+  && mkdir -p /etc/odb/fluxbox /etc/chromium/policies/managed /etc/brave/policies/managed /etc/opt/chrome/policies/managed \
   && printf '%s\n' '#!/bin/sh' 'exec xsetroot -solid "#111113" "$@"' > /usr/bin/fbsetbg \
   && chmod +x /usr/bin/fbsetbg \
   && ln -sfn /bin/true /usr/bin/xmessage
@@ -155,7 +155,7 @@ RUN set -eux; \
           '  "BraveVPNDisabled": true,' \
           '  "BraveNewsDisabled": true,' \
           '  "BraveTalkDisabled": true' \
-          '}' > /etc/brave/policies/managed/rakazo.json ;; \
+          '}' > /etc/brave/policies/managed/odb.json ;; \
       *) echo "unsupported BROWSER: $BROWSER (use chromium, chrome or brave)" >&2; exit 1 ;; \
     esac
 RUN ln -s "$(dpkg -L libnss-wrapper | grep '/libnss_wrapper.so$')" /usr/local/lib/libnss_wrapper.so
@@ -191,55 +191,55 @@ RUN set -eux; \
 # The page browser drives the visible Chromium through agent-browser, pinned and checked by sha256.
 COPY --chmod=755 install-agent-browser.sh /tmp/install-agent-browser.sh
 RUN /tmp/install-agent-browser.sh /usr/local/bin && rm /tmp/install-agent-browser.sh \
-  && mkdir -p /usr/local/lib/rakazo
+  && mkdir -p /usr/local/lib/odb
 ENV DISPLAY=:1
-ENV HOME=/home/rakazo
+ENV HOME=/home/odb
 # Keep UTF-8 explicit (an empty LANG broke non-ASCII file handling in the
 # file chooser for CJK-market users) and generate zh_CN.UTF-8 so deployments
 # that override the computer environment can opt in to a Chinese locale.
 RUN sed -i 's/^# zh_CN.UTF-8 UTF-8/zh_CN.UTF-8 UTF-8/' /etc/locale.gen && locale-gen
 ENV LANG=C.UTF-8
-ENV UV_TOOL_DIR=/home/rakazo/.local/share/uv/tools \
-    UV_TOOL_BIN_DIR=/home/rakazo/.local/bin \
-    UV_PYTHON_INSTALL_DIR=/home/rakazo/.local/share/uv/python
-WORKDIR /home/rakazo
+ENV UV_TOOL_DIR=/home/odb/.local/share/uv/tools \
+    UV_TOOL_BIN_DIR=/home/odb/.local/bin \
+    UV_PYTHON_INSTALL_DIR=/home/odb/.local/share/uv/python
+WORKDIR /home/odb
 # --chmod normalizes modes: a restrictive host umask (e.g. 077 on hardened hosts) would
 # otherwise leave these files unreadable to USER 1000 at runtime.
-COPY --chmod=755 start.sh /usr/local/bin/rakazo-computer
-COPY --chmod=644 user-env.sh /usr/local/lib/rakazo-user-env.sh
-COPY --chmod=755 control.py /usr/local/bin/rakazo-computer-control
+COPY --chmod=755 start.sh /usr/local/bin/odb-computer
+COPY --chmod=644 user-env.sh /usr/local/lib/odb-user-env.sh
+COPY --chmod=755 control.py /usr/local/bin/odb-computer-control
 # Tells the supervisor this control service accepts scrolls aimed at a point and sideways
 # scrolls; it sends those to older images through its fallback instead.
-LABEL rakazo.control.aimedScroll="1"
-COPY --from=capture-builder /build/librakazo-xcapture.so /usr/local/lib/librakazo-xcapture.so
-COPY --chmod=755 rakazo-browser /usr/local/bin/rakazo-browser
-COPY --chmod=755 rakazo-focus-or-launch /usr/local/bin/rakazo-focus-or-launch
-COPY --chmod=755 rakazo-page-browser /usr/local/bin/rakazo-page-browser
-COPY --chmod=644 page_secrets.py /usr/local/lib/rakazo/page_secrets.py
-COPY --chmod=644 rakazo-browser.desktop /usr/share/applications/rakazo-browser.desktop
-# Every type start.sh would register for rakazo-browser, so a boot whose home does not
+LABEL odb.control.aimedScroll="1"
+COPY --from=capture-builder /build/libodb-xcapture.so /usr/local/lib/libodb-xcapture.so
+COPY --chmod=755 odb-browser /usr/local/bin/odb-browser
+COPY --chmod=755 odb-focus-or-launch /usr/local/bin/odb-focus-or-launch
+COPY --chmod=755 odb-page-browser /usr/local/bin/odb-page-browser
+COPY --chmod=644 page_secrets.py /usr/local/lib/odb/page_secrets.py
+COPY --chmod=644 odb-browser.desktop /usr/share/applications/odb-browser.desktop
+# Every type start.sh would register for odb-browser, so a boot whose home does not
 # override them skips the slow xdg-mime and xdg-settings calls.
 COPY --chmod=644 mimeapps.list /etc/xdg/mimeapps.list
-# Rakazo keeps credentials itself; the browser's save prompts would cover pages.
+# Open DesignBot keeps credentials itself; the browser's save prompts would cover pages.
 # Pop-ups open: one a page opens after making a report would be blocked unseen.
-COPY --chmod=644 browser-policy.json /etc/chromium/policies/managed/rakazo-browser.json
-COPY --chmod=644 browser-policy.json /etc/brave/policies/managed/rakazo-browser.json
-COPY --chmod=644 browser-policy.json /etc/opt/chrome/policies/managed/rakazo-browser.json
-COPY --chmod=644 fluxbox.init /etc/rakazo/fluxbox/init
-COPY --chmod=644 fluxbox.apps /etc/rakazo/fluxbox/apps
-COPY --chmod=644 fluxbox.menu /etc/rakazo/fluxbox/menu
+COPY --chmod=644 browser-policy.json /etc/chromium/policies/managed/odb-browser.json
+COPY --chmod=644 browser-policy.json /etc/brave/policies/managed/odb-browser.json
+COPY --chmod=644 browser-policy.json /etc/opt/chrome/policies/managed/odb-browser.json
+COPY --chmod=644 fluxbox.init /etc/odb/fluxbox/init
+COPY --chmod=644 fluxbox.apps /etc/odb/fluxbox/apps
+COPY --chmod=644 fluxbox.menu /etc/odb/fluxbox/menu
 COPY --chmod=644 embed.html /usr/share/novnc/embed.html
 COPY --chmod=644 clipboard-bridge.js /usr/share/novnc/clipboard-bridge.js
 COPY --chmod=644 mobile-keyboard.js /usr/share/novnc/mobile-keyboard.js
 # Login shells source this after Debian's /etc/profile resets PATH. The home
 # volume hides /etc/skel, so ~/.local/bin has to be restored from the image.
-COPY --chmod=644 rakazo-local-bin.sh /etc/profile.d/rakazo-local-bin.sh
+COPY --chmod=644 odb-local-bin.sh /etc/profile.d/odb-local-bin.sh
 # Strip CR so shebangs work even if the build context came from a CRLF checkout.
 RUN ldconfig \
-  && sed -i 's/\r$//' /usr/local/bin/rakazo-computer /usr/local/lib/rakazo-user-env.sh /usr/local/bin/rakazo-computer-control /usr/local/bin/rakazo-browser /usr/local/bin/rakazo-focus-or-launch /usr/local/bin/rakazo-page-browser \
-    /usr/local/lib/rakazo/page_secrets.py \
-    /etc/rakazo/fluxbox/init /etc/rakazo/fluxbox/apps /etc/rakazo/fluxbox/menu \
-    /etc/profile.d/rakazo-local-bin.sh /etc/xdg/mimeapps.list
+  && sed -i 's/\r$//' /usr/local/bin/odb-computer /usr/local/lib/odb-user-env.sh /usr/local/bin/odb-computer-control /usr/local/bin/odb-browser /usr/local/bin/odb-focus-or-launch /usr/local/bin/odb-page-browser \
+    /usr/local/lib/odb/page_secrets.py \
+    /etc/odb/fluxbox/init /etc/odb/fluxbox/apps /etc/odb/fluxbox/menu \
+    /etc/profile.d/odb-local-bin.sh /etc/xdg/mimeapps.list
 # Agent-authored scripts often use the unversioned name. Keep it on the installed Python 3.
 RUN ln -s /usr/bin/python3 /usr/local/bin/python \
   && python -c 'import sys; assert sys.version_info.major == 3'
@@ -248,11 +248,11 @@ EXPOSE 7070 6080 6081 6082 6083 6084 6085 6086 6087 6088 6089 6090 6091 6092 609
 # Docker exec does not inherit PID 1's exports, so every process gets the same
 # identity lookup. Startup creates these private files for the effective UID/GID.
 ENV LD_PRELOAD=/usr/local/lib/libnss_wrapper.so \
-    NSS_WRAPPER_PASSWD=/tmp/rakazo-nss/passwd \
-    NSS_WRAPPER_GROUP=/tmp/rakazo-nss/group
+    NSS_WRAPPER_PASSWD=/tmp/odb-nss/passwd \
+    NSS_WRAPPER_GROUP=/tmp/odb-nss/group
 # All execs share the boot session bus. An absent socket gives a connection
 # error without triggering D-Bus autolaunch.
-ENV DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/rakazo/session-bus
+ENV DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/odb/session-bus
 USER 1000:1000
 # Start Bash without the wrapper; user-env enables it once both files exist.
-CMD ["/usr/bin/env", "-u", "LD_PRELOAD", "/usr/local/bin/rakazo-computer"]
+CMD ["/usr/bin/env", "-u", "LD_PRELOAD", "/usr/local/bin/odb-computer"]

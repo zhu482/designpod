@@ -632,7 +632,7 @@ describe("InMemoryJobQueue", () => {
       "@opendesignbot/logging"
     );
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-worker", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-worker", sinks: [sink] }));
     const queue = new InMemoryJobQueue();
     const target = handlers();
     await queue.start(target);

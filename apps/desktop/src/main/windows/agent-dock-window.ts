@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { RakazoDesktopAgentDockConfig } from "@opendesignbot/contracts";
+import type { OdbDesktopAgentDockConfig } from "@opendesignbot/contracts";
 import { BrowserWindow, globalShortcut, screen } from "electron";
 import { appWindowTargets, desktop } from "../desktop-state.js";
 import { handleIpc } from "../ipc/ipc.js";
 import { reportDesktopError } from "../system/monitoring.js";
 
-const DEFAULT_DOCK_CONFIG: RakazoDesktopAgentDockConfig = {
+const DEFAULT_DOCK_CONFIG: OdbDesktopAgentDockConfig = {
   enabled: false,
   side: "right",
   trigger: "click",
@@ -25,7 +25,7 @@ function clampOffsetYPercent(raw: unknown, fallback = 50): number {
   return Math.min(86, Math.max(14, Math.round(raw)));
 }
 
-let config: RakazoDesktopAgentDockConfig = { ...DEFAULT_DOCK_CONFIG };
+let config: OdbDesktopAgentDockConfig = { ...DEFAULT_DOCK_CONFIG };
 let expanded = false;
 let lastExpandedAt = 0;
 let targetBaseUrl: string | null = null;
@@ -195,7 +195,7 @@ export async function startAgentDock(userDataDir: string) {
   const filePath = path.join(userDataDir, "agent-dock.json");
   try {
     const raw = await readFile(filePath, "utf8");
-    const parsed = JSON.parse(raw) as Partial<RakazoDesktopAgentDockConfig>;
+    const parsed = JSON.parse(raw) as Partial<OdbDesktopAgentDockConfig>;
     config = {
       enabled: typeof parsed.enabled === "boolean" ? parsed.enabled : DEFAULT_DOCK_CONFIG.enabled,
       side: parsed.side === "left" || parsed.side === "right" ? parsed.side : DEFAULT_DOCK_CONFIG.side,
@@ -221,7 +221,7 @@ export async function startAgentDock(userDataDir: string) {
   handleIpc("desktop.agentDock.set", async (_event, rawPatch) => {
     const patch =
       rawPatch && typeof rawPatch === "object"
-        ? (rawPatch as Partial<RakazoDesktopAgentDockConfig>)
+        ? (rawPatch as Partial<OdbDesktopAgentDockConfig>)
         : {};
     config = {
       enabled: typeof patch.enabled === "boolean" ? patch.enabled : config.enabled,

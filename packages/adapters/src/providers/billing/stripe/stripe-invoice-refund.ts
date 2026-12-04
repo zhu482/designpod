@@ -34,7 +34,7 @@ const refundSchema = z.object({
   metadata: z.record(z.string(), z.string()).nullish(),
 });
 /** Marks the refunds this sends, so a repeat never mistakes someone else's refund for its own. */
-const REFUND_MARK = "rakazo_operator_refund";
+const REFUND_MARK = "odb_operator_refund";
 
 type StripeInvoiceApi = {
   request(method: "GET" | "POST", path: string, params?: Record<string, unknown>): Promise<unknown>;

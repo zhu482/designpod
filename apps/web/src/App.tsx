@@ -228,7 +228,7 @@ function SessionApp() {
     return <SessionUnavailable refetch={session.refetch} />;
   }
   if (gate === "loading" && !nextHoldingAnonymous) {
-    return <PageLoading data-rakazo-app-state="session-pending" />;
+    return <PageLoading data-odb-app-state="session-pending" />;
   }
 
   const user = session.data?.user;
@@ -236,7 +236,7 @@ function SessionApp() {
     <QueryUserProvider value={user?.id ?? null}>
       <AiDataConsentPrompt key={user?.id ?? "anonymous"} />
       <MarkdownLinkPrompt>
-        <div className="h-full" data-rakazo-app-state="ready">
+        <div className="h-full" data-odb-app-state="ready">
           <Suspense fallback={<PageLoading />}>
             <Routes>
               <Route
@@ -521,7 +521,7 @@ function SessionUnavailable({ refetch }: { refetch: () => Promise<void> }) {
 /** L4: Last resort for a render failure no inner boundary caught: offer unified calm reload page. */
 function AppFailed() {
   return (
-    <div className="h-full bg-background" data-rakazo-app-state="failed">
+    <div className="h-full bg-background" data-odb-app-state="failed">
       <PageCrashFallback
         title="页面遇到了一点小状况"
         description={<Trans>Something went wrong. Try again.</Trans>}

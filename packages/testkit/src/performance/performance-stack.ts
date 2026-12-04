@@ -42,10 +42,10 @@ export function benchmarkEnvironment(options: {
     STRIPE_PRICE_ID: "",
     SENTRY_DSN: "",
     SENTRY_BROWSER_DSN: "",
-    BETTER_AUTH_SECRET: "rakazo-benchmark-auth-secret-over-32-characters",
-    ENCRYPTION_KEY: "rakazo-benchmark-encryption-key-over-32-characters",
-    SANDBOX_SUPERVISOR_TOKEN: "rakazo-benchmark-supervisor-token-over-32-characters",
-    SCREEN_PROXY_SECRET: "rakazo-benchmark-screen-proxy-secret-over-32-characters",
+    BETTER_AUTH_SECRET: "odb-benchmark-auth-secret-over-32-characters",
+    ENCRYPTION_KEY: "odb-benchmark-encryption-key-over-32-characters",
+    SANDBOX_SUPERVISOR_TOKEN: "odb-benchmark-supervisor-token-over-32-characters",
+    SCREEN_PROXY_SECRET: "odb-benchmark-screen-proxy-secret-over-32-characters",
     BETTER_AUTH_URL: webOrigin,
     WEB_ORIGIN: webOrigin,
     API_PORT: String(options.apiPort),
@@ -73,7 +73,7 @@ export async function startBenchmarkDatabase(serverUrl: string | undefined) {
   }
   const admin = new URL(serverUrl);
   const url = new URL(serverUrl);
-  const name = `rakazo_bench_${randomUUID().replaceAll("-", "")}`;
+  const name = `odb_bench_${randomUUID().replaceAll("-", "")}`;
   url.pathname = `/${name}`;
   await adminQuery(admin.href, `CREATE DATABASE "${name}"`);
   return {

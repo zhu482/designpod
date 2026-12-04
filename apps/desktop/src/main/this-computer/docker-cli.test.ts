@@ -223,7 +223,7 @@ describe("classifyDockerFailure", () => {
     ["Error response from daemon: manifest unknown", "image-not-found"],
     ["pull access denied for ghcr.io/x/y, repository does not exist", "image-not-found"],
     [
-      'Error response from daemon: failed to resolve reference "ghcr.io/elie222/rakazo/computer:v0.3.5": ghcr.io/elie222/rakazo/computer:v0.3.5: not found',
+      'Error response from daemon: failed to resolve reference "ghcr.io/opendesignbot/computer:v0.3.5": ghcr.io/opendesignbot/computer:v0.3.5: not found',
       "image-not-found",
     ],
     ["Get https://ghcr.io/v2/: dial tcp: lookup ghcr.io: no such host", "network"],
@@ -299,7 +299,7 @@ describe("runDocker", () => {
   const options = { cwd: process.cwd(), env: { PATH: process.env.PATH ?? "" }, timeoutMs: 10_000 };
 
   it("preserves the Windows plugin discovery directory when running Compose", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "rakazo-compose-discovery-"));
+    const root = mkdtempSync(path.join(tmpdir(), "odb-compose-discovery-"));
     roots.push(root);
     const programFiles = path.join(root, "Program Files");
     const plugins = path.join(programFiles, "Docker", "cli-plugins");
@@ -334,7 +334,7 @@ describe("runDocker", () => {
   it.skipIf(process.platform === "win32")(
     "lets a CLI outside Rancher find its credential helper after a GUI launch",
     async () => {
-      const root = mkdtempSync(path.join(tmpdir(), "rakazo-rancher-helper-"));
+      const root = mkdtempSync(path.join(tmpdir(), "odb-rancher-helper-"));
       roots.push(root);
       const bin = path.join(root, ".rd", "bin");
       const helper = `docker-credential-${path.basename(root)}`;
@@ -436,7 +436,7 @@ describe("runDocker", () => {
   });
 
   it("treats shell syntax in a missing program path literally", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "rakazo-docker-command-"));
+    const root = mkdtempSync(path.join(tmpdir(), "odb-docker-command-"));
     roots.push(root);
     const injected = await runDocker(`${node}; touch pwned`, [], { ...options, cwd: root });
     expect(injected.code).toBe(1);
@@ -447,7 +447,7 @@ describe("runDocker", () => {
   it.skipIf(process.platform === "win32")(
     "runs executable paths containing punctuation and .com",
     async () => {
-      const root = mkdtempSync(path.join(tmpdir(), "rakazo-docker-command-"));
+      const root = mkdtempSync(path.join(tmpdir(), "odb-docker-command-"));
       roots.push(root);
       const binary = path.join(root, "node$&';.com");
       symlinkSync(node, binary);

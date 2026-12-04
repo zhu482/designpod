@@ -48,7 +48,7 @@ export class PostgresRealtimeFanout implements RealtimeFanout {
       (() =>
         new Client({
           connectionString: options.connectionString,
-          application_name: "rakazo-realtime",
+          application_name: "odb-realtime",
           connectionTimeoutMillis: 5_000,
           // An idle listener never writes, so without probes a failover leaves it deaf.
           ...DATABASE_KEEPALIVE,

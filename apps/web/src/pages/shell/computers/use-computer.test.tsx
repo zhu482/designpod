@@ -77,11 +77,11 @@ async function read() {
   });
 }
 
-async function report(rakazoScreen: string) {
+async function report(odbScreen: string) {
   const frame = container.querySelector("iframe");
   await act(async () => {
     window.dispatchEvent(
-      new MessageEvent("message", { data: { rakazoScreen }, source: frame?.contentWindow }),
+      new MessageEvent("message", { data: { odbScreen }, source: frame?.contentWindow }),
     );
   });
 }
@@ -555,10 +555,10 @@ it("keeps a newer read's answer when the hung reconnect read runs out of time", 
 const proxied = (policy: "view" | "control", token: string) =>
   `/novnc/session/${policy}/9999999999999.${token}/embed.html`;
 
-async function reportFrom(frame: HTMLIFrameElement, rakazoScreen: string) {
+async function reportFrom(frame: HTMLIFrameElement, odbScreen: string) {
   await act(async () => {
     window.dispatchEvent(
-      new MessageEvent("message", { data: { rakazoScreen }, source: frame.contentWindow }),
+      new MessageEvent("message", { data: { odbScreen }, source: frame.contentWindow }),
     );
   });
 }

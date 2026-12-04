@@ -69,7 +69,7 @@ type ArchiveLimits = typeof ACCOUNT_IMPORT_LIMITS & { artifactBytes: number };
 const MESSAGE_BATCH_SIZE = 500;
 
 /** Prefix of the private spool files, exposed so tests can assert cleanup. */
-export const SPOOL_PREFIX = "rakazo-account-import-archive-";
+export const SPOOL_PREFIX = "odb-account-import-archive-";
 
 const READ_SPILL_BYTES = 16 * 1024;
 
@@ -83,7 +83,7 @@ export class AccountImportError extends Error {
   }
 }
 
-const unreadable = () => new AccountImportError("The file is not a readable Rakazo export.");
+const unreadable = () => new AccountImportError("The file is not a readable Open DesignBot export.");
 const invalidEntry = () => new AccountImportError("The export contains an unexpected file.");
 const outOfOrder = () => new AccountImportError("The export's files are out of order.");
 const missingRecord = () => new AccountImportError("The export refers to a missing record.");
@@ -542,7 +542,7 @@ class AccountImporter implements ArchiveSink {
       }
     });
     this.created.push({ ...created, sourceId: space.id });
-    const tempDir = await mkdtemp(path.join(tmpdir(), "rakazo-account-import-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "odb-account-import-"));
     return new SpaceImport(space.id, { ...this.actor, spaceId: created.id }, tempDir);
   }
 
@@ -1105,7 +1105,7 @@ function parseManifest(bytes: Uint8Array): AccountExportManifest {
   const manifest = AccountExportManifestSchema.safeParse(parsed);
   if (manifest.success) return manifest.data;
   if (version !== ACCOUNT_EXPORT_VERSION)
-    throw new AccountImportError("This export is from a newer version of Rakazo.");
+    throw new AccountImportError("This export is from a newer version of Open DesignBot.");
   throw unreadable();
 }
 

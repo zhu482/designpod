@@ -56,12 +56,12 @@ export function grokBotErrorText(code: GrokBotExportErrorCode): string {
   }
 }
 
-export function rakazoExportErrorText(code: GrokBotExportErrorCode): string {
+export function odbExportErrorText(code: GrokBotExportErrorCode): string {
   return code === "not_export" ? t`That isn't a bot export from Open DesignBot.` : grokBotErrorText(code);
 }
 
-/** A refused Rakazo bot import, in words that fit its one block of instructions. */
-export function rakazoImportErrorText(error: unknown): string | undefined {
+/** A refused Open DesignBot bot import, in words that fit its one block of instructions. */
+export function odbImportErrorText(error: unknown): string | undefined {
   return agentImportErrorReason(error) === "instructions_too_long"
     ? t`Its instructions are longer than a bot can have.`
     : agentImportErrorText(error);

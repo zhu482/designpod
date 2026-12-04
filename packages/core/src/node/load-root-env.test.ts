@@ -6,7 +6,7 @@ import { loadRootEnv } from "./load-root-env.js";
 
 let root: string;
 beforeEach(() => {
-  root = mkdtempSync(path.join(tmpdir(), "rakazo-env-test-"));
+  root = mkdtempSync(path.join(tmpdir(), "odb-env-test-"));
   writeFileSync(path.join(root, ".env"), "ODB_TEST_ENV_SENTINEL=fixture\nDATA_DIR=./data\n");
   vi.spyOn(process, "cwd").mockReturnValue(root);
   vi.stubEnv("ODB_TEST_ENV_SENTINEL", undefined);

@@ -28,7 +28,7 @@ describe("Loom Personal Library Full Closure (/api/loom/personal-assets/*)", () 
   let promptCalls: Array<{ scope: { userId: string; spaceId: string }; prompt: string }>;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "rakazo-loom-lib-closure-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "odb-loom-lib-closure-"));
     promptCalls = [];
     const actor: Actor = {
       userId: "user-1",

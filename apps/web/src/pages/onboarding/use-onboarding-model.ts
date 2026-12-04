@@ -17,8 +17,8 @@ import { analyticsSurface } from "../../lib/platform/desktop";
 import { rpc } from "../../lib/query/rpc";
 import { useModelConnectionForm } from "../model-settings/use-model-connection-form";
 
-/** Rakazo credits sit among the providers as the one choice that needs no account of its own. */
-const CREDITS_OPTION = "__rakazo_credits__";
+/** Open DesignBot credits sit among the providers as the one choice that needs no account of its own. */
+const CREDITS_OPTION = "__odb_credits__";
 /** Select value for a hosted compatible service; the rest of the value is its base URL. */
 const ENDPOINT_PRESET_OPTION = "endpoint-preset:";
 /** A provider whose catalog entry offers both sign-in and a key appears once per way to connect. */

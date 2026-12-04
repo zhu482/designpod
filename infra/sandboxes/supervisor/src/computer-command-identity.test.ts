@@ -27,7 +27,7 @@ beforeEach(() => {
   mock.failWhen = () => false;
   mock.inspect.mockResolvedValue({
     Config: {
-      Labels: { "rakazo.managed": "true", "rakazo.botId": "bot", "rakazo.spaceId": "space" },
+      Labels: { "odb.managed": "true", "odb.botId": "bot", "odb.spaceId": "space" },
     },
     State: { Running: true, StartedAt: "2026-01-01T00:00:00Z" },
     HostConfig: {},
@@ -52,8 +52,8 @@ function post(path: string, body: unknown) {
     headers: {
       authorization: `Bearer ${resolveSupervisorToken(process.env)}`,
       "content-type": "application/json",
-      "x-rakazo-bot-id": "bot",
-      "x-rakazo-space-id": "space",
+      "x-odb-bot-id": "bot",
+      "x-odb-space-id": "space",
     },
     body: JSON.stringify(body),
   });
@@ -163,7 +163,7 @@ describe("computer command identity", () => {
   it("computer-exec-screen-cdp-port", async () => {
     const opened = mock.exec.getMockImplementation();
     mock.exec.mockImplementation(async (options: ExecOptions) => {
-      if (!options.Cmd.includes("/usr/local/bin/rakazo-page-browser")) return opened?.(options);
+      if (!options.Cmd.includes("/usr/local/bin/odb-page-browser")) return opened?.(options);
       return {
         start: async () =>
           Duplex.from({
@@ -188,14 +188,14 @@ describe("computer command identity", () => {
       };
     });
     const computer = "computer-cdp";
-    // One Team Computer. The container owner stays on x-rakazo-bot-id; each bot is a screen.
+    // One Team Computer. The container owner stays on x-odb-bot-id; each bot is a screen.
     const headers = (screenId: string) => ({
       authorization: `Bearer ${resolveSupervisorToken(process.env)}`,
       "content-type": "application/json",
-      "x-rakazo-bot-id": "bot",
-      "x-rakazo-space-id": "space",
-      "x-rakazo-screen-id": screenId,
-      "x-rakazo-screen-lease-id": `${screenId}:1`,
+      "x-odb-bot-id": "bot",
+      "x-odb-space-id": "space",
+      "x-odb-screen-id": screenId,
+      "x-odb-screen-lease-id": `${screenId}:1`,
     });
     const open = (screenId: string) =>
       supervisorApp.request(`/computers/${computer}/browser`, {
@@ -218,9 +218,9 @@ describe("computer command identity", () => {
         .at(-1)?.Env;
     };
     const workspace = [
-      "HOME=/home/rakazo",
-      "PATH=/home/rakazo/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-      "NPM_CONFIG_PREFIX=/home/rakazo/.local",
+      "HOME=/home/odb",
+      "PATH=/home/odb/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "NPM_CONFIG_PREFIX=/home/odb/.local",
       "PIP_USER=1",
     ];
     expect(await shell("bot-b")).toEqual(["DISPLAY=:2", "ODB_CDP_PORT=9223", ...workspace]);

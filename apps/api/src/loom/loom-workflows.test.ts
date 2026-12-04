@@ -41,7 +41,7 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
   let webhookCalls: Array<{ url: string; payload: Record<string, unknown> }>;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "rakazo-loom-wf-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "odb-loom-wf-"));
     llmCalls = [];
     llmImageCalls = [];
     mediaCalls = [];

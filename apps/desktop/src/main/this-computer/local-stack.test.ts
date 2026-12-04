@@ -80,7 +80,7 @@ describe("defaultSleep", () => {
 
 describe("stack locations", () => {
   it("keeps the compose project under user data", () => {
-    expect(stackDir("/data/rakazo")).toBe(path.join("/data/rakazo", "stack"));
+    expect(stackDir("/data/odb")).toBe(path.join("/data/odb", "stack"));
   });
 
   it("reads resources from the bundle when packaged and from the repo otherwise", () => {
@@ -130,7 +130,7 @@ describe("renderStackEnv", () => {
     expect(lines.some((line) => line.startsWith("ODB_IMAGE_TAG="))).toBe(false);
     expect(lines.some((line) => line.startsWith("ODB_COMPUTER_IMAGE_TAG="))).toBe(false);
     // Everything else, including the image names and empty optional keys, stays verbatim.
-    expect(lines).toContain("ODB_IMAGE=ghcr.io/elie222/rakazo/app");
+    expect(lines).toContain("ODB_IMAGE=ghcr.io/opendesignbot/app");
     expect(lines).toContain("SANDBOX_PROVIDER=docker");
     expect(lines).toContain("OPENROUTER_API_KEY=");
     expect(rendered.endsWith("\n")).toBe(template.endsWith("\n"));
@@ -146,7 +146,7 @@ describe("renderStackEnv", () => {
 describe("ensureStackEnv", () => {
   let dir: string;
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "rakazo-stack-env-"));
+    dir = await mkdtemp(path.join(tmpdir(), "odb-stack-env-"));
   });
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
@@ -251,7 +251,7 @@ describe("parseStackEnv", () => {
 describe("stack identity", () => {
   let dir: string;
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "rakazo-stack-token-"));
+    dir = await mkdtemp(path.join(tmpdir(), "odb-stack-token-"));
   });
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
@@ -384,11 +384,11 @@ describe("reduceStackState", () => {
   it("records why Docker is unavailable", () => {
     const state = reduceStackState(reduceStackState(start, { type: "check-start" }), {
       type: "docker-missing",
-      message: "Rakazo needs Docker to run on this computer.",
+      message: "Open DesignBot needs Docker to run on this computer.",
     });
     expect(state).toMatchObject({
       phase: "docker-missing",
-      message: "Rakazo needs Docker to run on this computer.",
+      message: "Open DesignBot needs Docker to run on this computer.",
     });
   });
 });
@@ -440,7 +440,7 @@ const ok: Script = (args) => {
   if (args[0] === "info") return { stdout: "27.1.1\n" };
   const subcommand = args[7];
   if (subcommand === "pull") return { lines: ["app Pulled", "computer Pulled"] };
-  if (subcommand === "up") return { lines: ["Container rakazo-web-1 Started"] };
+  if (subcommand === "up") return { lines: ["Container odb-web-1 Started"] };
   return {};
 };
 
@@ -450,7 +450,7 @@ describe("LocalStackController", () => {
   let phases: string[];
 
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), "rakazo-stack-"));
+    root = await mkdtemp(path.join(tmpdir(), "odb-stack-"));
     calls = [];
     phases = [];
   });
@@ -558,7 +558,7 @@ describe("LocalStackController", () => {
     expect(state.output).toEqual([
       "app Pulled",
       "computer Pulled",
-      "Container rakazo-web-1 Started",
+      "Container odb-web-1 Started",
     ]);
     expect(phases).toEqual([
       "checking-docker",
@@ -614,12 +614,12 @@ describe("LocalStackController", () => {
   it("keeps lifecycle commands off the standalone project despite environment overrides", async () => {
     const dir = path.join(root, "stack");
     await mkdir(dir, { recursive: true });
-    await writeFile(path.join(dir, STACK_ENV_FILE), "COMPOSE_PROJECT_NAME=rakazo\n");
-    const stack = controller({ env: { COMPOSE_PROJECT_NAME: "rakazo" } }, (args) =>
+    await writeFile(path.join(dir, STACK_ENV_FILE), "COMPOSE_PROJECT_NAME=odb\n");
+    const stack = controller({ env: { COMPOSE_PROJECT_NAME: "odb" } }, (args) =>
       args[7] === "up" ? { code: 1, stderr: "port is already allocated" } : ok(args),
     );
     expect((await stack.start()).phase).toBe("failed");
-    // A fresh process must stop the same desktop project without discovering or adopting rakazo.
+    // A fresh process must stop the same desktop project without discovering or adopting odb.
     expect((await controller().stop()).phase).toBe("idle");
     const commands = calls.filter(
       (call) => call.args[0] === "compose" && call.args[1] !== "version",
@@ -634,7 +634,7 @@ describe("LocalStackController", () => {
       "stop",
     ]);
     for (const call of commands) {
-      expect(call.args.slice(5, 7)).toEqual(["--project-name", "rakazo-desktop"]);
+      expect(call.args.slice(5, 7)).toEqual(["--project-name", "odb-desktop"]);
       expect(call.env).not.toHaveProperty("COMPOSE_PROJECT_NAME");
     }
   });
@@ -1017,7 +1017,7 @@ describe("LocalStackController", () => {
     const state = await stack.start();
     expect(state).toMatchObject({
       phase: "docker-missing",
-      message: "Rakazo needs Docker to run on this computer.",
+      message: "Open DesignBot needs Docker to run on this computer.",
     });
     expect(calls).toEqual([]);
     await expect(stat(path.join(root, "stack", STACK_ENV_FILE))).rejects.toThrow();
@@ -1094,7 +1094,7 @@ describe("LocalStackController", () => {
   it("names Docker Desktop when it is missing on macOS and Windows", async () => {
     const stack = controller({ platform: "darwin", exists: () => false });
     expect((await stack.start()).message).toBe(
-      "Rakazo needs Docker Desktop to run on this computer.",
+      "Open DesignBot needs Docker Desktop to run on this computer.",
     );
   });
 
@@ -1308,7 +1308,7 @@ describe("LocalStackController", () => {
           return {
             code: 1,
             [stream]:
-              "failed to create network rakazo-desktop_data: Error response from daemon: all predefined address pools have been fully subnetted",
+              "failed to create network odb-desktop_data: Error response from daemon: all predefined address pools have been fully subnetted",
           };
         }
         return ok(args);

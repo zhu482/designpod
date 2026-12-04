@@ -20,7 +20,7 @@ export interface AcpAgentDescriptor {
   signIn?: string;
   /**
    * How one turn starts the CLI: with every one of its own tools, settings, instruction files and
-   * plugins off, the tool server's tools allowed, and Rakazo's instructions as its system prompt.
+   * plugins off, the tool server's tools allowed, and Open DesignBot's instructions as its system prompt.
    * `files` is a private folder for this turn only.
    */
   launch(input: {
@@ -32,13 +32,13 @@ export interface AcpAgentDescriptor {
   }): Promise<{ args: string[]; env: Record<string, string> }>;
   /**
    * The `_meta` every session request carries, for a CLI that takes its settings (its own tools
-   * off, Rakazo's instructions as its system prompt) per session instead of at launch.
+   * off, Open DesignBot's instructions as its system prompt) per session instead of at launch.
    */
   sessionMeta?(input: { instructions: string; toolServer?: string }): Record<string, unknown>;
   /** Whether to allow the CLI to invoke its own tools or permission requests without aborting the turn. */
   allowOwnTools?: boolean;
   /**
-   * Whether the runtime must prepend Rakazo's system instructions into the ACP session prompt
+   * Whether the runtime must prepend Open DesignBot's system instructions into the ACP session prompt
    * because this CLI's `launch()` / `sessionMeta()` cannot pass a system prompt natively.
    */
   injectInstructionsInPrompt?: boolean;

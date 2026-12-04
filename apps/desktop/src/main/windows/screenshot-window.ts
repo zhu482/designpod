@@ -5,8 +5,8 @@ import { promisify } from "node:util";
 
 const DIST_DIR = path.dirname(fileURLToPath(import.meta.url));
 import type {
-  RakazoDesktopScreenshotAction,
-  RakazoDesktopScreenshotCaptureResult,
+  OdbDesktopScreenshotAction,
+  OdbDesktopScreenshotCaptureResult,
 } from "@opendesignbot/contracts";
 import {
   BrowserWindow,
@@ -32,7 +32,7 @@ export interface DetectedWindowRect {
 }
 
 interface ScreenshotOverlaySubmitPayload {
-  action: RakazoDesktopScreenshotAction;
+  action: OdbDesktopScreenshotAction;
   dataUrl: string;
   width: number;
   height: number;
@@ -204,7 +204,7 @@ function ensureOverlayIpc() {
 
 export async function openNativeScreenshotOverlay(
   hideWindow: boolean,
-): Promise<RakazoDesktopScreenshotCaptureResult> {
+): Promise<OdbDesktopScreenshotCaptureResult> {
   ensureOverlayIpc();
 
   if (activeOverlayWindow && !activeOverlayWindow.isDestroyed()) {

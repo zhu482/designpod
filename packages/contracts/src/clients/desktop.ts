@@ -26,7 +26,7 @@ export interface DesktopUpdateState {
   checkedAt: string | null;
 }
 
-export interface RakazoDesktopUpdate {
+export interface OdbDesktopUpdate {
   state: () => Promise<DesktopUpdateState>;
   check: () => Promise<DesktopUpdateState>;
   download: () => Promise<DesktopUpdateState>;
@@ -34,7 +34,7 @@ export interface RakazoDesktopUpdate {
   install: () => Promise<DesktopUpdateState>;
 }
 
-export interface RakazoDesktopOAuthCallback {
+export interface OdbDesktopOAuthCallback {
   code: string;
   state?: string;
 }
@@ -43,17 +43,17 @@ export interface RakazoDesktopOAuthCallback {
  * A per-server MCP sign-in window is named this prefix plus its server id, so
  * the desktop shell can give it that server's own browser session.
  */
-export const MCP_SIGNIN_WINDOW_PREFIX = "rakazo-mcp-signin:";
+export const MCP_SIGNIN_WINDOW_PREFIX = "odb-mcp-signin:";
 
 /** A code the app's own MCP callback page carried, captured before that page loads. */
-export interface RakazoDesktopMcpOAuthCallback {
+export interface OdbDesktopMcpOAuthCallback {
   serverId: string;
   /** Null when the provider refused or the user declined. */
   code: string | null;
   state: string;
 }
 
-export interface RakazoDesktopDevice {
+export interface OdbDesktopDevice {
   /** Null until paired. */
   deviceId: string | null;
   name: string;
@@ -65,7 +65,7 @@ export interface RakazoDesktopDevice {
  * `result` carries the session's whole text so far, `error` a Web Speech error code,
  * and `end` always comes last.
  */
-export type RakazoDesktopSpeechEvent =
+export type OdbDesktopSpeechEvent =
   | { session: number; type: "result"; text: string }
   | { session: number; type: "error"; error: string }
   | { session: number; type: "end" };
@@ -93,13 +93,13 @@ export function isDesktopMenuCommand(value: unknown): value is DesktopMenuComman
   return (DESKTOP_MENU_COMMANDS as readonly unknown[]).includes(value);
 }
 
-export interface RakazoDesktopPageApp {
+export interface OdbDesktopPageApp {
   appId: string;
   pageId: string;
   title: string;
 }
 
-export interface RakazoDesktopPageAppInstall extends RakazoDesktopPageApp {
+export interface OdbDesktopPageAppInstall extends OdbDesktopPageApp {
   /** The app's own token from `pageApps.install`; only the desktop's main process keeps it. */
   token: string;
   abilities: PageAbility[];
@@ -107,13 +107,13 @@ export interface RakazoDesktopPageAppInstall extends RakazoDesktopPageApp {
   icon: { size: number; png: string }[];
 }
 
-export interface RakazoDesktopAppBehavior {
+export interface OdbDesktopAppBehavior {
   launchAtLogin: boolean;
   closeToTray: boolean;
   globalShortcut: string;
 }
 
-export interface RakazoDesktopScreenshotConfig {
+export interface OdbDesktopScreenshotConfig {
   enabled: boolean;
   shortcut: string;
   hideWindowOnCapture: boolean;
@@ -121,27 +121,27 @@ export interface RakazoDesktopScreenshotConfig {
   autoAiSummary: boolean;
 }
 
-export type RakazoDesktopScreenshotPermissionStatus =
+export type OdbDesktopScreenshotPermissionStatus =
   | "granted"
   | "denied"
   | "not-determined"
   | "restricted"
   | "unknown";
 
-export type RakazoDesktopScreenshotAction =
+export type OdbDesktopScreenshotAction =
   | "send-to-ai"
   | "add-to-canvas"
   | "save-to-library"
   | "copy";
 
-export interface RakazoDesktopScreenshotActionPayload {
-  action: RakazoDesktopScreenshotAction;
+export interface OdbDesktopScreenshotActionPayload {
+  action: OdbDesktopScreenshotAction;
   dataUrl: string;
   width: number;
   height: number;
 }
 
-export interface RakazoDesktopScreenshotCaptureResult {
+export interface OdbDesktopScreenshotCaptureResult {
   ok: boolean;
   dataUrl?: string;
   width?: number;
@@ -150,7 +150,7 @@ export interface RakazoDesktopScreenshotCaptureResult {
   permissionDenied?: boolean;
 }
 
-export interface RakazoDesktopHtmlThumbnailInput {
+export interface OdbDesktopHtmlThumbnailInput {
   url?: string;
   html?: string;
   baseUrl?: string;
@@ -158,13 +158,13 @@ export interface RakazoDesktopHtmlThumbnailInput {
   outputWidth?: number;
 }
 
-export interface RakazoDesktopHtmlThumbnailResult {
+export interface OdbDesktopHtmlThumbnailResult {
   ok: boolean;
   dataUrl?: string;
   error?: string;
 }
 
-export interface RakazoDesktopAgentDockConfig {
+export interface OdbDesktopAgentDockConfig {
   enabled: boolean;
   side: "left" | "right";
   trigger: "click" | "hover";
@@ -174,14 +174,14 @@ export interface RakazoDesktopAgentDockConfig {
   offsetYPercent?: number;
 }
 
-export interface RakazoDesktopBrowserBounds {
+export interface OdbDesktopBrowserBounds {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-export interface RakazoDesktopBrowserState {
+export interface OdbDesktopBrowserState {
   sessionId: string;
   url: string;
   title: string;
@@ -191,7 +191,7 @@ export interface RakazoDesktopBrowserState {
   loadError: string | null;
 }
 
-export interface RakazoDesktopBrowserExtractResult {
+export interface OdbDesktopBrowserExtractResult {
   url: string;
   title: string;
   description: string;
@@ -215,13 +215,13 @@ export interface RakazoDesktopBrowserExtractResult {
   };
 }
 
-export interface RakazoDesktopBrowserFetchedImage {
+export interface OdbDesktopBrowserFetchedImage {
   base64: string;
   mime: string;
   ext: string;
 }
 
-export interface RakazoDesktopBrowserCollectEvent {
+export interface OdbDesktopBrowserCollectEvent {
   sessionId: string;
   kind: "image" | "selection";
   target: "canvas" | "library";
@@ -230,18 +230,18 @@ export interface RakazoDesktopBrowserCollectEvent {
   title?: string;
   text?: string;
   imageUrl?: string;
-  image?: RakazoDesktopBrowserFetchedImage;
+  image?: OdbDesktopBrowserFetchedImage;
 }
 
-export interface RakazoDesktop {
+export interface OdbDesktop {
   /** Optional for older desktop releases. Returns false when the native write is refused. */
   clipboard?: {
     writeText: (text: string) => Promise<boolean>;
   };
   /** Absent on older desktop releases. */
   agentDock?: {
-    get: () => Promise<RakazoDesktopAgentDockConfig>;
-    set: (patch: Partial<RakazoDesktopAgentDockConfig>) => Promise<RakazoDesktopAgentDockConfig>;
+    get: () => Promise<OdbDesktopAgentDockConfig>;
+    set: (patch: Partial<OdbDesktopAgentDockConfig>) => Promise<OdbDesktopAgentDockConfig>;
     setExpanded: (expanded: boolean) => Promise<boolean>;
     openInMain: (botId?: string) => Promise<boolean>;
   };
@@ -250,15 +250,15 @@ export interface RakazoDesktop {
     sync: (input: {
       sessionId: string;
       visible: boolean;
-      bounds?: RakazoDesktopBrowserBounds;
-    }) => Promise<RakazoDesktopBrowserState | null>;
+      bounds?: OdbDesktopBrowserBounds;
+    }) => Promise<OdbDesktopBrowserState | null>;
     navigate: (input: {
       sessionId: string;
       action: "load" | "back" | "forward" | "reload" | "home";
       url?: string;
-    }) => Promise<RakazoDesktopBrowserState | null>;
+    }) => Promise<OdbDesktopBrowserState | null>;
     setGrid: (sessionId: string, mode: boolean | "off" | "columns" | "baseline8") => Promise<boolean>;
-    extract: (sessionId: string) => Promise<RakazoDesktopBrowserExtractResult | null>;
+    extract: (sessionId: string) => Promise<OdbDesktopBrowserExtractResult | null>;
     capture: (
       sessionId: string,
       fullPage?: boolean,
@@ -266,34 +266,34 @@ export interface RakazoDesktop {
     fetchImage: (
       sessionId: string,
       imageUrl: string,
-    ) => Promise<RakazoDesktopBrowserFetchedImage | null>;
+    ) => Promise<OdbDesktopBrowserFetchedImage | null>;
     close: (sessionId: string) => Promise<boolean>;
-    onState: (listener: (state: RakazoDesktopBrowserState) => void) => () => void;
-    onCollect: (listener: (event: RakazoDesktopBrowserCollectEvent) => void) => () => void;
+    onState: (listener: (state: OdbDesktopBrowserState) => void) => () => void;
+    onCollect: (listener: (event: OdbDesktopBrowserCollectEvent) => void) => () => void;
   };
   /** Absent on older desktop releases. */
   appBehavior?: {
-    get: () => Promise<RakazoDesktopAppBehavior>;
-    set: (patch: Partial<RakazoDesktopAppBehavior>) => Promise<RakazoDesktopAppBehavior>;
+    get: () => Promise<OdbDesktopAppBehavior>;
+    set: (patch: Partial<OdbDesktopAppBehavior>) => Promise<OdbDesktopAppBehavior>;
   };
   /** Absent on older desktop releases. */
   screenshot?: {
-    get: () => Promise<RakazoDesktopScreenshotConfig>;
-    set: (patch: Partial<RakazoDesktopScreenshotConfig>) => Promise<RakazoDesktopScreenshotConfig>;
-    capture: (options?: { hideWindow?: boolean }) => Promise<RakazoDesktopScreenshotCaptureResult>;
+    get: () => Promise<OdbDesktopScreenshotConfig>;
+    set: (patch: Partial<OdbDesktopScreenshotConfig>) => Promise<OdbDesktopScreenshotConfig>;
+    capture: (options?: { hideWindow?: boolean }) => Promise<OdbDesktopScreenshotCaptureResult>;
     copyImage: (dataUrl: string) => Promise<boolean>;
-    permissionStatus: () => Promise<RakazoDesktopScreenshotPermissionStatus>;
+    permissionStatus: () => Promise<OdbDesktopScreenshotPermissionStatus>;
     openPermissionSettings: () => Promise<boolean>;
-    accessibilityStatus?: () => Promise<RakazoDesktopScreenshotPermissionStatus>;
+    accessibilityStatus?: () => Promise<OdbDesktopScreenshotPermissionStatus>;
     openAccessibilitySettings?: () => Promise<boolean>;
-    onCaptured: (listener: (result: RakazoDesktopScreenshotCaptureResult) => void) => () => void;
-    onAction?: (listener: (payload: RakazoDesktopScreenshotActionPayload) => void) => () => void;
+    onCaptured: (listener: (result: OdbDesktopScreenshotCaptureResult) => void) => () => void;
+    onAction?: (listener: (payload: OdbDesktopScreenshotActionPayload) => void) => () => void;
   };
   /** Absent on older desktop releases. */
   thumbnail?: {
     captureHtml: (
-      input: RakazoDesktopHtmlThumbnailInput,
-    ) => Promise<RakazoDesktopHtmlThumbnailResult>;
+      input: OdbDesktopHtmlThumbnailInput,
+    ) => Promise<OdbDesktopHtmlThumbnailResult>;
   };
   /** Absent on older desktop releases. */
   appIcon?: {
@@ -315,9 +315,9 @@ export interface RakazoDesktop {
   /** Optional for compatibility with older desktop releases. */
   device?: {
     /** Null when the app shows its own local server. */
-    state: () => Promise<RakazoDesktopDevice | null>;
+    state: () => Promise<OdbDesktopDevice | null>;
     /** Turning it on asks with a native prompt the page cannot answer. */
-    setAllowed: (allowed: boolean) => Promise<RakazoDesktopDevice | null>;
+    setAllowed: (allowed: boolean) => Promise<OdbDesktopDevice | null>;
   };
   /** Absent on older desktop releases, whose menus carry no app commands. */
   menu?: {
@@ -338,8 +338,8 @@ export interface RakazoDesktop {
    */
   pageApps?: {
     /** False when the app could not be made; nothing is left behind then. */
-    install: (input: RakazoDesktopPageAppInstall) => Promise<boolean>;
-    installed: () => Promise<RakazoDesktopPageApp[]>;
+    install: (input: OdbDesktopPageAppInstall) => Promise<boolean>;
+    installed: () => Promise<OdbDesktopPageApp[]>;
     open: (appId: string) => Promise<boolean>;
     /** Removes the app and revokes its token. */
     uninstall: (appId: string) => Promise<boolean>;
@@ -351,7 +351,7 @@ export interface RakazoDesktop {
   };
   /** Absent on older desktop releases. */
   server?: {
-    /** Opens the desktop setup window to pick another Rakazo server. */
+    /** Opens the desktop setup window to pick another Open DesignBot server. */
     change: () => Promise<void>;
   };
   /** Absent on older desktop releases, which have no Settings… menu item. */
@@ -369,7 +369,7 @@ export interface RakazoDesktop {
     /** Ends the utterance: its final text and `end` still arrive. */
     stop: (session: number) => Promise<void>;
     abort: (session: number) => Promise<void>;
-    onEvent: (listener: (event: RakazoDesktopSpeechEvent) => void) => () => void;
+    onEvent: (listener: (event: OdbDesktopSpeechEvent) => void) => () => void;
   };
   /**
    * The browser each MCP server signs in through. Every server gets its own
@@ -383,7 +383,7 @@ export interface RakazoDesktop {
      * Codes captured from that browser's redirect to the app callback, which has
      * no app session of its own. Returns an unsubscribe function.
      */
-    onOAuthCallback: (listener: (callback: RakazoDesktopMcpOAuthCallback) => void) => () => void;
+    onOAuthCallback: (listener: (callback: OdbDesktopMcpOAuthCallback) => void) => () => void;
   };
   platform: string;
   /** Absent on older frameless releases, which still need in-app controls. */
@@ -394,7 +394,7 @@ export interface RakazoDesktop {
     toggleMaximize: () => Promise<void>;
     state: () => Promise<{ minimized: boolean; maximized: boolean; fullScreen: boolean }>;
   };
-  update: RakazoDesktopUpdate;
+  update: OdbDesktopUpdate;
   oauth: {
     /**
      * Open system-browser auth. A redirect_uri must be HTTP loopback with state;
@@ -406,12 +406,12 @@ export interface RakazoDesktop {
      * Authorization codes captured from the system browser or a legacy popup.
      * Returns an unsubscribe function.
      */
-    onCallback: (listener: (callback: RakazoDesktopOAuthCallback) => void) => () => void;
+    onCallback: (listener: (callback: OdbDesktopOAuthCallback) => void) => () => void;
   };
 }
 
 /**
- * How the desktop app was pointed at a Rakazo server during first-run setup.
+ * How the desktop app was pointed at a Open DesignBot server during first-run setup.
  * `new` is the Docker Compose stack this app installs and runs on the same computer.
  */
 export type DesktopInstanceMode = "new" | "existing";
@@ -425,7 +425,7 @@ export interface DesktopSetup {
 
 export interface DesktopSetupState {
   defaultLocalUrl: string;
-  /** Hosted Rakazo origin, saved as an `existing` server when chosen. */
+  /** Hosted Open DesignBot origin, saved as an `existing` server when chosen. */
   cloudUrl: string;
   saved: DesktopSetup | null;
   /** Present when a saved or newly selected server could not be reopened. */
@@ -482,9 +482,9 @@ export type DesktopSetupLink = "docker-download";
 
 /**
  * Bridge exposed only to the first-run setup window. The app window keeps the
- * narrower `rakazoDesktop` bridge so a connected server can never re-point the app.
+ * narrower `odbDesktop` bridge so a connected server can never re-point the app.
  */
-export interface RakazoSetup {
+export interface OdbSetup {
   /** Used only to reserve space for native window controls in the local setup UI. */
   platform: string;
   /** The page's language and its translations, keyed by the English text; empty for English. */

@@ -41,7 +41,7 @@ describePostgres("space deletion lease (PostgreSQL)", () => {
     db = createDb(databaseUrl!);
     prisma = db.prisma;
     system = asSystem(prisma);
-    root = await mkdtemp(path.join(tmpdir(), "rakazo-space-deletion-"));
+    root = await mkdtemp(path.join(tmpdir(), "odb-space-deletion-"));
   });
 
   afterAll(async () => {
@@ -62,7 +62,7 @@ describePostgres("space deletion lease (PostgreSQL)", () => {
     const userId = `space-del-${++sequence}-${suffix}`;
     users.push(userId);
     await system.user.create({
-      data: { id: userId, name: userId, email: `${userId}@rakazo.test`, emailVerified: false },
+      data: { id: userId, name: userId, email: `${userId}@odb.test`, emailVerified: false },
     });
     const { spaceId: defaultSpaceId } = await bootstrapUserSpace(system, { id: userId });
     const { id: spaceId } = await createSpaceForMember(system, {

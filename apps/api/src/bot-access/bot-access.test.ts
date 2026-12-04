@@ -70,7 +70,7 @@ function setup(
     },
     user: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) =>
-        where.id === "user-1" ? { email: "user@rakazo.test", deactivatedAt: null } : null,
+        where.id === "user-1" ? { email: "user@odb.test", deactivatedAt: null } : null,
       ),
     },
     spaceMember: {
@@ -108,7 +108,7 @@ function setup(
     jobs: { enqueue, enqueueIn },
     taskCallbackRootKey: "root",
   });
-  const caller = { userId: "user-1", email: "user@rakazo.test", keyId: "key-1" };
+  const caller = { userId: "user-1", email: "user@odb.test", keyId: "key-1" };
   return { access, caller, listedFor, sentAs, prisma, callbacks, enqueueIn };
 }
 

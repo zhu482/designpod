@@ -29,7 +29,7 @@ import {
   newClientId,
   openAgentImportArchive,
   parseGrokBotExport,
-  readRakazoBotExport,
+  readOdbBotExport,
   textHash,
 } from "@opendesignbot/core";
 import { useEffect, useRef, useState } from "react";
@@ -37,8 +37,8 @@ import { readAgentDocument } from "../../../lib/bots/agent-document";
 import {
   agentImportErrorText,
   grokBotErrorText,
-  rakazoExportErrorText,
-  rakazoImportErrorText,
+  odbExportErrorText,
+  odbImportErrorText,
 } from "../../../lib/bots/agent-import-errors";
 import { useSpaceRpc } from "../../../lib/query/space-rpc";
 import { errorText } from "../../../lib/query/user-error";
@@ -125,7 +125,7 @@ export function useAgentImportSource() {
   const [busy, setBusy] = useState(false);
   // Bots in one Grok Bot reply, while the user picks which to import.
   const [grokBots, setGrokBots] = useState<GrokBot[]>([]);
-  const [rakazoBots, setRakazoBots] = useState<ExportedBot[]>([]);
+  const [odbBots, setOdbBots] = useState<ExportedBot[]>([]);
   // Kept by each listed Bot's id, so a Bot read again after a review keeps its import key and
   // shows as imported.
   const [exportBatch, setExportBatch] = useState<ExportBatch>(EMPTY_EXPORT_BATCH);
@@ -136,7 +136,7 @@ export function useAgentImportSource() {
 
   function clearBots() {
     setGrokBots([]);
-    setRakazoBots([]);
+    setOdbBots([]);
   }
 
   function failure(err: unknown, fallback: string) {
@@ -145,7 +145,7 @@ export function useAgentImportSource() {
       message === AGENT_IMPORT_NOT_FOUND
         ? notFound()
         : ((files[0]?.path === ODB_BOT_EXPORT_PATH
-            ? rakazoImportErrorText(err)
+            ? odbImportErrorText(err)
             : agentImportErrorText(err)) ?? errorText(err, fallback)),
     );
   }
@@ -208,7 +208,7 @@ export function useAgentImportSource() {
         const noExport = err instanceof Error && err.message === AGENT_IMPORT_NOT_FOUND;
         if (noExport && path === GROK_BOT_EXPORT_PATH) setError(grokBotErrorText("not_export"));
         else if (noExport && path === ODB_BOT_EXPORT_PATH)
-          setError(rakazoExportErrorText("not_export"));
+          setError(odbExportErrorText("not_export"));
         else failure(err, t`Could not read these files`);
       }
     } finally {
@@ -386,7 +386,7 @@ export function useAgentImportSource() {
   }
 
   /** One chosen file as a bot, or, when it cannot come over, as a row saying why. */
-  async function readRakazoFile(file: File, alone: boolean): Promise<ExportedBot> {
+  async function readOdbFile(file: File, alone: boolean): Promise<ExportedBot> {
     // A file never read is only told apart by what the browser says about it.
     let id = [file.name, file.size, file.lastModified].join("\n");
     try {
@@ -394,7 +394,7 @@ export function useAgentImportSource() {
       const text = await file.text();
       // Known by its name and whole text, so choosing it again keeps its import key.
       id = `${file.name}\n${textHash(text)}`;
-      const exported = readRakazoBotExport(text);
+      const exported = readOdbBotExport(text);
       const content = JSON.stringify(exported);
       if (content.length > GROK_BOT_EXPORT_MAX_LENGTH) {
         throw new GrokBotExportError("too_large");
@@ -405,7 +405,7 @@ export function useAgentImportSource() {
       const tooLarge = err instanceof GrokBotExportError && err.code === "too_large";
       if (alone && !tooLarge) throw err;
       const refusal =
-        err instanceof GrokBotExportError ? rakazoExportErrorText(err.code) : readError(err);
+        err instanceof GrokBotExportError ? odbExportErrorText(err.code) : readError(err);
       return { id, name: file.name, content: "", refusal };
     }
   }
@@ -414,7 +414,7 @@ export function useAgentImportSource() {
    * Read on this device; only what the import uses is sent, never files or history. Each file is
    * its own bot, known by the file, so choosing it again keeps its import key.
    */
-  async function pickRakazoFiles(list: FileList | null) {
+  async function pickOdbFiles(list: FileList | null) {
     const chosen = [...(list ?? [])];
     // Choosing nothing keeps the bots listed and what was imported.
     if (chosen.length === 0) return;
@@ -441,7 +441,7 @@ export function useAgentImportSource() {
       const bots: ExportedBot[] = [];
       const occurrences = new Map<string, number>();
       for (const file of chosen) {
-        const bot = await readRakazoFile(file, chosen.length === 1);
+        const bot = await readOdbFile(file, chosen.length === 1);
         if (read !== latestRead.current) return;
         const occurrence = occurrences.get(bot.id) ?? 0;
         occurrences.set(bot.id, occurrence + 1);
@@ -451,13 +451,13 @@ export function useAgentImportSource() {
       if (only && bots.length === 1 && only.refusal === undefined)
         await previewExport(only, ODB_BOT_EXPORT_PATH, read);
       else {
-        setRakazoBots(bots);
+        setOdbBots(bots);
         setBusy(false);
       }
     } catch (err) {
       if (read !== latestRead.current) return;
       setError(
-        err instanceof GrokBotExportError ? rakazoExportErrorText(err.code) : readError(err),
+        err instanceof GrokBotExportError ? odbExportErrorText(err.code) : readError(err),
       );
       setBusy(false);
     }
@@ -577,8 +577,8 @@ export function useAgentImportSource() {
     previewGrokReply,
     previewExport,
     pickGrokFiles,
-    rakazoBots,
-    pickRakazoFiles,
+    odbBots,
+    pickOdbFiles,
     exportBatch,
     setExportBatch,
     exportKeys,

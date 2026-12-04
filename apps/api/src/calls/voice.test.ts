@@ -611,7 +611,7 @@ describe("synthesizeVoice", () => {
     [undefined, 403],
   ] as const)("answers %s from the provider with HTTP %i and a warning", async (code, status) => {
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-api", sinks: [sink] }));
     const synthesize = vi
       .fn()
       .mockRejectedValue(
@@ -658,7 +658,7 @@ describe("synthesizeVoice", () => {
       code,
     });
     expect(sink.events.map((event) => event.level)).toEqual(["warn"]);
-    installLogger(createLogger({ service: "rakazo-api", level: "off", sinks: [] }));
+    installLogger(createLogger({ service: "odb-api", level: "off", sinks: [] }));
   });
 });
 

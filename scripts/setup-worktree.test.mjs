@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 const script = fileURLToPath(new URL("./setup-worktree.mjs", import.meta.url));
 
 test("worktree settings stay private and local", () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "rakazo worktree "));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "odb worktree "));
   const main = path.join(dir, "main");
   const worktree = path.join(dir, process.platform === "win32" ? "worktree" : "worktree ");
   const git = (...args) => execFileSync("git", args, { cwd: main, stdio: "pipe" });

@@ -66,7 +66,7 @@ function fixture() {
         throw Object.assign(new Error("daemon unavailable"), { statusCode: 500 });
       return {
         Config: {
-          Labels: { "rakazo.managed": "true", "rakazo.botId": "bot", "rakazo.spaceId": "space" },
+          Labels: { "odb.managed": "true", "odb.botId": "bot", "odb.spaceId": "space" },
         },
         HostConfig: { NetworkMode: computerNetworkNameFor("bot") },
         State: { Running: computer.running, StartedAt: computer.startedAt },
@@ -102,10 +102,10 @@ async function supervisor() {
       headers: {
         authorization: `Bearer ${token}`,
         "content-type": "application/json",
-        "x-rakazo-bot-id": "bot",
-        "x-rakazo-space-id": "space",
-        "x-rakazo-screen-id": options.screenId ?? "writer",
-        ...(options.leaseId ? { "x-rakazo-screen-lease-id": options.leaseId } : {}),
+        "x-odb-bot-id": "bot",
+        "x-odb-space-id": "space",
+        "x-odb-screen-id": options.screenId ?? "writer",
+        ...(options.leaseId ? { "x-odb-screen-lease-id": options.leaseId } : {}),
       },
       body: JSON.stringify(body),
     });
@@ -114,11 +114,11 @@ async function supervisor() {
       method: "DELETE",
       headers: {
         authorization: `Bearer ${token}`,
-        "x-rakazo-bot-id": "bot",
-        "x-rakazo-space-id": "space",
-        "x-rakazo-screen-id": "writer",
-        "x-rakazo-screen-lease-id": leaseId,
-        "x-rakazo-preserve-screen": "1",
+        "x-odb-bot-id": "bot",
+        "x-odb-space-id": "space",
+        "x-odb-screen-id": "writer",
+        "x-odb-screen-lease-id": leaseId,
+        "x-odb-preserve-screen": "1",
       },
     });
   return { logError, screenMode, releaseWarm };

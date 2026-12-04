@@ -22,7 +22,7 @@ import { appHandler, createRouter, handle } from "./router-test-support.js";
 describe("account preferences", () => {
   function preferencesDeps(avatarStyle: string, timezone: string | null = null) {
     const user = {
-      email: "user@rakazo.test",
+      email: "user@odb.test",
       name: "Test User",
       avatarStyle,
       timezone,
@@ -99,12 +99,12 @@ describe("account preferences", () => {
         screenProxySecret: "fake-test-secret",
         sandboxProvider: "fake",
       },
-      dataDir: "/tmp/rakazo-router-test",
+      dataDir: "/tmp/odb-router-test",
     } as unknown as RouterDeps;
     const actor = {
       spaceId: "workspace-1",
       userId: "user-1",
-      email: "user@rakazo.test",
+      email: "user@odb.test",
       isDeploymentOwner: true,
     } satisfies Actor;
     return {
@@ -345,7 +345,7 @@ describe("account preferences", () => {
       new Request("http://127.0.0.1/rpc/preferences/update", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ json: { botAvatarSet: "rakazo" } }),
+        body: JSON.stringify({ json: { botAvatarSet: "odb" } }),
       }),
       { prefix: "/rpc", context: { actor } },
     );
@@ -353,7 +353,7 @@ describe("account preferences", () => {
     expect(response.status).toBe(200);
     expect(update).toHaveBeenCalledWith({
       where: { id: "user-1" },
-      data: { botAvatarSet: "rakazo" },
+      data: { botAvatarSet: "odb" },
     });
     expect(botFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -682,7 +682,7 @@ describe("billing", () => {
     const prisma = {
       user: {
         findUniqueOrThrow: vi.fn().mockResolvedValue({
-          email: "user@rakazo.test",
+          email: "user@odb.test",
           name: "Test User",
           avatarStyle: "robot",
           signupSurvey,
@@ -704,12 +704,12 @@ describe("billing", () => {
         screenProxySecret: "fake-test-secret",
         sandboxProvider: "fake",
       },
-      dataDir: "/tmp/rakazo-router-test",
+      dataDir: "/tmp/odb-router-test",
     } as unknown as RouterDeps;
     const actor = {
       spaceId: "workspace-1",
       userId: "user-1",
-      email: "user@rakazo.test",
+      email: "user@odb.test",
       isDeploymentOwner,
     } satisfies Actor;
     return createRouterClient(createRouter(deps), { context: { actor } });
@@ -826,7 +826,7 @@ describe("updater owner gate", () => {
     const prisma = {
       user: {
         findUniqueOrThrow: vi.fn().mockResolvedValue({
-          email: "user@rakazo.test",
+          email: "user@odb.test",
           name: "Test User",
           avatarStyle: "robot",
           secrets: [],
@@ -845,7 +845,7 @@ describe("updater owner gate", () => {
         sandboxProvider: "fake",
         gitSha: "deadbeef",
       },
-      dataDir: "/tmp/rakazo-router-test",
+      dataDir: "/tmp/odb-router-test",
     } as unknown as RouterDeps;
     return { deps, handler: new RPCHandler(createRouter(deps)) };
   }
@@ -855,7 +855,7 @@ describe("updater owner gate", () => {
     const actor = {
       spaceId: "workspace-1",
       userId: "user-2",
-      email: "member@rakazo.test",
+      email: "member@odb.test",
       isDeploymentOwner: false,
     } satisfies Actor;
 
@@ -877,7 +877,7 @@ describe("updater owner gate", () => {
     const actor = {
       spaceId: "workspace-1",
       userId: "user-1",
-      email: "owner@rakazo.test",
+      email: "owner@odb.test",
       isDeploymentOwner: true,
     } satisfies Actor;
 
@@ -899,7 +899,7 @@ describe("updater owner gate", () => {
     const actor = {
       spaceId: "workspace-1",
       userId: "user-1",
-      email: "owner@rakazo.test",
+      email: "owner@odb.test",
       isDeploymentOwner: true,
     } satisfies Actor;
 
@@ -962,7 +962,7 @@ describe("link favicons", () => {
       prisma: {} as PrismaClient,
       favicons: { favicon },
       env: { webOrigin: "http://127.0.0.1:5173", screenProxySecret: "fake-test-secret" },
-      dataDir: "/tmp/rakazo-router-test",
+      dataDir: "/tmp/odb-router-test",
     } as unknown as RouterDeps;
     const client = createRouterClient(createRouter(deps), { context: { actor } });
     return { client, favicon };
@@ -971,7 +971,7 @@ describe("link favicons", () => {
   const reader = {
     spaceId: "workspace-1",
     userId: "user-1",
-    email: "user@rakazo.test",
+    email: "user@odb.test",
     isDeploymentOwner: false,
   } satisfies Actor;
 
@@ -1018,7 +1018,7 @@ describe("adapter refusals answered by type", () => {
   const actor = {
     spaceId: "workspace-1",
     userId: "user-1",
-    email: "user@rakazo.test",
+    email: "user@odb.test",
     isDeploymentOwner: true,
   } satisfies Actor;
   const call = (deps: RouterDeps, path: string, body: unknown) =>
@@ -1124,7 +1124,7 @@ describe("export.bot", () => {
   const actor = {
     spaceId: "workspace-1",
     userId: "user-1",
-    email: "user@rakazo.test",
+    email: "user@odb.test",
     isDeploymentOwner: true,
   } satisfies Actor;
   const roots: string[] = [];
@@ -1134,7 +1134,7 @@ describe("export.bot", () => {
   });
 
   async function homeWith(files: Record<string, string | Uint8Array>) {
-    const root = await mkdtemp(path.join(tmpdir(), "rakazo-export-"));
+    const root = await mkdtemp(path.join(tmpdir(), "odb-export-"));
     roots.push(root);
     const home = new LocalAgentHomeStore(root);
     for (const [file, content] of Object.entries(files)) {
@@ -1175,7 +1175,7 @@ describe("export.bot", () => {
         screenProxySecret: "fake-test-secret",
         sandboxProvider: "docker",
       },
-      dataDir: "/tmp/rakazo-router-test",
+      dataDir: "/tmp/odb-router-test",
     } as unknown as RouterDeps;
     const client = createRouterClient(createRouter(deps), { context: { actor } as never });
     const manifest = await client.export.bot({ botId: "bot-1" });
@@ -1276,7 +1276,7 @@ describe("export.bot", () => {
 });
 
 describe("memory documents", () => {
-  const actor = { userId: "user-1", spaceId: "space-1", email: "user@rakazo.test" };
+  const actor = { userId: "user-1", spaceId: "space-1", email: "user@odb.test" };
 
   function memoryClient(
     doc: { id: string; path: string; scope: string; botId: string | null } | null,

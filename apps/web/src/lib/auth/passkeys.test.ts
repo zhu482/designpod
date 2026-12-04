@@ -37,7 +37,7 @@ describe("passkeysSupported", () => {
 
   it("on the macOS app, offers passkeys only for relying parties the build is associated with", async () => {
     const mac = (rpIds?: string[] | Error) => ({
-      ...browser("app.rakazo.com"),
+      ...browser("app.opendesignbot.dev"),
       desktop: {
         platform: "darwin",
         passkeys:
@@ -51,21 +51,21 @@ describe("passkeysSupported", () => {
               },
       },
     });
-    await expect(passkeysSupported("app.rakazo.com", mac(["app.rakazo.com"]))).resolves.toBe(true);
-    await expect(passkeysSupported("App.Rakazo.com", mac(["app.rakazo.com"]))).resolves.toBe(true);
-    await expect(passkeysSupported("app.rakazo.com", mac([]))).resolves.toBe(false);
-    await expect(passkeysSupported("app.rakazo.com", mac())).resolves.toBe(false);
-    await expect(passkeysSupported("app.rakazo.com", mac(new Error("ipc")))).resolves.toBe(false);
-    const selfHosted = { ...mac(["app.rakazo.com"]), host: "rakazo.example.com" };
-    await expect(passkeysSupported("rakazo.example.com", selfHosted)).resolves.toBe(false);
+    await expect(passkeysSupported("app.opendesignbot.dev", mac(["app.opendesignbot.dev"]))).resolves.toBe(true);
+    await expect(passkeysSupported("App.Open DesignBot.com", mac(["app.opendesignbot.dev"]))).resolves.toBe(true);
+    await expect(passkeysSupported("app.opendesignbot.dev", mac([]))).resolves.toBe(false);
+    await expect(passkeysSupported("app.opendesignbot.dev", mac())).resolves.toBe(false);
+    await expect(passkeysSupported("app.opendesignbot.dev", mac(new Error("ipc")))).resolves.toBe(false);
+    const selfHosted = { ...mac(["app.opendesignbot.dev"]), host: "odb.example.com" };
+    await expect(passkeysSupported("odb.example.com", selfHosted)).resolves.toBe(false);
     expect(
       selfHosted.credential.isUserVerifyingPlatformAuthenticatorAvailable,
     ).not.toHaveBeenCalled();
   });
 
   it("leaves other desktop platforms to their own platform authenticator", async () => {
-    const windows = { ...browser("rakazo.example.com"), desktop: { platform: "win32" } };
-    await expect(passkeysSupported("rakazo.example.com", windows)).resolves.toBe(true);
+    const windows = { ...browser("odb.example.com"), desktop: { platform: "win32" } };
+    await expect(passkeysSupported("odb.example.com", windows)).resolves.toBe(true);
   });
 
   it("does not ask the authenticator when the host cannot use the relying party", async () => {

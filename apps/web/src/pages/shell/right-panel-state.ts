@@ -19,7 +19,7 @@ export function rightPanelStorageKey(
   kind: "bot" | "group",
   targetId: string,
 ): string {
-  return `rakazo:right-panel-state-v2:${userId}:${spaceId}:${kind}:${targetId}`;
+  return `odb:right-panel-state-v2:${userId}:${spaceId}:${kind}:${targetId}`;
 }
 
 export function readRightPanelState(key: string): RightPanelState {

@@ -9,7 +9,7 @@ import {
 test("Polish can be selected, survives reload, and switches back to English", async ({
   page,
 }, testInfo) => {
-  await signup(page, `ui-locale-pl-${Date.now()}@rakazo.test`, "password12", "Locale QA");
+  await signup(page, `ui-locale-pl-${Date.now()}@odb.test`, "password12", "Locale QA");
   await completeOnboarding(page, testInfo);
   const settings = await openUserSettings(page);
   const picker = settings.getByTestId("ui-locale-select");
@@ -35,7 +35,7 @@ test("Polish can be selected, survives reload, and switches back to English", as
 test("Thai can be selected, survives reload, and switches back to English", async ({
   page,
 }, testInfo) => {
-  await signup(page, `ui-locale-th-${Date.now()}@rakazo.test`, "password12", "Locale QA");
+  await signup(page, `ui-locale-th-${Date.now()}@odb.test`, "password12", "Locale QA");
   await completeOnboarding(page, testInfo);
   const settings = await openUserSettings(page);
   const picker = settings.getByTestId("ui-locale-select");
@@ -62,7 +62,7 @@ test("account settings language picker includes Hebrew and mirrors the UI right-
   page,
 }, testInfo) => {
   const stamp = Date.now();
-  await signup(page, `ui-locale-he-${stamp}@rakazo.test`, "password12", "Locale QA");
+  await signup(page, `ui-locale-he-${stamp}@odb.test`, "password12", "Locale QA");
   await completeOnboarding(page, testInfo);
 
   const settings = await openUserSettings(page);

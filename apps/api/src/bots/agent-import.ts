@@ -210,7 +210,7 @@ async function buildPlan(
   const mcpConfigs = new Map<string, ImportedMcpServer & { slug: string }>();
   const connectedKeyIds = new Set<string>();
   let settings: Built["settings"];
-  if (base.source === "grok_bot" || base.source === "rakazo") {
+  if (base.source === "grok_bot" || base.source === "odb") {
     // parsePlan has checked that this file holds exactly one bot's export.
     settings = readBotExportImportSettings(files[0]!, services.routineTriggers);
   } else {
@@ -291,7 +291,7 @@ async function buildPlan(
       active: false,
     });
     if (!parsed.success) {
-      const file = ["grok_bot", "rakazo"].includes(base.source) ? "routines" : "cron/jobs.json";
+      const file = ["grok_bot", "odb"].includes(base.source) ? "routines" : "cron/jobs.json";
       skipped.push({ path: `${file}: ${routine.title}`, reason: "unsupported" });
       return [];
     }

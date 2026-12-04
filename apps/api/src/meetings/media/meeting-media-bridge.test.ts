@@ -11,7 +11,7 @@ import {
 } from "./meeting-media.test-support.js";
 
 function fixture() {
-  const emulator = createMeetingMediaEmulator("https://rakazo.example.test");
+  const emulator = createMeetingMediaEmulator("https://odb.example.test");
   const app = new Hono();
   emulator.bridge.mount(app);
   const token = new URL(emulator.url()).hash.slice(1);
@@ -32,7 +32,7 @@ describe("meeting media bridge", () => {
     const { emulator, app, session, turn } = fixture();
     const page = await app.request(MEETING_MEDIA_PATH);
     expect(page.headers.get("referrer-policy")).toBe("no-referrer");
-    expect(await page.text()).toContain('alt="Rakazo"');
+    expect(await page.text()).toContain('alt="Open DesignBot"');
     expect(await (await session()).json()).toEqual({ botName: "Atlas", voice: true });
 
     const response = await turn();
@@ -103,7 +103,7 @@ describe("meeting media bridge", () => {
         },
         { highWaterMark: 0 },
       );
-      const request = new Request(`https://rakazo.example.test${MEETING_MEDIA_PATH}/turn`, {
+      const request = new Request(`https://odb.example.test${MEETING_MEDIA_PATH}/turn`, {
         method: "POST",
         headers,
         body,
@@ -138,7 +138,7 @@ describe("meeting media bridge", () => {
       },
       { highWaterMark: 0 },
     );
-    const request = new Request(`https://rakazo.example.test${MEETING_MEDIA_PATH}/turn`, {
+    const request = new Request(`https://odb.example.test${MEETING_MEDIA_PATH}/turn`, {
       method: "POST",
       headers,
       body,

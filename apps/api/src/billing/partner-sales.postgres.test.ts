@@ -23,7 +23,7 @@ dbTests("partner program sales", () => {
       data: {
         id,
         name,
-        email: `${id}@rakazo.test`,
+        email: `${id}@odb.test`,
         emailVerified: true,
         signupPartnerClickId: partnerClickId,
       },

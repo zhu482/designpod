@@ -44,7 +44,7 @@ afterEach(() => vi.unstubAllGlobals());
 const unavailableOnly = (slug = "demo") => [
   expect.objectContaining({
     name: `mcp__${slug}__unavailable`,
-    route: expect.objectContaining({ toolName: "__rakazo_unavailable" }),
+    route: expect.objectContaining({ toolName: "__odb_unavailable" }),
   }),
 ];
 
@@ -3710,7 +3710,7 @@ describe("MCP connector stdio credential files", () => {
   }
 
   const credentialDirs = () =>
-    readdirSync(credentialRoot).filter((name) => name.startsWith("rakazo-mcp-"));
+    readdirSync(credentialRoot).filter((name) => name.startsWith("odb-mcp-"));
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -3883,7 +3883,7 @@ describe("MCP connector stdio credential files", () => {
     const file = launch?.files.MAIL_CREDENTIALS;
     expect(launch?.env.MAIL_REGION).toBe("eu");
     expect(launch?.env.MAIL_CREDENTIALS).toMatch(/\/MAIL_CREDENTIALS$/);
-    expect(file?.dir.startsWith(`${credentialRoot}/rakazo-mcp-`)).toBe(true);
+    expect(file?.dir.startsWith(`${credentialRoot}/odb-mcp-`)).toBe(true);
     expect(file?.dirMode).toBe(0o700);
     expect(file?.mode).toBe(0o600);
     expect(JSON.parse(file?.content ?? "")).toEqual({

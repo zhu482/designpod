@@ -77,8 +77,8 @@ export type WebServerHost = {
   } | null;
 };
 
-const DESKTOP_STACK_PROBE_PATH = "/.well-known/rakazo-desktop-stack";
-const DESKTOP_STACK_TOKEN_HEADER = "x-rakazo-desktop-stack-token";
+const DESKTOP_STACK_PROBE_PATH = "/.well-known/odb-desktop-stack";
+const DESKTOP_STACK_TOKEN_HEADER = "x-odb-desktop-stack-token";
 const SCREEN_UPSTREAM_TIMEOUT_MS = 20_000;
 /** Headers a proxy adds to what it forwards. A request carrying one did not come straight from the app. */
 const PROXY_REQUEST_HEADERS = [

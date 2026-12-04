@@ -66,7 +66,7 @@ async function runGrokZeroToolOneShot(input: {
   onDelta?: (delta: string) => void;
 }): Promise<string> {
   input.signal.throwIfAborted();
-  const tempDir = await mkdtemp(join(tmpdir(), "rakazo-grok-oneshot-"));
+  const tempDir = await mkdtemp(join(tmpdir(), "odb-grok-oneshot-"));
   const promptFile = join(tempDir, "prompt.txt");
   try {
     await writeFile(promptFile, input.prompt, "utf8");
@@ -286,7 +286,7 @@ export function agentCli(provider: string): AcpAgentDescriptor | undefined {
 }
 
 /**
- * What the rest of Rakazo knows about a model an agent CLI runs: only whether it sees images,
+ * What the rest of Open DesignBot knows about a model an agent CLI runs: only whether it sees images,
  * which the CLI's descriptor says. The CLI keeps its own limits, and its plan pays, so no cost.
  */
 export function agentCliModel(descriptor: AcpAgentDescriptor, id: string): Model<Api> {

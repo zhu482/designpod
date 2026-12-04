@@ -152,7 +152,7 @@ export interface PiSessionRecorder {
 /**
  * Persists the low-level Agent transcript using Pi's format-4 JSONL records.
  * Pi 1.0 removed its session writer; keep the recording subset local.
- * This is deliberately a recorder only: Rakazo remains responsible for running
+ * This is deliberately a recorder only: Open DesignBot remains responsible for running
  * the agent and for its product history in Postgres.
  */
 export class PiJsonlSessionRecorder implements PiSessionRecorder {
@@ -199,12 +199,12 @@ export class PiJsonlSessionRecorder implements PiSessionRecorder {
     }
     const handle = new BestEffortPiSession(file, input.runId);
 
-    await handle.appendCustomEntry("rakazo_context", {
-      rakazoUserId: input.userId,
-      rakazoBotId: input.botId,
-      rakazoRunId: input.runId,
-      rakazoThreadId: input.threadId,
-      ...(input.traceId ? { rakazoTraceId: input.traceId } : {}),
+    await handle.appendCustomEntry("odb_context", {
+      odbUserId: input.userId,
+      odbBotId: input.botId,
+      odbRunId: input.runId,
+      odbThreadId: input.threadId,
+      ...(input.traceId ? { odbTraceId: input.traceId } : {}),
       model: input.model,
       provider: input.provider,
       thinkingLevel: input.thinkingLevel,

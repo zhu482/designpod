@@ -20,7 +20,7 @@ dbTests("plan choice funnel", () => {
   const actor: Actor = {
     userId,
     spaceId,
-    email: `funnel-${stamp}@rakazo.test`,
+    email: `funnel-${stamp}@odb.test`,
     isDeploymentOwner: false,
   };
   const provider = new BillingEmulator({ modelCredits: true, namespace: `funnel-${stamp}` });
@@ -49,7 +49,7 @@ dbTests("plan choice funnel", () => {
         data: {
           id: fixture.userId,
           name: "Demo owner",
-          email: `${fixture.userId}@rakazo.test`,
+          email: `${fixture.userId}@odb.test`,
           emailVerified: false,
         },
       });

@@ -566,7 +566,7 @@ dbTests("model credits ledger", () => {
   });
   it("withholds one unreadable entry's excess while purchases, calls and settlements go on", async () => {
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-api", sinks: [sink], level: "debug" }));
+    installLogger(createLogger({ service: "odb-api", sinks: [sink], level: "debug" }));
     const lots = async () =>
       (
         await prisma.modelCreditLot.aggregate({

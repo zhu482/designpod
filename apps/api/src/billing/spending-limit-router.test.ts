@@ -10,7 +10,7 @@ import { createRouter } from "../router.js";
 const actor = {
   spaceId: "space-1",
   userId: "user-1",
-  email: "user@rakazo.test",
+  email: "user@odb.test",
   isDeploymentOwner: false,
 } satisfies Actor;
 
@@ -64,7 +64,7 @@ function spendingDeps({ card = false, payments = [] as Array<typeof paid> } = {}
       screenProxySecret: "fake-test-secret",
       sandboxProvider: "fake",
     },
-    dataDir: "/tmp/rakazo-router-test",
+    dataDir: "/tmp/odb-router-test",
   } as unknown as RouterDeps;
   const handler = new RPCHandler(createRouter(deps));
   async function call(path: "get" | "set" | "payments", json: unknown = {}) {

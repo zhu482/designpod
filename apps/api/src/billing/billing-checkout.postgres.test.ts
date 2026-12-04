@@ -50,7 +50,7 @@ dbTests("billing checkout coordination", () => {
   const actor: Actor = {
     userId,
     spaceId,
-    email: `checkout-${stamp}@rakazo.test`,
+    email: `checkout-${stamp}@odb.test`,
     isDeploymentOwner: false,
   };
   let prisma: PrismaClient, db: ReturnType<typeof createDb>;
@@ -192,7 +192,7 @@ dbTests("checkout and organization deletion", () => {
     const actor: Actor = {
       userId,
       spaceId,
-      email: `deletion-${stamp}@rakazo.test`,
+      email: `deletion-${stamp}@odb.test`,
       isDeploymentOwner: false,
     };
     return { organizationId, spaceId, actor };
@@ -205,7 +205,7 @@ dbTests("checkout and organization deletion", () => {
       data: {
         id: userId,
         name: "Deletion owner",
-        email: `deletion-${stamp}@rakazo.test`,
+        email: `deletion-${stamp}@odb.test`,
         emailVerified: false,
       },
     });

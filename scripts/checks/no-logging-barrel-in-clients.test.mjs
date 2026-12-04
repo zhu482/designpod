@@ -40,6 +40,6 @@ test("counts the logging root in the app and in every client-compiled package", 
 
 test("a root import in a shared client package fails with a message naming the subpath", () => {
   const failure = report(rule, violations({}, found));
-  assert.match(failure, /@rakazo\/logging\/best-effort/);
+  assert.match(failure, /@odb\/logging\/best-effort/);
   assert.match(failure, /packages\/chat-ui\/src\/markdown\.ts:1/);
 });

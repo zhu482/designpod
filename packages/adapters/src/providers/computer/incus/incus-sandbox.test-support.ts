@@ -38,7 +38,7 @@ export function running(botId = "bot-a", address = "10.0.0.8"): Instance {
   return {
     status: "Running",
     ephemeral: true,
-    config: { "user.rakazo-bot-id": botId },
+    config: { "user.odb-bot-id": botId },
     state: {
       network: {
         lo: { addresses: [{ family: "inet", address: "127.0.0.1", scope: "local" }] },
@@ -100,10 +100,10 @@ export class FakeIncus implements IncusClient {
     const name = parts[1];
     if (method === "GET" && !name) {
       const [, botId] =
-        /^config\.user\.rakazo-bot-id eq (\S+)$/.exec(url.searchParams.get("filter") ?? "") ?? [];
+        /^config\.user\.odb-bot-id eq (\S+)$/.exec(url.searchParams.get("filter") ?? "") ?? [];
       return {
         metadata: [...this.instances]
-          .filter(([, instance]) => instance.config["user.rakazo-bot-id"] === botId)
+          .filter(([, instance]) => instance.config["user.odb-bot-id"] === botId)
           .map(([instanceName, instance]) => ({
             name: instanceName,
             ...structuredClone(instance),
@@ -169,7 +169,7 @@ export class FakeIncus implements IncusClient {
     const config = body.config as Record<string, string>;
     const created = (this.createGate ?? Promise.resolve()).then(() => {
       this.instances.set(name, {
-        ...running(config["user.rakazo-bot-id"]),
+        ...running(config["user.odb-bot-id"]),
         ...(this.failStart ? { status: "Stopped" } : {}),
         config: { ...config },
       });

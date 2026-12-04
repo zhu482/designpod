@@ -14,7 +14,7 @@ import {
   type ExistingCanvasBasicNodeLike,
   type ExistingCanvasImageLike,
 } from "./chat-canvas-sync-layout";
-import { createRakazoLoomBackend, loomPersonalAssetsApi } from "./loom-api-client";
+import { createOdbLoomBackend, loomPersonalAssetsApi } from "./loom-api-client";
 
 function uint8ToBase64(buf: Uint8Array): string {
   let bin = "";
@@ -121,7 +121,7 @@ export async function appendImageToCanvas(input: {
 }): Promise<{ relPath: string; cardId: string; promptCardId?: string | undefined }> {
   const ext = extensionFromMime(input.contentType);
   const relPath = `assets/inspiration-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
-  const backend = createRakazoLoomBackend({ getAgents: () => [] });
+  const backend = createOdbLoomBackend({ getAgents: () => [] });
 
   await backend.writeFile({
     agentId: input.agentId,
@@ -258,7 +258,7 @@ export async function appendLibraryItemsToCanvas(input: {
   readonly items: readonly LibraryCanvasItemInput[];
 }): Promise<number> {
   if (input.items.length === 0) return 0;
-  const backend = createRakazoLoomBackend({ getAgents: () => [] });
+  const backend = createOdbLoomBackend({ getAgents: () => [] });
 
   // Stage files first outside the revision patch loop
   const staged: Array<{
@@ -565,7 +565,7 @@ export async function appendNewsNotesToCanvas(input: {
   readonly items: readonly NewsCanvasNoteInput[];
 }): Promise<{ cardIds: string[] }> {
   if (input.items.length === 0) return { cardIds: [] };
-  const backend = createRakazoLoomBackend({ getAgents: () => [] });
+  const backend = createOdbLoomBackend({ getAgents: () => [] });
 
   const prepared: Array<{
     cardId: string;

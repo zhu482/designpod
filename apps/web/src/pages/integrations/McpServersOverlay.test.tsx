@@ -282,10 +282,10 @@ function oauthServer(id: string) {
 
 it("disconnecting also empties the server's own sign-in browser", async () => {
   const clear = vi.fn().mockResolvedValue(undefined);
-  window.rakazoDesktop = {
+  window.odbDesktop = {
     platform: "darwin",
     mcpBrowser: { clear, onOAuthCallback: () => () => {} },
-  } as unknown as NonNullable<Window["rakazoDesktop"]>;
+  } as unknown as NonNullable<Window["odbDesktop"]>;
   mocks.list.mockReset().mockResolvedValue([oauthServer("Mobbin")]);
   api.mcp.oauth.disconnect.mockReset().mockResolvedValue({ ok: true });
   const host = document.createElement("div");
@@ -301,7 +301,7 @@ it("disconnecting also empties the server's own sign-in browser", async () => {
     expect(api.mcp.oauth.disconnect).toHaveBeenCalledWith({ serverId: "Mobbin" });
   } finally {
     await act(async () => root.unmount());
-    delete window.rakazoDesktop;
+    delete window.odbDesktop;
   }
 });
 
@@ -881,7 +881,7 @@ it("links callback mismatches in MCP settings to the shared recovery guide", asy
     await vi.waitFor(() => expect(connectButton()).toBeDefined());
     await act(async () => connectButton()?.click());
     expect(host.querySelector('[role="alert"] a')?.getAttribute("href")).toBe(
-      "https://rakazo.com/docs/troubleshooting/#mcp-oauth-redirect-mismatch",
+      "https://opendesignbot.dev/docs/troubleshooting/#mcp-oauth-redirect-mismatch",
     );
     expect(connectButton()?.disabled).toBe(false);
   } finally {

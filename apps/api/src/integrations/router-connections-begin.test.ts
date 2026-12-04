@@ -59,12 +59,12 @@ describe("connections.begin", () => {
         screenProxySecret: "fake-test-secret",
         sandboxProvider: "fake",
       },
-      dataDir: "/tmp/rakazo-router-test",
+      dataDir: "/tmp/odb-router-test",
     } as unknown as RouterDeps;
     const actor = {
       spaceId: "workspace-1",
       userId: "user-1",
-      email: "user@rakazo.test",
+      email: "user@odb.test",
       isDeploymentOwner: true,
     } satisfies Actor;
     const handler = new RPCHandler(createRouter(deps));
@@ -172,7 +172,7 @@ describe("connections.begin", () => {
           screenProxySecret: "fake-test-secret",
           sandboxProvider: "fake",
         },
-        dataDir: "/tmp/rakazo-router-test",
+        dataDir: "/tmp/odb-router-test",
       } as unknown as RouterDeps),
     );
     try {
@@ -191,7 +191,7 @@ describe("connections.begin", () => {
             actor: {
               spaceId: "workspace-1",
               userId: "user-1",
-              email: "user@rakazo.test",
+              email: "user@odb.test",
               isDeploymentOwner: true,
             },
           },
@@ -264,7 +264,7 @@ describe("connections.begin", () => {
     } as unknown as PrismaClient;
     const begin = vi.fn(async () => ({ state, authorizationUrl }));
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-api", sinks: [sink] }));
     const call = () =>
       beginConnection(
         {
@@ -745,7 +745,7 @@ describe("connections.begin", () => {
         screenProxySecret: "fake-test-secret",
         sandboxProvider: "fake",
       },
-      dataDir: "/tmp/rakazo-router-test",
+      dataDir: "/tmp/odb-router-test",
     } as unknown as RouterDeps);
 
     const response = await handle(
@@ -763,7 +763,7 @@ describe("connections.begin", () => {
           actor: {
             spaceId: "workspace-1",
             userId: "user-1",
-            email: "user@rakazo.test",
+            email: "user@odb.test",
             isDeploymentOwner: true,
           },
         },
@@ -808,7 +808,7 @@ describe("integration setup authorization", () => {
             actor: {
               userId: "user",
               spaceId: "space",
-              email: "user@rakazo.test",
+              email: "user@odb.test",
               isDeploymentOwner: owner,
             },
           },
@@ -842,7 +842,7 @@ describe("integration setup authorization", () => {
           actor: {
             userId: "member",
             spaceId: "space",
-            email: "member@rakazo.test",
+            email: "member@odb.test",
             isDeploymentOwner: false,
           },
         },
@@ -1021,7 +1021,7 @@ describe("connection tool listing", () => {
 
   it("does not report a listing the client cancelled", async () => {
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-api", sinks: [sink] }));
     const controller = new AbortController();
     const listAppTools = vi.fn(async () => {
       controller.abort();

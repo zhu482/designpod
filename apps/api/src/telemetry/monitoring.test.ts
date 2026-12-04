@@ -23,7 +23,7 @@ function recordingFetch(status = 200, headers: Record<string, string> = {}) {
 
 describe("monitoring routes", () => {
   afterEach(() => {
-    installLogger(createLogger({ service: "rakazo-api", level: "off", sinks: [] }));
+    installLogger(createLogger({ service: "odb-api", level: "off", sinks: [] }));
   });
 
   it("parses DSNs into the envelope endpoint", () => {
@@ -41,7 +41,7 @@ describe("monitoring routes", () => {
 
   it("reads browser config from the environment", () => {
     const base = {
-      DATABASE_URL: "postgres://rakazo:rakazo@127.0.0.1:5433/rakazo",
+      DATABASE_URL: "postgres://odb:odb@127.0.0.1:5433/odb",
       NODE_ENV: "test",
     };
     expect(loadEnv(base).browserMonitoring).toBeUndefined();
@@ -151,7 +151,7 @@ describe("monitoring routes", () => {
 
   it("does not report a collector outage back to that collector", async () => {
     const sink = createTestSink();
-    const logger = createLogger({ service: "rakazo-api", sinks: [sink] });
+    const logger = createLogger({ service: "odb-api", sinks: [sink] });
     installLogger(logger);
     const failing = (async () => {
       throw new Error("connect refused");

@@ -37,7 +37,7 @@ describe("BotAvatar", () => {
   it.each([...WORKING_RUN_STATUSES])("marks run status %s as working with status ring", (status) => {
     const html = renderToString(<BotAvatar color="#3B82F6" identity="maya" status={status} />);
     expect(html).toContain('data-working="true"');
-    expect(html).toContain("rakazo-bot-avatar-ring-working");
+    expect(html).toContain("odb-bot-avatar-ring-working");
   });
 
   it("renders distinct Croodles portraits for distinct bot identities", () => {
@@ -75,7 +75,7 @@ describe("BotAvatar", () => {
     );
     expect(html).toContain("<img");
     expect(html).not.toContain('data-croodles="true"');
-    expect(html).toContain("rakazo-bot-avatar-ring-working");
+    expect(html).toContain("odb-bot-avatar-ring-working");
     expect(html).toContain('data-working="true"');
   });
 

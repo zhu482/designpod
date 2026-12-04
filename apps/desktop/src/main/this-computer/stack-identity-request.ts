@@ -20,7 +20,7 @@ import {
 } from "../setup/setup-config.js";
 import { readStackToken, readStackWebUrl } from "./local-stack.js";
 
-const PROBE_PATH = "/.well-known/rakazo-desktop-stack";
+const PROBE_PATH = "/.well-known/odb-desktop-stack";
 
 type AliasSession = Pick<Session, "resolveHost" | "resolveProxy">;
 

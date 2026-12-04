@@ -9,7 +9,7 @@ import { appIconFile, createAppIconSetHandler, currentAppIcon, loadAppIcon } fro
 let userData: string;
 
 beforeEach(async () => {
-  userData = await mkdtemp(path.join(tmpdir(), "rakazo-app-icon-"));
+  userData = await mkdtemp(path.join(tmpdir(), "odb-app-icon-"));
 });
 
 afterEach(async () => {

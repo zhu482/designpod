@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type {
-  RakazoDesktopBrowserBounds,
-  RakazoDesktopBrowserCollectEvent,
-  RakazoDesktopBrowserExtractResult,
-  RakazoDesktopBrowserFetchedImage,
-  RakazoDesktopBrowserState,
+  OdbDesktopBrowserBounds,
+  OdbDesktopBrowserCollectEvent,
+  OdbDesktopBrowserExtractResult,
+  OdbDesktopBrowserFetchedImage,
+  OdbDesktopBrowserState,
 } from "@opendesignbot/contracts";
 import type { WebContents } from "electron";
 import { app, BrowserWindow, clipboard, ipcMain, Menu, WebContentsView } from "electron";
@@ -19,7 +19,7 @@ interface EmbeddedBrowserEntry {
   readonly owner: BrowserWindow;
   attached: boolean;
   visible: boolean;
-  lastBounds: RakazoDesktopBrowserBounds | null;
+  lastBounds: OdbDesktopBrowserBounds | null;
   gridMode: EmbeddedGridMode;
   url: string;
   title: string;
@@ -383,7 +383,7 @@ function assertSafeHttpUrl(url: string): string {
   return parsed.toString();
 }
 
-function validBounds(bounds: unknown): bounds is RakazoDesktopBrowserBounds {
+function validBounds(bounds: unknown): bounds is OdbDesktopBrowserBounds {
   if (!bounds || typeof bounds !== "object") return false;
   const b = bounds as Record<string, unknown>;
   return (
@@ -400,7 +400,7 @@ function validBounds(bounds: unknown): bounds is RakazoDesktopBrowserBounds {
   );
 }
 
-function snapshotOf(entry: EmbeddedBrowserEntry): RakazoDesktopBrowserState {
+function snapshotOf(entry: EmbeddedBrowserEntry): OdbDesktopBrowserState {
   const wc = entry.view.webContents;
   const history = wc.navigationHistory;
   const currentUrl = entry.url || wc.getURL();
@@ -432,7 +432,7 @@ function collectorPreloadPath(): string | undefined {
 async function fetchImageViaSession(
   entry: EmbeddedBrowserEntry,
   imageUrl: string,
-): Promise<RakazoDesktopBrowserFetchedImage> {
+): Promise<OdbDesktopBrowserFetchedImage> {
   const trimmed = imageUrl.trim();
   if (trimmed.startsWith("data:image/")) {
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(trimmed);
@@ -498,7 +498,7 @@ export function startEmbeddedBrowser(): void {
     entry.owner.webContents.send("desktop.browser.state", snapshotOf(entry));
   };
 
-  const pushCollect = (entry: EmbeddedBrowserEntry, payload: RakazoDesktopBrowserCollectEvent) => {
+  const pushCollect = (entry: EmbeddedBrowserEntry, payload: OdbDesktopBrowserCollectEvent) => {
     if (entry.owner.isDestroyed() || entry.owner.webContents.isDestroyed()) return;
     entry.owner.webContents.send("desktop.browser.collect", payload);
   };
@@ -511,7 +511,7 @@ export function startEmbeddedBrowser(): void {
     pageUrl?: string,
     pageTitle?: string,
   ) => {
-    let image: RakazoDesktopBrowserFetchedImage | undefined;
+    let image: OdbDesktopBrowserFetchedImage | undefined;
     try {
       image = await fetchImageViaSession(entry, imageUrl);
     } catch {
@@ -785,7 +785,7 @@ export function startEmbeddedBrowser(): void {
     const input = rawInput as {
       sessionId?: string;
       visible?: boolean;
-      bounds?: RakazoDesktopBrowserBounds;
+      bounds?: OdbDesktopBrowserBounds;
     };
     const sessionId = sanitizeSessionId(input.sessionId);
     if (!sessionId) return null;
@@ -812,7 +812,7 @@ export function startEmbeddedBrowser(): void {
       entry.owner.contentView.addChildView(entry.view);
       entry.attached = true;
     }
-    const nextBounds: RakazoDesktopBrowserBounds = {
+    const nextBounds: OdbDesktopBrowserBounds = {
       x: Math.round(input.bounds.x),
       y: Math.round(input.bounds.y),
       width: Math.round(input.bounds.width),
@@ -914,7 +914,7 @@ export function startEmbeddedBrowser(): void {
     if (!entry?.url || entry.view.webContents.isDestroyed()) return null;
     const rawJson = await entry.view.webContents.executeJavaScript(EXTRACT_PAGE_SCRIPT, true);
     if (typeof rawJson !== "string") return null;
-    return JSON.parse(rawJson) as RakazoDesktopBrowserExtractResult;
+    return JSON.parse(rawJson) as OdbDesktopBrowserExtractResult;
   });
 
   handleIpc("desktop.browser.capture", async (_event, rawSessionId, fullPage) => {

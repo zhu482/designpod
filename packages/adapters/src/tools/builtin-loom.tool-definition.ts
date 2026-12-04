@@ -28,7 +28,7 @@ export const LOOM_TOOL_NAMES = [
 
 /**
  * Built-in Loom infinite canvas, workspace file, and media generation tools.
- * Gives every Rakazo assistant direct read/write access to its active Loom canvas projects.
+ * Gives every Open DesignBot assistant direct read/write access to its active Loom canvas projects.
  */
 export const loomTools: ConnectorTool[] = [
   {

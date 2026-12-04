@@ -11,7 +11,7 @@ import { handleRpcError } from "../rpc-errors.js";
 export const owner: Actor = {
   userId: "user-one",
   spaceId: "space-one",
-  email: "one@rakazo.test",
+  email: "one@odb.test",
   isDeploymentOwner: true,
 };
 
@@ -180,7 +180,7 @@ export function setupModelSettings(
       sandboxProvider: "fake",
       mcpAllowPrivateEndpoint: options.allowPrivateEndpoint ?? true,
     },
-    dataDir: "C:/scratch/rakazo-model-backups",
+    dataDir: "C:/scratch/odb-model-backups",
   } as unknown as RouterDeps;
   const actor = options.actor ?? owner;
   const handler = new RPCHandler(createRouter(deps), {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { RakazoDesktop } from "@opendesignbot/contracts";
+import type { OdbDesktop } from "@opendesignbot/contracts";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -28,7 +28,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  delete window.rakazoDesktop;
+  delete window.odbDesktop;
   vi.unstubAllGlobals();
 });
 
@@ -59,9 +59,9 @@ function renderHeader(mini = false) {
 
 it.each([
   ["in a browser", undefined],
-  ["with a native Windows frame", { platform: "win32", nativeWindowFrame: true } as RakazoDesktop],
+  ["with a native Windows frame", { platform: "win32", nativeWindowFrame: true } as OdbDesktop],
 ] as const)("uses the compact header %s", (_surface, desktop) => {
-  window.rakazoDesktop = desktop;
+  window.odbDesktop = desktop;
   const header = renderHeader();
   const leadingActions = header.firstElementChild!;
   expect(leadingActions.children).toHaveLength(1);
@@ -73,7 +73,7 @@ it.each([
 });
 
 it("clears the macOS traffic lights with the rail disabled", () => {
-  window.rakazoDesktop = { platform: "darwin" } as RakazoDesktop;
+  window.odbDesktop = { platform: "darwin" } as OdbDesktop;
   const header = renderHeader();
   const spacer = header.querySelector<HTMLDivElement>('div.app-drag[aria-hidden="true"]');
   expect(spacer?.style.width).toBe("72px");
@@ -82,7 +82,7 @@ it("clears the macOS traffic lights with the rail disabled", () => {
 });
 
 it("shows frameless Linux controls with the rail disabled", () => {
-  window.rakazoDesktop = { platform: "linux" } as RakazoDesktop;
+  window.odbDesktop = { platform: "linux" } as OdbDesktop;
   const header = renderHeader();
   const chrome = header.querySelector("div.app-drag");
   const buttons = [...(chrome?.querySelectorAll("button") ?? [])];

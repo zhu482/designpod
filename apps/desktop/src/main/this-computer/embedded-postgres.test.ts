@@ -19,9 +19,9 @@ import { readServerBundle, SERVER_BUNDLE_FILE } from "./mac-runtime.js";
 import { NATIVE_PORTS_FILE, NativeStackController } from "./native-stack.js";
 import type { SpawnProcess } from "./native-stack-processes.js";
 
-const TEMPLATE = `POSTGRES_USER=rakazo
+const TEMPLATE = `POSTGRES_USER=odb
 POSTGRES_PASSWORD=
-POSTGRES_DB=rakazo
+POSTGRES_DB=odb
 POSTGRES_APP_PASSWORD=
 BETTER_AUTH_SECRET=
 ENCRYPTION_KEY=
@@ -126,8 +126,8 @@ describe("ensureEmbeddedPgData", () => {
       binary,
       pgDataDir,
       runDir,
-      owner: "rakazo",
-      database: "rakazo",
+      owner: "odb",
+      database: "odb",
       password: "secret-pass",
       baseEnv: {},
       exists: existsSync,
@@ -139,7 +139,7 @@ describe("ensureEmbeddedPgData", () => {
     expect(calls[0]?.file).toBe(binary.initdb);
     expect(calls[1]?.file).toBe(binary.postgres);
     expect(calls[1]?.args).toContain("--single");
-    expect(calls[1]?.input).toContain('CREATE DATABASE "rakazo" OWNER "rakazo";');
+    expect(calls[1]?.input).toContain('CREATE DATABASE "odb" OWNER "odb";');
 
     // Second launch skips initdb completely when PG_VERSION already exists.
     calls.length = 0;
@@ -147,8 +147,8 @@ describe("ensureEmbeddedPgData", () => {
       binary,
       pgDataDir,
       runDir,
-      owner: "rakazo",
-      database: "rakazo",
+      owner: "odb",
+      database: "odb",
       password: "secret-pass",
       baseEnv: {},
       exists: existsSync,
@@ -172,7 +172,7 @@ describe("ensureEmbeddedPgData", () => {
 describe("readServerBundle with bundledFile", () => {
   it("resolves a locally bundled archive inside resources without requiring a remote URL", async () => {
     const resources = path.join(root, "resources");
-    const archiveRel = "server-bundle/rakazo-server-darwin-arm64-0.16.0.tar.xz";
+    const archiveRel = "server-bundle/odb-server-darwin-arm64-0.16.0.tar.xz";
     await mkdir(path.join(resources, "server-bundle"), { recursive: true });
     await writeFile(path.join(resources, archiveRel), "fake-archive");
     await writeFile(
@@ -247,7 +247,7 @@ describe("NativeStackController with embedded Postgres (container-free)", () => 
       allocatePort: async () => ports.shift() ?? 41199,
       installers: {
         server: async () => ({
-          dir: path.join(stackDir, "runtime", "server-0.16.0", "rakazo-server"),
+          dir: path.join(stackDir, "runtime", "server-0.16.0", "odb-server"),
           manifest: {
             version: "0.16.0",
             entrypoints: {

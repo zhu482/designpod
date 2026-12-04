@@ -665,7 +665,7 @@ describe("choosing Grok Bot files", () => {
   });
 });
 
-describe("choosing a Rakazo bot's export", () => {
+describe("choosing a Open DesignBot bot's export", () => {
   const exported = JSON.stringify({
     version: 1,
     exportedAt: "2026-11-20T09:00:00.000Z",
@@ -682,15 +682,15 @@ describe("choosing a Rakazo bot's export", () => {
   };
   const choose = (...files: File[]) =>
     act(async () => {
-      const input = field<HTMLInputElement>('[data-testid="agent-import-rakazo-file"]');
+      const input = field<HTMLInputElement>('[data-testid="agent-import-odb-file"]');
       Object.defineProperty(input, "files", { configurable: true, value: files });
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
 
   it("sends neither its files nor its history, and keeps its import key when chosen again", async () => {
-    importPreview.mockResolvedValue({ ...plan, source: "rakazo" });
+    importPreview.mockResolvedValue({ ...plan, source: "odb" });
     importCreate.mockRejectedValue(new Error("server down"));
-    await open("Rakazo");
+    await open("Open DesignBot");
     await choose(exportFile("juniper-export.json"));
     await press("Create");
     await press("Back");
@@ -711,7 +711,7 @@ describe("choosing a Rakazo bot's export", () => {
   });
 
   it("lists two files with the same export as two bots, each with its own key", async () => {
-    await open("Rakazo");
+    await open("Open DesignBot");
     await choose(exportFile("juniper-export.json"), exportFile("juniper-export.json"));
     expect(
       container!.querySelectorAll('[data-testid="agent-import-grok-bots"] [role="checkbox"]'),
@@ -724,12 +724,12 @@ describe("choosing a Rakazo bot's export", () => {
 
   it("lists a file that holds no export with why, and imports the others", async () => {
     const made: string[] = [];
-    await open("Rakazo", <AgentImportForm onClose={noop} onCreated={(bot) => made.push(bot.id)} />);
+    await open("Open DesignBot", <AgentImportForm onClose={noop} onCreated={(bot) => made.push(bot.id)} />);
     const notes = new File(["{}"], "notes.json", { type: "application/json", lastModified: 1 });
     Object.defineProperty(notes, "text", { value: () => Promise.resolve('{"title":"Notes"}') });
     await choose(exportFile("juniper-export.json"), notes);
     expect(container!.textContent).toContain("notes.json");
-    expect(container!.textContent).toContain("That isn't a bot export from Rakazo.");
+    expect(container!.textContent).toContain("That isn't a bot export from Open DesignBot.");
     importMany.mockResolvedValue([{ bot: { id: "a", name: "Juniper" } }]);
     await press("Import 1 bot");
     expect((importMany.mock.calls[0]![0] as { agents: unknown[] }).agents).toHaveLength(1);
@@ -739,7 +739,7 @@ describe("choosing a Rakazo bot's export", () => {
   });
 
   it("sends nothing while the ticked exports are more than one import takes", async () => {
-    await open("Rakazo");
+    await open("Open DesignBot");
     const big = JSON.stringify({
       ...JSON.parse(exported),
       memory: [{ path: "journal.md", content: "x".repeat(900_000) }],
@@ -771,7 +771,7 @@ describe("choosing a Rakazo bot's export", () => {
     Object.defineProperty(file, "text", { value: () => Promise.resolve(text) });
     return file;
   };
-  const rakazoBoxes = () => [
+  const odbBoxes = () => [
     ...container!.querySelectorAll<HTMLElement>(
       '[data-testid="agent-import-grok-bots"] [role="checkbox"]:not([data-disabled])',
     ),
@@ -787,12 +787,12 @@ describe("choosing a Rakazo bot's export", () => {
   it("never takes another export with the same file name, size and date for an imported one", async () => {
     // A later export of the same bot differs only in what an import leaves on the device.
     const later = JSON.stringify({ ...JSON.parse(exported), history: [] });
-    await open("Rakazo");
+    await open("Open DesignBot");
     await choose(fileOf("export.json", exported), fileOf("other.json", named("Finch")));
     importMany.mockResolvedValue([{ bot: { id: "a" } }, { bot: { id: "b" } }]);
     await press("Import 2 bots");
     await choose(fileOf("export.json", later), fileOf("other.json", named("Finch")));
-    expect(rakazoBoxes()).toHaveLength(1);
+    expect(odbBoxes()).toHaveLength(1);
     importMany.mockResolvedValue([{ bot: { id: "c" } }]);
     await press("Import 1 bot");
     expect(sentKeys(1)).toHaveLength(1);
@@ -801,15 +801,15 @@ describe("choosing a Rakazo bot's export", () => {
 
   it("drops a refusal once its bot is created from its review, then finishes", async () => {
     const made: string[] = [];
-    importPreview.mockResolvedValue({ ...plan, source: "rakazo" });
+    importPreview.mockResolvedValue({ ...plan, source: "odb" });
     importCreate.mockResolvedValue({ id: "b" });
-    await open("Rakazo", <AgentImportForm onClose={noop} onCreated={(bot) => made.push(bot.id)} />);
+    await open("Open DesignBot", <AgentImportForm onClose={noop} onCreated={(bot) => made.push(bot.id)} />);
     await choose(
       fileOf("wren.json", named("Wren")),
       fileOf("heron.json", named("Heron")),
       fileOf("finch.json", named("Finch")),
     );
-    await act(async () => rakazoBoxes()[2]!.click());
+    await act(async () => odbBoxes()[2]!.click());
     importMany.mockResolvedValue([
       { bot: { id: "a" } },
       { error: "Server text", data: { reason: "instructions_too_long" } },
@@ -821,14 +821,14 @@ describe("choosing a Rakazo bot's export", () => {
     expect(container!.textContent).not.toContain(
       "Its instructions are longer than a bot can have.",
     );
-    await act(async () => rakazoBoxes()[0]!.click());
+    await act(async () => odbBoxes()[0]!.click());
     importMany.mockResolvedValue([{ bot: { id: "c" } }]);
     await press("Import 1 bot");
     expect(made).toEqual(["a"]);
   });
 
   it("lists an export too large to send as refused, and imports the others", async () => {
-    await open("Rakazo");
+    await open("Open DesignBot");
     await choose(exportFile("juniper-export.json"), fileOf("big.json", withJournal(1_100_000)));
     expect(container!.textContent).toContain("big.json");
     expect(container!.textContent).toContain("This export is too large to import.");
@@ -839,28 +839,28 @@ describe("choosing a Rakazo bot's export", () => {
 
   it("stays open after a part while any bot is left, until Done", async () => {
     const made: string[] = [];
-    await open("Rakazo", <AgentImportForm onClose={noop} onCreated={(bot) => made.push(bot.id)} />);
+    await open("Open DesignBot", <AgentImportForm onClose={noop} onCreated={(bot) => made.push(bot.id)} />);
     const big = withJournal(900_000);
     await choose(...Array.from({ length: 10 }, (_, index) => fileOf(`bot-${index}.json`, big)));
-    for (const box of rakazoBoxes().slice(4)) await act(async () => box.click());
+    for (const box of odbBoxes().slice(4)) await act(async () => box.click());
     importMany.mockResolvedValue(["a", "b", "c", "d"].map((id) => ({ bot: { id } })));
     await press("Import 4 bots");
     expect(made).toEqual([]);
-    expect(rakazoBoxes()).toHaveLength(6);
-    for (const box of rakazoBoxes().slice(0, 4)) await act(async () => box.click());
+    expect(odbBoxes()).toHaveLength(6);
+    for (const box of odbBoxes().slice(0, 4)) await act(async () => box.click());
     importMany.mockResolvedValue(["e", "f", "g", "h"].map((id) => ({ bot: { id } })));
     await press("Import 4 bots");
     expect(made).toEqual([]);
-    expect(rakazoBoxes()).toHaveLength(2);
+    expect(odbBoxes()).toHaveLength(2);
     await press("Done");
     expect(made).toEqual(["a"]);
   });
 
   it("goes back to the list after creating a reviewed bot while others are left", async () => {
     const made: string[] = [];
-    importPreview.mockResolvedValue({ ...plan, source: "rakazo" });
+    importPreview.mockResolvedValue({ ...plan, source: "odb" });
     importCreate.mockResolvedValue({ id: "a", name: "Juniper" });
-    await open("Rakazo", <AgentImportForm onClose={noop} onCreated={(bot) => made.push(bot.id)} />);
+    await open("Open DesignBot", <AgentImportForm onClose={noop} onCreated={(bot) => made.push(bot.id)} />);
     await choose(exportFile("juniper-export.json"), exportFile("juniper-export (1).json"));
     await press("Review Juniper");
     await press("Create");
@@ -877,20 +877,20 @@ describe("choosing a Rakazo bot's export", () => {
 
   it("shows a refused file after creating the only reviewable bot", async () => {
     const made: string[] = [];
-    importPreview.mockResolvedValue({ ...plan, source: "rakazo" });
+    importPreview.mockResolvedValue({ ...plan, source: "odb" });
     importCreate.mockResolvedValue({ id: "a", name: "Juniper" });
-    await open("Rakazo", <AgentImportForm onClose={noop} onCreated={(bot) => made.push(bot.id)} />);
+    await open("Open DesignBot", <AgentImportForm onClose={noop} onCreated={(bot) => made.push(bot.id)} />);
     await choose(exportFile("juniper-export.json"), fileOf("notes.json", "{}"));
     await press("Review Juniper");
     await press("Create");
     expect(made).toEqual([]);
-    expect(container!.textContent).toContain("That isn't a bot export from Rakazo.");
+    expect(container!.textContent).toContain("That isn't a bot export from Open DesignBot.");
     await press("Done");
     expect(made).toEqual(["a"]);
   });
 
   it("names a single export too large to send, with why", async () => {
-    await open("Rakazo");
+    await open("Open DesignBot");
     await choose(fileOf("big.json", withJournal(1_100_000)));
     expect(container!.textContent).toContain("big.json");
     expect(container!.textContent).toContain("This export is too large to import.");
@@ -898,7 +898,7 @@ describe("choosing a Rakazo bot's export", () => {
   });
 
   it("asks for fewer files than one import can take, before reading any", async () => {
-    await open("Rakazo");
+    await open("Open DesignBot");
     const many = Array.from({ length: 101 }, (_, index) => exportFile(`bot-${index}.json`));
     await choose(...many);
     expect(container!.textContent).toContain("Choose at most 100 exports at a time.");

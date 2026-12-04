@@ -51,7 +51,7 @@ function routerDeps(prisma: PrismaClient, publishSpaceChange: PublishSpaceChange
       screenProxySecret: "fake-test-secret",
       sandboxProvider: "fake",
     },
-    dataDir: "/tmp/rakazo-router-test",
+    dataDir: "/tmp/odb-router-test",
   } as unknown as RouterDeps;
 }
 

@@ -1,6 +1,6 @@
 [Default Applications]
-x-scheme-handler/http=rakazo-browser.desktop
-x-scheme-handler/https=rakazo-browser.desktop
-text/html=rakazo-browser.desktop
-x-scheme-handler/about=rakazo-browser.desktop
-x-scheme-handler/unknown=rakazo-browser.desktop
+x-scheme-handler/http=odb-browser.desktop
+x-scheme-handler/https=odb-browser.desktop
+text/html=odb-browser.desktop
+x-scheme-handler/about=odb-browser.desktop
+x-scheme-handler/unknown=odb-browser.desktop

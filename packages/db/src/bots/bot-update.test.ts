@@ -212,7 +212,7 @@ describe("commitBotUpdate", () => {
           botId: "bot-1",
           data: { avatarSet: "rakazo" },
           emitBotUpdated: true,
-          expectedUserAvatarSet: { userId: "user-1", botAvatarSet: "rakazo" },
+          expectedUserAvatarSet: { userId: "user-1", botAvatarSet: "odb" },
         },
         appendEvent,
       ),
@@ -229,7 +229,7 @@ describe("commitBotUpdate", () => {
     const tx = {
       $queryRaw: vi.fn(async (strings: TemplateStringsArray) =>
         strings.join("").includes("FOR SHARE")
-          ? [{ botAvatarSet: "rakazo" }]
+          ? [{ botAvatarSet: "odb" }]
           : ([{ id: "thread-1" }] as Array<unknown>),
       ),
       bot: { update: botUpdate },
@@ -249,7 +249,7 @@ describe("commitBotUpdate", () => {
           botId: "bot-1",
           data: { avatarSet: "rakazo" },
           emitBotUpdated: true,
-          expectedUserAvatarSet: { userId: "user-1", botAvatarSet: "rakazo" },
+          expectedUserAvatarSet: { userId: "user-1", botAvatarSet: "odb" },
         },
         appendEvent,
       ),

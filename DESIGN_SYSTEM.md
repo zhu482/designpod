@@ -1,4 +1,4 @@
-# Rakazo 视觉与交互设计规范（Design System v1.0）
+# Open DesignBot 视觉与交互设计规范（Design System v1.0）
 
 > 基于 Stitch 原型（`3.html`：Ethereal Mist + 居中融合胶囊 + 右侧浮层档案）固化。后续所有新增页面、弹窗、卡片与工作区视图均需严格遵循本规范，保证全局视觉统一。
 

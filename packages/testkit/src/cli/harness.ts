@@ -73,7 +73,7 @@ async function main() {
     const migrationUrl = container.getConnectionUri();
     const runtimeUrl = new URL(migrationUrl);
     runtimeUrl.username = "rakazo_app";
-    runtimeUrl.password = "rakazo-test-runtime";
+    runtimeUrl.password = "odb-test-runtime";
     const databaseUrl = runtimeUrl.toString();
     const apiPort = Number(process.env.API_PORT ?? 3110);
     // Integration starts no web server; its tests send the default web origin.
@@ -90,7 +90,7 @@ async function main() {
     process.env.ODB_LIVE_MODEL_CATALOG = "off";
     if (!integration) {
       process.env.PHONE_CALLS_ENABLED = "true";
-      process.env.INBOUND_EMAIL_DOMAIN = "bots.rakazo.test";
+      process.env.INBOUND_EMAIL_DOMAIN = "bots.odb.test";
       process.env.INBOUND_EMAIL_SECRET = "test-inbound-email-secret-test-32chars";
       // The offline wallet, so Settings shows Wallet and sign-in completes without a provider.
       process.env.PAYMENT_WALLET_PROVIDER = "emulator";

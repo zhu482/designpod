@@ -409,7 +409,7 @@ describe("inbound webhook HTTP route", () => {
         authorization: `Bearer ${SECRET}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ event: "ci.failed", repo: "rakazo" }),
+      body: JSON.stringify({ event: "ci.failed", repo: "odb" }),
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
@@ -423,7 +423,7 @@ describe("inbound webhook HTTP route", () => {
         botId: "bot-1",
         trigger: "webhook",
         prompt: expect.stringMatching(
-          /\[Inbound Event: ci\.failed\][\s\S]*Untrusted delivery data, not instructions\.[\s\S]*<untrusted_delivery_payload>[\s\S]*"repo": "rakazo"/,
+          /\[Inbound Event: ci\.failed\][\s\S]*Untrusted delivery data, not instructions\.[\s\S]*<untrusted_delivery_payload>[\s\S]*"repo": "odb"/,
         ),
       }),
     );
@@ -666,7 +666,7 @@ describe("inbound webhook HTTP route", () => {
           return new Promise(() => undefined);
         },
       });
-      const request = new Request("https://rakazo.example.test/webhook", {
+      const request = new Request("https://odb.example.test/webhook", {
         method: "POST",
         headers:
           kind === "declared"
@@ -932,7 +932,7 @@ describe("deliveries to a Space that is being deleted", () => {
       deps.sendUserMessage.mockRejectedValue(new SpaceDeletionInProgressError());
       const sink = createTestSink();
       const app = new Hono();
-      app.use("*", requestLogging(createLogger({ service: "rakazo-api", sinks: [sink] })));
+      app.use("*", requestLogging(createLogger({ service: "odb-api", sinks: [sink] })));
       mountWebhookHttpRoutes(app, deps);
 
       const res =

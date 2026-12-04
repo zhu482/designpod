@@ -10,7 +10,7 @@ import { handleRpcError } from "../rpc-errors.js";
 const actor = {
   spaceId: "space-current",
   userId: "user-1",
-  email: "user@rakazo.test",
+  email: "user@odb.test",
   isDeploymentOwner: false,
 } satisfies Actor;
 
@@ -61,7 +61,7 @@ function renameHarness(target: TargetSpace, currentOrganizationId: string | null
       screenProxySecret: "fake-test-secret",
       sandboxProvider: "fake",
     },
-    dataDir: "/tmp/rakazo-space-rename-test",
+    dataDir: "/tmp/odb-space-rename-test",
   } as unknown as RouterDeps;
   // As the app does, so a domain error answers with its own status.
   const handler = new RPCHandler(createRouter(deps), {

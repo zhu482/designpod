@@ -6,13 +6,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../../..");
 const COMPOSE = "docker compose --env-file .env -f infra/compose/docker-compose.prod.yml";
-const APP_IMAGE = "ghcr.example.test/rakazo/app:local";
+const APP_IMAGE = "ghcr.example.test/odb/app:local";
 // Each rolled service gains one new container at a time, which must pass its health check before
 // the old one it replaces stops; the rest of the stack is reconciled afterwards.
 const RESTART_POLICIES =
   "docker inspect --format {{.Id}} {{.HostConfig.RestartPolicy.Name}} {{.State.Running}}";
 const DRAIN_SIGNAL =
-  'docker inspect --format {{index .Config.Labels "org.rakazo.run-drain-signal"}}';
+  'docker inspect --format {{index .Config.Labels "org.odb.run-drain-signal"}}';
 const health = (name: string) =>
   `docker inspect --format {{.State.Status}}{{if .State.Health}} {{.State.Health.Status}}{{end}} ${name}`;
 const startOne = (service: string, scale = 2, name = `${service}-new`) => [
@@ -118,7 +118,7 @@ function rollout(commands: string[]) {
 }
 
 function fixture() {
-  const root = mkdtempSync(path.join(os.tmpdir(), "rakazo-deploy-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "odb-deploy-"));
   temporaryDirectories.push(root);
   const upstream = path.join(root, "upstream");
   const checkout = path.join(root, "checkout with spaces");
@@ -215,7 +215,7 @@ if [[ "$1" == inspect && "$*" == *RestartPolicy* ]]; then
   exit 0
 fi
 if [[ "$1" == inspect ]]; then echo "\${CONTAINER_HEALTH:-running healthy}"; fi
-if [[ "$*" == "image ls "* ]]; then echo rakazo-rollback:old; fi
+if [[ "$*" == "image ls "* ]]; then echo odb-rollback:old; fi
 exit 0
 `,
     0o755,
@@ -338,9 +338,9 @@ describe("production deploy script", () => {
       commands.slice(commands.findIndex((line) => line.includes("--remove-orphans")) + 1),
     ).toEqual([
       "curl https://app.example.test/health",
-      "docker image ls --format {{.Repository}}:{{.Tag}} rakazo-rollback",
-      "docker rmi rakazo-rollback:old",
-      "docker tag sha256:running rakazo-rollback:running",
+      "docker image ls --format {{.Repository}}:{{.Tag}} odb-rollback",
+      "docker rmi odb-rollback:old",
+      "docker tag sha256:running odb-rollback:running",
       "docker image prune --force",
       "docker builder prune --force --keep-storage 3GB",
       ...finishDraining,
@@ -440,7 +440,7 @@ describe("production deploy script", () => {
   });
 
   describe("with published images", () => {
-    const REGISTRY = "registry.example.test/rakazo/app";
+    const REGISTRY = "registry.example.test/odb/app";
     const published = (revision: string) => `${REGISTRY}:sha-${revision}`;
     const commandsOf = (deploy: ReturnType<typeof fixture>) =>
       deploy.commands().map((line) => line.split(" @ ")[0]!);
@@ -464,9 +464,9 @@ describe("production deploy script", () => {
       expect(up).toBeGreaterThan(pull);
       expect(commands.slice(up + 1)).toEqual([
         "curl https://app.example.test/health",
-        "docker image ls --format {{.Repository}}:{{.Tag}} rakazo-rollback",
-        "docker rmi rakazo-rollback:old",
-        "docker tag sha256:running rakazo-rollback:running",
+        "docker image ls --format {{.Repository}}:{{.Tag}} odb-rollback",
+        "docker rmi odb-rollback:old",
+        "docker tag sha256:running odb-rollback:running",
         "docker image prune --force",
         "docker builder prune --force --keep-storage 8GB",
         ...finishDraining,
@@ -476,7 +476,7 @@ describe("production deploy script", () => {
     it("uses the GHCR image of the GitHub repository the checkout tracks by default", () => {
       const deploy = fixture();
       const next = commit(deploy.upstream, "next");
-      const github = "https://github.com/Example/Rakazo.git";
+      const github = "https://github.com/Example/Open DesignBot.git";
       git(deploy.checkout, "remote", "set-url", "origin", github);
       // The deploy runs with HOME set to the fixture root, so fetches still reach the local upstream.
       write(
@@ -485,7 +485,7 @@ describe("production deploy script", () => {
       );
       expect(deploy.run().status).toBe(0);
       expect(commandsOf(deploy)).toContain(
-        `docker pull --quiet ghcr.io/example/rakazo/app:sha-${next}`,
+        `docker pull --quiet ghcr.io/example/odb/app:sha-${next}`,
       );
     });
 
@@ -864,7 +864,7 @@ describe("production deploy launcher", () => {
   let later: string;
 
   beforeAll(() => {
-    root = mkdtempSync(path.join(os.tmpdir(), "rakazo-launcher-"));
+    root = mkdtempSync(path.join(os.tmpdir(), "odb-launcher-"));
     const upstream = path.join(root, "upstream");
     checkout = path.join(root, "checkout with spaces");
     const script = path.join("infra", "compose", "deploy-main.sh");
@@ -900,14 +900,14 @@ describe("production deploy launcher", () => {
     const result = launch(undefined, "--flag");
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
-    expect(result.stdout.trim()).toBe(`deploy ${later} rakazo-deploy-main --flag`);
+    expect(result.stdout.trim()).toBe(`deploy ${later} odb-deploy-main --flag`);
   });
 
   it("deploys the commit CI tested, not a newer main", () => {
     const result = launch(`deploy-main ${tested}`);
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
-    expect(result.stdout.trim()).toBe(`deploy ${tested} rakazo-deploy-main`);
+    expect(result.stdout.trim()).toBe(`deploy ${tested} odb-deploy-main`);
   });
 
   it("does not roll back to an older commit than production runs", () => {

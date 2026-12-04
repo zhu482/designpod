@@ -101,7 +101,7 @@ export function workspacePath(root: string, relative: string): string {
 }
 
 /** The workspace path bots see on every computer. */
-const VIRTUAL_HOME = "/home/rakazo";
+const VIRTUAL_HOME = "/home/odb";
 
 /**
  * The directory a command runs in. Empty, ".", "/", the workspace root and any home alias
@@ -205,10 +205,10 @@ function isTeamRootPath(value: string): boolean {
   );
 }
 
-// A leading ~ or /home/rakazo means the workspace root, the same as a leading /.
+// A leading ~ or /home/odb means the workspace root, the same as a leading /.
 function expandHomePrefix(value: string): string {
   return value.replace(
-    /^(?:~|[\\/]home[\\/]rakazo)([\\/]|$)/,
+    /^(?:~|[\\/]home[\\/]odb)([\\/]|$)/,
     (_, separator: string) => separator || "/",
   );
 }

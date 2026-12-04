@@ -13,8 +13,8 @@ import type { Dispatch, RefObject, SetStateAction } from "react";
 import {
   agentImportErrorText,
   grokBotErrorText,
-  rakazoExportErrorText,
-  rakazoImportErrorText,
+  odbExportErrorText,
+  odbImportErrorText,
 } from "../../../lib/bots/agent-import-errors";
 import { useSave } from "../../../lib/query/query";
 import type { ExportBatch, ExportedBot } from "./use-agent-import-source";
@@ -50,15 +50,15 @@ export function BotExportPicker({
   onError: (err: unknown) => void;
 }) {
   const { t } = useLingui();
-  const rakazo = path === ODB_BOT_EXPORT_PATH;
+  const odb = path === ODB_BOT_EXPORT_PATH;
   const importable = bots.filter((bot) => bot.refusal === undefined);
   const picked = importable.filter(({ id }) => !batch.unpicked.has(id) && !batch.created.has(id));
   const first = bots.map(({ id }) => batch.created.get(id)).find(Boolean);
   function refusalText(result: { error: string; data?: Record<string, unknown> }): string {
     if (result.error === AGENT_IMPORT_NOT_FOUND) {
-      return (rakazo ? rakazoExportErrorText : grokBotErrorText)("not_export");
+      return (odb ? odbExportErrorText : grokBotErrorText)("not_export");
     }
-    return (rakazo ? rakazoImportErrorText : agentImportErrorText)(result) ?? result.error;
+    return (odb ? odbImportErrorText : agentImportErrorText)(result) ?? result.error;
   }
   const keyFor = (id: string) => {
     const known = keys.current.get(id);
@@ -98,7 +98,7 @@ export function BotExportPicker({
       setBatch((current) => ({ ...current, created, reasons }));
       const made = bots.map(({ id }) => created.get(id)).find(Boolean);
       const left = bots.some(({ id }) => !created.has(id));
-      if (made && reasons.size === 0 && (!rakazo || !left)) onImported(made);
+      if (made && reasons.size === 0 && (!odb || !left)) onImported(made);
     },
     onFailed: (err) => {
       onCreatingChange(false);
@@ -108,7 +108,7 @@ export function BotExportPicker({
   const importing = importBots.pending;
   const sendable = picked.filter(({ content }) => content.length <= GROK_BOT_EXPORT_MAX_LENGTH);
   const tooMuch =
-    rakazo &&
+    odb &&
     (sendable.length > AGENT_IMPORT_MAX_BATCH ||
       sendable.reduce((sum, { content }) => sum + content.length, 0) >
         AGENT_IMPORT_MAX_TOTAL_LENGTH);
@@ -180,7 +180,7 @@ export function BotExportPicker({
       ) : null}
       {importable.length === 0 ? null : (
         <div className="mt-4 flex justify-end gap-2">
-          {first && (rakazo || picked.length === 0) ? (
+          {first && (odb || picked.length === 0) ? (
             <Button
               variant={picked.length ? "outline" : "default"}
               disabled={busy || importing}
@@ -197,7 +197,7 @@ export function BotExportPicker({
             >
               {importing ? (
                 <Trans>Importing…</Trans>
-              ) : rakazo ? (
+              ) : odb ? (
                 <Plural value={picked.length} one="Import # bot" other="Import # bots" />
               ) : (
                 <Plural value={picked.length} one="Import # Bot" other="Import # Bots" />

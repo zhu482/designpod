@@ -36,6 +36,6 @@ test("counts native selects in the web app and its UI kit, but not tests or othe
 
 test("a new native select fails with a message naming OptionSelect", () => {
   const failure = report(rule, violations({}, found));
-  assert.match(failure, /OptionSelect from @rakazo\/ui-web/);
+  assert.match(failure, /OptionSelect from @odb\/ui-web/);
   assert.match(failure, /apps\/web\/src\/pages\/Settings\.tsx:2/);
 });

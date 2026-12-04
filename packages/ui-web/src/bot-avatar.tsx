@@ -104,16 +104,16 @@ export const BotAvatar = memo(function BotAvatar({
   if (parsed.isImage && parsed.imageUrl) {
     return (
       <div
-        className={cn("rakazo-bot-avatar relative shrink-0 select-none", className)}
+        className={cn("odb-bot-avatar relative shrink-0 select-none", className)}
         data-working={isWorking}
         style={{ width: size, height: size }}
       >
-        <div className="rakazo-bot-avatar-picture relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-border bg-secondary">
+        <div className="odb-bot-avatar-picture relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-border bg-secondary">
           <img src={parsed.imageUrl} alt="" className="h-full w-full object-cover" />
         </div>
         {isWorking ? (
           <svg
-            className="rakazo-bot-avatar-ring rakazo-bot-avatar-ring-working absolute pointer-events-none"
+            className="odb-bot-avatar-ring odb-bot-avatar-ring-working absolute pointer-events-none"
             style={{
               inset: -4,
               width: size + 8,
@@ -176,7 +176,7 @@ function CroodlesAvatar({
   return (
     <div
       className={cn(
-        "rakazo-bot-avatar rakazo-croodles-avatar relative shrink-0 select-none",
+        "odb-bot-avatar odb-croodles-avatar relative shrink-0 select-none",
         className,
       )}
       data-working={isWorking}
@@ -197,7 +197,7 @@ function CroodlesAvatar({
       </div>
       {isWorking ? (
         <svg
-          className="rakazo-bot-avatar-ring rakazo-bot-avatar-ring-working absolute pointer-events-none"
+          className="odb-bot-avatar-ring odb-bot-avatar-ring-working absolute pointer-events-none"
           style={{
             inset: -4,
             width: size + 8,
@@ -267,7 +267,7 @@ export function Wordmark({ className }: { className?: string }) {
       </div>
       {/* off-scale: wordmark sized to the 44px logo mark */}
       <span className="font-[Aeonik,ui-sans-serif] text-[28px] tracking-tight text-foreground">
-        Rakazo
+        Open DesignBot
       </span>
     </div>
   );

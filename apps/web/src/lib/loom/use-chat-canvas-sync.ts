@@ -29,7 +29,7 @@ import {
   type ExistingCanvasImageLike,
   type SyncableChatItem,
 } from "./chat-canvas-sync-layout";
-import { createRakazoLoomBackend } from "./loom-api-client";
+import { createOdbLoomBackend } from "./loom-api-client";
 import type {
   ChatCanvasLocateTarget,
   PendingAttachmentLocateTarget,
@@ -199,7 +199,7 @@ export function useChatCanvasSync({
   workspaceMode: "chat" | "canvas";
   onOpenCanvasCard: (ref: CanvasCardRef) => Promise<void> | void;
 }) {
-  const backend = useMemo(() => createRakazoLoomBackend({ getAgents: () => [] }), []);
+  const backend = useMemo(() => createOdbLoomBackend({ getAgents: () => [] }), []);
   const [unseenCanvasCount, setUnseenCanvasCount] = useState(0);
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
   const localKnownRef = useRef<Set<string>>(new Set());

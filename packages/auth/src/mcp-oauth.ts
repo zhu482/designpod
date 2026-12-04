@@ -21,7 +21,7 @@ import type { McpOAuthConfig } from "./mcp-oauth-config.js";
 import { MCP_SCOPE } from "./mcp-oauth-config.js";
 
 const SCOPES = [MCP_SCOPE, "offline_access"];
-const CONSENT_CLAIM = "rakazo_mcp_consent";
+const CONSENT_CLAIM = "odb_mcp_consent";
 const MCP_OAUTH_ENDPOINTS = new Set([
   "/oauth2/authorize",
   "/oauth2/consent",
@@ -63,7 +63,7 @@ export function mcpOAuthPlugins(
     jwt({ jwt: { issuer }, disableSettingJwtHeader: true }),
     mcp({
       resource,
-      resources: [{ identifier: resource, name: "Rakazo MCP", allowedScopes: SCOPES }],
+      resources: [{ identifier: resource, name: "Open DesignBot MCP", allowedScopes: SCOPES }],
       loginPage: consentPage,
       consentPage,
       scopes: SCOPES,

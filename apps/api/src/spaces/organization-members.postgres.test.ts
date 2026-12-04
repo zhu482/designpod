@@ -199,7 +199,7 @@ describePostgres("organization members and invitations (PostgreSQL)", () => {
         invitationRecipientKey: "fake-recipient-key",
         sandboxProvider: "fake",
       },
-      dataDir: "/tmp/rakazo-organization-members-test",
+      dataDir: "/tmp/odb-organization-members-test",
     } as unknown as RouterDeps;
     handler = new RPCHandler(createRouter(deps), {
       clientInterceptors: [
@@ -1069,7 +1069,7 @@ describePostgres("organization members and invitations (PostgreSQL)", () => {
     expect(sent.slice(before)).toHaveLength(1);
     const message = sent.at(-1)!;
     expect(message.to).toBe(outsider.email);
-    expect(message.subject).toBe("owner invited you to Clients on Rakazo");
+    expect(message.subject).toBe("owner invited you to Clients on Open DesignBot");
     expect(message.text).toContain(url);
     // Anyone holding the link may join, so the email asks for no particular address.
     expect(message.text).not.toContain("Sign in with this email address");

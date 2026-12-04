@@ -1,4 +1,4 @@
-/* Bridge Rakazo theme tokens into Loom's --openbot-* and --loom-* CSS variables */
+/* Bridge Open DesignBot theme tokens into Loom's --openbot-* and --loom-* CSS variables */
 .rk-loom-root {
   --openbot-bg: var(--background);
   --openbot-surface: var(--card, var(--background));

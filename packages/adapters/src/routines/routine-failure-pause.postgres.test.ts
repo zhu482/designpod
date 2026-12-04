@@ -17,7 +17,7 @@ describePostgres("pausing a routine whose runs keep failing (PostgreSQL)", () =>
   let db: ReturnType<typeof createDb>;
   let system: PrismaClient;
   let identity: { userId: string; spaceId: string; botId: string; threadId: string };
-  const address = `routine-failure-pause-${randomUUID()}@rakazo.test`;
+  const address = `routine-failure-pause-${randomUUID()}@odb.test`;
 
   beforeAll(async () => {
     db = createDb(url!);

@@ -180,7 +180,7 @@ export async function deployMigrations(input: {
   );
   let migrationsPath = migrationsDir;
   if (held.length) {
-    migrationsPath = mkdtempSync(path.join(tmpdir(), "rakazo-migrations-"));
+    migrationsPath = mkdtempSync(path.join(tmpdir(), "odb-migrations-"));
     cpSync(migrationsDir, migrationsPath, {
       recursive: true,
       filter: (source) => !held.includes(path.relative(migrationsDir, source).split(path.sep)[0]!),

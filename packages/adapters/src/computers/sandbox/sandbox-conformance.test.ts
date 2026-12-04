@@ -75,7 +75,7 @@ type SandboxConformanceFixture =
 
 const temporaryRoots: string[] = [];
 function temporaryRoot() {
-  const root = mkdtempSync(path.join(tmpdir(), "rakazo-conformance-"));
+  const root = mkdtempSync(path.join(tmpdir(), "odb-conformance-"));
   temporaryRoots.push(root);
   return root;
 }
@@ -194,10 +194,10 @@ it("refuses computers on a provider that has none", async () => {
 
 describe("desktop sandbox", () => {
   it("desktop executor passes request env to the command", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "rakazo-desktop-env-"));
+    const root = mkdtempSync(path.join(tmpdir(), "odb-desktop-env-"));
     const desktop = new DesktopSandboxProvider({ root });
     const computer = await desktop.provision({ botId: "env", homePath: "/unused" }, ctx);
-    const sentinel = "rakazo-desktop-request-env-sentinel";
+    const sentinel = "odb-desktop-request-env-sentinel";
     let stdout = "";
     let code = 1;
     for await (const event of desktop.execute(
@@ -240,7 +240,7 @@ describe("desktop sandbox", () => {
   });
 
   it("desktop executor times out and kills descendants that inherited its pipes", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "rakazo-desktop-timeout-"));
+    const root = mkdtempSync(path.join(tmpdir(), "odb-desktop-timeout-"));
     const desktop = new DesktopSandboxProvider({ root });
     const computer = await desktop.provision({ botId: "timeout", homePath: "/unused" }, ctx);
     const marker = path.join(computer.providerRef, "descendant-survived");
@@ -272,7 +272,7 @@ describe("desktop sandbox", () => {
   });
 
   it("desktop executor yields stdout before a command that keeps running exits", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "rakazo-desktop-stream-"));
+    const root = mkdtempSync(path.join(tmpdir(), "odb-desktop-stream-"));
     const desktop = new DesktopSandboxProvider({ root });
     const computer = await desktop.provision({ botId: "stream", homePath: "/unused" }, ctx);
     const controller = new AbortController();
@@ -305,7 +305,7 @@ describe("desktop sandbox", () => {
   });
 
   it("desktop executor aborts and kills a running command", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "rakazo-desktop-abort-"));
+    const root = mkdtempSync(path.join(tmpdir(), "odb-desktop-abort-"));
     const desktop = new DesktopSandboxProvider({ root });
     const computer = await desktop.provision({ botId: "abort", homePath: "/unused" }, ctx);
     const controller = new AbortController();
@@ -328,7 +328,7 @@ describe("desktop sandbox", () => {
   });
 
   it("reuses one desktop machine per bot", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "rakazo-desktop-reuse-"));
+    const root = mkdtempSync(path.join(tmpdir(), "odb-desktop-reuse-"));
     const desktop = new DesktopSandboxProvider({ root });
     const first = await desktop.provision({ botId: "stable", homePath: "/unused" }, ctx);
     const second = await desktop.provision({ botId: "stable", homePath: "/unused" }, ctx);
@@ -342,7 +342,7 @@ describe("desktop sandbox", () => {
   });
 
   it("reports a desktop machine running through the reference the computer row stores", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "rakazo-desktop-running-"));
+    const root = mkdtempSync(path.join(tmpdir(), "odb-desktop-running-"));
     const desktop = new DesktopSandboxProvider({ root });
     // The API and the worker each build their own provider over the same data directory.
     const otherProcess = new DesktopSandboxProvider({ root });
@@ -400,7 +400,7 @@ describe("desktop sandbox", () => {
   });
 
   it("desktop file writes do not follow a final symlink outside the workspace", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "rakazo-desktop-symlink-"));
+    const root = mkdtempSync(path.join(tmpdir(), "odb-desktop-symlink-"));
     const desktop = new DesktopSandboxProvider({ root });
     const computer = await desktop.provision({ botId: "symlink", homePath: "/unused" }, ctx);
     const outside = path.join(root, "outside.txt");
@@ -420,7 +420,7 @@ describe("desktop sandbox", () => {
   });
 
   it("desktop file listings skip links that dangle or leave the workspace", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "rakazo-desktop-list-links-"));
+    const root = mkdtempSync(path.join(tmpdir(), "odb-desktop-list-links-"));
     const desktop = new DesktopSandboxProvider({ root });
     const computer = await desktop.provision({ botId: "list-links", homePath: "/unused" }, ctx);
     const directory = path.join(computer.providerRef, "links");

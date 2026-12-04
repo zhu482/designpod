@@ -26,7 +26,7 @@ it("requires every selected platform and rejects feeds naming absent assets", ()
     for (const name of [
       "App.dmg",
       "App.zip",
-      "rakazo-server-darwin-arm64-1.2.3.tar.xz",
+      "odb-server-darwin-arm64-1.2.3.tar.xz",
       "server-bundle.json",
     ])
       writeFileSync(path.join(root, "release-artifacts", name), "fixture");
@@ -91,7 +91,7 @@ it.each([undefined, "false", "true", "invalid"])("selects release platforms for 
 });
 
 describe("release repository feed", () => {
-  it.each(["own-app", ".rakazo", "_rakazo", "-rakazo"])(
+  it.each(["own-app", ".odb", "_odb", "-odb"])(
     "packages repository %s without changing identity or signing settings",
     (repo) => {
       const root = mkdtempSync(path.join(os.tmpdir(), "release-feed-"));

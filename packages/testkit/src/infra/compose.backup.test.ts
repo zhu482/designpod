@@ -17,9 +17,9 @@ function compose(args: string[], options?: Parameters<typeof execFileSync>[2]) {
   return execFileSync("docker", [...composeBaseArgs(repoRoot), ...args], options);
 }
 
-const psql = (sqlArgs: string[]) => ["exec", "-T", "postgres", "psql", "-U", "rakazo", ...sqlArgs];
+const psql = (sqlArgs: string[]) => ["exec", "-T", "postgres", "psql", "-U", "odb", ...sqlArgs];
 
-const SIDE_DATABASE = `rakazo_restore_${randomUUID().replaceAll("-", "")}`;
+const SIDE_DATABASE = `odb_restore_${randomUUID().replaceAll("-", "")}`;
 
 function createSideDatabase() {
   compose(psql(["-d", "postgres", "-c", `CREATE DATABASE ${SIDE_DATABASE}`]), {
@@ -67,7 +67,7 @@ describeBackup("compose backup and restore", () => {
         timeout: 60_000,
         env: { ...process.env, ODB_BACKUP_SKIP_HOMES: "1" },
       });
-      const dump = path.join(repoRoot, "backups", stamp, "rakazo.sql");
+      const dump = path.join(repoRoot, "backups", stamp, "odb.sql");
       expect(existsSync(dump)).toBe(true);
       const sql = readFileSync(dump, "utf8");
       expect(sql).toMatch(/CREATE TABLE|CREATE TABLE IF NOT EXISTS/i);

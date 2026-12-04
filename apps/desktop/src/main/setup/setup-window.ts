@@ -175,7 +175,7 @@ type SetupIpcDeps = {
   onAppReady?: () => void;
 };
 
-/** The setup window's IPC. The channel map keeps a connected Rakazo server from calling any of it. */
+/** The setup window's IPC. The channel map keeps a connected Open DesignBot server from calling any of it. */
 export function registerSetupIpc({
   userDataDir,
   appOpener,

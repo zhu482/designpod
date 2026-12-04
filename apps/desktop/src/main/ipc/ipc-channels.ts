@@ -1,4 +1,4 @@
-import type { RakazoDesktop, RakazoSetup } from "@opendesignbot/contracts";
+import type { OdbDesktop, OdbSetup } from "@opendesignbot/contracts";
 import type { PageAppShell } from "../page-apps/app/page-app-shell.js";
 
 /**
@@ -75,7 +75,7 @@ const setupPageSync = <Method extends BridgeMethod>(): IpcChannel<Method> & { sy
 
 const SETUP_NOT_ACTIVE = { ok: false, error: "Setup is not active." };
 
-type Desktop = { [Key in keyof RakazoDesktop]-?: NonNullable<RakazoDesktop[Key]> };
+type Desktop = { [Key in keyof OdbDesktop]-?: NonNullable<OdbDesktop[Key]> };
 
 /**
  * Every channel a page can call, and who may call it. Types come from the bridge contracts the
@@ -186,14 +186,14 @@ export const ipcChannels = {
   "desktop.window.toggleMaximize": ownWindow<Desktop["window"]["toggleMaximize"]>(undefined),
   "desktop.pageApp.message": pageAppShell<PageAppShell["message"]>(null),
   "desktop.pageApp.ready": pageAppShell<PageAppShell["ready"]>(null),
-  "desktop.setup.locale": setupPageSync<() => RakazoSetup["locale"]>(),
-  "desktop.setup.openLink": setupPage<RakazoSetup["openLink"]>(undefined),
-  "desktop.setup.quit": setupPage<RakazoSetup["quit"]>(undefined),
-  "desktop.setup.save": setupPage<RakazoSetup["save"]>(SETUP_NOT_ACTIVE),
-  "desktop.setup.stack.start": setupPage<RakazoSetup["stack"]["start"]>(REJECTS),
-  "desktop.setup.stack.state": setupPage<RakazoSetup["stack"]["state"]>(REJECTS),
-  "desktop.setup.state": setupPage<RakazoSetup["state"]>(REJECTS),
-  "desktop.setup.test": setupPage<RakazoSetup["test"]>(SETUP_NOT_ACTIVE),
+  "desktop.setup.locale": setupPageSync<() => OdbSetup["locale"]>(),
+  "desktop.setup.openLink": setupPage<OdbSetup["openLink"]>(undefined),
+  "desktop.setup.quit": setupPage<OdbSetup["quit"]>(undefined),
+  "desktop.setup.save": setupPage<OdbSetup["save"]>(SETUP_NOT_ACTIVE),
+  "desktop.setup.stack.start": setupPage<OdbSetup["stack"]["start"]>(REJECTS),
+  "desktop.setup.stack.state": setupPage<OdbSetup["stack"]["state"]>(REJECTS),
+  "desktop.setup.state": setupPage<OdbSetup["state"]>(REJECTS),
+  "desktop.setup.test": setupPage<OdbSetup["test"]>(SETUP_NOT_ACTIVE),
 };
 
 export type IpcChannelName = keyof typeof ipcChannels;

@@ -18,7 +18,7 @@ const warnings = () =>
   sink.events.map(({ level, table, column, id }) => ({ level, table, column, id }));
 beforeEach(() => {
   sink = createTestSink();
-  installLogger(createLogger({ service: "rakazo-api", sinks: [sink], level: "debug" }));
+  installLogger(createLogger({ service: "odb-api", sinks: [sink], level: "debug" }));
 });
 
 describe("readJsonColumn", () => {

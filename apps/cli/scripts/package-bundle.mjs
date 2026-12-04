@@ -13,8 +13,8 @@ const manifest = {
   repository,
   engines,
   publishConfig,
-  bin: { rakazo: bin.rakazo.replace("./dist/", "./") },
-  files: ["rakazo.js"],
+  bin: { odb: bin.odb.replace("./dist/", "./") },
+  files: ["odb.js"],
 };
 writeFileSync(
   new URL("../dist/package.json", import.meta.url),

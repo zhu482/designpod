@@ -48,7 +48,7 @@ const BROWSER_CODE = [
   "packages/ui-web",
 ];
 // Core's Node-only modules, kept out of its main barrel.
-const SERVER_SUBPATH = /^@rakazo\/core\/node(?:\/|$)/;
+const SERVER_SUBPATH = /^@odb\/core\/node(?:\/|$)/;
 // The desktop build bundles workspace code into its output, and the packager copies every
 // package under "dependencies" into the app, so bundled packages belong in devDependencies.
 const BUNDLED = ["apps/desktop"];
@@ -475,7 +475,7 @@ test("resolves specifiers to packages and reports each rule", () => {
         scoped("db"),
         scoped("core"),
         "../../../packages/contracts/src/index.ts",
-        "@rakazo-other/unrelated",
+        "@odb-other/unrelated",
       ],
     },
     { file: "apps/web/e2e/seed.spec.ts", specifiers: [scoped("db")] },

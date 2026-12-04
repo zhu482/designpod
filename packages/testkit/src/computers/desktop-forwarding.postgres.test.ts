@@ -32,7 +32,7 @@ const encryptionKey = "test-desktop-forwarding-encryption-key";
 type ForwardingApi = { handles: AppHandles; server: Server; url: string; dataDir: string };
 
 async function startForwardingApi(): Promise<ForwardingApi> {
-  const dataDir = await mkdtemp(join(tmpdir(), "rakazo-desktop-forward-"));
+  const dataDir = await mkdtemp(join(tmpdir(), "odb-desktop-forward-"));
   let handles: AppHandles | undefined;
   const server = serve({
     hostname: "127.0.0.1",

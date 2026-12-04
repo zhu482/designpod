@@ -701,7 +701,7 @@ async function main() {
     return;
   }
   // This CLI owns a disposable database. Never migrate or evaluate against an inherited database.
-  const dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-evals-"));
+  const dataDir = mkdtempSync(path.join(tmpdir(), "odb-evals-"));
   let postgres: DisposablePostgres | undefined;
   let stopRequested = false;
   const stop = new AbortController();

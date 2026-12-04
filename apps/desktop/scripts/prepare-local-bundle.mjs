@@ -2,7 +2,7 @@
 // Stages the local offline runtime assets into apps/desktop/build/ so the packaged desktop app
 // boots with zero post-install downloads:
 //   1. build/postgres/       — stripped, relocatable native PostgreSQL 16 binaries (no container VM)
-//   2. build/server-bundle/  — locally built rakazo-server archive + build/server-bundle.json
+//   2. build/server-bundle/  — locally built odb-server archive + build/server-bundle.json
 //
 // Usage:
 //   node scripts/prepare-local-bundle.mjs [--postgres-only | --server-only] [--force]
@@ -274,7 +274,7 @@ async function prepareEmbeddedPostgres() {
 
 async function prepareServerBundle() {
   const version = JSON.parse(await readFile(path.join(desktopRoot, "package.json"), "utf8")).version;
-  const archiveName = `rakazo-server-${process.platform}-${process.arch}-${version}.tar.xz`;
+  const archiveName = `odb-server-${process.platform}-${process.arch}-${version}.tar.xz`;
   const archivePath = path.join(serverBundleDir, archiveName);
   const topDescriptorPath = path.join(buildRoot, "server-bundle.json");
 

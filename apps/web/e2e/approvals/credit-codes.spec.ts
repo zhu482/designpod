@@ -3,7 +3,7 @@ import { captureScreenshot, signup } from "../helpers/helpers";
 
 test("an account owner redeems a credit code from a link", async ({ page }, testInfo) => {
   const stamp = Date.now();
-  await signup(page, `redeem-${stamp}@rakazo.test`, "password12", `Redeem ${stamp}`);
+  await signup(page, `redeem-${stamp}@odb.test`, "password12", `Redeem ${stamp}`);
   const redeemed: unknown[] = [];
   await page.route("**/rpc/billing/redeemCreditCode", async (route) => {
     redeemed.push(route.request().postDataJSON().json);

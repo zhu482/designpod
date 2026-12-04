@@ -28,7 +28,7 @@ import {
   extensionFromMime,
 } from "../lib/loom/canvas-insert-helper";
 import {
-  createRakazoLoomBackend,
+  createOdbLoomBackend,
   loomFigmaApi,
   loomInspirationApi,
   loomPersonalAssetsApi,
@@ -1279,7 +1279,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
         setScreenshotSession(null);
         try {
           const relPath = `assets/${filename}`;
-          const backend = createRakazoLoomBackend({ getAgents: () => bots });
+          const backend = createOdbLoomBackend({ getAgents: () => bots });
           await backend.writeFile({
             agentId: loomAgentId,
             path: relPath,

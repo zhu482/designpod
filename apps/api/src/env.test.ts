@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadEnv, parseExtraAuthOrigins, withEnvOverrides } from "./env.js";
 
 const base = {
-  DATABASE_URL: "postgres://rakazo:rakazo@127.0.0.1:5433/rakazo",
+  DATABASE_URL: "postgres://odb:odb@127.0.0.1:5433/odb",
   NODE_ENV: "test",
 };
 
@@ -322,12 +322,12 @@ describe("loadEnv", () => {
       loadEnv({
         ...base,
         SMTP_URL: " smtps://user:secret@smtp.example.test:465 ",
-        EMAIL_FROM: " Rakazo <no-reply@example.test> ",
+        EMAIL_FROM: " Open DesignBot <no-reply@example.test> ",
         EMAIL_EMULATOR: "true",
       }),
     ).toMatchObject({
       smtpUrl: "smtps://user:secret@smtp.example.test:465",
-      emailFrom: "Rakazo <no-reply@example.test>",
+      emailFrom: "Open DesignBot <no-reply@example.test>",
       emailEmulator: true,
     });
     expect(
@@ -520,7 +520,7 @@ describe("social sign-in environment", () => {
   });
 
   it("reads the Apple private key from a file", () => {
-    const dir = mkdtempSync(join(tmpdir(), "rakazo-apple-"));
+    const dir = mkdtempSync(join(tmpdir(), "odb-apple-"));
     const file = join(dir, "key.p8");
     try {
       writeFileSync(file, privateKey);
@@ -657,7 +657,7 @@ describe("ODB_EXTRA_AUTH_ORIGINS", () => {
   it("drops invalid entries", () => {
     expect(
       parseExtraAuthOrigins(
-        "http://example.com,ftp://host,rakazo://,not a url,https://host/path,https://u:p@host,*",
+        "http://example.com,ftp://host,opendesignbot://,not a url,https://host/path,https://u:p@host,*",
       ),
     ).toEqual([]);
   });
@@ -665,12 +665,12 @@ describe("ODB_EXTRA_AUTH_ORIGINS", () => {
 
 describe("SANDBOX_COMMAND_TIMEOUT_MS", () => {
   afterEach(() => {
-    installLogger(createLogger({ service: "rakazo-api", level: "off", sinks: [] }));
+    installLogger(createLogger({ service: "odb-api", level: "off", sinks: [] }));
   });
 
   it("warns at startup when the value is above the maximum", () => {
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-api", sinks: [sink] }));
     loadEnv({ ...base, SANDBOX_COMMAND_TIMEOUT_MS: "7200000" });
     expect(sink.events).toHaveLength(1);
     expect(sink.events[0]).toMatchObject({ level: "warn", maximumMs: 3_600_000 });
@@ -678,7 +678,7 @@ describe("SANDBOX_COMMAND_TIMEOUT_MS", () => {
 
   it.each([undefined, "300000", "3600000", "0", "invalid"])("stays quiet for %s", (value) => {
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-api", sinks: [sink] }));
     loadEnv({ ...base, SANDBOX_COMMAND_TIMEOUT_MS: value });
     expect(sink.events).toEqual([]);
   });

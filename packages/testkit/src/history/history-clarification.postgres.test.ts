@@ -50,7 +50,7 @@ describe.skipIf(!enabled)("product history clarification eval boundary", () => {
           },
         ],
       });
-      const dataDir = await mkdtemp(path.join(tmpdir(), "rakazo-clarification-"));
+      const dataDir = await mkdtemp(path.join(tmpdir(), "odb-clarification-"));
       try {
         const { createApp } = await import("@opendesignbot/api/app");
         const result = await runTrial(scenario, 1, {

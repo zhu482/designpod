@@ -24,9 +24,9 @@ import {
 import type { SpawnProcess } from "./native-stack-processes.js";
 import { restartDelay } from "./native-stack-processes.js";
 
-const TEMPLATE = `POSTGRES_USER=rakazo
+const TEMPLATE = `POSTGRES_USER=odb
 POSTGRES_PASSWORD=
-POSTGRES_DB=rakazo
+POSTGRES_DB=odb
 POSTGRES_APP_PASSWORD=
 BETTER_AUTH_SECRET=
 ENCRYPTION_KEY=
@@ -71,7 +71,7 @@ class FakeChild extends EventEmitter {
 let stackDir: string;
 let resourceDir: string;
 beforeEach(async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "rakazo-native-"));
+  const root = await mkdtemp(path.join(tmpdir(), "odb-native-"));
   stackDir = path.join(root, "stack");
   resourceDir = path.join(root, "resources");
   await mkdir(resourceDir, { recursive: true });
@@ -173,7 +173,7 @@ function harness(
     localWebUrl: "http://127.0.0.1:5173",
     imageTag: "v1.0.0",
     serverBundle: { version: "1.0.0", file: "/bundle.tar.xz" },
-    nodeBinary: "/Applications/Rakazo.app/Contents/MacOS/Rakazo",
+    nodeBinary: "/Applications/Open DesignBot.app/Contents/MacOS/Open DesignBot",
     env: { HOME: "/Users/someone", OPENAI_API_KEY: "from-the-shell" },
     uid: 501,
     run,
@@ -188,7 +188,7 @@ function harness(
     allocatePort: async () => nextPort++,
     installers: {
       server: async () => ({
-        dir: "/runtime/server-1.0.0/rakazo-server",
+        dir: "/runtime/server-1.0.0/odb-server",
         manifest: {
           version: "1.0.0",
           entrypoints: {
@@ -330,7 +330,7 @@ describe("NativeStackController", () => {
         DATABASE_CONTAINER,
         `${DATABASE_CONTAINER}:/var/lib/postgresql/data`,
         "PGDATA=/var/lib/postgresql/data/pgdata",
-        "POSTGRES_USER=rakazo",
+        "POSTGRES_USER=odb",
         "127.0.0.1:40000:5432",
       ]),
     );
@@ -342,7 +342,7 @@ describe("NativeStackController", () => {
     // Migrations wait for the real server, not the one that initializes a new volume.
     expect(migrate?.listening).toBe(true);
     expect(migrate?.env.DATABASE_MIGRATION_URL).toBe(
-      `postgres://rakazo:${"cd".repeat(16)}@127.0.0.1:40000/rakazo`,
+      `postgres://odb:${"cd".repeat(16)}@127.0.0.1:40000/odb`,
     );
     expect(migrate?.env.DATABASE_URL).toMatch(/^postgres:\/\/rakazo_app:/);
     expect(migrate?.env.ODB_ENV_FILE).toBe("none");
@@ -354,7 +354,7 @@ describe("NativeStackController", () => {
       API_PORT: "40001",
       SANDBOX_PROVIDER: "local-vm",
       LOCAL_VM_CLI: CLI,
-      LOCAL_VM_COMPUTER_IMAGE: "ghcr.io/elie222/rakazo/computer:v1.0.0",
+      LOCAL_VM_COMPUTER_IMAGE: "ghcr.io/opendesignbot/computer:v1.0.0",
       OPENROUTER_API_KEY: "sk-or-test",
       WEB_ORIGIN: "http://127.0.0.1:5173",
       SANDBOX_HOST_URL: "http://127.0.0.1:47000",
@@ -375,7 +375,7 @@ describe("NativeStackController", () => {
       "pull",
       "--progress",
       "plain",
-      "ghcr.io/elie222/rakazo/computer:v1.0.0",
+      "ghcr.io/opendesignbot/computer:v1.0.0",
     ]);
 
     // Running services keep the menu's off-switch available after a server switch.
@@ -583,7 +583,7 @@ describe("NativeStackController", () => {
     });
     const state = await controller.start();
     expect(state.message).toBe(
-      "Your Rakazo data is in a different computer runtime. Quit the one running, then retry.",
+      "Your Open DesignBot data is in a different computer runtime. Quit the one running, then retry.",
     );
     expect(other.commands().filter((command) => /create/.test(command))).toEqual([]);
 
@@ -616,7 +616,7 @@ describe("NativeStackController", () => {
     expect(resolved).toEqual([true]);
     expect(state.phase).toBe("failed");
     expect(state.message).toBe(
-      "Your Rakazo data is in a different computer runtime. Quit the one running, then retry.",
+      "Your Open DesignBot data is in a different computer runtime. Quit the one running, then retry.",
     );
     expect(commands()).not.toContain("create --name");
   });
@@ -625,7 +625,7 @@ describe("NativeStackController", () => {
     await mkdir(stackDir, { recursive: true });
     await writeFile(
       path.join(stackDir, ".env"),
-      `${TEMPLATE.replace("POSTGRES_USER=rakazo", "POSTGRES_USER=rakazo_app")}DATABASE_MIGRATION_URL=postgres://owner:secret@db/rakazo\n`,
+      `${TEMPLATE.replace("POSTGRES_USER=odb", "POSTGRES_USER=rakazo_app")}DATABASE_MIGRATION_URL=postgres://owner:secret@db/odb\n`,
     );
     const targets: string[] = [];
     const { deps, runs, byName } = harness({
@@ -635,10 +635,10 @@ describe("NativeStackController", () => {
     });
     const controller = new NativeStackController(deps);
     expect((await controller.start()).phase).toBe("ready");
-    expect(runs.find((call) => call.args[0] === "create")?.args).toContain("POSTGRES_USER=rakazo");
-    expect(targets).toEqual(["rakazo"]);
+    expect(runs.find((call) => call.args[0] === "create")?.args).toContain("POSTGRES_USER=odb");
+    expect(targets).toEqual(["odb"]);
     const migrate = runs.find((call) => call.args[0]?.endsWith("migrate-database.js"));
-    expect(migrate?.env.DATABASE_MIGRATION_URL).toMatch(/^postgres:\/\/rakazo:/);
+    expect(migrate?.env.DATABASE_MIGRATION_URL).toMatch(/^postgres:\/\/odb:/);
     for (const name of ["apps/api/dist/index.js", "apps/worker/dist/index.js"]) {
       expect(byName(name)[0]?.env.DATABASE_MIGRATION_URL).toBeUndefined();
     }
@@ -669,7 +669,7 @@ describe("NativeStackController", () => {
     const state = await controller.start();
     order.push("start failed");
     expect(state.message).toBe(
-      "Downloading Rakazo failed. Check the internet connection, then retry.",
+      "Downloading Open DesignBot failed. Check the internet connection, then retry.",
     );
     expect(order).toEqual(["runtime stopped", "start failed"]);
   });
@@ -757,7 +757,7 @@ describe("NativeStackController", () => {
     const state = await controller.start();
     expect(state.phase).toBe("failed");
     expect(state.message).toBe(
-      "Rakazo services did not start. Check the output below, then retry.",
+      "Open DesignBot services did not start. Check the output below, then retry.",
     );
     expect(controller.hasProcesses()).toBe(false);
   });
@@ -774,7 +774,7 @@ describe("NativeStackController", () => {
     const state = await controller.start();
     expect(state.phase).toBe("failed");
     expect(state.message).toBe(
-      "Rakazo services did not start. Check the output below, then retry.",
+      "Open DesignBot services did not start. Check the output below, then retry.",
     );
     expect(state.output).toContain("postgres exited");
     expect(controller.hasProcesses()).toBe(false);
@@ -793,7 +793,7 @@ describe("NativeStackController", () => {
     const state = await controller.start();
     expect(state.phase).toBe("failed");
     expect(state.message).toBe(
-      "Downloading Rakazo failed. Check the internet connection, then retry.",
+      "Downloading Open DesignBot failed. Check the internet connection, then retry.",
     );
     expect(state.output).toContain("Pulling the database image exited with code 1");
     expect(children).toEqual([]);
@@ -829,7 +829,7 @@ describe("NativeStackController", () => {
     const state = await new NativeStackController(deps).start();
     expect(state.phase).toBe("failed");
     expect(state.message).toBe(
-      "Rakazo services did not start. Check the output below, then retry.",
+      "Open DesignBot services did not start. Check the output below, then retry.",
     );
     expect(state.output).toContain("Postgres did not answer on 127.0.0.1:40000: read ECONNRESET");
     expect(runs.some((call) => call.args[0]?.endsWith("migrate-database.js"))).toBe(false);
@@ -852,8 +852,8 @@ describe("NativeStackController", () => {
     });
     expect((await controller.start()).phase).toBe("ready");
     expect(order).toEqual([
-      "psql DROP DATABASE IF EXISTS rakazo WITH (FORCE);\nCREATE DATABASE rakazo;",
-      `import ${CLI} ${DATABASE_CONTAINER} rakazo rakazo`,
+      "psql DROP DATABASE IF EXISTS odb WITH (FORCE);\nCREATE DATABASE odb;",
+      `import ${CLI} ${DATABASE_CONTAINER} odb odb`,
       "migrate",
     ]);
     expect(runs.find((call) => call.args.includes("psql"))?.args).not.toContain("-h");

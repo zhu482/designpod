@@ -52,7 +52,7 @@ export function mountRpcRoute(
         sessionId: session?.sessionId,
         browserSessionCookie: c.req.header("authorization") ? undefined : c.req.header("cookie"),
         nativeSessionId:
-          c.req.header("origin") === "rakazo://" &&
+          c.req.header("origin") === "opendesignbot://" &&
           c.req.header("authorization")?.startsWith("Bearer ")
             ? session?.sessionId
             : undefined,

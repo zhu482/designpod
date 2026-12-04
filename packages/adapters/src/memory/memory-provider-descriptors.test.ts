@@ -255,12 +255,12 @@ describe("memory provider descriptors", () => {
     expect(editing.fill({ endpoint: "https://other.example.test/mcp" }).ready()).toBe(false);
   });
 
-  it("offers a user peer only inside a named workspace, and never one of Rakazo's own", () => {
+  it("offers a user peer only inside a named workspace, and never one of Open DesignBot's own", () => {
     const connecting = form("honcho");
     expect(connecting.shown("apiKey")).toMatchObject({ label: "API key", placeholder: "hch-…" });
     expect(connecting.shown("workspaceId")).toMatchObject({
       label: "Workspace",
-      placeholder: "rakazo-<space>",
+      placeholder: "odb-<space>",
       advanced: true,
     });
     expect(connecting.shown("userPeerId")).toBeUndefined();
@@ -268,15 +268,15 @@ describe("memory provider descriptors", () => {
     connecting.fill({ apiKey: "hch-test-key", workspaceId: "team-notes" });
     expect(connecting.shown("userPeerId")).toMatchObject({
       label: "User peer",
-      description: "Recall from this peer; save to Rakazo’s own peers.",
+      description: "Recall from this peer; save to Open DesignBot’s own peers.",
     });
     expect(connecting.ready()).toBe(true);
 
-    for (const peer of ["bot-123", "rakazo-shared"]) {
+    for (const peer of ["bot-123", "odb-shared"]) {
       expect(isReservedHonchoPeerId(peer)).toBe(true);
       expect(connecting.fill({ userPeerId: peer }).ready()).toBe(false);
       expect(() => assertMemoryProviderSettings("honcho", connecting.sends().settings)).toThrow(
-        "rakazo-shared and IDs starting with bot- are reserved for Rakazo.",
+        "odb-shared and IDs starting with bot- are reserved for Open DesignBot.",
       );
     }
     for (const value of ["has space", "slash/id", "a".repeat(513)]) {

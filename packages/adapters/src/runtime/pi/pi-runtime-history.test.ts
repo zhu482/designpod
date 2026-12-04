@@ -128,15 +128,15 @@ describe("Pi history replay", () => {
     expect(reply).toEqual({
       role: "assistant",
       content: [{ type: "text", text: "Hello" }],
-      api: "rakazo-history",
-      provider: "rakazo-history",
+      api: "odb-history",
+      provider: "odb-history",
       model: "history",
       usage: expect.objectContaining({ input: 0, output: 0, totalTokens: 0 }),
       stopReason: "stop",
       timestamp: Date.parse("2026-01-02T03:04:06.000Z"),
-      rakazoHistory: true,
-      rakazoMessageId: "m2",
-      rakazoCreatedAt: "2026-01-02T03:04:06.000Z",
+      odbHistory: true,
+      odbMessageId: "m2",
+      odbCreatedAt: "2026-01-02T03:04:06.000Z",
     });
   });
 
@@ -423,7 +423,7 @@ describe("replaying an earlier reply's tool steps", () => {
     ]);
     expect(JSON.stringify(messages)).not.toContain("[tool calls this reply made]");
     for (const message of messages.slice(1)) {
-      expect(message).toMatchObject({ rakazoHistory: true, rakazoMessageId: "m2" });
+      expect(message).toMatchObject({ odbHistory: true, odbMessageId: "m2" });
       expect(isHistoryReply(message)).toBe(true);
     }
   });

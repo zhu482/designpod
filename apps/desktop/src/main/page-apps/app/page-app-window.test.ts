@@ -7,8 +7,8 @@ vi.mock("electron", () => ({}));
 const input = {
   name: "Deals",
   win: { isAlwaysOnTop: () => false } as unknown as BrowserWindow,
-  canOpenInRakazo: true,
-  openInRakazo: () => undefined,
+  canOpenInOdb: true,
+  openInOdb: () => undefined,
   reload: () => undefined,
   uninstall: () => undefined,
 };
@@ -24,7 +24,7 @@ describe("pageAppMenu", () => {
     expect(appMenu).toEqual([
       "about",
       "separator",
-      "Open in Rakazo",
+      "Open in Open DesignBot",
       "Uninstall…",
       "separator",
       "quit",

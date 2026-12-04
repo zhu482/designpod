@@ -26,9 +26,9 @@ async function main() {
     );
   if (unknown.length)
     throw new Error(
-      "Usage: computer-replay.ts [--image=rakazo/computer:local] [--subnet=unused-private-CIDR] [--live --record=new-fixture.json]",
+      "Usage: computer-replay.ts [--image=odb/computer:local] [--subnet=unused-private-CIDR] [--live --record=new-fixture.json]",
     );
-  const image = imageArg?.slice("--image=".length) || "rakazo/computer:local";
+  const image = imageArg?.slice("--image=".length) || "odb/computer:local";
   let captureKey: string | undefined;
   if (live) {
     loadRootEnv();
@@ -36,7 +36,7 @@ async function main() {
     if (!captureKey) throw new Error("OPENROUTER_API_KEY is required for a live recording");
   }
   execFileSync("docker", ["image", "inspect", image], { stdio: "ignore" });
-  const directory = await mkdtemp(path.join(tmpdir(), "rakazo-computer-replay-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "odb-computer-replay-"));
   // Retain only local process/Docker discovery settings. In particular, do not
   // inherit provider, telemetry, proxy credentials, or the maintainer's data dir.
   const env: NodeJS.ProcessEnv = {};

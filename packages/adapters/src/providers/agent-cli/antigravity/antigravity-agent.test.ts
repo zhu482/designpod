@@ -15,13 +15,13 @@ afterEach(() => {
 });
 
 describe("antigravityAgent", () => {
-  it("turns off every built-in tool and adds Rakazo's instructions to each session", () => {
+  it("turns off every built-in tool and adds Open DesignBot's instructions to each session", () => {
     expect(
-      antigravityAgent.sessionMeta?.({ instructions: "You are Pip.", toolServer: "rakazo" }),
+      antigravityAgent.sessionMeta?.({ instructions: "You are Pip.", toolServer: "odb" }),
     ).toEqual({
       antigravity: {
         enabledTools: [],
-        eagerMcpServers: ["rakazo"],
+        eagerMcpServers: ["odb"],
         systemPrompt: { append: "You are Pip." },
       },
     });
@@ -32,7 +32,7 @@ describe("antigravityAgent", () => {
   });
 
   it("starts the CLI with a home of its own that links only the operator's sign-in", async () => {
-    operatorHome = mkdtempSync(join(tmpdir(), "rakazo-antigravity-test-"));
+    operatorHome = mkdtempSync(join(tmpdir(), "odb-antigravity-test-"));
     // The CLI's home lives in the temp folder; this test gets one of its own.
     vi.stubEnv("TMPDIR", operatorHome);
     vi.stubEnv("HOME", operatorHome);
@@ -41,7 +41,7 @@ describe("antigravityAgent", () => {
     const launch = await antigravityAgent.launch({
       files: operatorHome,
       instructions: "You are Pip.",
-      toolServer: "rakazo",
+      toolServer: "odb",
       env,
     });
     // A sign-in the CLI wrote over a link is replaced by the link again on the next turn.

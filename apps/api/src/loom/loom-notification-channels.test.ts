@@ -39,7 +39,7 @@ describe("Loom Notification & Messaging Channels (/api/loom/notification-channel
   let nextResponseFactory: (url: string, body: Record<string, unknown>) => Response;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "rakazo-loom-notify-ch-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "odb-loom-notify-ch-"));
     fetchCalls = [];
     nextResponseFactory = () =>
       new Response(JSON.stringify({ code: 0, errcode: 0, ok: true }), {

@@ -856,11 +856,11 @@ describe("BotSettings avatar set persistence", () => {
     const control = () => container.querySelector<HTMLButtonElement>('[aria-label="Avatar set"]')!;
     await act(async () => control().click());
     expect(onSave.mock.lastCall?.[0]).toMatchObject({ avatarSet: "rakazo", color: "#F97316" });
-    expect(control().getAttribute("data-avatar-set")).toBe("rakazo");
+    expect(control().getAttribute("data-avatar-set")).toBe("odb");
     await act(async () => root.unmount());
     root = createRoot(container);
     await render("Billing", { color: "#F97316", avatarSet: "rakazo" });
-    expect(control().getAttribute("data-avatar-set")).toBe("rakazo");
+    expect(control().getAttribute("data-avatar-set")).toBe("odb");
   });
 
   it("restores the accepted colour and set when switching fails", async () => {
@@ -883,7 +883,7 @@ describe("BotSettings avatar set persistence", () => {
     expect(onSave.mock.lastCall?.[0]).not.toHaveProperty("avatarSet");
     expect(
       container.querySelector('[aria-label="Avatar set"]')?.getAttribute("data-avatar-set"),
-    ).toBe("rakazo");
+    ).toBe("odb");
   });
 });
 

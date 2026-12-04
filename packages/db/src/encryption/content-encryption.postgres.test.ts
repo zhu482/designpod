@@ -83,7 +83,7 @@ describePostgres("content encryption (PostgreSQL)", () => {
         data: {
           id: userId,
           name: "Encryption",
-          email: `${userId}@rakazo.test`,
+          email: `${userId}@odb.test`,
           emailVerified: false,
         },
       });
@@ -663,7 +663,7 @@ describePostgres("content encryption (PostgreSQL)", () => {
         data: {
           id: goneUser,
           name: "Gone",
-          email: `${goneUser}@rakazo.test`,
+          email: `${goneUser}@odb.test`,
           emailVerified: false,
         },
       });

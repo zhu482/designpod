@@ -3,9 +3,9 @@ import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type {
   AppIcon,
-  RakazoDesktopAppBehavior,
-  RakazoDesktopScreenshotCaptureResult,
-  RakazoDesktopScreenshotConfig,
+  OdbDesktopAppBehavior,
+  OdbDesktopScreenshotCaptureResult,
+  OdbDesktopScreenshotConfig,
 } from "@opendesignbot/contracts";
 import { DEFAULT_APP_ICON } from "@opendesignbot/contracts";
 import { requestDeadline, withAbort } from "@opendesignbot/core";
@@ -123,12 +123,12 @@ export async function startAppIcon(userDataDir: string) {
   );
 }
 
-const DEFAULT_APP_BEHAVIOR: RakazoDesktopAppBehavior = {
+const DEFAULT_APP_BEHAVIOR: OdbDesktopAppBehavior = {
   launchAtLogin: false,
   closeToTray: true,
   globalShortcut: "",
 };
-let currentAppBehavior: RakazoDesktopAppBehavior = { ...DEFAULT_APP_BEHAVIOR };
+let currentAppBehavior: OdbDesktopAppBehavior = { ...DEFAULT_APP_BEHAVIOR };
 let registeredGlobalShortcut = "";
 
 function applyGlobalShortcut(accelerator: string) {
@@ -157,7 +157,7 @@ function applyGlobalShortcut(accelerator: string) {
   }
 }
 
-function applyAppBehavior(behavior: RakazoDesktopAppBehavior) {
+function applyAppBehavior(behavior: OdbDesktopAppBehavior) {
   try {
     app.setLoginItemSettings({ openAtLogin: behavior.launchAtLogin });
   } catch {
@@ -170,7 +170,7 @@ export async function startAppBehavior(userDataDir: string) {
   const filePath = path.join(userDataDir, "app-behavior.json");
   try {
     const raw = await readFile(filePath, "utf8");
-    const parsed = JSON.parse(raw) as Partial<RakazoDesktopAppBehavior>;
+    const parsed = JSON.parse(raw) as Partial<OdbDesktopAppBehavior>;
     currentAppBehavior = {
       launchAtLogin:
         typeof parsed.launchAtLogin === "boolean"
@@ -194,9 +194,9 @@ export async function startAppBehavior(userDataDir: string) {
   handleIpc("desktop.appBehavior.set", async (_event, rawPatch) => {
     const patch =
       rawPatch && typeof rawPatch === "object"
-        ? (rawPatch as Partial<RakazoDesktopAppBehavior>)
+        ? (rawPatch as Partial<OdbDesktopAppBehavior>)
         : {};
-    const next: RakazoDesktopAppBehavior = {
+    const next: OdbDesktopAppBehavior = {
       launchAtLogin:
         typeof patch.launchAtLogin === "boolean"
           ? patch.launchAtLogin
@@ -224,19 +224,19 @@ export async function startAppBehavior(userDataDir: string) {
   await startScreenshotSupport(userDataDir);
 }
 
-const DEFAULT_SCREENSHOT_CONFIG: RakazoDesktopScreenshotConfig = {
+const DEFAULT_SCREENSHOT_CONFIG: OdbDesktopScreenshotConfig = {
   enabled: true,
   shortcut: "CommandOrControl+Shift+X",
   hideWindowOnCapture: false,
   autoCopy: false,
   autoAiSummary: true,
 };
-let currentScreenshotConfig: RakazoDesktopScreenshotConfig = { ...DEFAULT_SCREENSHOT_CONFIG };
+let currentScreenshotConfig: OdbDesktopScreenshotConfig = { ...DEFAULT_SCREENSHOT_CONFIG };
 let registeredScreenshotShortcut = "";
 
 async function captureActiveDisplay(
   hideWindow: boolean,
-): Promise<RakazoDesktopScreenshotCaptureResult> {
+): Promise<OdbDesktopScreenshotCaptureResult> {
   if (process.platform === "darwin") {
     try {
       const status = systemPreferences.getMediaAccessStatus("screen");
@@ -304,7 +304,7 @@ async function captureActiveDisplay(
   }
 }
 
-function applyScreenshotShortcut(config: RakazoDesktopScreenshotConfig) {
+function applyScreenshotShortcut(config: OdbDesktopScreenshotConfig) {
   if (registeredScreenshotShortcut) {
     try {
       globalShortcut.unregister(registeredScreenshotShortcut);
@@ -342,7 +342,7 @@ async function startScreenshotSupport(userDataDir: string) {
   const filePath = path.join(userDataDir, "screenshot-config.json");
   try {
     const raw = await readFile(filePath, "utf8");
-    const parsed = JSON.parse(raw) as Partial<RakazoDesktopScreenshotConfig>;
+    const parsed = JSON.parse(raw) as Partial<OdbDesktopScreenshotConfig>;
     currentScreenshotConfig = {
       enabled:
         typeof parsed.enabled === "boolean" ? parsed.enabled : DEFAULT_SCREENSHOT_CONFIG.enabled,
@@ -370,9 +370,9 @@ async function startScreenshotSupport(userDataDir: string) {
   handleIpc("desktop.screenshot.set", async (_event, rawPatch) => {
     const patch =
       rawPatch && typeof rawPatch === "object"
-        ? (rawPatch as Partial<RakazoDesktopScreenshotConfig>)
+        ? (rawPatch as Partial<OdbDesktopScreenshotConfig>)
         : {};
-    const next: RakazoDesktopScreenshotConfig = {
+    const next: OdbDesktopScreenshotConfig = {
       enabled:
         typeof patch.enabled === "boolean" ? patch.enabled : currentScreenshotConfig.enabled,
       shortcut:

@@ -9,7 +9,7 @@ import type {
   DesktopLocalStackState,
   DesktopReachability,
   DesktopSetup,
-  RakazoDesktopDevice,
+  OdbDesktopDevice,
 } from "@opendesignbot/contracts";
 import { bestEffort } from "@opendesignbot/logging";
 import type { Session } from "electron";
@@ -40,7 +40,7 @@ import { installServerHeaders } from "./setup/server-request-headers.js";
 import {
   DEFAULT_LOCAL_WEB_URL,
   desktopStackImageTag,
-  isRakazoHealth,
+  isOdbHealth,
   managedLocalOpenUrl,
   maySendDesktopStackToken,
   normalizeServerUrl,
@@ -156,8 +156,8 @@ installDesktopEarlyErrorReporting();
 const PERFORMANCE_USER_DATA = process.env.ODB_PERFORMANCE_USER_DATA;
 /** Test hook: where the app-managed stack answers. Mode `new` still requires loopback. */
 const LOCAL_WEB_URL = process.env.ODB_LOCAL_WEB_URL?.trim() || DEFAULT_LOCAL_WEB_URL;
-const DESKTOP_STACK_PROBE_PATH = "/.well-known/rakazo-desktop-stack";
-const DESKTOP_STACK_TOKEN_HEADER = "x-rakazo-desktop-stack-token";
+const DESKTOP_STACK_PROBE_PATH = "/.well-known/odb-desktop-stack";
+const DESKTOP_STACK_TOKEN_HEADER = "x-odb-desktop-stack-token";
 let monitoringSession: Session | undefined;
 let monitoringTargetUrl: string | undefined;
 let stopMonitoringSession: (() => void) | undefined;
@@ -247,7 +247,7 @@ async function probeServer(
       };
     }
     const health = await readProbeJson(response);
-    if (!isRakazoHealth(health)) {
+    if (!isOdbHealth(health)) {
       return {
         ok: false,
         status: response.status,
@@ -870,7 +870,7 @@ app.whenReady().then(async () => {
   /** The remote server the app window shows; null for the local stack, or once the window moved on. */
   const remoteDeviceOrigin = (event: IpcCaller) =>
     sentFrom("app", event) ? remoteServerOrigin() : null;
-  const deviceState = async (origin: string | null): Promise<RakazoDesktopDevice | null> => {
+  const deviceState = async (origin: string | null): Promise<OdbDesktopDevice | null> => {
     const state = origin === null ? null : desktop.userDevices?.state(origin);
     return state ? { ...state, name: await deviceName() } : null;
   };
@@ -892,8 +892,8 @@ app.whenReady().then(async () => {
   if (process.platform === "darwin") {
     // Installed builds ship the helper as an extra resource; `pnpm build` compiles it for development.
     const helper = app.isPackaged
-      ? path.join(process.resourcesPath, "speech", "rakazo-speech")
-      : path.join(app.getAppPath(), "build", "speech", "rakazo-speech");
+      ? path.join(process.resourcesPath, "speech", "odb-speech")
+      : path.join(app.getAppPath(), "build", "speech", "odb-speech");
     const speech = createSystemSpeech(permissionTarget, (language) =>
       spawn(helper, [language], { stdio: "pipe" }),
     );

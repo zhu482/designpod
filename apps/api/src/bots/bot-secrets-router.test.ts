@@ -31,7 +31,7 @@ type Row = Record<string, unknown>;
 const actor = {
   spaceId: "space-1",
   userId: "user-1",
-  email: "user@rakazo.test",
+  email: "user@odb.test",
   isDeploymentOwner: true,
 } satisfies Actor;
 
@@ -154,7 +154,7 @@ function botSecretDeps(seed: Row[] = []) {
       screenProxySecret: "fake-test-secret",
       sandboxProvider: "fake",
     },
-    dataDir: "/tmp/rakazo-router-test",
+    dataDir: "/tmp/odb-router-test",
   } as unknown as RouterDeps;
   // Errors are answered as the app answers them, so a typed refusal keeps its status.
   const handler = new RPCHandler(createRouter(deps), {

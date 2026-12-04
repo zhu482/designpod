@@ -42,7 +42,7 @@ async function askRefused(status: number) {
   await vi.waitFor(() => expect(host.show).toHaveBeenCalled());
   const shown = controller.screen() as { frame: string; gestureKey: string };
   const answer = await controller.message(
-    { type: "rakazo-page:ask", id: "q1", text: "How many?", gesture: `${shown.gestureKey}:1` },
+    { type: "odb-page:ask", id: "q1", text: "How many?", gesture: `${shown.gestureKey}:1` },
     shown.frame,
   );
   return { answer, shown, controller, host };

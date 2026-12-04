@@ -15,7 +15,7 @@ afterEach(() => {
 
 /** Runs the script as root on a server that cannot download, so it stops after its input checks. */
 function setup(domain: string) {
-  const root = mkdtempSync(path.join(os.tmpdir(), "rakazo-setup-server-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "odb-setup-server-"));
   temporaryDirectories.push(root);
   for (const [name, body] of [
     ["id", "echo 0"],

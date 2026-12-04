@@ -56,7 +56,7 @@ function fixture() {
     inspect: vi.fn().mockResolvedValue({
       Id: "computer",
       Config: {
-        Labels: { "rakazo.managed": "true", "rakazo.botId": "bot", "rakazo.spaceId": "space" },
+        Labels: { "odb.managed": "true", "odb.botId": "bot", "odb.spaceId": "space" },
       },
       HostConfig: { NetworkMode: "bot-network" },
       State: { Running: true },
@@ -92,9 +92,9 @@ async function observe() {
     method: "POST",
     headers: {
       authorization: `Bearer ${resolveSupervisorToken(process.env)}`,
-      "x-rakazo-bot-id": "bot",
-      "x-rakazo-space-id": "space",
-      "x-rakazo-screen-id": "writer",
+      "x-odb-bot-id": "bot",
+      "x-odb-space-id": "space",
+      "x-odb-screen-id": "writer",
     },
   });
 }
@@ -106,9 +106,9 @@ async function openScreen() {
     headers: {
       authorization: `Bearer ${resolveSupervisorToken(process.env)}`,
       "content-type": "application/json",
-      "x-rakazo-bot-id": "bot",
-      "x-rakazo-space-id": "space",
-      "x-rakazo-screen-id": "writer",
+      "x-odb-bot-id": "bot",
+      "x-odb-space-id": "space",
+      "x-odb-screen-id": "writer",
     },
     body: JSON.stringify({ interactive: false }),
   });

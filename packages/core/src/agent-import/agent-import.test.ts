@@ -20,10 +20,10 @@ import {
   mcpServerImportable,
   parseAgentImport,
   parseDotEnv,
-  rakazoRoutineName,
+  odbRoutineName,
   readAgentImportConfig,
   readAgentImportFolder,
-  readRakazoBotExport,
+  readOdbBotExport,
   renameSkillMd,
   resolveAgentImportNames,
   stripAgentImportSecrets,
@@ -1190,7 +1190,7 @@ describe("reading a chosen folder", () => {
   });
 });
 
-describe("a Rakazo bot's export", () => {
+describe("a Open DesignBot bot's export", () => {
   const exported = {
     version: 1,
     exportedAt: "2026-11-20T09:00:00.000Z",
@@ -1227,35 +1227,35 @@ describe("a Rakazo bot's export", () => {
   };
 
   it("keeps only what an import uses, saying the files and history stay behind", () => {
-    const read = readRakazoBotExport(JSON.stringify(exported));
+    const read = readOdbBotExport(JSON.stringify(exported));
     expect(read).not.toHaveProperty("files");
     expect(read).not.toHaveProperty("history");
     expect(read.leftOut).toEqual(["files", "history"]);
     expect(
-      readRakazoBotExport(JSON.stringify({ ...exported, files: [], history: [] })).leftOut,
+      readOdbBotExport(JSON.stringify({ ...exported, files: [], history: [] })).leftOut,
     ).toEqual([]);
   });
 
   it("identifies bot exports from a newer version", () => {
-    expect(() => readRakazoBotExport(JSON.stringify({ ...exported, version: 2 }))).toThrow(
+    expect(() => readOdbBotExport(JSON.stringify({ ...exported, version: 2 }))).toThrow(
       "newer_version",
     );
   });
 
   it("refuses more routines than an import can select", () => {
     const routines = Array.from({ length: AGENT_IMPORT_MAX_FILES + 1 }, () => exported.routines[0]);
-    expect(() => readRakazoBotExport(JSON.stringify({ ...exported, routines }))).toThrow(
+    expect(() => readOdbBotExport(JSON.stringify({ ...exported, routines }))).toThrow(
       "too_large",
     );
   });
 
-  it("refuses versioned JSON without a Rakazo export manifest", () => {
-    expect(() => readRakazoBotExport('{"version":2}')).toThrow("not_export");
+  it("refuses versioned JSON without a Open DesignBot export manifest", () => {
+    expect(() => readOdbBotExport('{"version":2}')).toThrow("not_export");
   });
 
   it("shortens imported routine names to the creation limit", () => {
     const name = "Water the garden ".repeat(6);
-    expect(rakazoRoutineName({ ...exported.routines[0]!, name }, 0)).toBe(
+    expect(odbRoutineName({ ...exported.routines[0]!, name }, 0)).toBe(
       name.slice(0, ROUTINE_NAME_MAX_LENGTH),
     );
   });
@@ -1264,11 +1264,11 @@ describe("a Rakazo bot's export", () => {
     const parsed = plan([
       {
         path: ODB_BOT_EXPORT_PATH,
-        content: JSON.stringify(readRakazoBotExport(JSON.stringify(exported))),
+        content: JSON.stringify(readOdbBotExport(JSON.stringify(exported))),
       },
     ]);
-    expect(parsed.source).toBe("rakazo");
-    expect(importedInstructions("rakazo", parsed.instructions)).toBe(exported.bot.instructions);
+    expect(parsed.source).toBe("odb");
+    expect(importedInstructions("odb", parsed.instructions)).toBe(exported.bot.instructions);
     // The seeded index holds nothing yet, so only the bot's own notes come over.
     expect(parsed.memory.map((item) => [item.path, item.content])).toEqual([
       ["beds.md", "Bed 3 gets afternoon shade.\n"],
@@ -1286,7 +1286,7 @@ describe("a Rakazo bot's export", () => {
     const parsed = plan([
       {
         path: ODB_BOT_EXPORT_PATH,
-        content: JSON.stringify(readRakazoBotExport(JSON.stringify({ ...exported, memory }))),
+        content: JSON.stringify(readOdbBotExport(JSON.stringify({ ...exported, memory }))),
       },
     ]);
     expect(parsed.memory.map((item) => item.path)).toEqual(["Plans.MD"]);
@@ -1297,7 +1297,7 @@ describe("a Rakazo bot's export", () => {
     const parsed = plan([
       {
         path: ODB_BOT_EXPORT_PATH,
-        content: JSON.stringify(readRakazoBotExport(JSON.stringify({ ...exported, memory }))),
+        content: JSON.stringify(readOdbBotExport(JSON.stringify({ ...exported, memory }))),
       },
     ]);
     expect(parsed.memory.map(({ path, content }) => ({ path, content }))).toEqual(memory);
@@ -1311,7 +1311,7 @@ describe("a Rakazo bot's export", () => {
     const parsed = plan([
       {
         path: ODB_BOT_EXPORT_PATH,
-        content: JSON.stringify(readRakazoBotExport(JSON.stringify({ ...exported, memory }))),
+        content: JSON.stringify(readOdbBotExport(JSON.stringify({ ...exported, memory }))),
       },
     ]);
     expect(parsed.memory.map((item) => item.content)).toEqual(["Bed 3 gets afternoon shade.\n"]);
@@ -1327,7 +1327,7 @@ describe("a Rakazo bot's export", () => {
     const parsed = plan([
       {
         path: ODB_BOT_EXPORT_PATH,
-        content: JSON.stringify(readRakazoBotExport(JSON.stringify({ ...exported, routines }))),
+        content: JSON.stringify(readOdbBotExport(JSON.stringify({ ...exported, routines }))),
       },
     ]);
     expect(parsed.leftovers.map((item) => item.title)).toEqual(["Routine 1"]);

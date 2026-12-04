@@ -63,7 +63,7 @@ export function markdownCanvasCardRef(href: string | undefined): CanvasCardRef |
   return { projectId, cardId };
 }
 
-const MENTION_URL_PREFIX = "rakazo-mention:";
+const MENTION_URL_PREFIX = "odb-mention:";
 // Ends a mention the renderer put in front of text that doesn't name the bot. An encoded id
 // never holds a `#`, so the mark can't be part of one.
 const ADDED_MENTION_MARK = "#added";
@@ -144,7 +144,7 @@ function rewriteProse(
     return text;
   }
 }
-const MODEL_MENTION_LINK = /\[([^\]\n]*)\]\(\s*<?rakazo-mention:[^)\n]*\)/gi;
+const MODEL_MENTION_LINK = /\[([^\]\n]*)\]\(\s*<?odb-mention:[^)\n]*\)/gi;
 const OPENS_WITH_BLOCK = /^\s*(#|>|\||```|~~~|[$]{2,}|\\\[|[-*+]\s|\d+[.)]\s)/;
 
 /**
@@ -539,7 +539,7 @@ export function linkFaviconOrigin(href: string): string | undefined {
 }
 
 /**
- * Where link icons come from. Apps load them through the Rakazo API, which fetches and caches
+ * Where link icons come from. Apps load them through the Open DesignBot API, which fetches and caches
  * them, so a device never contacts the linked site or an icon service. `globe` is the native
  * fallback glyph; web draws its own.
  */

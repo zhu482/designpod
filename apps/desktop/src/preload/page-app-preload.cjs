@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 // The shell of an installed page app. It passes the sandboxed frame's messages on unread; the
 // main process checks each one. Channels are literals for ipc-channels.test.ts.
-contextBridge.exposeInMainWorld("rakazoPageApp", {
+contextBridge.exposeInMainWorld("odbPageApp", {
   ready: () => ipcRenderer.invoke("desktop.pageApp.ready"),
   message: (data, frame) => ipcRenderer.invoke("desktop.pageApp.message", data, frame),
   onScreen: (listener) => {

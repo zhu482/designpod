@@ -10,4 +10,4 @@ export const include = [
   "packages/ui-web/src/**/*.{ts,tsx}",
 ];
 
-export const pattern = /(?:from|import\s*\(?)\s*["']@rakazo\/logging["']/g;
+export const pattern = /(?:from|import\s*\(?)\s*["']@odb\/logging["']/g;

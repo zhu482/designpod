@@ -43,18 +43,18 @@ async function collect(events: AsyncIterable<ProcessEvent>) {
 describe("AppleContainerSandboxProvider", () => {
   it("starts the image command as the image user without privilege escalation", () => {
     const args = new AppleContainerSandboxProvider({ computerImage: "computer:test" }).runArgs(
-      "rakazo-1",
+      "odb-1",
       "bot-a",
     );
     expect(args.slice(0, 8)).toEqual([
       "run",
       "--detach",
       "--name",
-      "rakazo-1",
+      "odb-1",
       "--network",
-      "rakazo-1",
+      "odb-1",
       "--label",
-      "rakazo.bot-id=bot-a",
+      "odb.bot-id=bot-a",
     ]);
     expect(args.slice(args.indexOf("--cap-drop"), args.indexOf("--cap-drop") + 4)).toEqual([
       "--cap-drop",
@@ -75,7 +75,7 @@ describe("AppleContainerSandboxProvider", () => {
       "/usr/bin/env",
       "-u",
       "LD_PRELOAD",
-      "/usr/local/bin/rakazo-computer",
+      "/usr/local/bin/odb-computer",
     ]);
   });
 
@@ -127,7 +127,7 @@ describe("AppleContainerSandboxProvider", () => {
       "-",
     ]);
     expect(apply!.stdin).toBe(localVmFirewall("192.168.70.1"));
-    expect(verify!.argv.slice(-4)).toEqual(["list", "table", "inet", "rakazo"]);
+    expect(verify!.argv.slice(-4)).toEqual(["list", "table", "inet", "odb"]);
   });
 
   it.each(["exit", "throw"])(
@@ -159,50 +159,50 @@ describe("AppleContainerSandboxProvider", () => {
   );
 
   it("re-applies the firewall when reusing a running VM of the same bot", async () => {
-    const fake = fakeCli({ "rakazo-old": { botId: "bot-a" } });
+    const fake = fakeCli({ "odb-old": { botId: "bot-a" } });
     const computer = await fake.provider.provision(
-      { botId: "bot-a", homePath: "/unused", providerKind: "local-vm", providerRef: "rakazo-old" },
+      { botId: "bot-a", homePath: "/unused", providerKind: "local-vm", providerRef: "odb-old" },
       context,
     );
-    expect(computer).toMatchObject({ providerRef: "rakazo-old", fresh: false });
+    expect(computer).toMatchObject({ providerRef: "odb-old", fresh: false });
     expect(firewallCalls(fake.calls())).toHaveLength(2);
     expect(fake.calls().some((call) => call.argv[0] === "run")).toBe(false);
   });
 
   it("removes nothing when it cannot tell who owns a VM", async () => {
     const fake = fakeCli();
-    await expect(fake.provider.stop(ref("rakazo-unreadable"))).rejects.toThrow(/inspect failed/);
+    await expect(fake.provider.stop(ref("odb-unreadable"))).rejects.toThrow(/inspect failed/);
     expect(fake.calls().some((call) => call.argv[0] === "rm")).toBe(false);
   });
 
   it("refuses a VM that belongs to another bot", async () => {
-    const fake = fakeCli({ "rakazo-other": { botId: "bot-b" } });
+    const fake = fakeCli({ "odb-other": { botId: "bot-b" } });
     await expect(
       fake.provider.provision(
         {
           botId: "bot-a",
           homePath: "/unused",
           providerKind: "local-vm",
-          providerRef: "rakazo-other",
+          providerRef: "odb-other",
         },
         context,
       ),
     ).rejects.toThrow(/belongs to another bot/);
-    await expect(fake.provider.stop(ref("rakazo-other"))).rejects.toThrow(/another bot/);
-    expect(Object.keys(fake.vms())).toEqual(["rakazo-other"]);
+    await expect(fake.provider.stop(ref("odb-other"))).rejects.toThrow(/another bot/);
+    expect(Object.keys(fake.vms())).toEqual(["odb-other"]);
   });
 
   it("removes VMs an earlier start left for the same bot only", async () => {
     const fake = fakeCli({
-      "rakazo-orphan": { botId: "bot-a", state: "stopped" },
-      "rakazo-other": { botId: "bot-b" },
+      "odb-orphan": { botId: "bot-a", state: "stopped" },
+      "odb-other": { botId: "bot-b" },
     });
     const computer = await fake.provider.provision(
       { botId: "bot-a", homePath: "/unused" },
       context,
     );
-    expect(Object.keys(fake.vms()).sort()).toEqual([computer.providerRef, "rakazo-other"].sort());
-    expect(fake.calls().map((call) => call.argv.join(" "))).toContain("network rm rakazo-orphan");
+    expect(Object.keys(fake.vms()).sort()).toEqual([computer.providerRef, "odb-other"].sort());
+    expect(fake.calls().map((call) => call.argv.join(" "))).toContain("network rm odb-orphan");
   });
 
   it("fails closed and removes the VM and network when the image has no nft", async () => {
@@ -216,14 +216,14 @@ describe("AppleContainerSandboxProvider", () => {
   });
 
   it("removes a reused VM whose firewall cannot be applied", async () => {
-    const fake = fakeCli({ "rakazo-old": { botId: "bot-a" } }, true);
+    const fake = fakeCli({ "odb-old": { botId: "bot-a" } }, true);
     await expect(
       fake.provider.provision(
         {
           botId: "bot-a",
           homePath: "/unused",
           providerKind: "local-vm",
-          providerRef: "rakazo-old",
+          providerRef: "odb-old",
         },
         context,
       ),
@@ -232,9 +232,9 @@ describe("AppleContainerSandboxProvider", () => {
   });
 
   it("streams output and the exit code, and passes stdin", async () => {
-    const fake = fakeCli({ "rakazo-1": { botId: "bot-a" } });
+    const fake = fakeCli({ "odb-1": { botId: "bot-a" } });
     const events = await collect(
-      fake.provider.execute(ref("rakazo-1"), { argv: ["printf", "hello"] }, context),
+      fake.provider.execute(ref("odb-1"), { argv: ["printf", "hello"] }, context),
     );
     expect(events).toEqual([
       { type: "stdout", data: "out:hello" },
@@ -251,15 +251,15 @@ describe("AppleContainerSandboxProvider", () => {
       "1000",
       "--workdir",
     ]);
-    expect(exec.slice(exec.indexOf("rakazo-1"), exec.indexOf("rakazo-1") + 4)).toEqual([
-      "rakazo-1",
+    expect(exec.slice(exec.indexOf("odb-1"), exec.indexOf("odb-1") + 4)).toEqual([
+      "odb-1",
       "setpriv",
       "--no-new-privs",
       "--",
     ]);
 
     await fake.provider.writeFile(
-      ref("rakazo-1"),
+      ref("odb-1"),
       { path: "notes.txt", content: new TextEncoder().encode("secret notes") },
       context,
     );
@@ -267,11 +267,11 @@ describe("AppleContainerSandboxProvider", () => {
   });
 
   it("ends an aborted command with exit 130", async () => {
-    const fake = fakeCli({ "rakazo-1": { botId: "bot-a" } });
+    const fake = fakeCli({ "odb-1": { botId: "bot-a" } });
     const controller = new AbortController();
     const running = collect(
       fake.provider.execute(
-        ref("rakazo-1"),
+        ref("odb-1"),
         { argv: ["sleep", "30"] },
         { ...context, signal: controller.signal },
       ),
@@ -282,23 +282,23 @@ describe("AppleContainerSandboxProvider", () => {
 
   it("refuses a file over a read's size limit by type and returns one at the limit", async () => {
     const content = new TextEncoder().encode("portable");
-    const fake = fakeCli({ "rakazo-1": { botId: "bot-a" } }, false, {
-      "/home/rakazo/notes/result.txt": content,
+    const fake = fakeCli({ "odb-1": { botId: "bot-a" } }, false, {
+      "/home/odb/notes/result.txt": content,
     });
-    await assertSandboxReadLimit(fake.provider, ref("rakazo-1"), context, {
+    await assertSandboxReadLimit(fake.provider, ref("odb-1"), context, {
       path: "notes/result.txt",
       content,
     });
   });
 
   it("removes the VM and its network when stopped", async () => {
-    const fake = fakeCli({ "rakazo-1": { botId: "bot-a" } });
-    await fake.provider.stop(ref("rakazo-1"));
+    const fake = fakeCli({ "odb-1": { botId: "bot-a" } });
+    await fake.provider.stop(ref("odb-1"));
     expect(fake.vms()).toEqual({});
     expect(fake.calls().map((call) => call.argv.join(" "))).toEqual(
-      expect.arrayContaining(["rm --force rakazo-1", "network rm rakazo-1"]),
+      expect.arrayContaining(["rm --force odb-1", "network rm odb-1"]),
     );
-    expect(await fake.provider.isRunning(ref("rakazo-1"), context)).toBe(false);
+    expect(await fake.provider.isRunning(ref("odb-1"), context)).toBe(false);
   });
 });
 

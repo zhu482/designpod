@@ -17,7 +17,7 @@ import { setPageImages } from "./kit/media.js";
 import { startPageState } from "./kit/page-state.js";
 import { PAGE_STYLES } from "./kit/styles.js";
 
-/** What the host's boot script passes to `RakazoPage.mount`; `code` comes from `pageViewerCode`. */
+/** What the host's boot script passes to `OdbPage.mount`; `code` comes from `pageViewerCode`. */
 type PageBoot = {
   code: string;
   theme: "light" | "dark";
@@ -34,8 +34,8 @@ type PageFactory = (exports: { default?: unknown }, ...globals: unknown[]) => vo
 
 declare global {
   interface Window {
-    RakazoPage?: { mount: (boot: PageBoot) => void };
-    __rakazoPageFactory?: PageFactory;
+    OdbPage?: { mount: (boot: PageBoot) => void };
+    __odbPageFactory?: PageFactory;
   }
 }
 
@@ -47,11 +47,11 @@ declare global {
  */
 function loadPage(code: string): ComponentType {
   const script = document.createElement("script");
-  script.text = `window.__rakazoPageFactory=function(exports,require,${PAGE_GLOBALS.join(",")}){(function(){${code}\n})()};`;
+  script.text = `window.__odbPageFactory=function(exports,require,${PAGE_GLOBALS.join(",")}){(function(){${code}\n})()};`;
   document.head.append(script);
   script.remove();
-  const factory = window.__rakazoPageFactory;
-  delete window.__rakazoPageFactory;
+  const factory = window.__odbPageFactory;
+  delete window.__odbPageFactory;
   if (typeof factory !== "function") throw new Error("The page's code could not be run.");
   const exports: { default?: unknown } = {};
   const modules: Record<string, unknown> = {
@@ -105,7 +105,7 @@ function reportHeight(host: HTMLElement) {
       )
         return;
       previous = { height, scrollHeight, width };
-      window.parent?.postMessage({ type: "rakazo-page:height", height, scrollHeight }, "*");
+      window.parent?.postMessage({ type: "odb-page:height", height, scrollHeight }, "*");
     });
   };
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(schedule).observe(body);
@@ -165,7 +165,7 @@ function reportSections(host: HTMLElement, anchor?: string, anchorOccurrence?: n
     previous = next;
     // Older clients read the label list; newer clients use the paired anchors.
     window.parent?.postMessage(
-      { type: "rakazo-page:sections", sections: anchors.map(({ section }) => section), anchors },
+      { type: "odb-page:sections", sections: anchors.map(({ section }) => section), anchors },
       "*",
     );
   };
@@ -221,4 +221,4 @@ const style = document.createElement("style");
 style.textContent = PAGE_STYLES;
 document.head.append(style);
 
-window.RakazoPage = { mount };
+window.OdbPage = { mount };

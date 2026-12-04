@@ -32,14 +32,14 @@ export const PREVIOUS_IMAGE_TAG_ENV = "ODB_IMAGE_TAG_PREVIOUS";
  * The `name:` pinned in `infra/compose/docker-compose.prod.yml`. Used when Compose has not
  * injected `COMPOSE_PROJECT_NAME` (it does, into running services) and no dedicated override is set.
  */
-export const DEFAULT_COMPOSE_PROJECT_NAME = "rakazo-prod";
+export const DEFAULT_COMPOSE_PROJECT_NAME = "odb-prod";
 export const COMPOSE_PROJECT_NAME_ENV = "COMPOSE_PROJECT_NAME";
 export const COMPOSE_PROJECT_NAME_OVERRIDE_ENV = "ODB_COMPOSE_PROJECT_NAME";
 
 /**
  * The services a recreate replaces. `updater` is deliberately absent: it is the process running
  * the update, and recreating it would kill the run half way through. `postgres` and `caddy` are
- * absent because neither uses the Rakazo image.
+ * absent because neither uses the Open DesignBot image.
  */
 export const RECREATED_SERVICES = ["api", "worker", "web"] as const;
 

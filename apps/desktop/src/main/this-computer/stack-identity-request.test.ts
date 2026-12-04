@@ -30,7 +30,7 @@ describe("stackAddressVerifier", () => {
 
   beforeEach(async () => {
     received.mockClear();
-    dir = await mkdtemp(path.join(tmpdir(), "rakazo-alias-"));
+    dir = await mkdtemp(path.join(tmpdir(), "odb-alias-"));
     await writeFile(path.join(dir, STACK_TOKEN_FILE), TOKEN);
     server = createServer((request, response) => {
       received(request.headers);
@@ -58,7 +58,7 @@ describe("stackAddressVerifier", () => {
 
     expect(await verify(`http://localhost:${port}`, `http://${IP}:${port}`)).toBe(true);
     expect(received).toHaveBeenCalledOnce();
-    expect(received.mock.calls[0]?.[0]).not.toHaveProperty("x-rakazo-desktop-stack-token");
+    expect(received.mock.calls[0]?.[0]).not.toHaveProperty("x-odb-desktop-stack-token");
   });
 
   it("verifies the recorded exact managed address on relaunch", async () => {

@@ -1218,7 +1218,7 @@ function ModelUsageRingButton({
 
 /**
  * Loom Next-aligned far-left navigation rail (52px wide).
- * Maps OpenBot / Loom Next's top-level workspaces directly onto Rakazo's capabilities.
+ * Maps OpenBot / Loom Next's top-level workspaces directly onto Open DesignBot's capabilities.
  */
 export function WorkspacePageRail({
   overlay,

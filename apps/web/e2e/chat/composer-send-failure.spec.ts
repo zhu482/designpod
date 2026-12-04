@@ -4,7 +4,7 @@ import type { Routine } from "@opendesignbot/contracts";
 import { activeBotId, completeOnboarding, createNamedBot, rpc, signup } from "../helpers/helpers";
 
 async function openComposer(page: Page, prefix: string) {
-  await signup(page, `${prefix}-${Date.now()}@rakazo.test`, "password12", "Draft Keeper");
+  await signup(page, `${prefix}-${Date.now()}@odb.test`, "password12", "Draft Keeper");
   await completeOnboarding(page);
   const composer = page.getByRole("combobox", { name: /Message/ });
   await expect(composer).toBeVisible();

@@ -109,8 +109,8 @@ function fixture() {
           "flock() { :; }",
           `bash() { return ${failLifecycle ? 1 : 0}; }`,
           script
-            .replaceAll("/tmp/rakazo/desktop-assignments", root)
-            .replaceAll("/tmp/rakazo", root),
+            .replaceAll("/tmp/odb/desktop-assignments", root)
+            .replaceAll("/tmp/odb", root),
         ].join("\n"),
       ],
       { encoding: "utf8", timeout: 5000, input },
@@ -180,8 +180,8 @@ describe("shared Linux desktop lifecycle", () => {
       expect(f.ensure("a").status).toBe(0);
       const relocate = (command: string) =>
         command
-          .replaceAll("/tmp/rakazo/desktop-assignments", f.root)
-          .replaceAll("/tmp/rakazo", f.root);
+          .replaceAll("/tmp/odb/desktop-assignments", f.root)
+          .replaceAll("/tmp/odb", f.root);
       const ready = path.join(f.root, "helper-ready");
       const releasing = path.join(f.root, "release-ready");
       const helper = spawn("bash", [
@@ -243,7 +243,7 @@ describe("shared Linux desktop lifecycle", () => {
     expect(reuse).not.toBeNull();
     const pattern = new RegExp(`${reuse![1]}view${reuse![2]}`);
     const viewer = (flags: string) =>
-      `/usr/bin/x11vnc -display :1 -forever -shared ${flags} -nopw -rfbport 0 -unixsock /tmp/rakazo/sockets/view-1-view -xkb -ncache 0`;
+      `/usr/bin/x11vnc -display :1 -forever -shared ${flags} -nopw -rfbport 0 -unixsock /tmp/odb/sockets/view-1-view -xkb -ncache 0`;
     expect(viewer("-viewonly -repeat")).toMatch(pattern);
     expect(viewer("-viewonly")).not.toMatch(pattern);
   });
@@ -254,11 +254,11 @@ describe("shared Linux desktop lifecycle", () => {
       const environment = { ...env, bindHost };
       const host = bindHost ?? "127.0.0.1";
       const command = terminalCommand("control", "terminal", "/work", environment);
-      expect(command).toContain(`--token-source=/tmp/rakazo/desktop-targets ${host}:6100 8>&-`);
+      expect(command).toContain(`--token-source=/tmp/odb/desktop-targets ${host}:6100 8>&-`);
       const pattern = command.match(/if ! pgrep -f '([^']+)'/)?.[1];
       expect(pattern).toBeDefined();
       const process = (address: string, source = "desktop-targets") =>
-        `/usr/bin/python3 /usr/bin/websockify --token-source=/tmp/rakazo/${source} ${address}:6100`;
+        `/usr/bin/python3 /usr/bin/websockify --token-source=/tmp/odb/${source} ${address}:6100`;
       expect(process(host)).toMatch(new RegExp(pattern!));
       expect(process("192x0x2x10")).not.toMatch(new RegExp(pattern!));
       expect(process(host, "view-target-1")).not.toMatch(new RegExp(pattern!));
@@ -278,7 +278,7 @@ describe("shared Linux desktop lifecycle", () => {
 
   it("binds IPv6 computer gateways and probes IPv6 loopback", () => {
     const command = terminalCommand("control", "terminal", "/work", { ...env, bindHost: "::" });
-    expect(command).toContain("--token-source=/tmp/rakazo/desktop-targets :::6100 8>&-");
+    expect(command).toContain("--token-source=/tmp/odb/desktop-targets :::6100 8>&-");
     expect(command).toContain("/dev/tcp/::1/6100");
   });
 
@@ -311,7 +311,7 @@ describe("shared Linux desktop lifecycle", () => {
       f.ensure("beto");
       const run = (bot: string, argv: string[]) => {
         const [program, ...args] = screenDisplayArgv(argv, bot, env.displayStart).map((word) =>
-          word.replaceAll("/tmp/rakazo/desktop-assignments", f.root),
+          word.replaceAll("/tmp/odb/desktop-assignments", f.root),
         );
         return spawnSync(program ?? "", args, {
           encoding: "utf8",
@@ -359,8 +359,8 @@ describe("shared Linux desktop lifecycle", () => {
       expect(f.ensure("a").status).toBe(0);
       expect(readdirSync(f.root).some((name) => name.endsWith(".slot"))).toBe(true);
       const script = releaseDesktopCommand("a", "run:1", env)
-        .replaceAll("/tmp/rakazo/desktop-assignments", f.root)
-        .replaceAll("/tmp/rakazo", f.root);
+        .replaceAll("/tmp/odb/desktop-assignments", f.root)
+        .replaceAll("/tmp/odb", f.root);
       const result = spawnSync(
         "bash",
         [
@@ -392,8 +392,8 @@ describe("shared Linux desktop lifecycle", () => {
       const f = fixture();
       expect(f.ensure("a").status).toBe(0);
       const script = releaseDesktopCommand("a", "run:1", env)
-        .replaceAll("/tmp/rakazo/desktop-assignments", f.root)
-        .replaceAll("/tmp/rakazo", f.root);
+        .replaceAll("/tmp/odb/desktop-assignments", f.root)
+        .replaceAll("/tmp/odb", f.root);
       const result = spawnSync(
         "bash",
         [
@@ -476,27 +476,27 @@ describe("shared Linux desktop lifecycle", () => {
     // biome-ignore lint/suspicious/noTemplateCurlyInString: generated shell parameter expansion
     expect(command).toContain("${_rest%%[: ]*}");
     expect(command).toContain("unset LD_PRELOAD");
-    expect(command).toContain('[ "$(cat /tmp/rakazo/desktop-targets/view-1)" != "$desired" ]');
+    expect(command).toContain('[ "$(cat /tmp/odb/desktop-targets/view-1)" != "$desired" ]');
     expect(command).toContain(
-      "browser=$(command -v rakazo-browser || command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)",
+      "browser=$(command -v odb-browser || command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)",
     );
     const lines = command.split("\n");
     const unsetAt = lines.findIndex((line) => line.includes("unset LD_PRELOAD"));
-    const wrapperExecAt = lines.findIndex((line) => line.includes("rakazo-browser) exec "));
+    const wrapperExecAt = lines.findIndex((line) => line.includes("odb-browser) exec "));
     const directExecAt = lines.findIndex((line) => line.includes("*) exec "));
     expect(unsetAt).toBeGreaterThan(-1);
     expect(wrapperExecAt).toBeGreaterThan(unsetAt);
     expect(directExecAt).toBeGreaterThan(unsetAt);
-    // rakazo-browser owns its flag set; browser-launch only hands it the profile and user args.
+    // odb-browser owns its flag set; browser-launch only hands it the profile and user args.
     expect(lines[wrapperExecAt]).toContain("--user-data-dir=");
     expect(lines[wrapperExecAt]).not.toContain("--test-type");
     expect(lines[wrapperExecAt]).not.toContain("--remote-debugging-port=");
-    // Direct browser fallback keeps the bot's tabs and session cookies, matching rakazo-browser.
+    // Direct browser fallback keeps the bot's tabs and session cookies, matching odb-browser.
     expect(lines[directExecAt]).toContain("--restore-last-session");
   });
 
   it.skipIf(process.platform !== "linux")(
-    "hands rakazo-browser only the profile and extra args, keeping direct flags for raw browsers",
+    "hands odb-browser only the profile and extra args, keeping direct flags for raw browsers",
     () => {
       const root = mkdtempSync(path.join(tmpdir(), "desktop-browser-launcher-"));
       roots.push(root);
@@ -515,11 +515,11 @@ describe("shared Linux desktop lifecycle", () => {
           { mode: 0o755 },
         );
       };
-      writeRecorder(path.join(wrapperBin, "rakazo-browser"), wrapperArgs);
+      writeRecorder(path.join(wrapperBin, "odb-browser"), wrapperArgs);
       writeRecorder(path.join(rawBin, "google-chrome"), rawArgs);
 
       const script = ensureScreenCommand(0, "bot", "token", env)
-        .replaceAll("/tmp/rakazo", runtime)
+        .replaceAll("/tmp/odb", runtime)
         .replaceAll("/usr/share/novnc", root);
       const launcherWritten = script.indexOf("\nchmod 700 ");
       expect(launcherWritten).toBeGreaterThan(-1);
@@ -577,11 +577,11 @@ describe("shared Linux desktop lifecycle", () => {
         writeFileSync(
           path.join(root, "image-menu"),
           [
-            "[begin] (Rakazo)",
-            "  [exec] (Browser) {rakazo-browser}",
-            "  [exec] (Docs) {rakazo-browser https://example.test}",
+            "[begin] (Open DesignBot)",
+            "  [exec] (Browser) {odb-browser}",
+            "  [exec] (Docs) {odb-browser https://example.test}",
             "  [exec] (Files) {pcmanfm}",
-            "  [exec] (Other) {rakazo-browser-beta}",
+            "  [exec] (Other) {odb-browser-beta}",
             "[end]",
             "",
           ].join("\n"),
@@ -593,9 +593,9 @@ describe("shared Linux desktop lifecycle", () => {
           ? managedDesktopCommand("bot", "run:1", env, "token")
           : ensureScreenCommand(0, "bot", "token", env)
       )
-        .replaceAll("/etc/rakazo/fluxbox/menu", path.join(root, "image-menu"))
+        .replaceAll("/etc/odb/fluxbox/menu", path.join(root, "image-menu"))
         .replaceAll("/tmp/fluxbox-home-", path.join(root, "flux-"))
-        .replaceAll("/tmp/rakazo", root)
+        .replaceAll("/tmp/odb", root)
         .replaceAll("/usr/share/novnc", root);
       const result = spawnSync(
         "bash",
@@ -613,11 +613,11 @@ describe("shared Linux desktop lifecycle", () => {
       expect(readFileSync(path.join(root, "flux-20/.fluxbox/menu"), "utf8")).toBe(
         imageMenu === "readable"
           ? [
-              "[begin] (Rakazo)",
+              "[begin] (Open DesignBot)",
               `  [exec] (Browser) {${launcher}}`,
               `  [exec] (Docs) {${launcher} https://example.test}`,
               "  [exec] (Files) {pcmanfm}",
-              "  [exec] (Other) {rakazo-browser-beta}",
+              "  [exec] (Other) {odb-browser-beta}",
               "[end]",
               "",
             ].join("\n")
@@ -648,10 +648,10 @@ describe("shared Linux desktop lifecycle", () => {
       ].join("\n"),
     );
     const script = ensureScreenCommand(0, "bot", "token", env)
-      .replaceAll("/etc/rakazo/", path.join(root, "image/"))
+      .replaceAll("/etc/odb/", path.join(root, "image/"))
       .replaceAll("/tmp/fluxbox-home-", path.join(root, "flux-"))
       .replaceAll("/tmp/.X", path.join(root, ".X"))
-      .replaceAll("/tmp/rakazo", root)
+      .replaceAll("/tmp/odb", root)
       .replaceAll("/usr/share/novnc", root)
       .replaceAll(env.homeDir, path.join(root, "home"));
     const result = spawnSync(
@@ -703,12 +703,12 @@ describe("shared Linux desktop lifecycle", () => {
       );
       writeFileSync(path.join(bin, "websockify"), "#!/bin/sh\n", { mode: 0o755 });
       writeFileSync(
-        path.join(bin, "rakazo-browser"),
+        path.join(bin, "odb-browser"),
         `#!/bin/sh\nexec python3 ${fake} "$@" --remote-debugging-port=${screenPorts(0, env).debugPort}\n`,
         { mode: 0o755 },
       );
       const script = ensureScreenCommand(0, "bot", "token", env)
-        .replaceAll("/tmp/rakazo", root)
+        .replaceAll("/tmp/odb", root)
         .replaceAll("/usr/share/novnc", root)
         .replaceAll(env.homeDir, path.join(root, "home"));
       // Stop once the browser is ready; the viewer after it is covered elsewhere.
@@ -770,7 +770,7 @@ describe("shared Linux desktop lifecycle", () => {
           ...screenPorts(0),
           controlPort: String(address.port),
         })
-          .replaceAll("/tmp/rakazo", root)
+          .replaceAll("/tmp/odb", root)
           .replaceAll("/usr/share/novnc", root);
         const result = spawnSync(
           "bash",
@@ -803,7 +803,7 @@ describe("shared Linux desktop lifecycle", () => {
   it("fails without publishing a token when the input server cannot start", () => {
     const root = mkdtempSync("/tmp/rk-control-");
     roots.push(root);
-    const script = interactiveScreenCommand(true, "human").replaceAll("/tmp/rakazo", root);
+    const script = interactiveScreenCommand(true, "human").replaceAll("/tmp/odb", root);
     const result = spawnSync(
       "bash",
       [
@@ -823,7 +823,7 @@ describe("shared Linux desktop lifecycle", () => {
   });
 
   it("stops the terminal with the control lease and the screen transports", () => {
-    expect(interactiveScreenCommand(false)).toMatch(/pkill -f .*rakazo-terminal\.py/);
+    expect(interactiveScreenCommand(false)).toMatch(/pkill -f .*odb-terminal\.py/);
     expect(interactiveScreenCommand(false)).toContain("desktop-targets/terminal-1");
     expect(stopExtraScreenCommand(1, "a")).toMatch(/pkill -f .*sockets\/terminal-2-/);
   });
@@ -880,7 +880,7 @@ describe("shared Linux desktop lifecycle", () => {
           [
             "pkill() { :; }; sleep() { :; }",
             `bash() { printf '%s\\n' "$5" >>${shellQuote(record)}; }`,
-            resetDesktopRuntimeCommand(env).replaceAll("/tmp/rakazo", f.root),
+            resetDesktopRuntimeCommand(env).replaceAll("/tmp/odb", f.root),
           ].join("\n"),
         ],
         { encoding: "utf8", timeout: 5000 },
@@ -904,7 +904,7 @@ describe("shared Linux desktop lifecycle", () => {
     expect(
       patterns.some((pattern) =>
         pattern.test(
-          "/usr/bin/x11vnc -display :21 -rfbport 0 -unixsock /tmp/rakazo/sockets/view-21-token -forever",
+          "/usr/bin/x11vnc -display :21 -rfbport 0 -unixsock /tmp/odb/sockets/view-21-token -forever",
         ),
       ),
     ).toBe(true);
@@ -1019,7 +1019,7 @@ describe("shared Linux desktop lifecycle", () => {
           homeDir: home,
           workspaceDir: home,
           browserProfilesDir: profiles,
-        }).replaceAll("/tmp/rakazo", path.join(root, "runtime"));
+        }).replaceAll("/tmp/odb", path.join(root, "runtime"));
         waitForReady(joinedReady);
         const result = spawnSync("bash", ["-eu", "-c", command], {
           encoding: "utf8",
@@ -1147,7 +1147,7 @@ describe("shared Linux desktop lifecycle", () => {
       const { debugPort } = screenPorts(0, screenEnv);
       writeFileSync(path.join(bin, "websockify"), "#!/bin/sh\n", { mode: 0o755 });
       writeFileSync(
-        path.join(bin, "rakazo-browser"),
+        path.join(bin, "odb-browser"),
         [
           "#!/usr/bin/env python3",
           "import os, socket, sys, time",
@@ -1162,9 +1162,9 @@ describe("shared Linux desktop lifecycle", () => {
           "",
         ].join("\n"),
       );
-      chmodSync(path.join(bin, "rakazo-browser"), 0o755);
+      chmodSync(path.join(bin, "odb-browser"), 0o755);
       const command = ensureScreenCommand(0, "bot", "token", screenEnv)
-        .replaceAll("/tmp/rakazo", path.join(root, "runtime"))
+        .replaceAll("/tmp/odb", path.join(root, "runtime"))
         .replaceAll("/usr/share/novnc", root);
       const cdpChecked = command.indexOf("\nfi\n", command.indexOf("CDP not ready")) + 4;
       const profile = browserProfilePathForScreen("bot", screenEnv);
@@ -1403,7 +1403,7 @@ describe("shared Linux desktop lifecycle", () => {
       ].join("\n"),
     );
     writeExecutable(
-      path.join(bin, "rakazo-browser"),
+      path.join(bin, "odb-browser"),
       [
         "#!/usr/bin/env python3",
         "import os, socket, sys, time",
@@ -1497,7 +1497,7 @@ describe("shared Linux desktop lifecycle", () => {
       ].join("\n"),
     );
     writeExecutable(
-      path.join(recordBin, "rakazo-browser"),
+      path.join(recordBin, "odb-browser"),
       [
         "#!/usr/bin/env python3",
         "import os",
@@ -1528,7 +1528,7 @@ describe("shared Linux desktop lifecycle", () => {
     const relocate = (script: string) =>
       script
         .replaceAll("/usr/libexec", libexec)
-        .replaceAll("/tmp/rakazo", runtime)
+        .replaceAll("/tmp/odb", runtime)
         .replaceAll("/usr/share/novnc", root)
         .replaceAll("/tmp/fluxbox-home-", path.join(root, "flux-"));
     const run = (script: string, displayUp: boolean) =>

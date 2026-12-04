@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { applicationsDir, desktopEntry } from "./desktop-entry.js";
 
 describe("desktopEntry", () => {
-  it("starts the app through Rakazo and groups its windows under the entry", () => {
+  it("starts the app through Open DesignBot and groups its windows under the entry", () => {
     expect(
       desktopEntry({
         appId: "app1",
         name: "Deal Tracker",
-        executable: "/home/a/Apps/Rakazo.AppImage",
-        icon: "/home/a/.config/Rakazo Apps/app1/icon.png",
+        executable: "/home/a/Apps/Open DesignBot.AppImage",
+        icon: "/home/a/.config/Open DesignBot Apps/app1/icon.png",
       }),
     ).toBe(
       [
@@ -16,9 +16,9 @@ describe("desktopEntry", () => {
         "Type=Application",
         "Version=1.5",
         "Name=Deal Tracker",
-        'Exec="/home/a/Apps/Rakazo.AppImage" "--page-app=app1"',
-        "Icon=/home/a/.config/Rakazo Apps/app1/icon.png",
-        "StartupWMClass=rakazo-page-app-app1",
+        'Exec="/home/a/Apps/Open DesignBot.AppImage" "--page-app=app1"',
+        "Icon=/home/a/.config/Open DesignBot Apps/app1/icon.png",
+        "StartupWMClass=odb-page-app-app1",
         "Categories=Utility;",
         "Terminal=false",
         "",
@@ -30,12 +30,12 @@ describe("desktopEntry", () => {
     const entry = desktopEntry({
       appId: "app1",
       name: " Odd\\name",
-      executable: '/home/a/my "apps"/$HOME/100%/back\\slash/rakazo',
+      executable: '/home/a/my "apps"/$HOME/100%/back\\slash/odb',
       icon: "/icon.png",
     });
     expect(entry).toContain("Name=\\sOdd\\\\name\n");
     expect(entry).toContain(
-      'Exec="/home/a/my \\\\"apps\\\\"/\\\\$HOME/100%%/back\\\\\\\\slash/rakazo" "--page-app=app1"\n',
+      'Exec="/home/a/my \\\\"apps\\\\"/\\\\$HOME/100%%/back\\\\\\\\slash/odb" "--page-app=app1"\n',
     );
   });
 });

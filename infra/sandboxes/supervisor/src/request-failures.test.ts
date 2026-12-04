@@ -23,13 +23,13 @@ vi.mock("dockerode", () => ({
 const headers = {
   authorization: `Bearer ${resolveSupervisorToken(process.env)}`,
   "content-type": "application/json",
-  "x-rakazo-bot-id": "bot",
-  "x-rakazo-space-id": "space",
+  "x-odb-bot-id": "bot",
+  "x-odb-space-id": "space",
 };
 const forkFailure = "bash: line 12: fork: Resource temporarily unavailable\n";
 const managed = {
   Config: {
-    Labels: { "rakazo.managed": "true", "rakazo.botId": "bot", "rakazo.spaceId": "space" },
+    Labels: { "odb.managed": "true", "odb.botId": "bot", "odb.spaceId": "space" },
   },
   State: { Running: true },
 };
@@ -44,12 +44,12 @@ function stderrFrame(text: string) {
 
 describe("failed computer requests", () => {
   afterEach(() => {
-    installLogger(createLogger({ service: "rakazo", level: "off", sinks: [] }));
+    installLogger(createLogger({ service: "odb", level: "off", sinks: [] }));
   });
 
   it("says on the request's log line why it failed", async () => {
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-sandbox-supervisor", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-sandbox-supervisor", sinks: [sink] }));
     mock.inspect.mockResolvedValue(managed);
     mock.exec.mockImplementation(async () => ({
       start: async () => Readable.from([stderrFrame(forkFailure)]),
@@ -105,7 +105,7 @@ describe("failed computer requests", () => {
     "warns with the failure on the line of a $route request that answers 200",
     async ({ route, body, outcome, reason, arrange }) => {
       const sink = createTestSink();
-      installLogger(createLogger({ service: "rakazo-sandbox-supervisor", sinks: [sink] }));
+      installLogger(createLogger({ service: "odb-sandbox-supervisor", sinks: [sink] }));
       arrange();
       mock.stats.mockResolvedValue({ pids_stats: {}, memory_stats: {} });
 
@@ -131,7 +131,7 @@ describe("failed computer requests", () => {
 
   it("keeps only the start of an error too long for one line", () => {
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-sandbox-supervisor", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-sandbox-supervisor", sinks: [sink] }));
     const message = "fork: Resource temporarily unavailable\n".repeat(40);
 
     runWithLogContext({}, () => {

@@ -71,7 +71,7 @@ export function outgoingDraftAnswer(values: OutgoingDraftValues): string {
   return JSON.stringify({ outgoingDraft: values });
 }
 
-export const CATALOG_APPROVAL_TOOL = "__rakazoCatalogTool";
+export const CATALOG_APPROVAL_TOOL = "__odbCatalogTool";
 
 export function draftBatchEntry(
   args: Record<string, unknown>,

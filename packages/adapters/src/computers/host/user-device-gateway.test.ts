@@ -426,7 +426,7 @@ describe("user device gateway in the holding process", () => {
     const result = collect(devices.request("user-1", environment, new AbortController().signal));
     await socket.nextRequest();
     await devices.disconnect(device.id);
-    await expect(result).rejects.toThrow("disconnected from Rakazo");
+    await expect(result).rejects.toThrow("disconnected from Open DesignBot");
     expect(socket.sent).toContainEqual({ type: "revoked" });
     expect(socket.closed?.code).toBe(4001);
   });
@@ -629,7 +629,7 @@ describe("device socket upgrade", () => {
           headers: { authorization: `Bearer ${"a".repeat(64)}` },
         });
         ws.on("unexpected-response", (_request, response) =>
-          resolve(String(response.headers["x-rakazo-device-revoked"] ?? "none")),
+          resolve(String(response.headers["x-odb-device-revoked"] ?? "none")),
         );
         ws.on("open", () => {
           ws.close();

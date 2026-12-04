@@ -99,7 +99,7 @@ export async function startIosScreenshotBackend(input: {
   };
 }
 
-const DATABASE = "rakazo_ios_screenshots";
+const DATABASE = "odb_ios_screenshots";
 
 /** A fresh database every run, so screenshots never depend on what an earlier run left. */
 async function recreateDatabase(serverUrl: string) {

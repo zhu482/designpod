@@ -14,7 +14,7 @@ describe("Loom Workspace Settings & Storage routes (/api/loom/settings/*)", () =
   let stopBotRun: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "rakazo-loom-ws-test-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "odb-loom-ws-test-"));
     currentActor = {
       userId: "user-1",
       spaceId: "space-a",

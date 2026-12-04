@@ -74,7 +74,7 @@ import { LoomPersonalAssetsView } from "./LoomPersonalAssetsView";
 type ViewMode = "grid" | "list";
 type DateFilter = "all" | "today" | "week" | "month";
 const viewModePreference = createStoredPreference<ViewMode>({
-  key: "rakazo:artifacts-view-mode",
+  key: "odb:artifacts-view-mode",
   parse: (raw) => (raw === "list" ? "list" : "grid"),
   serialize: (mode) => mode,
 });

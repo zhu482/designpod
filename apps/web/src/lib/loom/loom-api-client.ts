@@ -1013,7 +1013,7 @@ export const loomCanvasAiApi = {
   },
 };
 
-export function createRakazoLoomBackend(options: {
+export function createOdbLoomBackend(options: {
   getAgents: () => readonly { readonly id: string; readonly name: string }[];
 }): LoomCanvasBackend {
   return {
@@ -1212,7 +1212,7 @@ export function createRakazoLoomBackend(options: {
   };
 }
 
-export function createRakazoLoomPorts(backend: LoomCanvasBackend): {
+export function createOdbLoomPorts(backend: LoomCanvasBackend): {
   fileSyncPort: LoomWorkspaceFileSyncPort;
   reasoningPort: LoomReasoningWritePort;
   presentationPort: LoomPresentationWorkspacePort;

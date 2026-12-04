@@ -1,4 +1,4 @@
-import type { RakazoDesktopScreenshotPermissionStatus } from "@opendesignbot/contracts";
+import type { OdbDesktopScreenshotPermissionStatus } from "@opendesignbot/contracts";
 import { Switch, toast } from "@opendesignbot/ui-web";
 import {
   CircleCheck as CheckCircle2,
@@ -48,7 +48,7 @@ function RowLabel({
 export function LoomScreenshotSettingsPanel() {
   const [config, setConfig] = useState<LoomScreenshotConfig>(() => readLocalScreenshotConfig());
   const [recording, setRecording] = useState(false);
-  const [permission, setPermission] = useState<RakazoDesktopScreenshotPermissionStatus>("unknown");
+  const [permission, setPermission] = useState<OdbDesktopScreenshotPermissionStatus>("unknown");
 
   const bridge = desktopBridge()?.screenshot;
   const isDesktop = Boolean(bridge);

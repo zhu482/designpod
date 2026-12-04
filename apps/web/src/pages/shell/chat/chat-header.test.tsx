@@ -66,7 +66,7 @@ afterEach(() => {
   container.remove();
   billing.status = null;
   writeText.mockClear();
-  delete window.rakazoDesktop;
+  delete window.odbDesktop;
   vi.unstubAllGlobals();
 });
 
@@ -95,7 +95,7 @@ function renderHeader({ inGroup = false } = {}) {
 const gift = () => container.querySelector<HTMLButtonElement>('[aria-label="Invite a friend"]');
 
 it("clears the macOS traffic lights beside Open navigation on a narrow desktop window", () => {
-  window.rakazoDesktop = { platform: "darwin" } as never;
+  window.odbDesktop = { platform: "darwin" } as never;
   renderHeader();
   expect(container.querySelector('[aria-label="Open navigation"]')!.className).toContain(
     "md:hidden",
@@ -104,7 +104,7 @@ it("clears the macOS traffic lights beside Open navigation on a narrow desktop w
   expect(spacer?.className).toContain("md:hidden");
   expect(spacer?.style.width).toBe("72px");
 
-  delete window.rakazoDesktop;
+  delete window.odbDesktop;
   renderHeader();
   expect(container.querySelector(".app-drag")).toBeNull();
 });

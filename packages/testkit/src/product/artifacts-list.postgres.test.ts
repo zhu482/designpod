@@ -22,7 +22,7 @@ describe.skipIf(!hasDb)("artifacts.listSpace made by bots", () => {
   let app: App;
   let prisma: PrismaClient;
   let stop: () => Promise<void>;
-  const dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-artifacts-list-"));
+  const dataDir = mkdtempSync(path.join(tmpdir(), "odb-artifacts-list-"));
 
   beforeAll(async () => {
     const { createApp } = await import("@opendesignbot/api/app");
@@ -42,7 +42,7 @@ describe.skipIf(!hasDb)("artifacts.listSpace made by bots", () => {
   });
 
   it("keeps files whose newest version a bot made, page by page", async () => {
-    const cookie = await signup(app, `artifacts-list-${Date.now()}@rakazo.test`);
+    const cookie = await signup(app, `artifacts-list-${Date.now()}@odb.test`);
     const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
       name: "Analyst",
       title: "Analyst",

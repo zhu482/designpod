@@ -13,8 +13,8 @@ interface DesktopThumbnailBridge {
 
 function getDesktopThumbnailBridge(): DesktopThumbnailBridge | null {
   if (typeof window === "undefined") return null;
-  const desktop = (window as unknown as { rakazoDesktop?: { thumbnail?: DesktopThumbnailBridge } })
-    .rakazoDesktop;
+  const desktop = (window as unknown as { odbDesktop?: { thumbnail?: DesktopThumbnailBridge } })
+    .odbDesktop;
   return desktop?.thumbnail?.captureHtml ? desktop.thumbnail : null;
 }
 

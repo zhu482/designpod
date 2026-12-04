@@ -107,8 +107,8 @@ export function hasComputerIdentity(
   botId: string,
   spaceId: string,
 ) {
-  const labeledSpaceId = labels?.["rakazo.spaceId"] ?? labels?.["rakazo.workspaceId"];
-  return labels?.["rakazo.botId"] === botId && labeledSpaceId === spaceId;
+  const labeledSpaceId = labels?.["odb.spaceId"] ?? labels?.["odb.workspaceId"];
+  return labels?.["odb.botId"] === botId && labeledSpaceId === spaceId;
 }
 
 export function hasValidBearerToken(authorization: string | undefined, expectedToken: string) {
@@ -552,7 +552,7 @@ export function containerActionStep(
       "env",
       `DISPLAY=${display}`,
       ...(browserProfile ? [`ODB_BROWSER_PROFILE=${browserProfile}`] : []),
-      isHttpUrl ? "xdg-open" : "rakazo-browser",
+      isHttpUrl ? "xdg-open" : "odb-browser",
       target,
     ];
   } else {
@@ -563,8 +563,8 @@ export function containerActionStep(
       ...(browser && browserProfile ? [`ODB_BROWSER_PROFILE=${browserProfile}`] : []),
       // focus routes through the image wrapper, which raises a matching window
       // by WM_CLASS or execs the allowlisted launcher to spawn one.
-      ...(action.kind === "focus" ? ["rakazo-focus-or-launch"] : []),
-      browser ? "rakazo-browser" : action.application,
+      ...(action.kind === "focus" ? ["odb-focus-or-launch"] : []),
+      browser ? "odb-browser" : action.application,
       ...(action.uri ? [action.uri] : []),
     ];
   }
@@ -572,7 +572,7 @@ export function containerActionStep(
 }
 
 /** Image label of computers whose control service takes aimed and sideways scrolls. */
-export const AIMED_SCROLL_CONTROL_LABEL = "rakazo.control.aimedScroll";
+export const AIMED_SCROLL_CONTROL_LABEL = "odb.control.aimedScroll";
 
 /**
  * Whether a computer's control service can run these actions. One built before aimed and
@@ -612,7 +612,7 @@ export function normalizeWorkspaceRelative(value: string) {
 }
 
 export function workspaceTarget(relative: string) {
-  return relative ? path.posix.join("/home/rakazo", relative) : "/home/rakazo";
+  return relative ? path.posix.join("/home/odb", relative) : "/home/odb";
 }
 
 export function sandboxTimeoutCommand(argv: string[], timeoutMs: number, completionMarker: string) {
@@ -794,9 +794,9 @@ export function computerCommandEnv(
     ...(layout
       ? [`DISPLAY=${layout.display}`, `ODB_CDP_PORT=${layout.debugPort}`]
       : ["DISPLAY="]),
-    "HOME=/home/rakazo",
-    "PATH=/home/rakazo/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-    "NPM_CONFIG_PREFIX=/home/rakazo/.local",
+    "HOME=/home/odb",
+    "PATH=/home/odb/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "NPM_CONFIG_PREFIX=/home/odb/.local",
     "PIP_USER=1",
   ];
 }
@@ -841,6 +841,6 @@ export function isManagedComputer(
   image: string,
 ) {
   const labels = info.Config.Labels ?? {};
-  const managed = labels["rakazo.managed"] === "true" || info.Config.Image === image;
+  const managed = labels["odb.managed"] === "true" || info.Config.Image === image;
   return managed && hasComputerIdentity(labels, botId, spaceId);
 }

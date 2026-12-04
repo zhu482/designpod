@@ -39,7 +39,7 @@ async function start(handler?: http.RequestListener) {
     );
   });
   const apiPort = await listen(api);
-  const root = await mkdtemp(path.join(tmpdir(), "rakazo-standalone-web-"));
+  const root = await mkdtemp(path.join(tmpdir(), "odb-standalone-web-"));
   cleanup.push(() => rm(root, { recursive: true, force: true }));
   await mkdir(path.join(root, "dist", "assets"), { recursive: true });
   await writeFile(path.join(root, "dist", "index.html"), "<!doctype html><title>app</title>");
@@ -222,7 +222,7 @@ describe("standalone web server", () => {
 });
 
 it("starts when its install folder is reached through a directory link", async () => {
-  const real = await realpath(await mkdtemp(path.join(tmpdir(), "rakazo-standalone-entry-")));
+  const real = await realpath(await mkdtemp(path.join(tmpdir(), "odb-standalone-entry-")));
   cleanup.push(() => rm(real, { recursive: true, force: true }));
   const entry = path.join(real, "dist-server", "index.js");
   await mkdir(path.dirname(entry));

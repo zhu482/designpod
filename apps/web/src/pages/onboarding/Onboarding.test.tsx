@@ -179,7 +179,7 @@ it("marks onboarding as usable for the desktop only once a step shows", async ()
       </MemoryRouter>,
     ),
   );
-  const marked = () => host.querySelector('[data-rakazo-surface="onboarding"]');
+  const marked = () => host.querySelector('[data-odb-surface="onboarding"]');
   expect(marked()).toBeNull();
 
   await act(async () =>
@@ -360,7 +360,7 @@ it("unmounts cleanly before the browser globals are torn down", async () => {
   await act(async () =>
     account.resolve({ needsModel: true, needsSignupSurvey: false, billingEnabled: false }),
   );
-  expect(document.querySelector('[data-rakazo-surface="onboarding"]')).not.toBeNull();
+  expect(document.querySelector('[data-odb-surface="onboarding"]')).not.toBeNull();
 
   await cleanup();
 
@@ -517,11 +517,11 @@ it("wires real CLI selection (saveConfig + setRole), first-click subscription OA
 });
 
 it("renders borderless full-bleed floating sheet in Desktop APP mode", async () => {
-  window.rakazoDesktop = {
+  window.odbDesktop = {
     platform: "darwin",
     nativeWindowFrame: false,
     oauth: {},
-  } as unknown as NonNullable<Window["rakazoDesktop"]>;
+  } as unknown as NonNullable<Window["odbDesktop"]>;
   const host = document.body.appendChild(document.createElement("div"));
   const root = mountRoot(host);
   await act(async () =>
@@ -536,10 +536,10 @@ it("renders borderless full-bleed floating sheet in Desktop APP mode", async () 
   await act(async () =>
     account.resolve({ needsModel: false, needsSignupSurvey: false, billingEnabled: false }),
   );
-  const surface = host.querySelector('[data-rakazo-surface="onboarding"]')!;
+  const surface = host.querySelector('[data-odb-surface="onboarding"]')!;
   expect(surface.className).toContain("bg-card");
   expect(surface.className).not.toContain("shadow-2xl");
-  delete window.rakazoDesktop;
+  delete window.odbDesktop;
 });
 
 it("allows switching between subscription OAuth providers without locking up and triggers real desktop permissions", async () => {
@@ -579,7 +579,7 @@ it("allows switching between subscription OAuth providers without locking up and
   const openAcc = vi.fn(async () => true);
   let screenGranted = false;
   let accGranted = false;
-  window.rakazoDesktop = {
+  window.odbDesktop = {
     platform: "darwin",
     nativeWindowFrame: false,
     oauth: {
@@ -591,7 +591,7 @@ it("allows switching between subscription OAuth providers without locking up and
       accessibilityStatus: vi.fn(async () => (accGranted ? "granted" : "denied")),
       openAccessibilitySettings: openAcc,
     },
-  } as unknown as NonNullable<Window["rakazoDesktop"]>;
+  } as unknown as NonNullable<Window["odbDesktop"]>;
   vi.mocked(rpc.onboarding.firstBot).mockResolvedValue({ botId: "chief-auth" });
 
   const root = mountRoot();
@@ -669,7 +669,7 @@ it("allows switching between subscription OAuth providers without locking up and
   expect(openAcc).toHaveBeenCalledTimes(2);
   expect(pathname).toBe("/app/chief-auth");
 
-  delete window.rakazoDesktop;
+  delete window.odbDesktop;
 });
 
 it("supports local CLI search and direct download with live progress bar (never copying commands)", async () => {

@@ -51,8 +51,8 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconTooltip } from "../../../components/IconTooltip";
 import {
-  createRakazoLoomBackend,
-  createRakazoLoomPorts,
+  createOdbLoomBackend,
+  createOdbLoomPorts,
   loomProjectsApi,
 } from "../../../lib/loom/loom-api-client";
 
@@ -131,7 +131,7 @@ function formatRelativeTime(iso: string): string {
   return `${Math.floor(diffSec / 86400)} 天前`;
 }
 
-function stageTextIntoRakazoComposer(text: string): void {
+function stageTextIntoOdbComposer(text: string): void {
   const textarea = document.querySelector<HTMLTextAreaElement>(
     "textarea[data-composer-input], form textarea, [data-testid='composer-input']",
   );
@@ -208,12 +208,12 @@ export function LoomWorkspacePanel({
 
   const backend = useMemo(
     () =>
-      createRakazoLoomBackend({
+      createOdbLoomBackend({
         getAgents: () => botsRef.current.map((b) => ({ id: b.id, name: b.name })),
       }),
     [],
   );
-  const ports = useMemo(() => createRakazoLoomPorts(backend), [backend]);
+  const ports = useMemo(() => createOdbLoomPorts(backend), [backend]);
 
   const showToast = useCallback((msg: string) => {
     if (/失败|错误|异常|未能|超时|无法/.test(msg)) {
@@ -415,7 +415,7 @@ export function LoomWorkspacePanel({
 
   const handleStageText = useCallback(
     (text: string) => {
-      stageTextIntoRakazoComposer(text);
+      stageTextIntoOdbComposer(text);
     },
     [],
   );

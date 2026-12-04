@@ -19,7 +19,7 @@ type ProbeWindow = EventEmitter & {
   destroy: ReturnType<typeof vi.fn<() => void>>;
 };
 
-const USER_DATA = "/tmp/rakazo-user-data";
+const USER_DATA = "/tmp/odb-user-data";
 const TARGET = "https://app.example.com/chat";
 const ORIGIN = "https://app.example.com";
 
@@ -51,9 +51,9 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
 vi.mock("electron", () => ({
   app: {
-    getPath: () => "/tmp/rakazo-user-data",
+    getPath: () => "/tmp/odb-user-data",
     isPackaged: false,
-    getAppPath: () => "/tmp/rakazo-app",
+    getAppPath: () => "/tmp/odb-app",
   },
   BrowserWindow: vi.fn(function BrowserWindow() {
     let destroyed = false;

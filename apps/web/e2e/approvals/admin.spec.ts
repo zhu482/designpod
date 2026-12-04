@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { captureScreenshot, completeOnboarding, makeAdmin, signup } from "../helpers/helpers";
 
 test("server admins can open the admin tools from one page", async ({ page }, testInfo) => {
-  await signup(page, `admin-tools-${Date.now()}@rakazo.test`, "password12", "Demo Admin");
+  await signup(page, `admin-tools-${Date.now()}@odb.test`, "password12", "Demo Admin");
   await completeOnboarding(page);
   await page.route("**/rpc/me", (route) => makeAdmin(route, "me"));
   await page.route("**/rpc/bootstrap", (route) => makeAdmin(route, "bootstrap"));
@@ -14,7 +14,7 @@ test("server admins can open the admin tools from one page", async ({ page }, te
   await expect(pluginSubmissions).toHaveAttribute("href", "/admin/plugins");
 
   for (const theme of ["dark", "light"]) {
-    await page.evaluate((theme) => localStorage.setItem("rakazo.uiAppearance", theme), theme);
+    await page.evaluate((theme) => localStorage.setItem("odb.uiAppearance", theme), theme);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Admin" })).toBeVisible();
     await captureScreenshot(page, testInfo, `admin-home-${theme}`);
@@ -22,7 +22,7 @@ test("server admins can open the admin tools from one page", async ({ page }, te
 });
 
 test("an admin can retry a failed access check", async ({ page }) => {
-  await signup(page, `admin-retry-${Date.now()}@rakazo.test`, "password12", "Demo Admin");
+  await signup(page, `admin-retry-${Date.now()}@odb.test`, "password12", "Demo Admin");
   await completeOnboarding(page);
   let online = false;
   await page.route("**/rpc/me", (route) => (online ? makeAdmin(route, "me") : route.abort()));

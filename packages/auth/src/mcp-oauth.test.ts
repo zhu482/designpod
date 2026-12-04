@@ -14,13 +14,13 @@ describe("mcpOAuthAccess requestRetryAfter", () => {
     } as unknown as PrismaClient;
 
     const access = mcpOAuthAccess({} as Auth, prisma, {
-      resource: "https://rakazo.test/mcp",
-      issuer: "https://rakazo.test",
-      consentPage: "https://rakazo.test/oauth/consent",
+      resource: "https://odb.test/mcp",
+      issuer: "https://odb.test",
+      consentPage: "https://odb.test/oauth/consent",
     });
     const grant = {
       userId: "user-1",
-      email: "user@rakazo.test",
+      email: "user@odb.test",
       clientId: "client-1",
       stillActive: async () => true,
     };

@@ -31,7 +31,7 @@ interface SectionResult {
 const LOCAL_API_PORT = 3110;
 // Debug builds load JavaScript from this port unless told otherwise.
 const DEFAULT_METRO_PORT = 8081;
-const APP_ID = "com.rakazo.app";
+const APP_ID = "dev.opendesignbot.app";
 // The local API names this as the web origin, which computer screens load through, as in production.
 const SCREEN_RELAY_PORT = 5180;
 const LOCAL_PASSWORD = "ios-screenshot-password-1234";
@@ -256,7 +256,7 @@ async function simulatorUdid() {
   if (booted.length === 1 && booted[0]) return booted[0].udid;
   throw new Error(
     booted.length === 0
-      ? "Boot an iPhone simulator with the Rakazo app installed, or set SIM_UDID."
+      ? "Boot an iPhone simulator with the Open DesignBot app installed, or set SIM_UDID."
       : `Several simulators are booted; set SIM_UDID to one of: ${booted.map((device) => `${device.name} ${device.udid}`).join(", ")}`,
   );
 }

@@ -39,7 +39,7 @@ let primedBootstrap: {
 
 const initialTarget = initialBootstrapTarget(
   window.location.pathname,
-  Boolean(window.rakazoDesktop),
+  Boolean(window.odbDesktop),
 );
 if (initialTarget) {
   const { botId, groupId } = initialTarget;

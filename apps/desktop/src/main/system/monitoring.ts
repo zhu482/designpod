@@ -121,7 +121,7 @@ export function configureDesktopMonitoring(
       if (!sdk) {
         Sentry.init({
           dsn,
-          release: `rakazo-desktop@${options.version}`,
+          release: `odb-desktop@${options.version}`,
           ipcMode: Sentry.IPCMode.Classic,
           getSessions: () => [],
           defaultIntegrations: false,

@@ -6,7 +6,7 @@ import { ApiError, createClient } from "./client.js";
 import { loadConfig, saveConfig } from "./config.js";
 import { waitFor } from "./wait.js";
 
-const USAGE = `Usage: rakazo <command>
+const USAGE = `Usage: odb <command>
 
   login [--url <server>] [--key <api key>]   Save the server and API key
   bots                                       List the bots you can use
@@ -69,7 +69,7 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   if (command === "login") {
-    const url = values.url ?? (await ask("Rakazo URL: "));
+    const url = values.url ?? (await ask("Open DesignBot URL: "));
     const key = values.key ?? (await ask("API key: ", true));
     if (!url || !key) throw new Error("Both a URL and an API key are needed");
     const config = { url: url.replace(/\/+$/, ""), key };
@@ -82,7 +82,7 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   const config = await loadConfig();
-  if (!config) throw new Error("Run `rakazo login` or set ODB_URL and ODB_API_KEY");
+  if (!config) throw new Error("Run `odb login` or set ODB_URL and ODB_API_KEY");
   const client = createClient(config);
   const [sub, first, ...words] = rest;
 
@@ -94,7 +94,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (command === "chat") {
     const [bot, ...message] = rest;
-    if (!bot || message.length === 0) throw new Error("Usage: rakazo chat <bot> <message>");
+    if (!bot || message.length === 0) throw new Error("Usage: odb chat <bot> <message>");
     let reply = "";
     for await (const text of client.chat(bot, message.join(" "))) {
       // JSON output waits for the whole reply, so a script reads one object.
@@ -150,7 +150,7 @@ main(process.argv.slice(2)).then(
         : error instanceof Error
           ? error.message
           : String(error);
-    process.stderr.write(`rakazo: ${message}\n`);
+    process.stderr.write(`odb: ${message}\n`);
     process.exitCode = 1;
   },
 );

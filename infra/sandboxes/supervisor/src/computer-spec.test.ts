@@ -98,23 +98,23 @@ describe("graphical computer spec", () => {
 
   it("resolves the computer image tag outside Compose", () => {
     // Explicit "" stands for unset, so exported ODB_COMPUTER_IMAGE* values cannot leak in.
-    expect(resolveComputerImage("", "")).toBe("rakazo/computer:local");
-    expect(resolveComputerImage("", "edge")).toBe("rakazo/computer:local");
-    expect(resolveComputerImage("ghcr.io/elie222/rakazo/computer", "edge")).toBe(
-      "ghcr.io/elie222/rakazo/computer:edge",
+    expect(resolveComputerImage("", "")).toBe("odb/computer:local");
+    expect(resolveComputerImage("", "edge")).toBe("odb/computer:local");
+    expect(resolveComputerImage("ghcr.io/opendesignbot/computer", "edge")).toBe(
+      "ghcr.io/opendesignbot/computer:edge",
     );
-    expect(resolveComputerImage("ghcr.io/elie222/rakazo/computer", "")).toBe(
-      "ghcr.io/elie222/rakazo/computer",
+    expect(resolveComputerImage("ghcr.io/opendesignbot/computer", "")).toBe(
+      "ghcr.io/opendesignbot/computer",
     );
     // Compose already appends the tag, so a tagged or pinned image is never tagged twice.
-    expect(resolveComputerImage("ghcr.io/elie222/rakazo/computer:edge", "edge")).toBe(
-      "ghcr.io/elie222/rakazo/computer:edge",
+    expect(resolveComputerImage("ghcr.io/opendesignbot/computer:edge", "edge")).toBe(
+      "ghcr.io/opendesignbot/computer:edge",
     );
-    expect(resolveComputerImage("registry.example.com:5000/rakazo/computer", "v1.2.3")).toBe(
-      "registry.example.com:5000/rakazo/computer:v1.2.3",
+    expect(resolveComputerImage("registry.example.com:5000/odb/computer", "v1.2.3")).toBe(
+      "registry.example.com:5000/odb/computer:v1.2.3",
     );
-    expect(resolveComputerImage("rakazo/computer@sha256:abc", "edge")).toBe(
-      "rakazo/computer@sha256:abc",
+    expect(resolveComputerImage("odb/computer@sha256:abc", "edge")).toBe(
+      "odb/computer@sha256:abc",
     );
   });
 
@@ -132,22 +132,22 @@ describe("graphical computer spec", () => {
 
   it("creates a VNC desktop, not an alpine sleep fallback", () => {
     const options = containerCreateOptions({
-      name: "rakazo-bot-abc",
+      name: "odb-bot-abc",
       image: COMPUTER_IMAGE,
       botId: "abc",
       spaceId: "ws",
-      homePath: "/var/rakazo/homes/abc",
-      networkMode: "rakazo_default",
+      homePath: "/var/odb/homes/abc",
+      networkMode: "odb_default",
     });
-    expect(options.Image).toBe("rakazo/computer:local");
+    expect(options.Image).toBe("odb/computer:local");
     expect(options.Image).not.toMatch(/alpine/);
     expect(options).not.toHaveProperty("Entrypoint");
     expect(JSON.stringify(options)).not.toMatch(/sleep/);
-    expect(options.HostConfig.Binds).toEqual(["/var/rakazo/homes/abc:/home/rakazo"]);
+    expect(options.HostConfig.Binds).toEqual(["/var/odb/homes/abc:/home/odb"]);
     expect(options.Env).toContain(
-      "PATH=/home/rakazo/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "PATH=/home/odb/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
     );
-    expect(options.Env).toContain("NPM_CONFIG_PREFIX=/home/rakazo/.local");
+    expect(options.Env).toContain("NPM_CONFIG_PREFIX=/home/odb/.local");
     expect(options.Env?.join("\n")).not.toMatch(/AXIOM_|LOG_LEVEL|LOG_FORMAT/);
     expect(options.ExposedPorts).toEqual({ "6080/tcp": {} });
     // Browser debugging stays inside the computer trust boundary.
@@ -169,7 +169,7 @@ describe("graphical computer spec", () => {
     expect(options.HostConfig.SecurityOpt).toEqual(["no-new-privileges:true"]);
     expect(options.HostConfig.PidsLimit).toBe(2048);
     expect(options.HostConfig.ReadonlyPaths).toContain("/usr/share/novnc");
-    expect(options.HostConfig.NetworkMode).toBe("rakazo_default");
+    expect(options.HostConfig.NetworkMode).toBe("odb_default");
   });
 
   it("still publishes host ports when NetworkMode is a per-bot isolated network", () => {
@@ -179,10 +179,10 @@ describe("graphical computer spec", () => {
       image: COMPUTER_IMAGE,
       botId: "bot_isolation",
       spaceId: "ws",
-      homePath: "/var/rakazo/homes/bot_isolation",
+      homePath: "/var/odb/homes/bot_isolation",
       networkMode,
     });
-    expect(networkMode).toMatch(/^rakazo-computer-bot_isolation-[0-9a-f]{32}$/);
+    expect(networkMode).toMatch(/^odb-computer-bot_isolation-[0-9a-f]{32}$/);
     expect(options.HostConfig.NetworkMode).toBe(networkMode);
     expect(options.HostConfig.PortBindings["6080/tcp"]).toEqual([
       { HostIp: "127.0.0.1", HostPort: "0" },
@@ -218,7 +218,7 @@ describe("graphical computer spec", () => {
 
   it("sets DNS servers on computers only when configured", () => {
     const base = {
-      name: "rakazo-bot-x",
+      name: "odb-bot-x",
       image: "img",
       botId: "x",
       spaceId: "s",
@@ -263,7 +263,7 @@ describe("graphical computer spec", () => {
 
   it("hands computers the browser PAC URL only when configured", () => {
     const base = {
-      name: "rakazo-bot-x",
+      name: "odb-bot-x",
       image: "img",
       botId: "x",
       spaceId: "s",
@@ -286,7 +286,7 @@ describe("graphical computer spec", () => {
 
   it("gives computers host GPUs only when configured", () => {
     const base = {
-      name: "rakazo-bot-x",
+      name: "odb-bot-x",
       image: "img",
       botId: "x",
       spaceId: "s",
@@ -345,7 +345,7 @@ describe("graphical computer spec", () => {
       "srv/docs:/mnt/docs",
       "/srv/docs:mnt/docs",
       "/:/mnt/host",
-      "/srv/docs:/home/rakazo/docs",
+      "/srv/docs:/home/odb/docs",
       "/srv/docs:/mnt",
       "/srv/docs:/usr/local/bin",
       "/srv/docs:/mnt/../etc/docs",
@@ -359,7 +359,7 @@ describe("graphical computer spec", () => {
 
   it("adds host mounts beside either kind of home", () => {
     const base = {
-      name: "rakazo-bot-x",
+      name: "odb-bot-x",
       image: "img",
       botId: "x",
       spaceId: "s",
@@ -380,14 +380,14 @@ describe("graphical computer spec", () => {
     ];
     expect(containerCreateOptions(base).HostConfig.Mounts).toBeUndefined();
     const bound = containerCreateOptions({ ...base, mounts }).HostConfig;
-    expect(bound.Binds).toEqual(["/data/x:/home/rakazo"]);
+    expect(bound.Binds).toEqual(["/data/x:/home/odb"]);
     expect(bound.Mounts).toEqual(expected);
     const volume = containerCreateOptions({
       ...base,
       homeVolume: { name: "appdata", subpath: "homes/x" },
       mounts,
     }).HostConfig;
-    expect(volume.Mounts?.[0]).toMatchObject({ Type: "volume", Target: "/home/rakazo" });
+    expect(volume.Mounts?.[0]).toMatchObject({ Type: "volume", Target: "/home/odb" });
     expect(volume.Mounts?.slice(1)).toEqual(expected);
   });
 
@@ -395,7 +395,7 @@ describe("graphical computer spec", () => {
     const desired = resolveComputerMounts(
       "/srv/docs:/mnt/docs:ro,/srv/shares:/mnt/shares:rw:rslave",
     );
-    const home = { Type: "bind", Source: "/data/x", Target: "/home/rakazo" };
+    const home = { Type: "bind", Source: "/data/x", Target: "/home/odb" };
     const docs = { Type: "bind", Source: "/srv/docs", Target: "/mnt/docs", ReadOnly: true };
     const shares = {
       Type: "bind",
@@ -407,7 +407,7 @@ describe("graphical computer spec", () => {
     // Labels as the computer was created with `created` mounts.
     const labels = (created: typeof desired) =>
       containerCreateOptions({
-        name: "rakazo-bot-x",
+        name: "odb-bot-x",
         image: "img",
         botId: "x",
         spaceId: "s",
@@ -478,11 +478,11 @@ describe("graphical computer spec", () => {
     for (const value of ["/srv/../etc:/mnt/x", "/srv/docs/..:/mnt/x", "/srv/docs:/mnt/a/../x"])
       expect(() => resolveComputerMounts(value)).toThrow(/must not contain \.\./);
 
-    const protectedPaths = ["/opt/rakazo/data", "/home/op/.docker/run/docker.sock", undefined];
+    const protectedPaths = ["/opt/odb/data", "/home/op/.docker/run/docker.sock", undefined];
     for (const source of [
-      "/opt/rakazo/data",
-      "/opt/rakazo/data/homes/bot",
-      "/opt/rakazo",
+      "/opt/odb/data",
+      "/opt/odb/data/homes/bot",
+      "/opt/odb",
       "/home/op",
     ])
       expect(() => resolveComputerMounts(`${source}:/mnt/x`, protectedPaths)).toThrow(
@@ -505,7 +505,7 @@ describe("graphical computer spec", () => {
   it("derives deterministic host bridge names within the 15-byte interface limit", () => {
     for (const botId of ["bot", "a/b", "bot with spaces", "x".repeat(80)]) {
       const name = computerBridgeNameFor(botId);
-      expect(name).toMatch(/^rakazo-c[0-9a-f]{7}$/);
+      expect(name).toMatch(/^odb-c[0-9a-f]{7}$/);
       expect(Buffer.byteLength(name)).toBeLessThanOrEqual(15);
       expect(computerBridgeNameFor(botId)).toBe(name);
     }
@@ -519,7 +519,7 @@ describe("graphical computer spec", () => {
       Driver: "bridge",
       CheckDuplicate: true,
       EnableIPv6: true,
-      Labels: { "rakazo.computerOwner": "owner", "rakazo.botId": "bot_1" },
+      Labels: { "opendesignbot.devputerOwner": "owner", "odb.botId": "bot_1" },
     });
     expect(open).not.toHaveProperty("Options");
 
@@ -529,7 +529,7 @@ describe("graphical computer spec", () => {
     });
     expect(computerNetworkCreateOptions("bot_1", "owner")).toEqual(open);
     // The bridge name differs from the network name so `docker network` output
-    // still shows the readable rakazo-computer-* name while iptables matches the interface.
+    // still shows the readable odb-computer-* name while iptables matches the interface.
     expect(restricted.Options?.["com.docker.network.bridge.name"]).not.toBe(restricted.Name);
   });
 
@@ -569,7 +569,7 @@ describe("graphical computer spec", () => {
       "could not find an available, non-overlapping IPv6 address pool among the defaults to assign to the network",
       // IPv6 off in the kernel (drivers/bridge/setup_ipv6_linux.go), wrapped by
       // the daemon ("failed to create network ...").
-      "Error response from daemon: failed to create network rakazo-computer-bot_1: Cannot read IPv6 setup for bridge br-x: open /proc/sys/net/ipv6/conf/br-x/disable_ipv6: no such file or directory",
+      "Error response from daemon: failed to create network odb-computer-bot_1: Cannot read IPv6 setup for bridge br-x: open /proc/sys/net/ipv6/conf/br-x/disable_ipv6: no such file or directory",
       "Unable to enable IPv6 addresses on bridge: ...",
       // ip6tables disabled in the daemon config (setup_ip_tables_linux.go at v26.1.4).
       "Cannot program chains, EnableIP6Tables is disabled",
@@ -595,7 +595,7 @@ describe("graphical computer spec", () => {
   it("lists prior network name variants for cleanup", () => {
     const names = computerNetworkNamesForCleanup("bot_1");
     expect(names[0]).toBe(computerNetworkNameFor("bot_1"));
-    expect(names).toContain("rakazo-computer-bot_1");
+    expect(names).toContain("odb-computer-bot_1");
     expect(names.some((name) => /-[0-9a-f]{8}$/.test(name))).toBe(true);
     expect(names.some((name) => /-[0-9a-f]{32}$/.test(name))).toBe(true);
   });
@@ -635,15 +635,15 @@ describe("graphical computer spec", () => {
   });
 
   it("pulls a missing computer image only from a registry the name spells out", () => {
-    expect(isRegistryQualifiedImage("ghcr.io/elie222/rakazo/computer:edge")).toBe(true);
-    expect(isRegistryQualifiedImage("registry.test/rakazo/computer@sha256:0123")).toBe(true);
-    expect(isRegistryQualifiedImage("localhost:5000/rakazo/computer")).toBe(true);
-    expect(isRegistryQualifiedImage("localhost/rakazo/computer:local")).toBe(true);
-    expect(isRegistryQualifiedImage("docker.io/rakazo/computer:edge")).toBe(true);
-    expect(isRegistryQualifiedImage("Registry/rakazo/computer:edge")).toBe(true);
-    expect(isRegistryQualifiedImage("rakazO/computer:edge")).toBe(true);
-    expect(isRegistryQualifiedImage("rakazo/computer:local")).toBe(false);
-    expect(isRegistryQualifiedImage("rakazo/computer@sha256:0123")).toBe(false);
+    expect(isRegistryQualifiedImage("ghcr.io/opendesignbot/computer:edge")).toBe(true);
+    expect(isRegistryQualifiedImage("registry.test/odb/computer@sha256:0123")).toBe(true);
+    expect(isRegistryQualifiedImage("localhost:5000/odb/computer")).toBe(true);
+    expect(isRegistryQualifiedImage("localhost/odb/computer:local")).toBe(true);
+    expect(isRegistryQualifiedImage("docker.io/odb/computer:edge")).toBe(true);
+    expect(isRegistryQualifiedImage("Registry/odb/computer:edge")).toBe(true);
+    expect(isRegistryQualifiedImage("odB/computer:edge")).toBe(true);
+    expect(isRegistryQualifiedImage("odb/computer:local")).toBe(false);
+    expect(isRegistryQualifiedImage("odb/computer@sha256:0123")).toBe(false);
     expect(isRegistryQualifiedImage("computer:local")).toBe(false);
   });
 
@@ -651,37 +651,37 @@ describe("graphical computer spec", () => {
     const root = path.resolve(import.meta.dirname, "../../computer");
     const dockerfile = readFileSync(path.join(root, "Dockerfile"), "utf8");
     const start = readFileSync(path.join(root, "start.sh"), "utf8");
-    const browser = readFileSync(path.join(root, "rakazo-browser"), "utf8");
-    const desktop = readFileSync(path.join(root, "rakazo-browser.desktop"), "utf8");
+    const browser = readFileSync(path.join(root, "odb-browser"), "utf8");
+    const desktop = readFileSync(path.join(root, "odb-browser.desktop"), "utf8");
     expect(dockerfile).toMatch(/chromium/);
-    expect(dockerfile).toMatch(/rakazo-browser\.desktop/);
+    expect(dockerfile).toMatch(/odb-browser\.desktop/);
     expect(dockerfile).toMatch(/control.py/);
     expect(dockerfile).toMatch(/USER 1000:1000/);
-    expect(start).toMatch(/rakazo-computer-control/);
-    expect(start).toMatch(/rakazo-browser/);
+    expect(start).toMatch(/odb-computer-control/);
+    expect(start).toMatch(/odb-browser/);
     expect(start).not.toMatch(/browser\.log/);
-    expect(start).toMatch(/xdg-mime default rakazo-browser\.desktop/);
+    expect(start).toMatch(/xdg-mime default odb-browser\.desktop/);
     expect(start).toMatch(/register_browser_handler x-scheme-handler\/http/);
     expect(start).toMatch(/register_browser_handler x-scheme-handler\/https/);
     expect(start).toMatch(/register_browser_handler text\/html/);
     expect(start).toMatch(/xdg-mime query default/);
-    expect(start).toMatch(/failed to register rakazo-browser/);
+    expect(start).toMatch(/failed to register odb-browser/);
     expect(start).toMatch(/failed to set default web browser/);
-    expect(start).toMatch(/xdg-settings set default-web-browser rakazo-browser\.desktop/);
-    expect(start).not.toMatch(/xdg-mime default rakazo-browser\.desktop .*\|\| true/);
+    expect(start).toMatch(/xdg-settings set default-web-browser odb-browser\.desktop/);
+    expect(start).not.toMatch(/xdg-mime default odb-browser\.desktop .*\|\| true/);
     expect(start).toMatch(/x11vnc .* -viewonly -repeat /);
     expect(browser).toMatch(/\.browser-profiles\/chromium/);
     expect(browser).toMatch(/chromium-screen-\$DISPLAY_NUM/);
     expect(browser).toMatch(/USER_DATA_DIR_SET/);
     expect(browser).toMatch(/ODB_BROWSER_PROFILE/);
-    expect(desktop).toMatch(/Exec=\/usr\/local\/bin\/rakazo-browser %U/);
-    expect(dockerfile).toMatch(/rakazo-page-browser/);
+    expect(desktop).toMatch(/Exec=\/usr\/local\/bin\/odb-browser %U/);
+    expect(dockerfile).toMatch(/odb-page-browser/);
     expect(browser).toMatch(/remote-debugging-port/);
     expect(desktop).toMatch(/x-scheme-handler\/http/);
     expect(desktop).toMatch(/x-scheme-handler\/https/);
     expect(start).not.toMatch(/windowsize 1280 800/);
     expect(dockerfile).toMatch(/wmctrl/);
-    expect(dockerfile).toMatch(/rakazo-focus-or-launch/);
+    expect(dockerfile).toMatch(/odb-focus-or-launch/);
   });
 
   it("creates every browser policy directory before copying the policy into it", () => {
@@ -689,7 +689,7 @@ describe("graphical computer spec", () => {
     const dockerfile = readFileSync(path.join(root, "Dockerfile"), "utf8");
     // COPY --chmod=644 gives the directories it creates that mode too, and the browser user
     // then cannot enter them, so the browser silently runs without the policy.
-    const created = dockerfile.match(/mkdir -p (\/etc\/rakazo\/fluxbox [^\\\n]+)/)?.[1]?.split(" ");
+    const created = dockerfile.match(/mkdir -p (\/etc\/odb\/fluxbox [^\\\n]+)/)?.[1]?.split(" ");
     const targets = [...dockerfile.matchAll(/COPY --chmod=644 browser-policy\.json (\S+)\//g)].map(
       (match) => match[1],
     );
@@ -714,7 +714,7 @@ describe("graphical computer spec", () => {
         .at(-1)
         ?.slice(4);
       expect(run).toBeTruthy();
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-chrome-keyring-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-chrome-keyring-"));
       const bin = path.join(temp, "bin");
       const keyring = path.join(temp, "google-chrome.gpg");
       const calls = path.join(temp, "calls");
@@ -789,7 +789,7 @@ describe("graphical computer spec", () => {
     "finds Google Chrome and passes over Ubuntu's snap chromium",
     () => {
       const root = path.resolve(import.meta.dirname, "../../computer");
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-browser-find-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-browser-find-"));
       const bin = path.join(temp, "bin");
       const tools = path.join(temp, "tools");
       const capture = path.join(temp, "launched");
@@ -824,7 +824,7 @@ describe("graphical computer spec", () => {
           expect(resolved.status, resolved.stderr).toBe(0);
           symlinkSync(resolved.stdout.trim(), path.join(tools, utility));
         }
-        const result = spawnSync("sh", [path.join(root, "rakazo-browser")], {
+        const result = spawnSync("sh", [path.join(root, "odb-browser")], {
           env: {
             ...process.env,
             DISPLAY: ":1",
@@ -926,7 +926,7 @@ describe("graphical computer spec", () => {
       const bin = path.join(temp, "bin");
       mkdirSync(bin);
       try {
-        for (const name of ["xterm", "rakazo-browser"]) {
+        for (const name of ["xterm", "odb-browser"]) {
           const stub = path.join(bin, name);
           writeFileSync(stub, '#!/bin/sh\nprintf "%s\\n" "$@" > "$ODB_TEST_ARGS"\n');
           chmodSync(stub, 0o755);
@@ -989,12 +989,12 @@ describe("graphical computer spec", () => {
         mkdirSync(path.dirname(menuPath), { recursive: true });
         writeFileSync(
           menuPath,
-          "[begin] (Desktop)\n[exec] (Browser) {/tmp/rakazo/browser-launch-1}\n[end]\n",
+          "[begin] (Desktop)\n[exec] (Browser) {/tmp/odb/browser-launch-1}\n[end]\n",
         );
         writeFileSync(initPath, init);
         const lines = generated
           .replaceAll("/tmp/fluxbox-home-1", fluxHome)
-          .replaceAll("/etc/rakazo/fluxbox/menu", path.join(temp, "no-image-menu"))
+          .replaceAll("/etc/odb/fluxbox/menu", path.join(temp, "no-image-menu"))
           .split("\n");
         const start = lines.indexOf(`mkdir -p ${fluxHome}/.fluxbox`);
         const end = lines.findIndex((line, index) => index > start && line === "fi");
@@ -1017,7 +1017,7 @@ describe("graphical computer spec", () => {
         expect(written).toBe(
           [
             "[begin] (Desktop)",
-            "[exec] (Browser) {/tmp/rakazo/browser-launch-1}",
+            "[exec] (Browser) {/tmp/odb/browser-launch-1}",
             terminalLine,
             "[end]",
             "",
@@ -1034,7 +1034,7 @@ describe("graphical computer spec", () => {
     "removes only libnss_wrapper from the Chromium preload environment",
     () => {
       const root = path.resolve(import.meta.dirname, "../../computer");
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-browser-preload-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-browser-preload-"));
       try {
         const chromium = path.join(temp, "chromium");
         // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
@@ -1054,7 +1054,7 @@ describe("graphical computer spec", () => {
         ]) {
           const result = spawnSync(
             "sh",
-            [path.join(root, "rakazo-browser"), "https://example.test"],
+            [path.join(root, "odb-browser"), "https://example.test"],
             {
               env: {
                 ...process.env,
@@ -1080,7 +1080,7 @@ describe("graphical computer spec", () => {
     "selects a display-specific browser profile and preserves explicit profiles",
     () => {
       const root = path.resolve(import.meta.dirname, "../../computer");
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-browser-wrapper-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-browser-wrapper-"));
       const bin = path.join(temp, "bin");
       const capture = path.join(temp, "args");
       const home = path.join(temp, "home");
@@ -1090,7 +1090,7 @@ describe("graphical computer spec", () => {
       chmodSync(chromium, 0o755);
 
       const run = (display: string, args: string[] = []) => {
-        const result = spawnSync("sh", [path.join(root, "rakazo-browser"), ...args], {
+        const result = spawnSync("sh", [path.join(root, "odb-browser"), ...args], {
           env: {
             ...process.env,
             DISPLAY: display,
@@ -1134,7 +1134,7 @@ describe("graphical computer spec", () => {
     "offers pages the account's language on new and saved profiles",
     () => {
       const root = path.resolve(import.meta.dirname, "../../computer");
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-browser-language-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-browser-language-"));
       const bin = path.join(temp, "bin");
       const capture = path.join(temp, "args");
       mkdirSync(bin);
@@ -1147,7 +1147,7 @@ describe("graphical computer spec", () => {
       chmodSync(chromium, 0o755);
       const run = (language: string | undefined) => {
         const { LANGUAGE: _host, ...env } = process.env;
-        const result = spawnSync("sh", [path.join(root, "rakazo-browser")], {
+        const result = spawnSync("sh", [path.join(root, "odb-browser")], {
           env: {
             ...env,
             ...(language === undefined ? {} : { LANGUAGE: language }),
@@ -1198,15 +1198,15 @@ describe("graphical computer spec", () => {
     "renders on a usable render node and in software otherwise",
     () => {
       const root = path.resolve(import.meta.dirname, "../../computer");
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-browser-gpu-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-browser-gpu-"));
       const bin = path.join(temp, "bin");
       const dri = path.join(temp, "dri");
       const capture = path.join(temp, "args");
       // The host's own /dev/dri must not decide the result.
-      const script = path.join(temp, "rakazo-browser");
+      const script = path.join(temp, "odb-browser");
       writeFileSync(
         script,
-        readFileSync(path.join(root, "rakazo-browser"), "utf8").replaceAll("/dev/dri/", `${dri}/`),
+        readFileSync(path.join(root, "odb-browser"), "utf8").replaceAll("/dev/dri/", `${dri}/`),
       );
       mkdirSync(bin);
       mkdirSync(dri);
@@ -1302,7 +1302,7 @@ describe("graphical computer spec", () => {
     "passes the operator's PAC URL to the browser as one flag, and nothing when unset",
     () => {
       const root = path.resolve(import.meta.dirname, "../../computer");
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-browser-proxy-pac-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-browser-proxy-pac-"));
       const bin = path.join(temp, "bin");
       const capture = path.join(temp, "args");
       mkdirSync(bin);
@@ -1314,7 +1314,7 @@ describe("graphical computer spec", () => {
       chmodSync(chromium, 0o755);
       const run = (pac: string | undefined, args: string[] = []) => {
         const { ODB_BROWSER_PROXY_PAC_URL: _host, ...env } = process.env;
-        const result = spawnSync("sh", [path.join(root, "rakazo-browser"), ...args], {
+        const result = spawnSync("sh", [path.join(root, "odb-browser"), ...args], {
           cwd: temp,
           env: {
             ...env,
@@ -1353,7 +1353,7 @@ describe("graphical computer spec", () => {
     "spawns Chromium when the caller passes the profile and debug flags itself",
     () => {
       const root = path.resolve(import.meta.dirname, "../../computer");
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-browser-self-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-browser-self-"));
       const bin = path.join(temp, "bin");
       const capture = path.join(temp, "args");
       const home = path.join(temp, "home");
@@ -1373,7 +1373,7 @@ describe("graphical computer spec", () => {
         const result = spawnSync(
           "sh",
           [
-            path.join(root, "rakazo-browser"),
+            path.join(root, "odb-browser"),
             `--user-data-dir=${profile}`,
             "--remote-debugging-port=9222",
           ],
@@ -1399,10 +1399,10 @@ describe("graphical computer spec", () => {
   );
 
   it.skipIf(process.platform !== "linux")(
-    "spawns Chromium when the wrapper is invoked as ./rakazo-browser",
+    "spawns Chromium when the wrapper is invoked as ./odb-browser",
     () => {
       const root = path.resolve(import.meta.dirname, "../../computer");
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-browser-rel-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-browser-rel-"));
       const bin = path.join(temp, "bin");
       const capture = path.join(temp, "args");
       const home = path.join(temp, "home");
@@ -1413,12 +1413,12 @@ describe("graphical computer spec", () => {
       const profile = path.join(home, ".browser-profiles", "chromium-bot-screen");
       mkdirSync(profile, { recursive: true });
       // The kernel records the path passed to exec, so a relative invocation
-      // shows up as ./rakazo-browser rather than an absolute script path.
-      symlinkSync(path.join(root, "rakazo-browser"), path.join(temp, "rakazo-browser"));
+      // shows up as ./odb-browser rather than an absolute script path.
+      symlinkSync(path.join(root, "odb-browser"), path.join(temp, "odb-browser"));
 
       try {
         const result = spawnSync(
-          "./rakazo-browser",
+          "./odb-browser",
           [`--user-data-dir=${profile}`, "--remote-debugging-port=9222"],
           {
             cwd: temp,
@@ -1443,14 +1443,14 @@ describe("graphical computer spec", () => {
   );
 
   it.skipIf(process.platform !== "linux")(
-    "keeps a live browser when its profile directory is named rakazo-browser",
+    "keeps a live browser when its profile directory is named odb-browser",
     () => {
       const root = path.resolve(import.meta.dirname, "../../computer");
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-browser-named-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-browser-named-"));
       const bin = path.join(temp, "bin");
       const capture = path.join(temp, "args");
       const home = path.join(temp, "home");
-      const profile = path.join(temp, "rakazo-browser");
+      const profile = path.join(temp, "odb-browser");
       const prefsPath = path.join(profile, "Default", "Preferences");
       const liveBin = path.join(temp, "live", "chromium");
       mkdirSync(bin);
@@ -1484,7 +1484,7 @@ describe("graphical computer spec", () => {
         const result = spawnSync(
           "sh",
           [
-            path.join(root, "rakazo-browser"),
+            path.join(root, "odb-browser"),
             `--user-data-dir=${profile}`,
             "--remote-debugging-port=9222",
           ],
@@ -1517,14 +1517,14 @@ describe("graphical computer spec", () => {
   );
 
   it.skipIf(process.platform !== "linux")(
-    "keeps a live shell browser when the profile flag ends in /rakazo-browser",
+    "keeps a live shell browser when the profile flag ends in /odb-browser",
     () => {
       const root = path.resolve(import.meta.dirname, "../../computer");
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-browser-flag-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-browser-flag-"));
       const bin = path.join(temp, "bin");
       const capture = path.join(temp, "args");
       const home = path.join(temp, "home");
-      const profile = path.join(temp, "rakazo-browser");
+      const profile = path.join(temp, "odb-browser");
       const prefsPath = path.join(profile, "Default", "Preferences");
       mkdirSync(bin);
       mkdirSync(path.dirname(prefsPath), { recursive: true });
@@ -1547,7 +1547,7 @@ describe("graphical computer spec", () => {
         const result = spawnSync(
           "sh",
           [
-            path.join(root, "rakazo-browser"),
+            path.join(root, "odb-browser"),
             `--user-data-dir=${profile}`,
             "--remote-debugging-port=9222",
           ],
@@ -1582,7 +1582,7 @@ describe("graphical computer spec", () => {
     "clears crashed state from Chromium preferences and Local State",
     () => {
       const root = path.resolve(import.meta.dirname, "../../computer");
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-browser-crash-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-browser-crash-"));
       const bin = path.join(temp, "bin");
       const home = path.join(temp, "home");
       const chromium = path.join(bin, "chromium");
@@ -1603,7 +1603,7 @@ describe("graphical computer spec", () => {
       writeFileSync(localStatePath, '{\n  "profile": {\n    "exited_cleanly": false\n  }\n}\n');
 
       try {
-        const result = spawnSync("bash", [path.join(root, "rakazo-browser")], {
+        const result = spawnSync("bash", [path.join(root, "odb-browser")], {
           env: {
             ...process.env,
             DISPLAY: ":1",
@@ -1639,7 +1639,7 @@ describe("graphical computer spec", () => {
         });
         const liveLock = path.join(profile, "SingletonLock");
         const launch = () =>
-          spawnSync("bash", [path.join(root, "rakazo-browser")], {
+          spawnSync("bash", [path.join(root, "odb-browser")], {
             env: {
               ...process.env,
               DISPLAY: ":1",
@@ -1733,7 +1733,7 @@ describe("graphical computer spec", () => {
                 }
                 const spacedLock = path.join(spacedProfile, "SingletonLock");
                 symlinkSync(`testhost-${joined.pid}`, spacedLock);
-                const kept = spawnSync("bash", [path.join(root, "rakazo-browser")], {
+                const kept = spawnSync("bash", [path.join(root, "odb-browser")], {
                   env: {
                     ...process.env,
                     DISPLAY: ":1",
@@ -1794,7 +1794,7 @@ describe("graphical computer spec", () => {
     "forwards a URL to the live browser when SingletonLock misses that process",
     () => {
       const root = path.resolve(import.meta.dirname, "../../computer");
-      const temp = mkdtempSync(path.join(tmpdir(), "rakazo-browser-live-"));
+      const temp = mkdtempSync(path.join(tmpdir(), "odb-browser-live-"));
       const bin = path.join(temp, "bin");
       const home = path.join(temp, "home");
       const capture = path.join(temp, "args");
@@ -1807,7 +1807,7 @@ describe("graphical computer spec", () => {
         '#!/bin/sh\nprintf "%s\\n" "$@" > "$ODB_TEST_ARGS"\n',
       );
       chmodSync(path.join(bin, "chromium"), 0o755);
-      symlinkSync(path.join(root, "rakazo-browser"), path.join(bin, "rakazo-browser"));
+      symlinkSync(path.join(root, "odb-browser"), path.join(bin, "odb-browser"));
       const sleeper = path.join(bin, "sleeper");
       writeFileSync(sleeper, "#!/bin/sh\nsleep 120\n");
       chmodSync(sleeper, 0o755);
@@ -1962,7 +1962,7 @@ describe("graphical computer spec", () => {
         children.push(browser, renderer, wrapper);
         const liveLock = path.join(profile, "SingletonLock");
         const launch = (args: string[] = []) =>
-          spawnSync("bash", [path.join(root, "rakazo-browser"), ...args], {
+          spawnSync("bash", [path.join(root, "odb-browser"), ...args], {
             env: launchEnv,
             encoding: "utf8",
           });
@@ -2107,7 +2107,7 @@ describe("graphical computer spec", () => {
               "spec.loader.exec_module(module)",
               // The fixture launcher lives outside the image's trusted command folders.
               "module.CHILD_PATH = sys.argv[3] + ':' + module.CHILD_PATH",
-              "argv = ['env', 'DISPLAY=:1', 'rakazo-browser', sys.argv[2]]",
+              "argv = ['env', 'DISPLAY=:1', 'odb-browser', sys.argv[2]]",
               "try:",
               "    module.run_control_argv(argv, ':1')",
               "except RuntimeError as error:",
@@ -2141,7 +2141,7 @@ describe("graphical computer spec", () => {
   );
 
   it("keeps container names stable so a bot can resume", () => {
-    expect(containerNameFor("bot_1")).toBe("rakazo-bot-bot_1");
+    expect(containerNameFor("bot_1")).toBe("odb-bot-bot_1");
     expect(containerNameFor("bot_1")).toBe(containerNameFor("bot_1"));
   });
 
@@ -2187,7 +2187,7 @@ describe("graphical computer spec", () => {
   });
 
   it("uses the container IP only for the internal screen network topology", () => {
-    const networkMode = "rakazo_default";
+    const networkMode = "odb_default";
     expect(
       resolveScreenPublishTarget({
         screenNetwork: "internal",
@@ -2200,8 +2200,8 @@ describe("graphical computer spec", () => {
     expect(
       resolveScreenPublishTarget({
         screenNetwork: "isolated",
-        networkMode: "rakazo-computer-bot-1",
-        networks: { "rakazo-computer-bot-1": { IPAddress: "172.20.0.4" } },
+        networkMode: "odb-computer-bot-1",
+        networks: { "odb-computer-bot-1": { IPAddress: "172.20.0.4" } },
         hostPort: "49152",
         containerPort: "6080",
       }),
@@ -2210,11 +2210,11 @@ describe("graphical computer spec", () => {
 
   it("does not publish computer control port 7070 on the host", () => {
     const options = containerCreateOptions({
-      name: "rakazo-bot-ctrl",
+      name: "odb-bot-ctrl",
       image: COMPUTER_IMAGE,
       botId: "ctrl",
       spaceId: "ws",
-      homePath: "/var/rakazo/homes/ctrl",
+      homePath: "/var/odb/homes/ctrl",
     });
     expect(options.HostConfig.PortBindings["7070/tcp"]).toBeUndefined();
     expect(options.ExposedPorts["7070/tcp"]).toBeUndefined();
@@ -2223,11 +2223,11 @@ describe("graphical computer spec", () => {
 
   it("publishes the control port to loopback only when explicitly opted in", () => {
     const options = containerCreateOptions({
-      name: "rakazo-bot-ctrl",
+      name: "odb-bot-ctrl",
       image: COMPUTER_IMAGE,
       botId: "ctrl",
       spaceId: "ws",
-      homePath: "/var/rakazo/homes/ctrl",
+      homePath: "/var/odb/homes/ctrl",
       publishControlPort: true,
     });
     expect(options.ExposedPorts["7070/tcp"]).toEqual({});
@@ -2237,7 +2237,7 @@ describe("graphical computer spec", () => {
   });
 
   it("resolves computer control through the container network IP, never a host mapping", () => {
-    const networkMode = "rakazo_default";
+    const networkMode = "odb_default";
     expect(
       resolveComputerControlEndpoint({
         token: "secret",
@@ -2269,7 +2269,7 @@ describe("graphical computer spec", () => {
   });
 
   it("resolves computer control through a published loopback port when provided", () => {
-    const networkMode = "rakazo_default";
+    const networkMode = "odb_default";
     expect(
       resolveComputerControlEndpoint({
         token: "secret",
@@ -2343,7 +2343,7 @@ describe("graphical computer spec", () => {
   );
 
   it("does not fall back to the container IP when a published control port is required", () => {
-    const networkMode = "rakazo_default";
+    const networkMode = "odb_default";
     expect(
       resolveComputerControlEndpoint({
         token: "secret",
@@ -2385,11 +2385,11 @@ describe("graphical computer spec", () => {
           "assert allow(['env', 'DISPLAY=:1', 'xdotool', 'click', '--repeat', '3', '4'], ':1')",
           "assert allow(['env', 'DISPLAY=:1', 'xdotool', 'type', '--clearmodifiers', '--', 'hi'], ':1')",
           "assert allow(['env', 'DISPLAY=:2', 'xdg-open', 'https://example.com'], ':2')",
-          "assert allow(['env', 'DISPLAY=:1', 'rakazo-browser'], ':1')",
-          "assert allow(['env', 'DISPLAY=:2', 'rakazo-browser', 'https://example.com'], ':2')",
+          "assert allow(['env', 'DISPLAY=:1', 'odb-browser'], ':1')",
+          "assert allow(['env', 'DISPLAY=:2', 'odb-browser', 'https://example.com'], ':2')",
           "assert allow(['env', 'DISPLAY=:1', 'xterm'], ':1')",
-          "assert long_lived(['env', 'DISPLAY=:1', 'rakazo-browser'])",
-          "assert long_lived(['env', 'DISPLAY=:1', 'rakazo-browser', 'https://example.com'])",
+          "assert long_lived(['env', 'DISPLAY=:1', 'odb-browser'])",
+          "assert long_lived(['env', 'DISPLAY=:1', 'odb-browser', 'https://example.com'])",
           "assert long_lived(['env', 'DISPLAY=:1', 'xterm'])",
           "assert long_lived(['env', 'DISPLAY=:1', 'xdg-open', 'https://example.com'])",
           "assert not long_lived(['env', 'DISPLAY=:1', 'xdotool', 'key', '--clearmodifiers', 'a'])",
@@ -2436,12 +2436,12 @@ describe("graphical computer spec", () => {
           "finally:",
           "  module.CONTROL_TIMEOUT_SEC = timeout",
           "slow = tempfile.mkdtemp()",
-          "launcher = os.path.join(slow, 'rakazo-browser')",
+          "launcher = os.path.join(slow, 'odb-browser')",
           "open(launcher, 'w').write('#!/bin/sh\\nsleep 0.25\\nexit 1\\n')",
           "os.chmod(launcher, 0o755)",
           "os.environ['PATH'] = slow + os.pathsep + os.environ.get('PATH', '')",
           "try:",
-          "  module.run_control_argv(['env', 'DISPLAY=:1', 'rakazo-browser'], ':1')",
+          "  module.run_control_argv(['env', 'DISPLAY=:1', 'odb-browser'], ':1')",
           "  raise SystemExit('slow failure looked successful')",
           "except RuntimeError as error:",
           "  assert str(error) == 'computer action failed', str(error)",
@@ -2529,11 +2529,11 @@ describe("computer resource limits", () => {
   });
 
   const createInput = {
-    name: "rakazo-bot-x",
-    image: "rakazo/computer:local",
+    name: "odb-bot-x",
+    image: "odb/computer:local",
     botId: "bot-x",
     spaceId: "ws",
-    homePath: "/var/rakazo/homes/bot-x",
+    homePath: "/var/odb/homes/bot-x",
   };
 
   it("caps memory and cpu by default and keeps #343's pids ceiling", () => {
@@ -2651,7 +2651,7 @@ describe("computer home storage", () => {
       {
         Type: "volume",
         Source: "example_appdata",
-        Target: "/home/rakazo",
+        Target: "/home/odb",
         VolumeOptions: { NoCopy: true, Subpath: "homes/bot" },
       },
     ]);
@@ -2751,7 +2751,7 @@ describe("computer home storage", () => {
       "utf8",
     );
     expect(start).toMatch(
-      /while true; do\s+\/usr\/local\/bin\/rakazo-computer-control\s+sleep 1\s+done >\/tmp\/rakazo\/control\.log 2>&1 &/,
+      /while true; do\s+\/usr\/local\/bin\/odb-computer-control\s+sleep 1\s+done >\/tmp\/odb\/control\.log 2>&1 &/,
     );
     // PID 1 terminates both the background loop and its current child on stop.
     expect(start).toContain("kill -TERM -- -1");
@@ -2765,7 +2765,7 @@ describe("computer home storage", () => {
         "utf8",
       );
       const loop = start.match(
-        /while true; do[\s\S]*?done >\/tmp\/rakazo\/control\.log 2>&1 &/,
+        /while true; do[\s\S]*?done >\/tmp\/odb\/control\.log 2>&1 &/,
       )?.[0];
       expect(loop).toBeDefined();
       const result = spawnSync(
@@ -2777,8 +2777,8 @@ describe("computer home storage", () => {
             "control() { echo control; return 137; }",
             'sleep() { echo "delay $1"; attempts=$((attempts + 1)); if [ "$attempts" -eq 2 ]; then exit 0; fi; }',
             loop
-              ?.replace("/usr/local/bin/rakazo-computer-control", "control")
-              .replace(" >/tmp/rakazo/control.log 2>&1 &", ""),
+              ?.replace("/usr/local/bin/odb-computer-control", "control")
+              .replace(" >/tmp/odb/control.log 2>&1 &", ""),
           ].join("\n"),
         ],
         { encoding: "utf8", timeout: 5_000 },

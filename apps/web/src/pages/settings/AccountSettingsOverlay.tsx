@@ -364,7 +364,7 @@ export function GeneralSettingsPanels({
                   <ToggleGroupItem value="organic">
                     <Trans>Original</Trans>
                   </ToggleGroupItem>
-                  <ToggleGroupItem value="rakazo">
+                  <ToggleGroupItem value="odb">
                     <Trans>Open DesignBot</Trans>
                   </ToggleGroupItem>
                 </ToggleGroup>

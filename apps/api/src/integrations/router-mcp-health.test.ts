@@ -83,9 +83,9 @@ describe("MCP server health", () => {
       mcpServerSpace: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
       secret: { findFirst: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
       user: {
-        findUnique: vi.fn(async () => ({ email: "owner@rakazo.test", emailVerified: true })),
+        findUnique: vi.fn(async () => ({ email: "owner@odb.test", emailVerified: true })),
         findUniqueOrThrow: vi.fn(async () => ({
-          email: "owner@rakazo.test",
+          email: "owner@odb.test",
           name: "Owner",
           secrets: [],
         })),
@@ -112,9 +112,9 @@ describe("MCP server health", () => {
         sandboxProvider: "fake",
         mcpStdioEnabled: true,
         mcpStdioAllowedCommands: ["npx"],
-        adminEmails: ["owner@rakazo.test"],
+        adminEmails: ["owner@odb.test"],
       },
-      dataDir: "/tmp/rakazo-router-test",
+      dataDir: "/tmp/odb-router-test",
     } as unknown as RouterDeps;
     const clientFor = (actor: Partial<Actor> = {}) =>
       createRouterClient(createRouter(deps), {
@@ -122,7 +122,7 @@ describe("MCP server health", () => {
           actor: {
             spaceId: "workspace-1",
             userId: "owner-1",
-            email: "owner@rakazo.test",
+            email: "owner@odb.test",
             isDeploymentOwner: true,
             ...actor,
           },
@@ -141,7 +141,7 @@ describe("MCP server health", () => {
             actor: {
               spaceId: "workspace-1",
               userId: "owner-1",
-              email: "owner@rakazo.test",
+              email: "owner@odb.test",
               isDeploymentOwner: true,
             },
           } as never,
@@ -189,7 +189,7 @@ describe("MCP server health", () => {
 
   it("lets only admins add or change stdio servers", async () => {
     const h = harness();
-    Object.assign(h.deps.env, { adminEmails: ["someone-else@rakazo.test"] });
+    Object.assign(h.deps.env, { adminEmails: ["someone-else@odb.test"] });
     const refusal = { code: "FORBIDDEN", message: "Only admins can add local MCP servers" };
 
     expect((await h.client.me()).mcpStdioEnabled).toBe(false);
@@ -545,7 +545,7 @@ describe("MCP server health", () => {
               actor: {
                 spaceId: "workspace-1",
                 userId: "owner-1",
-                email: "owner@rakazo.test",
+                email: "owner@odb.test",
                 isDeploymentOwner: true,
               },
             },
@@ -590,7 +590,7 @@ describe("MCP server health", () => {
           actor: {
             spaceId: "workspace-1",
             userId: "owner-1",
-            email: "owner@rakazo.test",
+            email: "owner@odb.test",
             isDeploymentOwner: true,
           },
         } as never,
@@ -633,7 +633,7 @@ describe("MCP server health", () => {
           actor: {
             spaceId: "workspace-1",
             userId: "owner-1",
-            email: "owner@rakazo.test",
+            email: "owner@odb.test",
             isDeploymentOwner: true,
           },
         } as never,
@@ -656,7 +656,7 @@ describe("MCP server health", () => {
           actor: {
             spaceId: "workspace-1",
             userId: "owner-1",
-            email: "owner@rakazo.test",
+            email: "owner@odb.test",
             isDeploymentOwner: true,
           },
         } as never,
@@ -686,7 +686,7 @@ describe("MCP server health", () => {
           actor: {
             spaceId: "workspace-1",
             userId: "owner-1",
-            email: "owner@rakazo.test",
+            email: "owner@odb.test",
             isDeploymentOwner: true,
           },
         } as never,
@@ -908,7 +908,7 @@ describe("private API connectors", () => {
         sandboxProvider: "fake",
         mcpAllowPrivateEndpoint,
       },
-      dataDir: "/tmp/rakazo-router-test",
+      dataDir: "/tmp/odb-router-test",
     } as unknown as RouterDeps;
     return { create, handler: appHandler(deps) };
   }
@@ -917,7 +917,7 @@ describe("private API connectors", () => {
     return {
       spaceId: "workspace-1",
       userId: isDeploymentOwner ? "owner-1" : "member-1",
-      email: "user@rakazo.test",
+      email: "user@odb.test",
       isDeploymentOwner,
     };
   }
@@ -971,7 +971,7 @@ describe("private API connectors", () => {
   ])("refuses a GraphQL credential with %s without repeating it", async (_label, credential) => {
     const sink = createTestSink();
     const previous = getLogger();
-    installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-api", sinks: [sink] }));
     onTestFinished(() => installLogger(previous));
     const { create, handler } = privateDeps();
     const response = await handle(

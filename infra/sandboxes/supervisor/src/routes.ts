@@ -66,7 +66,7 @@ import {
   ComputerIdentityError,
   countSpaceContainers,
   findBotContainer,
-  isRakazoContainer,
+  isOdbContainer,
   managedContainer,
 } from "./identity.js";
 import { withBotLifecycleLock, withSpaceComputerLock } from "./locks.js";
@@ -127,10 +127,10 @@ app.use("*", requestLogging());
 /** The bot, Space, and screen a request acts for, as the API sends them. */
 function identityHeaders(c: Context) {
   return {
-    botId: c.req.header("x-rakazo-bot-id"),
-    spaceId: c.req.header("x-rakazo-space-id"),
-    screenId: c.req.header("x-rakazo-screen-id"),
-    screenLeaseId: c.req.header("x-rakazo-screen-lease-id"),
+    botId: c.req.header("x-odb-bot-id"),
+    spaceId: c.req.header("x-odb-space-id"),
+    screenId: c.req.header("x-odb-screen-id"),
+    screenLeaseId: c.req.header("x-odb-screen-lease-id"),
   };
 }
 
@@ -348,7 +348,7 @@ app.post("/computers", async (c) => {
           removeOwnedComputer(
             docker.getContainer(name),
             (id) => docker.getContainer(id).remove({ force: true }),
-            (info) => isRakazoContainer(info, body.botId, body.spaceId),
+            (info) => isOdbContainer(info, body.botId, body.spaceId),
             (id) => clearComputerScreenRegistry(computerScreens, computerScreenBoots, id),
           );
         try {
@@ -484,7 +484,7 @@ app.post("/computers/:id/exec", async (c) => {
           container,
           body.argv.length ? body.argv : ["/bin/echo", "ready"],
           {
-            workingDir: body.cwd ?? "/home/rakazo",
+            workingDir: body.cwd ?? "/home/odb",
             env: [
               ...computerCommandEnv(layout),
               ...Object.entries(body.env ?? {}).map(([k, v]) => `${k}=${v}`),
@@ -581,7 +581,7 @@ app.post("/computers/:id/browser", async (c) => {
               z.object({
                 kind: z.literal("click"),
                 ref: z.string().min(1).max(200),
-                // The user approved a purchase click on this site (see rakazo-page-browser).
+                // The user approved a purchase click on this site (see odb-page-browser).
                 approved: z.boolean().optional(),
                 // Empty for a page without a host (about:blank, data:, file:).
                 site: z.string().max(253).optional(),
@@ -665,7 +665,7 @@ app.post("/computers/:id/browser", async (c) => {
       // also keep the argv copy so a computer still on an older image keeps working until it is
       // replaced.
       [
-        "/usr/local/bin/rakazo-page-browser",
+        "/usr/local/bin/odb-page-browser",
         body.command,
         ...(carriesSavedLogin ? [] : [JSON.stringify(body)]),
       ],
@@ -673,7 +673,7 @@ app.post("/computers/:id/browser", async (c) => {
         env: [
           `DISPLAY=${layout.display}`,
           `ODB_CDP_PORT=${layout.debugPort}`,
-          "HOME=/home/rakazo",
+          "HOME=/home/odb",
           "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
           "ODB_BROWSER_WATCH_STDIN=1",
           "ODB_BROWSER_ARGS_STDIN=1",
@@ -1083,8 +1083,8 @@ app.delete("/computers/:id/screen", async (c) => {
     const { container } = await managedContainer(id, headers.botId, headers.spaceId);
     containerFound = true;
     const screenId = headers.screenId || headers.botId || id;
-    const cancelRunWork = c.req.header("x-rakazo-cancel-run-work") === "1";
-    const keepScreenWarm = c.req.header("x-rakazo-preserve-screen") === "1" && !cancelRunWork;
+    const cancelRunWork = c.req.header("x-odb-cancel-run-work") === "1";
+    const keepScreenWarm = c.req.header("x-odb-preserve-screen") === "1" && !cancelRunWork;
     const screenLeaseId = headers.screenLeaseId;
     await withComputerScreenLock(id, async () => {
       const info = await container.inspect();
@@ -1186,7 +1186,7 @@ app.post("/computers/:id/stop", async (c) => {
   try {
     const { container } = await managedContainer(id, botId, spaceId);
     // The caller gave up on what is running: the computer may be unable to run the checkpoint.
-    const discardUnsaved = c.req.header("x-rakazo-discard-unsaved") === "1";
+    const discardUnsaved = c.req.header("x-odb-discard-unsaved") === "1";
     if (discardUnsaved) {
       // A screen command on a stuck computer can hold the screen lock forever, so this stop
       // does not wait for it. Stopping the container ends that command and frees the lock.

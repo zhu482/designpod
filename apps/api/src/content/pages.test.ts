@@ -87,7 +87,7 @@ function fakeDeps(hooks: { onUpdate?: (attempt: number) => void } = {}) {
     }),
   };
   const artifacts = { remove: vi.fn() };
-  const deps = { prisma, secrets: store, artifacts, webOrigin: "https://rakazo.test" } as never;
+  const deps = { prisma, secrets: store, artifacts, webOrigin: "https://odb.test" } as never;
   return {
     deps,
     store,
@@ -167,7 +167,7 @@ describe("page links", () => {
     fake.store.load.mockRejectedValueOnce(new Error("provider down"));
     fake.store.delete.mockRejectedValueOnce(new Error("provider down"));
     const result = await share(fake.deps, "link");
-    expect(result.shareUrl).toMatch(/^https:\/\/rakazo\.test\//);
+    expect(result.shareUrl).toMatch(/^https:\/\/odb\.test\//);
     expect(fake.page()).toMatchObject({ visibility: "link", shareSecretId: "secret-2" });
     expect(fake.secretIds()).toEqual(["secret-2"]);
     expect(fake.store.delete).toHaveBeenCalledWith(

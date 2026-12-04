@@ -52,7 +52,7 @@ for (const plan of plans) {
   }, testInfo) => {
     await signup(
       page,
-      `computer-hours-${plan.name}-${Date.now()}@rakazo.test`,
+      `computer-hours-${plan.name}-${Date.now()}@odb.test`,
       "password12",
       "Hours Out",
     );

@@ -6,7 +6,7 @@ import { modelDisconnectPreview } from "./model-pins.js";
 const actor = {
   spaceId: "space-1",
   userId: "user-1",
-  email: "user@rakazo.test",
+  email: "user@odb.test",
   isDeploymentOwner: true,
 } satisfies Actor;
 

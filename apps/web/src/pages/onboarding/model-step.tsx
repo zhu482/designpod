@@ -45,7 +45,7 @@ import { CompatibleKeyField } from "../model-settings/compatible-key-field";
 import { OnboardingSplitCard } from "./OnboardingSplitCard";
 import type { OnboardingModel } from "./use-onboarding-model";
 
-const CUSTOM_MODEL_OPTION = "__rakazo_custom_model__";
+const CUSTOM_MODEL_OPTION = "__odb_custom_model__";
 type ModelTab = "cli" | "subscription" | "api";
 
 const FEATURED_CLI_IDS: readonly LoomCliProviderId[] = [

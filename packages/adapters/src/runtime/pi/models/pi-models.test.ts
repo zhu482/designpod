@@ -278,7 +278,7 @@ describe("Pi model catalog", () => {
         providerName: "OpenAI",
         auth: "api-key",
         subscription: false,
-        billing: "Uses your OpenAI API key. Rakazo does not pay for model usage.",
+        billing: "Uses your OpenAI API key. Open DesignBot does not pay for model usage.",
       });
       expect(entry.oauthLabel).toBeUndefined();
       expect(entry.signIn).toBeUndefined();
@@ -291,7 +291,7 @@ describe("Pi model catalog", () => {
         providerName: "Azure OpenAI",
         auth: "api-key",
         subscription: false,
-        billing: "Uses your Azure OpenAI API key. Rakazo does not pay for model usage.",
+        billing: "Uses your Azure OpenAI API key. Open DesignBot does not pay for model usage.",
       });
     }
   });
@@ -476,14 +476,14 @@ describe("Pi model catalog", () => {
 
   it("adds a configured OpenRouter model that is newer than the static catalog", async () => {
     vi.stubEnv("PI_DEFAULT_PROVIDER", " openrouter ");
-    vi.stubEnv("PI_DEFAULT_MODEL", " rakazo-test/unknown-future-model ");
+    vi.stubEnv("PI_DEFAULT_MODEL", " odb-test/unknown-future-model ");
     vi.resetModules();
 
     const { listPiCatalog: listConfiguredCatalog } = await import("./pi-models.js");
     expect(listConfiguredCatalog()[0]).toMatchObject({
       provider: "openrouter",
-      id: "rakazo-test/unknown-future-model",
-      label: "rakazo-test/unknown-future-model",
+      id: "odb-test/unknown-future-model",
+      label: "odb-test/unknown-future-model",
     });
   });
 
@@ -610,7 +610,7 @@ describe("models agents can run", () => {
     expect(offeredCatalog(entries, new Set(["google:gemini-2.5-flash"]))).toEqual([entries[0]]);
   });
 
-  describe("models Rakazo credits cannot price", () => {
+  describe("models Open DesignBot credits cannot price", () => {
     const credits: SpaceCatalogAuth = {
       managedProvider: "openrouter",
       byProvider: { openrouter: "api_key" },

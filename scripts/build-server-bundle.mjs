@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Packs the API, worker, web server and migrations into one archive that runs on plain Node, or
-// on Electron's binary with ELECTRON_RUN_AS_NODE=1, for hosts that run Rakazo without containers.
+// on Electron's binary with ELECTRON_RUN_AS_NODE=1, for hosts that run Open DesignBot without containers.
 // Usage: build-server-bundle.mjs <out-dir> [download-base-url]
 // Needs `pnpm db:generate` and `pnpm --filter @opendesignbot/web build` first. Writes
-// rakazo-server-<platform>-<arch>-<version>.tar.xz and server-bundle.json { url, sha256, size,
+// odb-server-<platform>-<arch>-<version>.tar.xz and server-bundle.json { url, sha256, size,
 // version } to <out-dir>; the url is the base joined with the archive's name.
 //
-// The archive holds one folder, rakazo-server/, laid out like the repository so the paths
+// The archive holds one folder, odb-server/, laid out like the repository so the paths
 // build-server.mjs writes into node_modules/.pnpm resolve unchanged: built entrypoints, the web
 // app, the database package's schema and migrations, and production dependencies for this
 // platform only. manifest.json names each entrypoint relative to that folder. Run each with that
@@ -53,9 +53,9 @@ for (const required of ["apps/web/dist/index.html", "packages/db/src/generated"]
 const version = JSON.parse(
   fs.readFileSync(path.join(repo, "apps/desktop/package.json"), "utf8"),
 ).version;
-const name = `rakazo-server-${process.platform}-${process.arch}-${version}`;
-const work = fs.mkdtempSync(path.join(tmpdir(), "rakazo-server-bundle-"));
-const stage = path.join(work, "rakazo-server");
+const name = `odb-server-${process.platform}-${process.arch}-${version}`;
+const work = fs.mkdtempSync(path.join(tmpdir(), "odb-server-bundle-"));
+const stage = path.join(work, "odb-server");
 const staged = (file) => path.join(stage, path.relative(repo, file));
 
 function readJson(file) {
@@ -193,8 +193,8 @@ const archive = path.join(outDir, `${name}.tar.xz`);
 fs.rmSync(archive, { force: true });
 const tarArgs =
   process.platform === "darwin"
-    ? ["-C", work, "--options", "xz:threads=0,xz:compression-level=3", "-cJf", archive, "rakazo-server"]
-    : ["-C", work, "-cJf", archive, "rakazo-server"];
+    ? ["-C", work, "--options", "xz:threads=0,xz:compression-level=3", "-cJf", archive, "odb-server"]
+    : ["-C", work, "-cJf", archive, "odb-server"];
 execFileSync("tar", tarArgs, {
   stdio: "inherit",
   env: { ...process.env, XZ_OPT: process.env.XZ_OPT ?? "-T0 -3" },

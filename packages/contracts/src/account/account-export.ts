@@ -7,7 +7,7 @@ import { RoutineSchema } from "../routines/routine.js";
 import { ThreadMessageSchema } from "../threads/thread-message.js";
 
 /**
- * A whole account as one zip, to move between Rakazo installs (Cloud to self-hosted and back).
+ * A whole account as one zip, to move between Open DesignBot installs (Cloud to self-hosted and back).
  *
  * - `manifest.json` comes first: the format, version and the exported spaces.
  * - `spaces/<spaceId>/records.jsonl`: one `AccountExportRecord` per line. A record only refers to
@@ -24,7 +24,7 @@ import { ThreadMessageSchema } from "../threads/thread-message.js";
 /** A page version number, within the database's 32-bit column. */
 const PageVersionNumber = z.number().int().positive().max(2_147_483_647);
 
-export const ACCOUNT_EXPORT_FORMAT = "rakazo-account-export";
+export const ACCOUNT_EXPORT_FORMAT = "odb-account-export";
 export const ACCOUNT_EXPORT_VERSION = 1;
 export const ACCOUNT_EXPORT_MANIFEST_PATH = "manifest.json";
 /** Larger workspace files stay behind, matching the workspace export limit elsewhere. */

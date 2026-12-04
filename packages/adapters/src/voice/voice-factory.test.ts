@@ -39,7 +39,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   if (previousRuntime === undefined) delete process.env.AGENT_RUNTIME;
   else process.env.AGENT_RUNTIME = previousRuntime;
-  installLogger(createLogger({ service: "rakazo", level: "off", sinks: [] }));
+  installLogger(createLogger({ service: "odb", level: "off", sinks: [] }));
 });
 
 describe("createVoiceProvider", () => {
@@ -609,7 +609,7 @@ describe("FishAudioVoiceProvider", () => {
   it("logs the upstream Fish status and message without the API key", async () => {
     const apiKey = "sk-fishaudiokey12345";
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-api", sinks: [sink] }));
     vi.stubEnv("FISH_TTS_MODEL", "s1");
     vi.stubGlobal(
       "fetch",
@@ -655,7 +655,7 @@ describe("FishAudioVoiceProvider", () => {
     "raises Fish %i as a voice account error logged as a warning",
     async (status, code, message) => {
       const sink = createTestSink();
-      installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
+      installLogger(createLogger({ service: "odb-api", sinks: [sink] }));
       vi.stubGlobal(
         "fetch",
         vi.fn().mockResolvedValue(
@@ -694,7 +694,7 @@ describe("FishAudioVoiceProvider", () => {
     ["listing voices", (provider: FishAudioVoiceProvider) => provider.listVoices("sk-test", ctx)],
   ])("logs Fish %s status when the error body cannot be read", async (operation, call) => {
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-api", sinks: [sink] }));
     const cancel = vi.fn(() => new Promise<void>(() => undefined));
     vi.stubGlobal(
       "fetch",
@@ -723,7 +723,7 @@ describe("FishAudioVoiceProvider", () => {
   it("logs a non-JSON Fish body when speaking fails", async () => {
     const apiKey = "sk-fishaudiokey12345";
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-api", sinks: [sink] }));
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(new Response(`gateway down ${apiKey}`, { status: 502 })),

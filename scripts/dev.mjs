@@ -8,7 +8,7 @@
 //
 // The database is `.env`'s DATABASE_URL when it is set: it must accept a
 // connection, or startup fails rather than falling back to a different one.
-// With no DATABASE_URL, a local Postgres container (`rakazo-dev-postgres`) is
+// With no DATABASE_URL, a local Postgres container (`odb-dev-postgres`) is
 // started and reused by every checkout. Without Docker, a Postgres cluster run
 // with locally installed Postgres (on PATH or from Homebrew) takes its place,
 // kept in the user's data directory and likewise shared by every checkout.
@@ -55,14 +55,14 @@ const dotenv = require("dotenv");
 const DEFAULT_PORTS = { web: 5173, api: 3100, supervisor: 7091 };
 const PORT_STEP = 10;
 const MANAGED = {
-  container: "rakazo-dev-postgres",
+  container: "odb-dev-postgres",
   image: "postgres:18",
   port: 54318,
   // Apart from the container's, so starting Docker later never collides with a running cluster.
   localPort: 54319,
-  owner: "rakazo",
-  runtime: "rakazo_dev",
-  database: "rakazo",
+  owner: "odb",
+  runtime: "odb_dev",
+  database: "odb",
 };
 const TAILSCALE_APP_CLI = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
 const SERVICES = ["@opendesignbot/api", "@opendesignbot/worker", "@opendesignbot/web", "@opendesignbot/sandbox-supervisor"];
@@ -396,7 +396,7 @@ function currentBranch() {
 
 /** A branch database's files, kept apart so deleting one never removes a file main still uses. */
 function branchDataDir(sharedDataDir, name) {
-  return path.join(path.dirname(sharedDataDir), ".rakazo-dev-branches", name, "data");
+  return path.join(path.dirname(sharedDataDir), ".odb-dev-branches", name, "data");
 }
 
 async function branchDatabase(shared, sharedDataDir) {
@@ -576,7 +576,7 @@ generateClientIfStale(env);
 const migrationLock = new Client({ connectionString: shared.migrationUrl });
 await migrationLock.connect();
 try {
-  await migrationLock.query("SELECT pg_advisory_lock(hashtext('rakazo dev migrate'))");
+  await migrationLock.query("SELECT pg_advisory_lock(hashtext('odb dev migrate'))");
   runPnpm(["db:migrate"], { cwd: root, env, stdio: "inherit" });
 } finally {
   await migrationLock.end();

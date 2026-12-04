@@ -1,4 +1,4 @@
-import type { RakazoBotImport } from "@opendesignbot/contracts";
+import type { OdbBotImport } from "@opendesignbot/contracts";
 import {
   AGENT_IMPORT_MAX_FILES,
   AGENT_IMPORT_MAX_PATH_LENGTH,
@@ -7,7 +7,7 @@ import {
   isAgentImportPath,
   isEmptyBotMemory,
   MEMORY_INDEX_PATH,
-  RakazoBotImportSchema,
+  OdbBotImportSchema,
   ROUTINE_NAME_MAX_LENGTH,
 } from "@opendesignbot/contracts";
 import { isRecord } from "../primitives/records.js";
@@ -21,7 +21,7 @@ import { GrokBotExportError, routineLeftovers } from "./grok-bot.js";
 import type { AgentImportParse } from "./types.js";
 import { memoryItem } from "./types.js";
 
-type RakazoRoutine = RakazoBotImport["routines"][number];
+type OdbRoutine = OdbBotImport["routines"][number];
 
 function parseExportJson(source: string): unknown {
   try {
@@ -36,7 +36,7 @@ function parseExportJson(source: string): unknown {
  * A bot's Export file, read on the device: only what an import uses is kept, and whether the
  * export also had workspace files or chat history.
  */
-export function readRakazoBotExport(source: string): RakazoBotImport {
+export function readOdbBotExport(source: string): OdbBotImport {
   const document = parseExportJson(source.replace(/^\uFEFF/, ""));
   if (
     !isRecord(document) ||
@@ -56,25 +56,25 @@ export function readRakazoBotExport(source: string): RakazoBotImport {
     const items = document[key];
     return Array.isArray(items) && items.length > 0;
   });
-  const parsed = RakazoBotImportSchema.safeParse({ ...document, leftOut });
+  const parsed = OdbBotImportSchema.safeParse({ ...document, leftOut });
   if (!parsed.success) throw new GrokBotExportError("not_export");
   return parsed.data;
 }
 
-export function readRakazoBotImportJson(source: string): RakazoBotImport | null {
-  const parsed = RakazoBotImportSchema.safeParse(parseExportJson(source));
+export function readOdbBotImportJson(source: string): OdbBotImport | null {
+  const parsed = OdbBotImportSchema.safeParse(parseExportJson(source));
   return parsed.success ? parsed.data : null;
 }
 
 /** A routine's name as shown and saved; one shaped like a key is never echoed. */
-export function rakazoRoutineName(routine: RakazoRoutine, index: number): string {
+export function odbRoutineName(routine: OdbRoutine, index: number): string {
   const name = routine.name.trim();
   if (!name || looksLikeCredential(name)) return `Routine ${index + 1}`;
   return name.slice(0, ROUTINE_NAME_MAX_LENGTH);
 }
 
 /** Passes the checks a routine save runs, so it can be created paused on these schedules. */
-export function rakazoRoutineSchedulable(routine: RakazoRoutine): boolean {
+export function odbRoutineSchedulable(routine: OdbRoutine): boolean {
   const { crons } = routine;
   if (!crons.length || crons.some(isOneShotRoutineCron)) return false;
   try {
@@ -89,7 +89,7 @@ export function rakazoRoutineSchedulable(routine: RakazoRoutine): boolean {
  * Imported text is data: nothing here follows it. Routines are added by the server; one
  * whose schedule cannot be created as it is goes to the new bot's chat to set up.
  */
-export function parseRakazoBot(exported: RakazoBotImport): AgentImportParse {
+export function parseOdbBot(exported: OdbBotImport): AgentImportParse {
   const { bot } = exported;
   const skipped: AgentImportParse["skipped"] = [];
   const memory: AgentImportParse["memory"] = [];
@@ -114,14 +114,14 @@ export function parseRakazoBot(exported: RakazoBotImport): AgentImportParse {
     // A save refuses a routine with nothing to do.
     if (!routine.prompt.trim()) {
       skipped.push({
-        path: `routines: ${rakazoRoutineName(routine, index)}`,
+        path: `routines: ${odbRoutineName(routine, index)}`,
         reason: "unsupported",
       });
     }
   }
   const toSetUp = exported.routines
-    .map((routine, index) => ({ ...routine, name: rakazoRoutineName(routine, index) }))
-    .filter((routine) => routine.prompt.trim() && !rakazoRoutineSchedulable(routine))
+    .map((routine, index) => ({ ...routine, name: odbRoutineName(routine, index) }))
+    .filter((routine) => routine.prompt.trim() && !odbRoutineSchedulable(routine))
     .map((routine) => ({
       name: routine.name,
       instruction: routine.prompt,

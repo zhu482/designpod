@@ -32,7 +32,7 @@ vi.mock("@opendesignbot/ui-web", () => ({
       {children}
     </button>
   ),
-  LogoAvatar: () => <svg aria-hidden="true" data-rakazo-logo="" />,
+  LogoAvatar: () => <svg aria-hidden="true" data-odb-logo="" />,
   Input: (props: React.ComponentProps<"input">) => <input {...props} />,
   InputOTP: ({
     maxLength,
@@ -100,7 +100,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   vi.restoreAllMocks();
-  delete window.rakazoDesktop;
+  delete window.odbDesktop;
   localStorage.clear();
 });
 async function render(mode: "in" | "up" | "forgot" = "in", entry = "/") {
@@ -174,7 +174,7 @@ it.each(["in", "up"] as const)("offers providers before the email form on %s", a
   expect(provider.className).toContain("w-full");
   expect(emailChoice.dataset.variant).toBe("outline");
   expect(emailChoice.className).toContain("w-full");
-  expect(host.querySelector("[data-rakazo-logo]")).toBeNull();
+  expect(host.querySelector("[data-odb-logo]")).toBeNull();
   expect(
     provider.compareDocumentPosition(emailChoice) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
@@ -211,7 +211,7 @@ it("shows a configured provider beside the password form and hides the rest", as
   expect(emailChoice.dataset.variant).toBe("outline");
   expect(emailChoice.className).toContain("w-full");
   expect(host.textContent).toContain("欢迎回来");
-  expect(host.querySelector("[data-rakazo-logo]")).toBeNull();
+  expect(host.querySelector("[data-odb-logo]")).toBeNull();
   await act(async () => google.click());
   expect(authClient.signIn.social).toHaveBeenCalledWith(
     expect.objectContaining({ provider: "google" }),
@@ -258,7 +258,7 @@ it("hides SSO in password recovery", async () => {
 
 it("selects a non-redirecting SSO request on desktop", async () => {
   vi.spyOn(window, "open").mockReturnValue({ close: vi.fn() } as unknown as Window);
-  window.rakazoDesktop = {} as NonNullable<Window["rakazoDesktop"]>;
+  window.odbDesktop = {} as NonNullable<Window["odbDesktop"]>;
   vi.mocked(fetchAuthCapabilities).mockResolvedValue(capabilities);
   vi.mocked(authClient.signIn.social).mockResolvedValue({
     data: null,
@@ -277,7 +277,7 @@ it("selects a non-redirecting SSO request on desktop", async () => {
 
 it("hides Change server on desktop while running in local-only mode", async () => {
   const change = vi.fn(async () => undefined);
-  window.rakazoDesktop = { server: { change } } as unknown as NonNullable<Window["rakazoDesktop"]>;
+  window.odbDesktop = { server: { change } } as unknown as NonNullable<Window["odbDesktop"]>;
   vi.mocked(fetchAuthCapabilities).mockResolvedValue(capabilities);
   await render();
   expect(host.textContent).not.toContain("Change server");
@@ -347,7 +347,7 @@ it("waits for a click when storage cannot save that it started", async () => {
 });
 
 it("waits for a click on desktop, where sign-in opens a window", async () => {
-  window.rakazoDesktop = {} as NonNullable<Window["rakazoDesktop"]>;
+  window.odbDesktop = {} as NonNullable<Window["odbDesktop"]>;
   vi.mocked(fetchAuthCapabilities).mockResolvedValue(ssoOnly);
   await render();
   expect(authClient.signIn.social).not.toHaveBeenCalled();

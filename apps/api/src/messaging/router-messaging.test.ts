@@ -301,12 +301,12 @@ function messagingDeps(
       resolveAddresses: overrides.resolveAddresses,
       openSignup: false,
     },
-    dataDir: "/tmp/rakazo-router-test",
+    dataDir: "/tmp/odb-router-test",
   } as unknown as RouterDeps;
   const actor = {
     spaceId: "ws-1",
     userId: "user-1",
-    email: "user@rakazo.test",
+    email: "user@odb.test",
     isDeploymentOwner: false,
   } satisfies Actor;
   return {

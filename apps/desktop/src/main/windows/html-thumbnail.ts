@@ -1,6 +1,6 @@
 import type {
-  RakazoDesktopHtmlThumbnailInput,
-  RakazoDesktopHtmlThumbnailResult,
+  OdbDesktopHtmlThumbnailInput,
+  OdbDesktopHtmlThumbnailResult,
 } from "@opendesignbot/contracts";
 import type { Session } from "electron";
 import { app, BrowserWindow } from "electron";
@@ -178,10 +178,10 @@ async function waitForPageReady(win: BrowserWindow, targetUrl: string): Promise<
 }
 
 async function runSingleCapture(
-  input: RakazoDesktopHtmlThumbnailInput,
+  input: OdbDesktopHtmlThumbnailInput,
   callerSession: Session,
   senderOrigin: string | null,
-): Promise<RakazoDesktopHtmlThumbnailResult> {
+): Promise<OdbDesktopHtmlThumbnailResult> {
   const isPresentation = Boolean(input.isPresentation);
   const viewportWidth = isPresentation ? 1280 : 1280;
   const viewportHeight = isPresentation ? 720 : 800;
@@ -251,10 +251,10 @@ async function runSingleCapture(
 }
 
 export function captureHtmlThumbnail(
-  input: RakazoDesktopHtmlThumbnailInput,
+  input: OdbDesktopHtmlThumbnailInput,
   callerSession: Session,
   senderOrigin: string | null,
-): Promise<RakazoDesktopHtmlThumbnailResult> {
+): Promise<OdbDesktopHtmlThumbnailResult> {
   const resultPromise = serialTail.then(() => runSingleCapture(input, callerSession, senderOrigin));
   serialTail = resultPromise.then(
     () => undefined,

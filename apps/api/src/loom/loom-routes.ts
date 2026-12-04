@@ -149,7 +149,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function createAesSecretCipher(encryptionKey: string): LoomMediaSecretCipher {
   const key = createHash("sha256")
-    .update(encryptionKey || "rakazo-loom-dev-key")
+    .update(encryptionKey || "odb-loom-dev-key")
     .digest();
   return {
     canPersist: () => true,
@@ -3432,13 +3432,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   const workspaceSettingsStore = new LoomWorkspaceSettingsStore(deps.dataDir);
 
   app.get("/api/loom/settings/workspace", async (c) => {
-    const actor = await deps.sessionActor(c.req.raw, c.req.header("x-rakazo-space-id"));
+    const actor = await deps.sessionActor(c.req.raw, c.req.header("x-odb-space-id"));
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     return c.json({ ok: true, settings: workspaceSettingsStore.get(actor.spaceId) });
   });
 
   app.put("/api/loom/settings/workspace", async (c) => {
-    const actor = await deps.sessionActor(c.req.raw, c.req.header("x-rakazo-space-id"));
+    const actor = await deps.sessionActor(c.req.raw, c.req.header("x-odb-space-id"));
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const body = await c.req.json().catch(() => null);
     if (!isPlainObject(body)) {
@@ -3459,7 +3459,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   });
 
   app.post("/api/loom/settings/workspace/apply-personality", async (c) => {
-    const actor = await deps.sessionActor(c.req.raw, c.req.header("x-rakazo-space-id"));
+    const actor = await deps.sessionActor(c.req.raw, c.req.header("x-odb-space-id"));
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const settings = workspaceSettingsStore.get(actor.spaceId);
     const personalityPrompt = formatWorkspacePersonalityPrompt(settings.personality);
@@ -3495,7 +3495,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   });
 
   app.get("/api/loom/settings/storage", async (c) => {
-    const actor = await deps.sessionActor(c.req.raw, c.req.header("x-rakazo-space-id"));
+    const actor = await deps.sessionActor(c.req.raw, c.req.header("x-odb-space-id"));
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const snapshot = await collectWorkspaceStorageSnapshot({
       dataDir: deps.dataDir,
@@ -3507,7 +3507,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   });
 
   app.post("/api/loom/settings/storage/stop-run", async (c) => {
-    const actor = await deps.sessionActor(c.req.raw, c.req.header("x-rakazo-space-id"));
+    const actor = await deps.sessionActor(c.req.raw, c.req.header("x-odb-space-id"));
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const body = await c.req.json().catch(() => null);
     const runId = isPlainObject(body) && typeof body.runId === "string" ? body.runId : undefined;

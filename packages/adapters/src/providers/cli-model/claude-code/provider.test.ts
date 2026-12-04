@@ -56,7 +56,7 @@ const SERVER_SECRETS = {
   CLAUDE_CODE_OAUTH_TOKEN: "fake-oauth-token",
   OPENROUTER_API_KEY: "sk-fake-openrouter-key",
   LC_INTERNAL_TOKEN: "fake-locale-prefixed-secret",
-  DATABASE_URL: "postgres://user:fake-password@db.example.invalid/rakazo",
+  DATABASE_URL: "postgres://user:fake-password@db.example.invalid/odb",
 };
 
 const tools = [
@@ -86,7 +86,7 @@ function configureProvider(accessCheck: (() => Promise<string | undefined>) | un
 
 /** Puts a fake `claude` first on PATH; it records what it was started with. */
 function fakeClaude(scenario: string) {
-  const dir = mkdtempSync(join(tmpdir(), "rakazo-fake-claude-"));
+  const dir = mkdtempSync(join(tmpdir(), "odb-fake-claude-"));
   const record = join(dir, "record.json");
   writeFileSync(
     join(dir, "claude"),
@@ -200,7 +200,7 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
     expect(record.frames).toEqual([
       { type: "user", message: { role: "user", content: [{ type: "text", text: "Hi" }] } },
     ]);
-    // The inventory server lists Rakazo's tools and never runs one.
+    // The inventory server lists Open DesignBot's tools and never runs one.
     expect(record.tools.init?.protocolVersion).toBe("2025-06-18");
     expect(record.tools.tools).toEqual([
       { name: "lookup", description: tools[0]!.description, inputSchema: tools[0]!.parameters },
@@ -287,7 +287,7 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
   });
 
   it("continues the CLI's session from before the last reply, and removes the session it left", async () => {
-    const config = mkdtempSync(join(tmpdir(), "rakazo-claude-config-"));
+    const config = mkdtempSync(join(tmpdir(), "odb-claude-config-"));
     vi.stubEnv("CLAUDE_CONFIG_DIR", config);
     try {
       const first = fakeClaude("tool");
@@ -320,7 +320,7 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
               {
                 type: "tool_use",
                 id: "toolu_1",
-                name: "mcp__rakazo__lookup",
+                name: "mcp__odb__lookup",
                 input: { city: "Taipei" },
               },
             ],
@@ -340,7 +340,7 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
           },
         },
       ]);
-      const sessions = join(config, "projects", "-rakazo");
+      const sessions = join(config, "projects", "-odb");
       await vi.waitFor(() =>
         expect(existsSync(join(sessions, `${firstSession}.jsonl`))).toBe(false),
       );
@@ -351,7 +351,7 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
   });
 
   it("replays the whole conversation when the CLI cannot continue its session", async () => {
-    vi.stubEnv("CLAUDE_CONFIG_DIR", mkdtempSync(join(tmpdir(), "rakazo-claude-config-")));
+    vi.stubEnv("CLAUDE_CONFIG_DIR", mkdtempSync(join(tmpdir(), "odb-claude-config-")));
     try {
       fakeClaude("tool");
       const reply = (await run(hello)).message;
@@ -427,7 +427,7 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
       vi.stubEnv("ODB_CLAUDE_CODE_SETUP_TOKEN", "1");
       await run(hello);
       const { env } = cli.read();
-      expect(env.CLAUDE_CONFIG_DIR).toMatch(/rakazo-claude-code-request-[^/\\]+[/\\]config$/);
+      expect(env.CLAUDE_CONFIG_DIR).toMatch(/odb-claude-code-request-[^/\\]+[/\\]config$/);
     } finally {
       vi.stubEnv("ODB_CLAUDE_CODE_SETUP_TOKEN", "");
       vi.stubEnv("CLAUDE_CONFIG_DIR", undefined);
@@ -443,7 +443,7 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
     expect(events.at(-1)?.type).toBe("error");
   });
 
-  it("hands a tool call back to Rakazo and stops the CLI before it goes on", async () => {
+  it("hands a tool call back to Open DesignBot and stops the CLI before it goes on", async () => {
     const cli = fakeClaude("tool");
     const { events, message } = await run(hello);
 
@@ -509,7 +509,7 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
             {
               type: "tool_use",
               id: "toolu_0",
-              name: "mcp__rakazo__lookup",
+              name: "mcp__odb__lookup",
               input: { city: "Paris" },
             },
           ],
@@ -691,7 +691,7 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
     ["crash", /exit code 3/],
     ["old-version", /older than \d+\.\d+\.\d+\. Run `claude update`/],
     ["built-in-tools", /its own tools enabled: Bash, Read/],
-    ["no-tool-server", /could not load Rakazo's tools/],
+    ["no-tool-server", /could not load Open DesignBot's tools/],
     ["incomplete-tool", /incomplete content blocks/],
   ])("fails clearly on %s", async (scenario, error) => {
     fakeClaude(scenario);
@@ -767,7 +767,7 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
   });
 
   it("says when the CLI is not installed", async () => {
-    vi.stubEnv("PATH", mkdtempSync(join(tmpdir(), "rakazo-no-claude-")));
+    vi.stubEnv("PATH", mkdtempSync(join(tmpdir(), "odb-no-claude-")));
     const { message } = await run(hello);
     expect(message.errorMessage).toBe(CLAUDE_CODE_NOT_INSTALLED_ERROR);
   });
@@ -776,7 +776,7 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
     const cli = fakeClaude("reply");
     configureProvider(undefined);
     expect((await run(hello)).message.errorMessage).toMatch(
-      /only inside the Rakazo API and worker/,
+      /only inside the Open DesignBot API and worker/,
     );
     configureProvider(async () => PERSONAL_CLI_SHARED_REFUSAL);
     expect((await run(hello)).message.errorMessage).toBe(PERSONAL_CLI_SHARED_REFUSAL);
@@ -935,7 +935,7 @@ describe("Claude Code bridge sources", () => {
       "sessions.ts",
     ].map((file) => {
       const source = readFileSync(fileURLToPath(new URL(`./${file}`, import.meta.url)), "utf8");
-      // The other: the folder whose saved sessions Rakazo removes once it no longer continues them.
+      // The other: the folder whose saved sessions Open DesignBot removes once it no longer continues them.
       const allowed = { "cli.ts": optIn, "sessions.ts": sessionsHome }[file];
       if (!allowed) return source;
       expect(source.split("\n").filter((line) => line === allowed)).toHaveLength(1);

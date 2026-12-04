@@ -76,7 +76,7 @@ describe("model credit reconciler", () => {
     vi.mocked(recordModelCreditReceipt).mockReset();
   });
   afterEach(() => {
-    installLogger(createLogger({ service: "rakazo-worker", level: "off", sinks: [] }));
+    installLogger(createLogger({ service: "odb-worker", level: "off", sinks: [] }));
   });
 
   const tariff = {
@@ -202,7 +202,7 @@ describe("model credit reconciler", () => {
     "receipt-write-failed",
   ])("keeps a tariff hold without complete recovery evidence: %s", async (reason) => {
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-worker", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-worker", sinks: [sink] }));
     const usage =
       reason === "bad-snapshot"
         ? { ...pendingTariff, pricingSnapshot: { connectionId: "original-connection" } }
@@ -521,7 +521,7 @@ describe("model credit reconciler", () => {
 
   it("reports why the provider could not price a call", async () => {
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-worker", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-worker", sinks: [sink] }));
     await reconcile(
       { usage: stopped, providerRequestId: "gen-fixture", reconciliationAttempts: 5 },
       lookup(async () => null),
@@ -536,7 +536,7 @@ describe("model credit reconciler", () => {
 
   it("flags a hold it cannot attribute for review with the reason", async () => {
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-worker", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-worker", sinks: [sink] }));
 
     const updateMany = await reconcile({ model: null, reconciliationAttempts: 5 });
 
@@ -560,7 +560,7 @@ describe("model credit reconciler", () => {
 
   it("keeps the failure reason on each attempt that could not verify a call", async () => {
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-worker", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-worker", sinks: [sink] }));
     await reconcile({ model: null });
 
     expect(sink.events).toEqual([

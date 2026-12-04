@@ -87,8 +87,8 @@ import {
 } from "react";
 import { encodeHiddenContextPrompt } from "../../../lib/loom/chat-message-display";
 import {
-  createRakazoLoomBackend,
-  createRakazoLoomPorts,
+  createOdbLoomBackend,
+  createOdbLoomPorts,
   loomCanvasAiApi,
   loomFigmaApi,
 } from "../../../lib/loom/loom-api-client";
@@ -350,7 +350,7 @@ function inferTabKind(filePath: string, content: string, mimeType?: string): Ope
   return "raw";
 }
 
-function focusRakazoComposer(): void {
+function focusOdbComposer(): void {
   window.setTimeout(() => {
     window.focus();
     const textarea = document.querySelector<HTMLTextAreaElement>(
@@ -360,7 +360,7 @@ function focusRakazoComposer(): void {
   }, 16);
 }
 
-function stageTextIntoRakazoComposer(text: string): void {
+function stageTextIntoOdbComposer(text: string): void {
   const textarea = document.querySelector<HTMLTextAreaElement>(
     '[data-testid="composer-bar"] textarea[name="chat-message"], textarea[name="chat-message"], textarea[data-composer-input], form textarea, [data-testid="composer-input"]',
   );
@@ -779,12 +779,12 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
 
   const backend = useMemo(
     () =>
-      createRakazoLoomBackend({
+      createOdbLoomBackend({
         getAgents: () => botsRef.current.map((b) => ({ id: b.id, name: b.name })),
       }),
     [],
   );
-  const ports = useMemo(() => createRakazoLoomPorts(backend), [backend]);
+  const ports = useMemo(() => createOdbLoomPorts(backend), [backend]);
 
   const showToast = useCallback((msg: string) => {
     if (/失败|错误|异常|未能|超时|无法|不可用/.test(msg)) {
@@ -804,7 +804,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     [],
   );
 
-  // Live theme observer so editors & canvas stay 100% in sync with Rakazo appearance
+  // Live theme observer so editors & canvas stay 100% in sync with Open DesignBot appearance
   useEffect(() => {
     const sync = () => {
       const next = readDocumentTheme();
@@ -1417,7 +1417,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   const handleCloseTab = useCallback((path: string) => {
     const closing = openTabsRef.current.find((t) => t.path === path);
     if (closing?.kind === "browser" && closing.browserSessionId) {
-      const nativeBrowser = window.rakazoDesktop?.browser;
+      const nativeBrowser = window.odbDesktop?.browser;
       if (nativeBrowser) {
         void nativeBrowser.close(closing.browserSessionId).catch(() => undefined);
       } else if (!closing.browserNodeId) {
@@ -1441,7 +1441,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       if (!usesNativeCanvasComposer) {
         onSwitchToChat?.();
       }
-      window.setTimeout(() => stageTextIntoRakazoComposer(text), 40);
+      window.setTimeout(() => stageTextIntoOdbComposer(text), 40);
     },
     [activeTabPath, onSwitchToChat, openTabs, presentationPresentMode],
   );
@@ -1460,7 +1460,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         ? prev.map((item) => (item.path === nextItem.path ? nextItem : item))
         : [...prev, nextItem],
     );
-    focusRakazoComposer();
+    focusOdbComposer();
   }, []);
 
   const handleRemoveDetailSelection = useCallback((path: string) => {
@@ -1490,7 +1490,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           label: ref.label,
           hiddenContext,
         });
-        focusRakazoComposer();
+        focusOdbComposer();
       }, 60);
       showToast(`已将「${ref.label}」作为引用标签加入输入框`);
     },
@@ -2628,7 +2628,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             label: `Figma · ${filename}`,
             hiddenContext: promptText,
           });
-          focusRakazoComposer();
+          focusOdbComposer();
           showToast(`已将 ${filename} 作为设计稿引用加入输入框`);
         }}
         onStageUrlPrompt={(promptText) => {
@@ -2639,7 +2639,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             label: "Figma 链接",
             hiddenContext: promptText,
           });
-          focusRakazoComposer();
+          focusOdbComposer();
           showToast("已将 Figma 设计稿引用加入输入框");
         }}
         onOpenPluginSetup={() => {

@@ -171,7 +171,7 @@ describe("LoomPersonalSettingsPanels & preferences wiring", () => {
       closeToTray: true,
       globalShortcut: patch.globalShortcut ?? "",
     }));
-    vi.stubGlobal("rakazoDesktop", {
+    vi.stubGlobal("odbDesktop", {
       appBehavior: {
         get: vi.fn(async () => ({ launchAtLogin: false, closeToTray: true, globalShortcut: "" })),
         set: setBehavior,

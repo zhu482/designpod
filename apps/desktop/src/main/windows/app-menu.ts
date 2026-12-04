@@ -159,7 +159,7 @@ export function applicationMenuInstaller({
       click: () => void checkForUpdatesFromMenu(),
     };
     const changeServer: Electron.MenuItemConstructorOptions = {
-      id: "change-rakazo-server",
+      id: "change-odb-server",
       label: t("Change Open DesignBot Server…"),
       accelerator: "CmdOrCtrl+Shift+K",
       click: () => showSetupWindow(),

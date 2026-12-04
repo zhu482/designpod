@@ -4,9 +4,9 @@ import {
   PAGE_NOTIFY_TITLE_MAX_LENGTH,
 } from "@opendesignbot/contracts";
 
-const ASK_MESSAGE = "rakazo-page:ask";
-const ANSWER_MESSAGE = "rakazo-page:answer";
-const NOTIFY_MESSAGE = "rakazo-page:notify";
+const ASK_MESSAGE = "odb-page:ask";
+const ANSWER_MESSAGE = "odb-page:answer";
+const NOTIFY_MESSAGE = "odb-page:notify";
 
 // Unique to this document, so an answer meant for the page before a reload never resolves a
 // question this one asks.

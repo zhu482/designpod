@@ -20,7 +20,7 @@ it.each<[string, { color: string; avatarSet?: "organic" | "rakazo" | "croodles" 
   ["croodles explicit", { color: "#0FA958::croodles_f05_t18_e02_m05_n02_b00_u00" }],
   ["legacy hex", { color: "#14b8a6" }],
   ["legacy shipped shape", { color: "#8B5CF6::shape_3" }],
-  ["legacy rakazo", { color: "#14b8a6", avatarSet: "rakazo" }],
+  ["legacy odb", { color: "#14b8a6", avatarSet: "rakazo" }],
 ])("draws the %s notification portrait matching the unified Croodles chat avatar", (_, avatar) => {
   const bot = { id: "agent-1", ...avatar };
   const source = notificationAvatarSource(bot);

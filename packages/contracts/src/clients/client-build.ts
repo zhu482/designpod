@@ -5,9 +5,9 @@
  */
 
 /** Request header: `web/20261022093015`. */
-export const CLIENT_BUILD_HEADER = "x-rakazo-client-build";
+export const CLIENT_BUILD_HEADER = "x-odb-client-build";
 /** Response header: the web build deployed beside the API. */
-export const SERVER_BUILD_HEADER = "x-rakazo-build";
+export const SERVER_BUILD_HEADER = "x-odb-build";
 /** Error code sent with HTTP 426 when the server no longer supports the client's build. */
 export const CLIENT_UPDATE_REQUIRED = "CLIENT_UPDATE_REQUIRED";
 export const CLIENT_UPDATE_REQUIRED_STATUS = 426;

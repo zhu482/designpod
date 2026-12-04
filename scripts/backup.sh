@@ -38,7 +38,7 @@ cleanup() {
   fi
   rm -rf -- "$STAGE/new"
   if [[ -d "$STAGE/previous" ]]; then
-    rm -f -- "$STAGE/previous/rakazo.sql" "$STAGE/previous/homes.tgz"
+    rm -f -- "$STAGE/previous/odb.sql" "$STAGE/previous/homes.tgz"
     rmdir "$STAGE/previous"
   fi
   rmdir "$STAGE"
@@ -53,12 +53,12 @@ if [[ -e "$OUT" ]]; then
   shopt -s dotglob nullglob
   for entry in "$OUT"/*; do
     case "$entry" in
-      "$OUT/rakazo.sql"|"$OUT/homes.tgz") ;;
+      "$OUT/odb.sql"|"$OUT/homes.tgz") ;;
       *) echo "backup destination contains other files; use a fresh stamp" >&2; exit 1 ;;
     esac
   done
 fi
-for artifact in "$OUT/rakazo.sql" "$OUT/homes.tgz"; do
+for artifact in "$OUT/odb.sql" "$OUT/homes.tgz"; do
   [[ ! -L "$artifact" ]] || { echo "backup artifact must not be a symlink" >&2; exit 1; }
   if [[ -e "$artifact" ]]; then
     [[ -f "$artifact" ]] || { echo "backup artifact is not a file" >&2; exit 1; }
@@ -66,12 +66,12 @@ for artifact in "$OUT/rakazo.sql" "$OUT/homes.tgz"; do
 done
 if [[ -d "$OUT" ]]; then
   chmod 700 "$OUT"
-  for artifact in "$OUT"/{rakazo.sql,homes.tgz}; do
+  for artifact in "$OUT"/{odb.sql,homes.tgz}; do
     if [[ -f "$artifact" ]]; then chmod 600 "$artifact"; fi
   done
 fi
 mkdir "$STAGE/new"
-"${compose[@]}" exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$STAGE/new/rakazo.sql"
+"${compose[@]}" exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$STAGE/new/odb.sql"
 if [[ "$SKIP_HOMES" == "1" ]]; then
   tar -czf "$STAGE/new/homes.tgz" --files-from /dev/null
 else

@@ -104,7 +104,7 @@ describe("terminal server", () => {
     const { socket, state } = await startServer({ uid: 501, gid: 20 });
     const { client, waitFor } = connect(socket);
     client.write(encodeTerminalInput("echo who-$(whoami)-$USER\n"));
-    await expect(waitFor(/who-rakazo-rakazo/)).resolves.toContain("who-rakazo-rakazo");
+    await expect(waitFor(/who-odb-odb/)).resolves.toContain("who-odb-odb");
     expect(readdirSync(state)).toHaveLength(2);
     // Stopping the terminal signals every session; each removes its identity files.
     spawnSync("pkill", ["-TERM", "-f", socket]);
@@ -115,24 +115,24 @@ describe("terminal server", () => {
   });
 });
 
-// Runs the real start script against /tmp/rakazo on a display no computer uses.
+// Runs the real start script against /tmp/odb on a display no computer uses.
 const canRunScript =
   process.platform === "linux" && spawnSync("sh", ["-c", "command -v pgrep"]).status === 0;
 describe.skipIf(!canRunScript)("terminal start script", () => {
   const layout = screenPorts(4000);
   const display = layout.displayNumber;
-  const target = `/tmp/rakazo/desktop-targets/terminal-${display}`;
+  const target = `/tmp/odb/desktop-targets/terminal-${display}`;
   const stop = () => {
-    spawnSync("pkill", ["-KILL", "-f", `/tmp/rakazo/sockets/terminal-${display}-`]);
-    rmSync(`/tmp/rakazo/control-token-${display}`, { force: true });
+    spawnSync("pkill", ["-KILL", "-f", `/tmp/odb/sockets/terminal-${display}-`]);
+    rmSync(`/tmp/odb/control-token-${display}`, { force: true });
     rmSync(target, { recursive: true, force: true });
-    rmSync(`/tmp/rakazo/terminal-state-${display}`, { recursive: true, force: true });
-    rmSync(`/tmp/rakazo/terminal-target-next-${display}`, { recursive: true, force: true });
+    rmSync(`/tmp/odb/terminal-state-${display}`, { recursive: true, force: true });
+    rmSync(`/tmp/odb/terminal-target-next-${display}`, { recursive: true, force: true });
   };
   afterEach(stop);
 
   const start = (lease: string, token: string, cwd: string) => {
-    writeFileSync(`/tmp/rakazo/control-token-${display}`, lease);
+    writeFileSync(`/tmp/odb/control-token-${display}`, lease);
     return spawnSync(
       "bash",
       ["-eu", "-c", startTerminalCommand(lease, token, cwd, undefined, layout)],
@@ -149,12 +149,12 @@ describe.skipIf(!canRunScript)("terminal start script", () => {
 
   it("stops before the gateway when the token cannot be published", () => {
     stop();
-    mkdirSync("/tmp/rakazo", { recursive: true });
+    mkdirSync("/tmp/odb", { recursive: true });
     const cwd = mkdtempSync(path.join(tmpdir(), "terminal-cwd-"));
     cleanup.push(() => rmSync(cwd, { recursive: true, force: true }));
-    writeFileSync(`/tmp/rakazo/control-token-${display}`, "lease-a");
+    writeFileSync(`/tmp/odb/control-token-${display}`, "lease-a");
     // A directory where the target file is staged makes publishing fail.
-    mkdirSync(`/tmp/rakazo/terminal-target-next-${display}`);
+    mkdirSync(`/tmp/odb/terminal-target-next-${display}`);
     // The Docker supervisor runs the script with plain `bash -c`, without -e.
     const script = `${startTerminalCommand("lease-a", "tab-1", cwd, undefined, layout)}\necho reached-gateway`;
     const result = spawnSync("bash", ["-c", script], { encoding: "utf8" });
@@ -164,7 +164,7 @@ describe.skipIf(!canRunScript)("terminal start script", () => {
 
   it("keeps open shells when another tab joins, and replaces the server for a new lease", async () => {
     stop();
-    mkdirSync("/tmp/rakazo", { recursive: true });
+    mkdirSync("/tmp/odb", { recursive: true });
     const cwd = mkdtempSync(path.join(tmpdir(), "terminal-cwd-"));
     cleanup.push(() => rmSync(cwd, { recursive: true, force: true }));
 
@@ -205,7 +205,7 @@ describe.skipIf(!canRunScript)("terminal start script", () => {
     expect(readFileSync(target, "utf8")).toBe("");
 
     expect(start("lease-c", "tab-4", cwd).status).toBe(0);
-    writeFileSync(`/tmp/rakazo/control-token-${display}`, "lease-d");
+    writeFileSync(`/tmp/odb/control-token-${display}`, "lease-d");
     const stale = spawnSync(
       "bash",
       ["-eu", "-c", startTerminalCommand("lease-c", "tab-5", cwd, undefined, layout)],

@@ -15,7 +15,7 @@ export type PageAppConfig = {
   appId: string;
   pageId: string;
   title: string;
-  /** The origin of the Rakazo server that made the app's token. */
+  /** The origin of the Open DesignBot server that made the app's token. */
   server: string;
 };
 
@@ -61,7 +61,7 @@ const SERVER_FILE = "server";
 
 /**
  * The server an app reads instead of the one in its bundle, kept with its data because a signed
- * bundle cannot change: Rakazo's local server can move to another port between starts.
+ * bundle cannot change: Open DesignBot's local server can move to another port between starts.
  */
 export function readServerOverride(appId: string, appData: string): string | null {
   try {
@@ -121,7 +121,7 @@ const HEADERS_FILE = "headers.json";
 
 /**
  * Headers the app's server requires on every request (an access proxy's credentials, say), kept
- * beside the token and as private, since an app is its own process outside Rakazo's session.
+ * beside the token and as private, since an app is its own process outside Open DesignBot's session.
  */
 export async function writePageAppHeaders(
   appId: string,

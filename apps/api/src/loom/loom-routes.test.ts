@@ -13,7 +13,7 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
   let currentActor: Actor | null;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "rakazo-loom-test-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "odb-loom-test-"));
     currentActor = {
       userId: "user-1",
       spaceId: "space-a",
@@ -83,7 +83,7 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
               id: "node-1",
               kind: "text",
               title: "需求简报",
-              text: "Hello Rakazo Loom",
+              text: "Hello Open DesignBot Loom",
               x: 100,
               y: 100,
             },
@@ -112,7 +112,7 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
     expect(listWithDocBody.projects.find((p) => p.id === createdBody.id)?.coverPreview).toEqual({
       kind: "doc",
       title: "需求简报",
-      excerpt: "Hello Rakazo Loom",
+      excerpt: "Hello Open DesignBot Loom",
     });
     expect(listWithDocBody.projects.find((p) => p.id === "default")?.coverPreview).toBeUndefined();
 
@@ -149,7 +149,7 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         path: "pages/demo.html",
-        text: "<!doctype html><html><body><h1>Loom on Rakazo</h1></body></html>",
+        text: "<!doctype html><html><body><h1>Loom on Open DesignBot</h1></body></html>",
       }),
     });
     expect(writeRes.status).toBe(200);
@@ -163,7 +163,7 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
 
     const getRes = await app.request("/api/loom/files/agent/bot-1/pages/demo.html");
     expect(getRes.status).toBe(200);
-    expect(await getRes.text()).toContain("Loom on Rakazo");
+    expect(await getRes.text()).toContain("Loom on Open DesignBot");
 
     // 5. Path traversal is blocked with 403
     const traversal = await app.request("/api/loom/agents/bot-1/files/text?path=../../etc/passwd");

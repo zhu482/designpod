@@ -7,17 +7,17 @@ import type {
   DesktopLocalStackState,
   DesktopSetup,
   DesktopSetupState,
-  RakazoSetup,
+  OdbSetup,
 } from "@opendesignbot/contracts";
 import type { Deferred } from "@opendesignbot/core/test-async";
 import { deferred } from "@opendesignbot/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-type DesktopSetupResult = Awaited<ReturnType<RakazoSetup["save"]>>;
+type DesktopSetupResult = Awaited<ReturnType<OdbSetup["save"]>>;
 
 const DEFAULT_LOCAL_URL = "http://127.0.0.1:45173";
-const CLOUD_URL = "https://app.rakazo.com";
-const ZH_LOCALE: RakazoSetup["locale"] = { lang: "zh-CN", dir: "ltr", messages: {} };
+const CLOUD_URL = "https://app.opendesignbot.dev";
+const ZH_LOCALE: OdbSetup["locale"] = { lang: "zh-CN", dir: "ltr", messages: {} };
 
 const srcDir = path.dirname(fileURLToPath(import.meta.url));
 const setupBody = readFileSync(path.join(srcDir, "setup.html"), "utf8").match(
@@ -61,7 +61,7 @@ function mount(saved: DesktopSetup | null = null, platform = "darwin") {
   const startResult = deferred<DesktopLocalStackState>();
   let starts = 0;
 
-  const bridge: RakazoSetup = {
+  const bridge: OdbSetup = {
     platform,
     locale: ZH_LOCALE,
     state: () => {
@@ -96,7 +96,7 @@ function mount(saved: DesktopSetup | null = null, platform = "darwin") {
       },
     },
   };
-  (window as { rakazoSetup?: RakazoSetup }).rakazoSetup = bridge;
+  (window as { odbSetup?: OdbSetup }).odbSetup = bridge;
   new Function(setupScript)();
 
   stateCalls.shift()?.resolve({ defaultLocalUrl: DEFAULT_LOCAL_URL, cloudUrl: CLOUD_URL, saved });
@@ -121,7 +121,7 @@ function mount(saved: DesktopSetup | null = null, platform = "darwin") {
 afterEach(() => {
   vi.useRealTimers();
   document.body.innerHTML = "";
-  delete (window as { rakazoSetup?: RakazoSetup }).rakazoSetup;
+  delete (window as { odbSetup?: OdbSetup }).odbSetup;
 });
 
 describe("Loom local boot splash", () => {

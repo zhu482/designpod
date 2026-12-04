@@ -98,7 +98,7 @@ describe("vite.config", () => {
 
   it("lets the device socket through for the hosts the preview server serves", async () => {
     await useStandInApi();
-    const outDir = await mkdtemp(path.join(tmpdir(), "rakazo-vite-config-"));
+    const outDir = await mkdtemp(path.join(tmpdir(), "odb-vite-config-"));
     cleanup.push(() => rm(outDir, { recursive: true, force: true }));
     await writeFile(path.join(outDir, "index.html"), "<!doctype html>");
 

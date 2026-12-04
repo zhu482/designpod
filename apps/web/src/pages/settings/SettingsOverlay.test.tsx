@@ -375,7 +375,7 @@ it("renders Updates settings on both web and desktop without requesting server a
     await web.cleanup();
   }
 
-  vi.stubGlobal("rakazoDesktop", { update: {} });
+  vi.stubGlobal("odbDesktop", { update: {} });
   const desktop = await render({ section: "updates" });
   try {
     expect(updatesNav(desktop.container)).not.toBeNull();

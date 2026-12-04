@@ -143,7 +143,7 @@ it("uploads the chosen archive and refreshes spaces", async () => {
   );
   const onImported = vi.fn(async () => undefined);
   await render(onImported);
-  const file = new File(["zip"], "rakazo-export.zip", { type: "application/zip" });
+  const file = new File(["zip"], "odb-export.zip", { type: "application/zip" });
 
   await chooseFile(file);
 
@@ -168,7 +168,7 @@ it("reports a failed refresh after a successful import without failing it", asyn
   const refreshError = new Error("refresh failed");
   await render(vi.fn(async () => Promise.reject(refreshError)));
 
-  await chooseFile(new File(["zip"], "rakazo-export.zip", { type: "application/zip" }));
+  await chooseFile(new File(["zip"], "odb-export.zip", { type: "application/zip" }));
 
   expect(reportClientError).toHaveBeenCalledWith(refreshError, "account.import.refresh");
   expect(container.querySelector('[data-testid="success"]')).not.toBeNull();
@@ -185,7 +185,7 @@ it("shows the server's message when the import is rejected", async () => {
   const onImported = vi.fn(async () => undefined);
   await render(onImported);
 
-  await chooseFile(new File(["zip"], "rakazo-export.zip"));
+  await chooseFile(new File(["zip"], "odb-export.zip"));
 
   expect(container.querySelector('[role="alert"]')?.textContent).toBe(
     "This archive is from a newer version.",

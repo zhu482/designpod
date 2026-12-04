@@ -21,7 +21,7 @@ import {
 import { assertSafeWebUrl, withAbort } from "../../../web/web-ssrf.js";
 
 const ENDPOINT = "https://search.parallel.ai/mcp";
-const USER_AGENT = "Rakazo/0.1 (+https://github.com/elie222/rakazo; web tools)";
+const USER_AGENT = "Open DesignBot/0.1 (+https://github.com/opendesignbot/open-designbot; web tools)";
 const MAX_SNIPPET_CHARS = 8_000;
 const pageSchema = z.object({
   url: z.string().max(8_192),
@@ -130,7 +130,7 @@ export class ParallelWebProvider implements WebProvider {
     signal.throwIfAborted();
     // Scope conversation accounting to this deployment without disclosing raw IDs.
     const sessionId = createHmac("sha256", this.sessionKey)
-      .update("rakazo:parallel:web-session:v1\0")
+      .update("odb:parallel:web-session:v1\0")
       .update(
         JSON.stringify([
           context.spaceId,

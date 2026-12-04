@@ -3,7 +3,7 @@ import type {
   AccountChatPreferencesPatch,
   AccountSecurity,
   BotAvatarSet,
-  RakazoDesktopAgentDockConfig,
+  OdbDesktopAgentDockConfig,
   SignInProvider,
 } from "@opendesignbot/contracts";
 import { accountDisplay, displayName, localTimezone, sameTimeZone } from "@opendesignbot/core";
@@ -986,7 +986,7 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
     agentDockPreference.set(next);
     setSaveError(null);
     if (!bridge) return;
-    const desktopPatch: Partial<RakazoDesktopAgentDockConfig> = {};
+    const desktopPatch: Partial<OdbDesktopAgentDockConfig> = {};
     if (patch.enabled !== undefined) desktopPatch.enabled = patch.enabled;
     if (patch.side !== undefined) desktopPatch.side = patch.side;
     if (patch.trigger !== undefined) desktopPatch.trigger = patch.trigger;

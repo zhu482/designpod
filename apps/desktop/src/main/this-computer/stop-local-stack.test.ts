@@ -114,7 +114,7 @@ describe("stop stack left behind", () => {
     await stopStackLeftBehind({
       previousMode: "existing",
       mode: "existing",
-      serverUrl: "https://rakazo.example",
+      serverUrl: "https://odb.example",
       stack: running,
       rebuildMenu,
     }).decided;
@@ -128,7 +128,7 @@ describe("stop stack left behind", () => {
     await stopStackLeftBehind({
       previousMode: "new",
       mode: "existing",
-      serverUrl: "https://rakazo.example",
+      serverUrl: "https://odb.example",
       stack: unflagged,
       rebuildMenu: vi.fn(),
     }).decided;
@@ -214,7 +214,7 @@ describe("stop stack left behind", () => {
     const stop = stopStackLeftBehind({
       previousMode: "existing",
       mode: "existing",
-      serverUrl: "https://rakazo.example",
+      serverUrl: "https://odb.example",
       stack: own,
       rebuildMenu: vi.fn(),
     });
@@ -272,7 +272,7 @@ describe("stop stack left behind", () => {
     await stopStackLeftBehind({
       previousMode: "existing",
       mode: "existing",
-      serverUrl: "https://rakazo.example",
+      serverUrl: "https://odb.example",
       stack: pulling,
       rebuildMenu: vi.fn(),
     }).decided;
@@ -286,7 +286,7 @@ describe("stop stack left behind", () => {
     stopStackLeftBehind({
       previousMode: "existing",
       mode: "existing",
-      serverUrl: "https://rakazo.example",
+      serverUrl: "https://odb.example",
       stack: missing,
       rebuildMenu: vi.fn(),
     });
@@ -301,7 +301,7 @@ describe("stop stack left behind", () => {
     stopStackLeftBehind({
       previousMode: "existing",
       mode: "existing",
-      serverUrl: "https://rakazo.example",
+      serverUrl: "https://odb.example",
       stack: idle,
       rebuildMenu: vi.fn(),
     });
@@ -319,7 +319,7 @@ describe("stop stack left behind", () => {
       stopStackLeftBehind({
         previousMode: "existing",
         mode: "existing",
-        serverUrl: "https://rakazo.example",
+        serverUrl: "https://odb.example",
         stack: rejecting,
         rebuildMenu,
       });

@@ -2,13 +2,13 @@ import * as z from "zod";
 
 /**
  * Operator-configured menu links (ODB_NAV_LINKS) that open a same-origin page inside the app.
- * The operator's reverse proxy serves the path; Rakazo only frames it.
+ * The operator's reverse proxy serves the path; Open DesignBot only frames it.
  */
 
 /** App-owned paths a link must not frame. */
 const RESERVED_PREFIXES = ["/app", "/api", "/rpc", "/novnc", "/health"];
 
-const BASE = "http://rakazo.invalid";
+const BASE = "http://odb.invalid";
 
 /**
  * The ways a proxy may route the path: as written (lower-cased), and percent-decoded and
@@ -41,7 +41,7 @@ export const NavLinkSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,32}$/),
   label: z.string().trim().min(1).max(40),
   path: z.string().max(400).refine(isSameOriginPath),
-  /** Lets the page use its own origin, and so the signed-in user's access to Rakazo. */
+  /** Lets the page use its own origin, and so the signed-in user's access to Open DesignBot. */
   trusted: z.boolean().default(false),
 });
 export type NavLink = z.infer<typeof NavLinkSchema>;

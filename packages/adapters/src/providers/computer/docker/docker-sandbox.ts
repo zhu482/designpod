@@ -142,12 +142,12 @@ export class DockerSandboxProvider implements SandboxProvider {
   private headers(context: AdapterContext, botId?: string) {
     return {
       authorization: `Bearer ${this.supervisorToken}`,
-      "x-rakazo-space-id": context.spaceId,
+      "x-odb-space-id": context.spaceId,
       ...outgoingCorrelationHeaders(),
-      ...(botId ? { "x-rakazo-bot-id": botId } : {}),
-      ...(context.botId ? { "x-rakazo-screen-id": context.botId } : {}),
-      ...(context.screenLeaseId ? { "x-rakazo-screen-lease-id": context.screenLeaseId } : {}),
-      ...(context.cancelRunWork ? { "x-rakazo-cancel-run-work": "1" } : {}),
+      ...(botId ? { "x-odb-bot-id": botId } : {}),
+      ...(context.botId ? { "x-odb-screen-id": context.botId } : {}),
+      ...(context.screenLeaseId ? { "x-odb-screen-lease-id": context.screenLeaseId } : {}),
+      ...(context.cancelRunWork ? { "x-odb-cancel-run-work": "1" } : {}),
     };
   }
 
@@ -280,7 +280,7 @@ export class DockerSandboxProvider implements SandboxProvider {
       body: JSON.stringify({
         ...request,
         argv: sandboxCommandArgv(request),
-        cwd: workspaceCwd("/home/rakazo", request.cwd),
+        cwd: workspaceCwd("/home/odb", request.cwd),
         timeoutMs,
       }),
       signal: streamSignal,
@@ -637,7 +637,7 @@ export class DockerSandboxProvider implements SandboxProvider {
           headers: {
             ...this.headers(context, computer.botId),
             ...(context.keepScreenWarm && !context.cancelRunWork && !context.signal.aborted
-              ? { "x-rakazo-preserve-screen": "1" }
+              ? { "x-odb-preserve-screen": "1" }
               : {}),
           },
           signal: deadline.signal,
@@ -664,7 +664,7 @@ export class DockerSandboxProvider implements SandboxProvider {
       method: "POST",
       headers: {
         ...this.headers(context, computer.botId),
-        ...(options?.discardUnsaved ? { "x-rakazo-discard-unsaved": "1" } : {}),
+        ...(options?.discardUnsaved ? { "x-odb-discard-unsaved": "1" } : {}),
       },
       signal: context.signal,
     });

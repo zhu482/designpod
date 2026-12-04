@@ -3,24 +3,24 @@ import { launchedPageAppId, launcherExecutable, pageAppArgument } from "./page-a
 
 describe("launchedPageAppId", () => {
   it("reads the app a launcher started on Windows and Linux", () => {
-    const argv = ["C:\\Rakazo\\Rakazo.exe", pageAppArgument("app_1-B")];
+    const argv = ["C:\\Open DesignBot\\Open DesignBot.exe", pageAppArgument("app_1-B")];
     expect(launchedPageAppId(argv, "win32")).toBe("app_1-B");
     expect(launchedPageAppId(argv, "linux")).toBe("app_1-B");
   });
 
-  it("starts Rakazo itself on macOS and for an id that is not plain", () => {
-    expect(launchedPageAppId(["Rakazo", "--page-app=app1"], "darwin")).toBeNull();
-    expect(launchedPageAppId(["rakazo", "--page-app=../app1"], "linux")).toBeNull();
-    expect(launchedPageAppId(["rakazo", "--page-app="], "linux")).toBeNull();
-    expect(launchedPageAppId(["rakazo"], "win32")).toBeNull();
+  it("starts Open DesignBot itself on macOS and for an id that is not plain", () => {
+    expect(launchedPageAppId(["Open DesignBot", "--page-app=app1"], "darwin")).toBeNull();
+    expect(launchedPageAppId(["odb", "--page-app=../app1"], "linux")).toBeNull();
+    expect(launchedPageAppId(["odb", "--page-app="], "linux")).toBeNull();
+    expect(launchedPageAppId(["odb"], "win32")).toBeNull();
   });
 });
 
 describe("launcherExecutable", () => {
-  it("runs the AppImage when there is one, otherwise Rakazo's own executable", () => {
-    expect(launcherExecutable({ APPIMAGE: "/home/a/Rakazo.AppImage" }, "/tmp/.mount/rakazo")).toBe(
-      "/home/a/Rakazo.AppImage",
+  it("runs the AppImage when there is one, otherwise Open DesignBot's own executable", () => {
+    expect(launcherExecutable({ APPIMAGE: "/home/a/Open DesignBot.AppImage" }, "/tmp/.mount/odb")).toBe(
+      "/home/a/Open DesignBot.AppImage",
     );
-    expect(launcherExecutable({}, "/opt/rakazo/rakazo")).toBe("/opt/rakazo/rakazo");
+    expect(launcherExecutable({}, "/opt/odb/odb")).toBe("/opt/odb/odb");
   });
 });

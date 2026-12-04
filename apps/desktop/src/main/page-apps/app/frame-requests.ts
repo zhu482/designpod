@@ -21,23 +21,23 @@ export function frameRequest(data: unknown): FrameRequest | null {
   if (!data || typeof data !== "object") return null;
   const message = data as Record<string, unknown>;
   switch (message.type) {
-    case "rakazo-page:state": {
+    case "odb-page:state": {
       const values = pageStateRequest(data);
       return values ? { kind: "state", values } : null;
     }
-    case "rakazo-page:open-link": {
+    case "odb-page:open-link": {
       const url = pageLinkRequest(data);
       return url ? { kind: "open-link", url } : null;
     }
-    case "rakazo-page:copy": {
+    case "odb-page:copy": {
       const copy = pageCopyRequest(data);
       return copy ? { kind: "copy", ...copy } : null;
     }
-    case "rakazo-page:ask": {
+    case "odb-page:ask": {
       const ask = pageAskRequest(data);
       return ask ? { kind: "ask", ...ask } : null;
     }
-    case "rakazo-page:notify": {
+    case "odb-page:notify": {
       const title = line(message.title, PAGE_NOTIFY_TITLE_MAX_LENGTH);
       const body =
         message.body === undefined ? "" : line(message.body, PAGE_NOTIFY_BODY_MAX_LENGTH);

@@ -8,9 +8,9 @@ import { emailCopy } from "./email-copy/deployment-copy.js";
 const APPS: Readonly<Record<string, string>> = {
   iPhone: IOS_APP_STORE_URL,
   Android: ANDROID_APP_STORE_URL,
-  Mac: "https://rakazo.com/api/download?platform=mac",
-  Windows: "https://rakazo.com/api/download?platform=windows",
-  Linux: "https://rakazo.com/api/download?platform=linux",
+  Mac: "https://opendesignbot.dev/api/download?platform=mac",
+  Windows: "https://opendesignbot.dev/api/download?platform=windows",
+  Linux: "https://opendesignbot.dev/api/download?platform=linux",
 };
 
 const stepStyle = { margin: "20px 0 4px" };
@@ -66,7 +66,7 @@ export function welcomeEmail(
       <Text style={{ marginTop: 0 }}>
         {withNodes(copy("star"), {
           star: (
-            <Link href="https://github.com/elie222/rakazo" style={linkStyle}>
+            <Link href="https://github.com/opendesignbot/open-designbot" style={linkStyle}>
               {copy("starLink")}
             </Link>
           ),
@@ -76,6 +76,6 @@ export function welcomeEmail(
       <Text>{copy("signature")}</Text>
     </>,
     unsubscribeUrl,
-    { src: "https://rakazo.com/email/welcome.jpg", alt: "Rakazo" },
+    { src: "https://opendesignbot.dev/email/welcome.jpg", alt: "Open DesignBot" },
   );
 }

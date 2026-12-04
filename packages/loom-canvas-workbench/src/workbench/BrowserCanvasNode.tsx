@@ -156,8 +156,8 @@ interface BrowserSyncPayload {
 
 function getDesktopNativeBrowser(): DesktopNativeBrowser | undefined {
   if (typeof window === "undefined") return undefined;
-  return (window as unknown as { rakazoDesktop?: { browser?: DesktopNativeBrowser } })
-    .rakazoDesktop?.browser;
+  return (window as unknown as { odbDesktop?: { browser?: DesktopNativeBrowser } })
+    .odbDesktop?.browser;
 }
 
 function getBrowserSyncCache(): Record<string, BrowserSyncPayload> {

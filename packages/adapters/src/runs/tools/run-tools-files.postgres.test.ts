@@ -27,10 +27,10 @@ postgres("attach_file (PostgreSQL)", () => {
   let bytes = new Uint8Array();
 
   beforeAll(async () => {
-    root = await mkdtemp(path.join(tmpdir(), "rakazo-attach-file-"));
+    root = await mkdtemp(path.join(tmpdir(), "odb-attach-file-"));
     run = await fixture(async () => {
       await prisma.user.create({
-        data: { id: userId, name: "Attach tester", email: `${id}@rakazo.test` },
+        data: { id: userId, name: "Attach tester", email: `${id}@odb.test` },
       });
       await prisma.organization.create({
         data: { id: organizationId, name: "Attach tests", slug: id, createdAt: new Date() },

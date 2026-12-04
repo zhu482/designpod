@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 function fixture(envContent: string) {
-  const root = mkdtempSync(path.join(os.tmpdir(), "rakazo-pitr-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "odb-pitr-"));
   temporaryDirectories.push(root);
   const envFile = path.join(root, ".env");
   const bin = path.join(root, "bin");
@@ -129,7 +129,7 @@ describe("point-in-time recovery script", () => {
       ].join("\r\n"),
     );
 
-    const result = pitr.run("restore", "latest", "rakazo_postgres");
+    const result = pitr.run("restore", "latest", "odb_postgres");
 
     expect(result.status, result.stderr).toBe(0);
     expect(pitr.runEnv()).toMatchObject({
@@ -155,7 +155,7 @@ describe("point-in-time recovery script", () => {
       ].join("\n"),
     );
 
-    const result = pitr.run("restore", "latest", "rakazo_postgres");
+    const result = pitr.run("restore", "latest", "odb_postgres");
 
     expect(result.status, result.stderr).toBe(0);
     expect(pitr.runEnv()).toMatchObject({

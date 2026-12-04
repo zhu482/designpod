@@ -25,7 +25,7 @@ export function LoomBrandBadge({ size = "md" }: { size?: "sm" | "md" }) {
   const icon = size === "sm" ? "size-3.5" : "size-[18px]";
   return (
     <span
-      data-rakazo-logo=""
+      data-odb-logo=""
       className={`inline-flex ${box} items-center justify-center bg-primary text-primary-foreground`}
       aria-hidden="true"
     >
@@ -133,7 +133,7 @@ export function OnboardingSplitCard({
     return (
       <div
         className="loom-onboarding-surface relative flex h-full w-full flex-col overflow-hidden bg-card antialiased"
-        data-rakazo-surface={surface}
+        data-odb-surface={surface}
       >
         {chromeKind !== "none" ? (
           <div className="app-drag absolute inset-x-0 top-0 z-20 flex h-11 items-center justify-end px-4">
@@ -163,7 +163,7 @@ export function OnboardingSplitCard({
   return (
     <div
       className="loom-onboarding-surface flex min-h-full w-full flex-col bg-secondary antialiased"
-      data-rakazo-surface={surface}
+      data-odb-surface={surface}
     >
       <div className="flex flex-1 items-center justify-center p-4 sm:p-6">
         <main className="grid h-[min(680px,calc(100vh-32px))] min-h-[520px] w-full max-w-5xl grid-cols-1 overflow-hidden rounded-[24px] border border-border bg-card shadow-2xl sm:h-[min(680px,calc(100vh-48px))]">

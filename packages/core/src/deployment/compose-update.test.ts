@@ -37,8 +37,8 @@ import {
 } from "./compose-update.js";
 
 const target = {
-  composeFiles: ["/srv/rakazo/infra/compose/docker-compose.prod.yml"],
-  envFiles: ["/srv/rakazo/.env"],
+  composeFiles: ["/srv/odb/infra/compose/docker-compose.prod.yml"],
+  envFiles: ["/srv/odb/.env"],
 };
 
 describe("image references", () => {
@@ -63,7 +63,7 @@ describe("image references", () => {
   it("accepts registry paths with a host and rejects anything else", () => {
     expect(isValidImageName(OFFICIAL_SERVER_IMAGE)).toBe(true);
     expect(isValidImageName("ghcr.io:5000/owner/app")).toBe(true);
-    expect(isValidImageName("rakazo/app")).toBe(true);
+    expect(isValidImageName("odb/app")).toBe(true);
     expect(isValidImageName("Ghcr.io/owner/app")).toBe(false);
     expect(isValidImageName("owner/app:tag")).toBe(false);
     expect(isValidImageName("owner/../app")).toBe(false);
@@ -176,7 +176,7 @@ describe("compose argv construction", () => {
         "-p",
         DEFAULT_COMPOSE_PROJECT_NAME,
         "--env-file",
-        "/srv/rakazo/.env",
+        "/srv/odb/.env",
         "--file",
         ...target.composeFiles,
         "pull",
@@ -191,8 +191,8 @@ describe("compose argv construction", () => {
     const overlaid = {
       ...target,
       composeFiles: [
-        "/srv/rakazo/infra/compose/docker-compose.prod.yml",
-        "/srv/rakazo/ops/compose/docker-compose.sandbox.yml",
+        "/srv/odb/infra/compose/docker-compose.prod.yml",
+        "/srv/odb/ops/compose/docker-compose.sandbox.yml",
       ],
     };
     for (const invocation of [
@@ -239,8 +239,8 @@ describe("compose argv construction", () => {
     const overlaid = {
       ...target,
       composeFiles: [
-        "/srv/rakazo/infra/compose/docker-compose.prod.yml",
-        "/srv/rakazo/ops/compose/docker-compose.sandbox.yml",
+        "/srv/odb/infra/compose/docker-compose.prod.yml",
+        "/srv/odb/ops/compose/docker-compose.sandbox.yml",
       ],
       services: ["api", "worker", "web", "supervisor"],
     };
@@ -268,8 +268,8 @@ describe("compose argv construction", () => {
   });
 
   it("defaults -p to the name pinned in the compose file", () => {
-    expect(DEFAULT_COMPOSE_PROJECT_NAME).toBe("rakazo-prod");
-    expect(composePsArgv(target).args.slice(0, 3)).toEqual(["compose", "-p", "rakazo-prod"]);
+    expect(DEFAULT_COMPOSE_PROJECT_NAME).toBe("odb-prod");
+    expect(composePsArgv(target).args.slice(0, 3)).toEqual(["compose", "-p", "odb-prod"]);
   });
 
   it("refuses a project name that could be parsed as another flag or a second argument", () => {
@@ -440,7 +440,7 @@ describe("update plans", () => {
     const steps = composeUpdatePlan({
       strategy: "build",
       target,
-      repoUrl: "https://github.com/someone/rakazo",
+      repoUrl: "https://github.com/someone/odb",
       branch: "trunk",
       repointRemote: true,
     });
@@ -468,7 +468,7 @@ describe("update plans", () => {
   });
 
   it("keeps the repository URL in argv rather than in any compose input", () => {
-    const repoUrl = "https://github.com/someone/rakazo";
+    const repoUrl = "https://github.com/someone/odb";
     const steps = composeUpdatePlan({
       strategy: "build",
       target,
@@ -637,10 +637,10 @@ describe("managed env assignments", () => {
 describe("sidecar boundary validation", () => {
   it("normalizes a request the API already validated", () => {
     expect(
-      validateUpdateRequest({ repoUrl: "https://github.com/elie222/rakazo.git", branch: " main " }),
+      validateUpdateRequest({ repoUrl: "https://github.com/opendesignbot/open-designbot.git", branch: " main " }),
     ).toEqual({
       request: {
-        repoUrl: "https://github.com/elie222/rakazo.git",
+        repoUrl: "https://github.com/opendesignbot/open-designbot.git",
         branch: "main",
         official: true,
       },
@@ -649,12 +649,12 @@ describe("sidecar boundary validation", () => {
 
   it("marks a fork as unofficial so the sidecar picks the build path", () => {
     const result = validateUpdateRequest({
-      repoUrl: "https://github.com/someone/rakazo",
+      repoUrl: "https://github.com/someone/odb",
       branch: "main",
     });
     expect(result).toEqual({
       request: {
-        repoUrl: "https://github.com/someone/rakazo",
+        repoUrl: "https://github.com/someone/odb",
         branch: "main",
         official: false,
       },

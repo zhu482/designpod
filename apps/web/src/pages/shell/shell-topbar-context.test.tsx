@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { RakazoDesktop } from "@opendesignbot/contracts";
+import type { OdbDesktop } from "@opendesignbot/contracts";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  delete window.rakazoDesktop;
+  delete window.odbDesktop;
   vi.unstubAllGlobals();
 });
 
@@ -53,7 +53,7 @@ function TestShell({ activeOwner }: { activeOwner: ShellTopBarOwner }) {
 
 describe("ShellTopBar", () => {
   it("reserves macOS traffic-light clearance without a vertical divider in darwin desktop mode", () => {
-    window.rakazoDesktop = { platform: "darwin" } as RakazoDesktop;
+    window.odbDesktop = { platform: "darwin" } as OdbDesktop;
     act(() => root.render(<TestShell activeOwner="chat" />));
 
     const zone = host.querySelector<HTMLElement>('[data-testid="shell-traffic-zone"]');
@@ -64,13 +64,13 @@ describe("ShellTopBar", () => {
   });
 
   it("renders frameless controls on Linux and compact spacer on Web", () => {
-    window.rakazoDesktop = { platform: "linux" } as RakazoDesktop;
+    window.odbDesktop = { platform: "linux" } as OdbDesktop;
     act(() => root.render(<TestShell activeOwner="chat" />));
     const linuxZone = host.querySelector<HTMLElement>('[data-testid="shell-traffic-zone"]');
     expect(linuxZone?.dataset.chromeKind).toBe("controls");
     expect(linuxZone?.querySelectorAll("button").length).toBe(3);
 
-    delete window.rakazoDesktop;
+    delete window.odbDesktop;
     act(() => root.render(<TestShell activeOwner="chat" />));
     const webZone = host.querySelector<HTMLElement>('[data-testid="shell-traffic-zone"]');
     expect(webZone?.dataset.chromeKind).toBe("none");

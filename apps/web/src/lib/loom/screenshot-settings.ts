@@ -1,10 +1,10 @@
 import type {
-  RakazoDesktopScreenshotCaptureResult,
-  RakazoDesktopScreenshotConfig,
+  OdbDesktopScreenshotCaptureResult,
+  OdbDesktopScreenshotConfig,
 } from "@opendesignbot/contracts";
 import { desktopBridge } from "../platform/desktop";
 
-export type LoomScreenshotConfig = RakazoDesktopScreenshotConfig;
+export type LoomScreenshotConfig = OdbDesktopScreenshotConfig;
 
 export const DEFAULT_LOOM_SCREENSHOT_CONFIG: LoomScreenshotConfig = {
   enabled: true,
@@ -202,7 +202,7 @@ export function matchesAccelerator(event: KeyboardEvent, accelerator: string): b
 
 export async function captureScreenForOverlay(options?: {
   hideWindow?: boolean;
-}): Promise<RakazoDesktopScreenshotCaptureResult> {
+}): Promise<OdbDesktopScreenshotCaptureResult> {
   const bridge = desktopBridge()?.screenshot;
   if (bridge) {
     return bridge.capture(options);

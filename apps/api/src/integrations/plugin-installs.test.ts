@@ -119,7 +119,7 @@ async function input() {
 }
 
 afterEach(() => {
-  installLogger(createLogger({ service: "rakazo-api", level: "off", sinks: [] }));
+  installLogger(createLogger({ service: "odb-api", level: "off", sinks: [] }));
 });
 
 describe("confirmed plugin installation", () => {
@@ -220,7 +220,7 @@ describe("confirmed plugin installation", () => {
     async (_case, error) => {
       const { deps, prisma } = setup();
       const sink = createTestSink();
-      installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
+      installLogger(createLogger({ service: "odb-api", sinks: [sink] }));
       await expect(
         installPlugin({ ...deps, fetcher: failingFetcher(error) }, actor, await input()),
       ).rejects.toMatchObject({
@@ -235,7 +235,7 @@ describe("confirmed plugin installation", () => {
     const { deps } = setup();
     const args = await input();
     const sink = createTestSink();
-    installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
+    installLogger(createLogger({ service: "odb-api", sinks: [sink] }));
     const dropped = failingFetcher(new Error("socket closed"));
     await expect(
       installPlugin({ ...deps, fetcher: dropped }, actor, args, AbortSignal.abort()),

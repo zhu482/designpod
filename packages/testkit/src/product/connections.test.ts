@@ -40,7 +40,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   let thirdParties: ThirdPartyConnectorEmulator;
   let connectionOrdinal = 0;
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-connections-"));
+  const dataDir = mkdtempSync(path.join(tmpdir(), "odb-connections-"));
 
   beforeAll(async () => {
     const { createApp } = await import("@opendesignbot/api/app");
@@ -84,8 +84,8 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("serializes overlapping backup replacements without mixing users or orders", async () => {
-    const ownerCookie = await signup(app, `backup-owner-${stamp}@rakazo.test`, "Owner");
-    const otherCookie = await signup(app, `backup-other-${stamp}@rakazo.test`, "Other");
+    const ownerCookie = await signup(app, `backup-owner-${stamp}@odb.test`, "Owner");
+    const otherCookie = await signup(app, `backup-other-${stamp}@odb.test`, "Other");
     const owner = await rpc<Actor>(app, ownerCookie, "me");
     const other = await rpc<Actor>(app, otherCookie, "me");
     const first = [{ provider: "provider-a", modelId: "first" }];
@@ -104,8 +104,8 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("reconciles one scoped row per provider under concurrent catalog fetches", async () => {
-    const ownerCookie = await signup(app, `owner-connections-${stamp}@rakazo.test`, "Owner");
-    const otherCookie = await signup(app, `other-connections-${stamp}@rakazo.test`, "Other");
+    const ownerCookie = await signup(app, `owner-connections-${stamp}@odb.test`, "Owner");
+    const otherCookie = await signup(app, `other-connections-${stamp}@odb.test`, "Other");
     const owner = await rpc<Actor>(app, ownerCookie, "me");
     const other = await rpc<Actor>(app, otherCookie, "me");
     await connectRemote(composio, owner, "GMAIL");
@@ -151,7 +151,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("keeps a second connected account for the same provider and renames it", async () => {
-    const cookie = await signup(app, `multi-account-${stamp}@rakazo.test`, "Multi Account");
+    const cookie = await signup(app, `multi-account-${stamp}@odb.test`, "Multi Account");
     const first = await linkGmail(cookie, "Personal");
     const second = await linkGmail(cookie, "Work");
     await expect(
@@ -208,7 +208,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("removes the authorization of a begin that lost its row once the provider answers again", async () => {
-    const cookie = await signup(app, `lost-begin-${stamp}@rakazo.test`, "Lost Begin");
+    const cookie = await signup(app, `lost-begin-${stamp}@odb.test`, "Lost Begin");
     const actor = await rpc<Actor>(app, cookie, "me");
     const begin = composio.begin.bind(composio);
     vi.spyOn(composio, "begin").mockImplementation(async (request, context) => {
@@ -255,7 +255,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   }
 
   it("removes the authorization when saving a begin's result fails, once the provider answers again", async () => {
-    const cookie = await signup(app, `unsaved-begin-${stamp}@rakazo.test`, "Unsaved Begin");
+    const cookie = await signup(app, `unsaved-begin-${stamp}@odb.test`, "Unsaved Begin");
     const actor = await rpc<Actor>(app, cookie, "me");
     const begin = composio.begin.bind(composio);
     vi.spyOn(composio, "begin").mockImplementation(async (request, context) => {
@@ -290,7 +290,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("leaves a busy scope alone, removes the authorization once it is free, and can run again", async () => {
-    const cookie = await signup(app, `busy-cleanup-${stamp}@rakazo.test`, "Busy Cleanup");
+    const cookie = await signup(app, `busy-cleanup-${stamp}@odb.test`, "Busy Cleanup");
     const actor = await rpc<Actor>(app, cookie, "me");
     await connectRemote(composio, actor, "GMAIL");
     const [ref] = await composio.listConnectedAccountIds(actor.userId, "GMAIL");
@@ -340,7 +340,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("keeps the cleanup of a lost begin until a sibling has saved its account", async () => {
-    const cookie = await signup(app, `sibling-cleanup-${stamp}@rakazo.test`, "Sibling Cleanup");
+    const cookie = await signup(app, `sibling-cleanup-${stamp}@odb.test`, "Sibling Cleanup");
     const actor = await rpc<Actor>(app, cookie, "me");
     const cleanup = {
       spaceId: actor.spaceId,
@@ -404,7 +404,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
 
   /** One connected Gmail account, with what its row and the provider hold for it. */
   async function connectedGmail(label: string) {
-    const cookie = await signup(app, `${label}-${stamp}@rakazo.test`, label);
+    const cookie = await signup(app, `${label}-${stamp}@odb.test`, label);
     const actor = await rpc<Actor>(app, cookie, "me");
     const { connectionId } = await linkGmail(cookie, "Gmail");
     const row = await asSystem(handles.prisma).connection.findUniqueOrThrow({
@@ -424,7 +424,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   }
 
   it("leaves the authorization to its row when a begin's save turns out to have landed", async () => {
-    const cookie = await signup(app, `landed-save-${stamp}@rakazo.test`, "Landed Save");
+    const cookie = await signup(app, `landed-save-${stamp}@odb.test`, "Landed Save");
     const actor = await rpc<Actor>(app, cookie, "me");
     const own = { spaceId: actor.spaceId, userId: actor.userId, provider: "GMAIL" };
     const cancelled = vi.spyOn(composio, "cancelAuthorizationRequest");
@@ -549,7 +549,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   }
 
   it("keeps a saved authorization on its row when the save reports a failure, so a later begin cannot drop it", async () => {
-    const cookie = await signup(app, `saved-row-${stamp}@rakazo.test`, "Saved Row");
+    const cookie = await signup(app, `saved-row-${stamp}@odb.test`, "Saved Row");
     const actor = await rpc<Actor>(app, cookie, "me");
     const own = { spaceId: actor.spaceId, userId: actor.userId, provider: "GMAIL" };
     const cancelled = vi.spyOn(composio, "cancelAuthorizationRequest");
@@ -588,7 +588,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("removes what a failed begin left under the app's name although its own row is still there", async () => {
-    const cookie = await signup(app, `own-row-${stamp}@rakazo.test`, "Own Row");
+    const cookie = await signup(app, `own-row-${stamp}@odb.test`, "Own Row");
     const actor = await rpc<Actor>(app, cookie, "me");
     const own = { spaceId: actor.spaceId, userId: actor.userId, provider: "linear" };
     const cleanup = { ...own, connectorId: "pipedream" };
@@ -623,7 +623,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("keeps the cleanup another begin recorded for the same app when its own removal finishes", async () => {
-    const cookie = await signup(app, `shared-key-${stamp}@rakazo.test`, "Shared Key");
+    const cookie = await signup(app, `shared-key-${stamp}@odb.test`, "Shared Key");
     const actor = await rpc<Actor>(app, cookie, "me");
     const cleanup = {
       spaceId: actor.spaceId,
@@ -749,7 +749,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("marks a connected account Composio reports dead as needing reconnect", async () => {
-    const cookie = await signup(app, `reconnect-${stamp}@rakazo.test`, "Reconnect");
+    const cookie = await signup(app, `reconnect-${stamp}@odb.test`, "Reconnect");
     const work = await linkGmail(cookie, "Work");
     const personal = await linkGmail(cookie, "Personal");
     const row = await asSystem(handles.prisma).connection.findUniqueOrThrow({
@@ -766,7 +766,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("returns the remote catalog when local reconciliation fails", async () => {
-    const cookie = await signup(app, `db-failure-connections-${stamp}@rakazo.test`, "DB Failure");
+    const cookie = await signup(app, `db-failure-connections-${stamp}@odb.test`, "DB Failure");
     const actor = await rpc<Actor>(app, cookie, "me");
     await connectRemote(composio, actor, "SLACK");
     const pending = await createConnection(actor, "SLACK");
@@ -792,7 +792,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   it("does not mutate local state when the provider catalog fails", async () => {
     const cookie = await signup(
       app,
-      `provider-failure-connections-${stamp}@rakazo.test`,
+      `provider-failure-connections-${stamp}@odb.test`,
       "Provider Failure",
     );
     const actor = await rpc<Actor>(app, cookie, "me");
@@ -809,7 +809,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("routes an emulated Composio app tool with user-scoped connection context", async () => {
-    const cookie = await signup(app, `composio-tool-${stamp}@rakazo.test`, "Composio Tool");
+    const cookie = await signup(app, `composio-tool-${stamp}@odb.test`, "Composio Tool");
     const actor = await rpc<Actor>(app, cookie, "me");
     const started = await rpc<{ connectionId: string; authorizationUrl: null }>(
       app,
@@ -886,7 +886,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("runs Pipedream connection and MCP tool execution through the product registry", async () => {
-    const cookie = await signup(app, `pipedream-${stamp}@rakazo.test`, "Pipedream Connector");
+    const cookie = await signup(app, `pipedream-${stamp}@odb.test`, "Pipedream Connector");
     const actor = await rpc<Actor>(app, cookie, "me");
     const catalog = await rpc<Array<{ connectorId: string; slug: string; connected: boolean }>>(
       app,
@@ -967,7 +967,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("installs Treg, Executor, and custom MCP sources and routes their calls", async () => {
-    const cookie = await signup(app, `mcp-connectors-${stamp}@rakazo.test`, "MCP Connectors");
+    const cookie = await signup(app, `mcp-connectors-${stamp}@odb.test`, "MCP Connectors");
     const actor = await rpc<Actor>(app, cookie, "me");
     const tregCredential = "fake-treg-credential-value";
     const treg = await rpc<{ id: string; secretConfigured: boolean }>(
@@ -1070,7 +1070,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("imports an OpenAPI connector, keeps its credential encrypted, and routes calls", async () => {
-    const cookie = await signup(app, `api-connector-${stamp}@rakazo.test`, "API Connector");
+    const cookie = await signup(app, `api-connector-${stamp}@odb.test`, "API Connector");
     const actor = await rpc<Actor>(app, cookie, "me");
     const credential = "test-connector-secret-value";
     const install = await rpc<{
@@ -1145,7 +1145,7 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("imports a GraphQL connector, introspects operations, and routes calls", async () => {
-    const cookie = await signup(app, `graphql-connector-${stamp}@rakazo.test`, "GraphQL Connector");
+    const cookie = await signup(app, `graphql-connector-${stamp}@odb.test`, "GraphQL Connector");
     const actor = await rpc<Actor>(app, cookie, "me");
     const install = await rpc<{
       id: string;

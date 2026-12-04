@@ -31,10 +31,10 @@ import { BotExportPicker } from "./bot-export-picker";
 import { useAgentImportSource } from "./use-agent-import-source";
 
 /**
- * What the import comes from: a named assistant, a bot's Export from another Rakazo server or
+ * What the import comes from: a named assistant, a bot's Export from another Open DesignBot server or
  * account, or any other assistant that can answer a prompt.
  */
-type Origin = AgentImportAssistant["id"] | "rakazo" | "another";
+type Origin = AgentImportAssistant["id"] | "odb" | "another";
 
 /** Official brand icons for each supported agent import origin. */
 function AgentOriginIcon({ origin }: { origin: Origin }) {
@@ -79,7 +79,7 @@ function AgentOriginIcon({ origin }: { origin: Origin }) {
           />
         </span>
       );
-    case "rakazo":
+    case "odb":
       return (
         <img
           src="/agent-import-icons/loom.svg"
@@ -109,7 +109,7 @@ function originSubtitle(origin: Origin): string {
       return "导入 ~/.hermes 目录或备份";
     case "openclaw":
       return "导入 ~/.openclaw 目录或备份";
-    case "rakazo":
+    case "odb":
       return "导入 Loom 导出的助手文件";
     case "another":
       return "ChatGPT、Claude 等任意助手";
@@ -320,8 +320,8 @@ export function AgentImportForm({
     previewGrokReply,
     previewExport,
     pickGrokFiles,
-    rakazoBots,
-    pickRakazoFiles,
+    odbBots,
+    pickOdbFiles,
     exportBatch,
     setExportBatch,
     exportKeys,
@@ -331,7 +331,7 @@ export function AgentImportForm({
     ready,
   } = source;
   const [archiveInput, setArchiveInput] = useState<HTMLInputElement | null>(null);
-  const [rakazoInput, setRakazoInput] = useState<HTMLInputElement | null>(null);
+  const [odbInput, setOdbInput] = useState<HTMLInputElement | null>(null);
   useEventListener(folderInput, "cancel", stopReading);
   useEventListener(archiveInput, "cancel", stopReading);
   const grokRows = useMemo(
@@ -349,7 +349,7 @@ export function AgentImportForm({
   const [reply, setReply] = useState("");
   const [grokReply, setGrokReply] = useState("");
   const [creating, setCreatingState] = useState(false);
-  // The Rakazo export row a review was opened from.
+  // The Open DesignBot export row a review was opened from.
   const [reviewed, setReviewed] = useState<string | null>(null);
   function setCreating(next: boolean) {
     setCreatingState(next);
@@ -376,12 +376,12 @@ export function AgentImportForm({
         selection: agentImportSelection(plan, { unchecked, destinations, modelUsable }),
       });
       // Keep the list visible while it has any outstanding imports or refusals.
-      const left = rakazoBots.some(({ id }) => id !== reviewed && !exportBatch.created.has(id));
+      const left = odbBots.some(({ id }) => id !== reviewed && !exportBatch.created.has(id));
       if (
-        origin === "rakazo" &&
+        origin === "odb" &&
         reviewed &&
         left &&
-        rakazoBots.some((row) => row.id === reviewed)
+        odbBots.some((row) => row.id === reviewed)
       ) {
         setExportBatch((current) => {
           // Created now, so whatever kept it out of the batch no longer holds.
@@ -425,7 +425,7 @@ export function AgentImportForm({
               onClick={() => setOrigin(item.id)}
             />
           ))}
-          <OriginCard origin="rakazo" name="Loom" onClick={() => setOrigin("rakazo")} />
+          <OriginCard origin="odb" name="Loom" onClick={() => setOrigin("odb")} />
           <OriginCard
             origin="another"
             name={t`Another assistant`}
@@ -473,34 +473,34 @@ export function AgentImportForm({
         </section>
       );
     }
-    if (origin === "rakazo")
+    if (origin === "odb")
       return (
-        <section data-testid="agent-import-rakazo">
+        <section data-testid="agent-import-odb">
           <input
-            ref={setRakazoInput}
+            ref={setOdbInput}
             type="file"
             multiple
             accept=".json,application/json"
-            data-testid="agent-import-rakazo-file"
+            data-testid="agent-import-odb-file"
             className="hidden"
             onChange={(event) => {
-              void pickRakazoFiles(event.target.files);
+              void pickOdbFiles(event.target.files);
               event.target.value = "";
             }}
           />
           <div className="flex items-center gap-2">
             <Button
-              variant={rakazoBots.length ? "outline" : "default"}
+              variant={odbBots.length ? "outline" : "default"}
               disabled={busy || creating}
-              onClick={() => rakazoInput?.click()}
+              onClick={() => odbInput?.click()}
             >
               <Trans>Choose bot exports</Trans>
             </Button>
             {busy ? <Reading /> : null}
           </div>
-          {rakazoBots.length > 0 ? (
+          {odbBots.length > 0 ? (
             <BotExportPicker
-              bots={rakazoBots}
+              bots={odbBots}
               path={ODB_BOT_EXPORT_PATH}
               batch={exportBatch}
               setBatch={setExportBatch}
@@ -592,7 +592,7 @@ export function AgentImportForm({
           <h2 className="truncate text-[17px] leading-6 font-semibold tracking-[-0.015em] text-foreground">
             {origin === "another" ? (
               <Trans>Another assistant</Trans>
-            ) : origin === "rakazo" ? (
+            ) : origin === "odb" ? (
               "Loom"
             ) : (
               (assistantName ?? <Trans>Import an agent</Trans>)

@@ -71,7 +71,7 @@ describe.skipIf(!databaseAvailable)("offline Pi computer approval", () => {
           },
         ],
       });
-      const dataDir = await mkdtemp(path.join(tmpdir(), "rakazo-computer-approval-"));
+      const dataDir = await mkdtemp(path.join(tmpdir(), "odb-computer-approval-"));
       let stop: (() => Promise<void>) | undefined;
       try {
         const { createApp } = await import("@opendesignbot/api/app");
@@ -99,7 +99,7 @@ describe.skipIf(!databaseAvailable)("offline Pi computer approval", () => {
           method: "POST",
           headers: { "content-type": "application/json", origin: fixtureOrigin },
           body: JSON.stringify({
-            email: `computer-approval-${randomUUID()}@rakazo.test`,
+            email: `computer-approval-${randomUUID()}@odb.test`,
             password: "password12",
             name: "Computer approval fixture",
           }),

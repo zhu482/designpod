@@ -27,7 +27,7 @@ describe("computer screen url", () => {
   const actor = {
     spaceId: "workspace-1",
     userId: "user-1",
-    email: "user@rakazo.test",
+    email: "user@odb.test",
     isDeploymentOwner: true,
   } satisfies Actor;
   const computerRow = {
@@ -75,7 +75,7 @@ describe("computer screen url", () => {
         screenProxySecret: "fake-test-secret",
         sandboxProvider: "e2b",
       },
-      dataDir: "/tmp/rakazo-router-test",
+      dataDir: "/tmp/odb-router-test",
     } as unknown as RouterDeps;
     const handler = appHandler(deps);
     const response = await handle(
@@ -213,7 +213,7 @@ describe("computer terminal and file transfer", () => {
   const actor = {
     spaceId: "workspace-1",
     userId: "user-1",
-    email: "user@rakazo.test",
+    email: "user@odb.test",
     isDeploymentOwner: true,
   } satisfies Actor;
   const controlled = {
@@ -291,7 +291,7 @@ describe("computer terminal and file transfer", () => {
         screenProxySecret: "fake-test-secret",
         sandboxProvider: "docker",
       },
-      dataDir: "/tmp/rakazo-router-test",
+      dataDir: "/tmp/odb-router-test",
     } as unknown as RouterDeps;
     const handler = appHandler(deps);
     const call = async (procedure: string, json: Record<string, unknown>) => {
@@ -668,7 +668,7 @@ describe("computer terminal and file transfer", () => {
   });
 
   it("answers 404 when a stopped computer's file is gone", async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "rakazo-computer-read-"));
+    const root = await mkdtemp(path.join(tmpdir(), "odb-computer-read-"));
     try {
       const { call } = setup({ state: "stopped" }, undefined, new LocalAgentHomeStore(root));
       await expect(call("readFile", { path: "gone.json" })).resolves.toMatchObject({
@@ -856,7 +856,7 @@ describe("quarantined computer stop", () => {
               actor: {
                 userId: "user",
                 spaceId: "space",
-                email: "user@rakazo.test",
+                email: "user@odb.test",
                 isDeploymentOwner: true,
               },
             },
@@ -922,7 +922,7 @@ describe("bot restore computer quota", () => {
             actor: {
               spaceId: "space-1",
               userId: "user-1",
-              email: "user@rakazo.test",
+              email: "user@odb.test",
               isDeploymentOwner: true,
             },
           },

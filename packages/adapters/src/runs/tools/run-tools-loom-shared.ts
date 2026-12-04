@@ -52,7 +52,7 @@ export function resolveLoomWorkspacePathForRun(
 
 function createAesSecretCipher(encryptionKey: string): LoomMediaSecretCipher {
   const key = createHash("sha256")
-    .update(encryptionKey || "rakazo-loom-dev-key")
+    .update(encryptionKey || "odb-loom-dev-key")
     .digest();
   return {
     canPersist: () => true,

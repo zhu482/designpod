@@ -3,7 +3,7 @@ import { captureScreenshot, completeOnboarding, signup } from "../helpers/helper
 
 test("a page opens on its own window, ready to install as an app", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 860 });
-  await signup(page, `page-web-app-${Date.now()}@rakazo.test`, "password12", "App Maker");
+  await signup(page, `page-web-app-${Date.now()}@odb.test`, "password12", "App Maker");
   await completeOnboarding(page);
   const title = "Packing list";
   const source = `function Packing() {

@@ -75,7 +75,7 @@
       }
     ],
     "extraMetadata": {
-      "name": "rakazo",
+      "name": "odb",
       "main": "dist/launch.js"
     },
     "mac": {
@@ -90,8 +90,8 @@
       },
       "extraResources": [
         {
-          "from": "build/speech/rakazo-speech",
-          "to": "speech/rakazo-speech"
+          "from": "build/speech/odb-speech",
+          "to": "speech/odb-speech"
         },
         {
           "from": "assets/es.lproj",
@@ -155,7 +155,7 @@
       "verifyUpdateCodeSignature": true
     },
     "linux": {
-      "executableName": "rakazo",
+      "executableName": "odb",
       "icon": "assets/icon.png",
       "target": [
         "AppImage"

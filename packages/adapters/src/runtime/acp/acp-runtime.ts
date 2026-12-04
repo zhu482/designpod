@@ -51,8 +51,8 @@ import type { ToolServer } from "./acp-tool-server.js";
 import { contentHash, turnText } from "./acp-turn.js";
 import { unknownToolText } from "./acp-turn.prompt.js";
 
-/** The MCP server name the CLI sees Rakazo's tools under. */
-export const ACP_TOOL_SERVER = "rakazo";
+/** The MCP server name the CLI sees Open DesignBot's tools under. */
+export const ACP_TOOL_SERVER = "odb";
 
 /**
  * A CLI-run bot has one model, the CLI's, so there is no separate computer mode to switch into:
@@ -74,7 +74,7 @@ const CANCEL_GRACE_MS = 3_000;
 /** Maximum number of idle warm ACP CLI processes kept alive across chats. */
 const MAX_WARM_ACP_PROCESSES = 4;
 
-const agentFolder = privateFolder("rakazo-agent-cli", false);
+const agentFolder = privateFolder("odb-agent-cli", false);
 
 let toolHostModels: Models | undefined;
 
@@ -203,9 +203,9 @@ interface AcpAgentRuntimeOptions {
 /**
  * Runs the turns of the deployment model `descriptor` names through that agent CLI over the Agent
  * Client Protocol; every other model keeps running on `fallback`. The CLI runs the bot's loop with
- * its own tools off: it gets Rakazo's instructions as its system prompt and Rakazo's tools through
- * a loopback MCP endpoint, where each call runs the way any Rakazo tool call runs, approvals and
- * pauses included. Rakazo stores and shows the chat as it does for any bot.
+ * its own tools off: it gets Open DesignBot's instructions as its system prompt and Open DesignBot's tools through
+ * a loopback MCP endpoint, where each call runs the way any Open DesignBot tool call runs, approvals and
+ * pauses included. Open DesignBot stores and shows the chat as it does for any bot.
  */
 export function acpAgentRuntime(
   fallback: AgentRuntime,
@@ -279,14 +279,14 @@ export function acpAgentRuntime(
   return runtime;
 }
 
-/** The CLI used a tool of its own, which Rakazo keeps off. */
+/** The CLI used a tool of its own, which Open DesignBot keeps off. */
 class OwnToolUseError extends Error {}
 
 class TurnAborted extends Error {}
 
 const ACP_LOOM_DIRECTIVE = [
   "## Loom Canvas ACP Execution Rules (Mandatory)",
-  "- Your working directory is an empty isolated sandbox. NEVER run built-in local coding/filesystem tools (`grep`, `glob`, `find`, `ls`, `bash`, `read_file`, `write_file`) to search skills, specs, or Loom canvas files — all canvas cards and workspace files live ONLY in the `rakazo` MCP tools (`loom_generate_artifact`, `loom_generate_media`, `loom_upsert_canvas_card`, `loom_write_file`, `loom_edit_canvas`, `loom_design_system`, `loom_read_canvas`, `loom_read_file`, `loom_search_library_assets`, `loom_use_library_asset`, `loom_browser`).",
+  "- Your working directory is an empty isolated sandbox. NEVER run built-in local coding/filesystem tools (`grep`, `glob`, `find`, `ls`, `bash`, `read_file`, `write_file`) to search skills, specs, or Loom canvas files — all canvas cards and workspace files live ONLY in the `odb` MCP tools (`loom_generate_artifact`, `loom_generate_media`, `loom_upsert_canvas_card`, `loom_write_file`, `loom_edit_canvas`, `loom_design_system`, `loom_read_canvas`, `loom_read_file`, `loom_search_library_assets`, `loom_use_library_asset`, `loom_browser`).",
   "- FAST TURN-1 DISPATCH: Do NOT call `read_file`, `skill_read`, `loom_read_canvas`, `loom_search_library_assets`, or `loom_web_design_kit` before creating a webpage, PPT, story, storyboard, or image unless the user explicitly asks to search saved assets or inspect a file! If MCP tools are behind a tool-search gate, query ONLY the exact target tool name(s) in ONE single search call and invoke them immediately.",
   "- For webpages, 16:9 presentations, and stories/long docs, call `loom_generate_artifact` DIRECTLY—if the webpage/presentation needs 1–3 bespoke photos or illustrations, pass them inside `loom_generate_artifact`'s `images` array instead of calling `loom_generate_media` beforehand. For official/extracted Design Systems (`DESIGN.md` / 官方预设风格), call `loom_design_system` directly (NOT `loom_search_library_assets`).",
   "- When `loom_generate_artifact` or `loom_generate_media` returns `pending: true`, the card is STILL LOADING in the background. NEVER claim the deliverable is already finished—tell the user honestly that the loading card is live on the canvas and generating in the background (it will flip in-place automatically when done), then share your design direction / copy / outline and link `[卡片标题](canvas:<projectId>/<cardId>)` in parallel. Never call it twice or wait.",
@@ -344,7 +344,7 @@ async function runAcpTurn(
 ): Promise<void> {
   const refusal = options.accessCheck
     ? await options.accessCheck()
-    : `${descriptor.label} runs only inside the Rakazo API and worker.`;
+    : `${descriptor.label} runs only inside the Open DesignBot API and worker.`;
   if (refusal) throw new Error(refusal);
   signal.throwIfAborted();
 
@@ -468,7 +468,7 @@ async function runAcpTurn(
     let thinking = false;
     let replaying = false;
 
-    // One call at a time, as Rakazo's tools expect where one call can change what the next acts on
+    // One call at a time, as Open DesignBot's tools expect where one call can change what the next acts on
     // or pause the turn.
     let toolsDone: Promise<unknown> = Promise.resolve();
     const callTool = (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
@@ -519,7 +519,7 @@ async function runAcpTurn(
 
     const refuse = (reason: string) => {
       violation ??= new OwnToolUseError(
-        `${descriptor.label} tried to use its own tools (${reason}), which Rakazo keeps off. The turn was stopped.`,
+        `${descriptor.label} tried to use its own tools (${reason}), which Open DesignBot keeps off. The turn was stopped.`,
       );
       cancelTurn();
       // After any answer the agent is owed has gone out.
@@ -609,7 +609,7 @@ async function runAcpTurn(
             }
             return;
           }
-          // Every call the CLI reports must be one of Rakazo's; anything else means its own
+          // Every call the CLI reports must be one of Open DesignBot's; anything else means its own
           // tools were not off after all.
           if (update.sessionUpdate === "tool_call" || name !== undefined) {
             if (!name || !ownToolCalls.has(name)) refuse(name ?? "an unnamed tool");
@@ -651,7 +651,7 @@ async function runAcpTurn(
             const optionId = typeof preferred?.optionId === "string" ? preferred.optionId : "allow";
             return { outcome: { outcome: "selected", optionId } };
           }
-          // Rakazo's own tools are allowed up front, so a request is for one of the CLI's.
+          // Open DesignBot's own tools are allowed up front, so a request is for one of the CLI's.
           const toolCall = (params.toolCall ?? {}) as Update;
           refuse(String(toolCall.name ?? toolCall.title ?? "a permission request"));
           return { outcome: { outcome: "cancelled" } };
@@ -708,7 +708,7 @@ async function runAcpTurn(
       if (options.fallbackOnModelMismatch) {
         push({ type: "progress", text: `正在启动 ${descriptor.label}…`, activity: true });
       }
-      files = await mkdtemp(join(tmpdir(), "rakazo-agent-cli-turn-"));
+      files = await mkdtemp(join(tmpdir(), "odb-agent-cli-turn-"));
       const toolServer = agentTools.length
         ? // The MCP server code loads only for a turn that serves tools, never at startup.
           await (await import("./acp-tool-server.js")).startToolServer(
@@ -779,7 +779,7 @@ async function runAcpTurn(
           if (sessionCapabilities.resume) {
             opened = await step(agent.request<Update>("session/resume", resume));
           } else {
-            // Loading replays the session's history as updates; Rakazo already shows it.
+            // Loading replays the session's history as updates; Open DesignBot already shows it.
             replaying = true;
             opened = await step(agent.request<Update>("session/load", resume));
           }
@@ -909,7 +909,7 @@ async function runAcpTurn(
         `${descriptor.label} reached its limit of steps in one turn before it finished.`,
       );
     }
-    // Only a finished turn, or one Rakazo cancelled itself, is complete.
+    // Only a finished turn, or one Open DesignBot cancelled itself, is complete.
     if (stopReason !== "end_turn" && !(stopReason === "cancelled" && cancelled)) {
       throw new Error(`${descriptor.label} stopped the turn before it finished.`);
     }

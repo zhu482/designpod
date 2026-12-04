@@ -185,7 +185,7 @@ function memoryRing() {
 }
 
 async function setup(homeKeys = ["bot-1"]) {
-  const root = await mkdtemp(path.join(tmpdir(), "rakazo-object-homes-"));
+  const root = await mkdtemp(path.join(tmpdir(), "odb-object-homes-"));
   dirs.push(root);
   const rows: ComputerRow[] = homeKeys.map((homeKey, index) => ({
     id: `computer-${index + 1}`,
@@ -209,7 +209,7 @@ async function setup(homeKeys = ["bot-1"]) {
   const store = new ObjectAgentHomeStore(root, storage, records);
   /** Another API or worker host: same bucket and database, its own empty cache. */
   const otherHost = async () => {
-    const otherRoot = await mkdtemp(path.join(tmpdir(), "rakazo-object-homes-"));
+    const otherRoot = await mkdtemp(path.join(tmpdir(), "odb-object-homes-"));
     dirs.push(otherRoot);
     return new ObjectAgentHomeStore(otherRoot, storage, records);
   };
@@ -223,7 +223,7 @@ function keptObjects(versions: readonly VersionRow[]) {
 
 /** A sandbox export staged for `commit`. */
 async function staged(files: Record<string, string>) {
-  const dir = await mkdtemp(path.join(tmpdir(), "rakazo-object-staging-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "odb-object-staging-"));
   dirs.push(dir);
   for (const [name, content] of Object.entries(files)) {
     await mkdir(path.dirname(path.join(dir, name)), { recursive: true });
@@ -1214,7 +1214,7 @@ describe("the local cache of object-backed homes", () => {
   });
 
   it("moves a local save into place instead of copying it", async () => {
-    const root = await mkdtemp(path.join(tmpdir(), "rakazo-local-homes-"));
+    const root = await mkdtemp(path.join(tmpdir(), "odb-local-homes-"));
     dirs.push(root);
     const store = new LocalAgentHomeStore(root);
     const { sandbox } = remoteSandbox(async function* () {
@@ -1375,7 +1375,7 @@ describe("the local cache of object-backed homes", () => {
     const now = Date.now();
     const old = new Date(now - 60 * 60_000);
     const leftovers = [
-      path.join(root, "staging", "rakazo-workspace-dead"),
+      path.join(root, "staging", "odb-workspace-dead"),
       path.join(root, "homes", ".bot-1.staging-dead"),
     ];
     for (const dir of leftovers) {
