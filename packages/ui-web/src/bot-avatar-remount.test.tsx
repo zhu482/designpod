@@ -12,7 +12,7 @@ it("gives another bot a fresh Open DesignBot avatar, so its new loops join the s
   const root = createRoot(container);
   // Small enough to stay still, which keeps motion observers out of jsdom.
   const avatar = (identity: string, color: string) => (
-    <BotAvatar avatarSet="rakazo" identity={identity} color={color} size={20} />
+    <BotAvatar avatarSet="odb" identity={identity} color={color} size={20} />
   );
   act(() => root.render(avatar("bot-a", "#8B5CF6")));
   const first = container.querySelector("svg");

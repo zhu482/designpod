@@ -11,7 +11,7 @@ export function CanvasEmptyState({ canDropFiles }: { canDropFiles: boolean }) {
         <span>{canDropFiles ? copy.dropFiles : copy.addContent}</span>
         <span className={styles.gesture} aria-hidden="true">
           <span className={styles.ripple} />
-          <MousePointer2 className={styles.pointer} size={30} strokeWidth={1.5} />
+          <MousePointer2 className={styles.pointer} size={30} strokeWidth={1.75} />
         </span>
         <span>{copy.startCreating}</span>
       </div>

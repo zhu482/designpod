@@ -233,7 +233,7 @@ export function StoryboardGenerationComposer({
         </div>
         <div className="minimax-image-toolbar-right">
           <Button type="submit" variant="primary" size="icon" className="minimax-image-submit basic-output-submit" disabled={!canGenerate} aria-label={running ? sb.panel.generatingScript : sb.panel.generateScript} aria-busy={running}>
-            {running ? <span className="basic-output-spinner" /> : <ArrowUp size={16} strokeWidth={2.2} aria-hidden="true" />}
+            {running ? <span className="basic-output-spinner" /> : <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />}
           </Button>
         </div>
       </div>

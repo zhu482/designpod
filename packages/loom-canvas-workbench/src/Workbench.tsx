@@ -6710,7 +6710,7 @@ function FlowHome({
           <CanvasAddNodeMenu
             open={workflowMenuOpen}
             onOpenChange={setWorkflowMenuOpen}
-            trigger={<Button variant="primary" size="icon" className={`dock-primary loom-tooltip${workflowMenuOpen ? ' is-active' : ''}`} data-tooltip={addNodeChrome.addNode} data-tooltip-placement="top" aria-label={addNodeChrome.startWorkflow}><Icon name="plus" size={18} strokeWidth={1.6} /></Button>}
+            trigger={<Button variant="primary" size="icon" className={`dock-primary loom-tooltip${workflowMenuOpen ? ' is-active' : ''}`} data-tooltip={addNodeChrome.addNode} data-tooltip-placement="top" aria-label={addNodeChrome.startWorkflow}><Icon name="plus" size={18} strokeWidth={1.75} /></Button>}
             onAddNode={kind => addNodeFromCatalog(kind)}
           />
         </div>

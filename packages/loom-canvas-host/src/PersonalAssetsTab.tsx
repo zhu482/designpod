@@ -17,7 +17,7 @@ import {
   Layers,
   LayoutGrid,
   List,
-  MoreHorizontal,
+  Ellipsis,
   Music,
   Pencil,
   Plus,
@@ -775,7 +775,7 @@ export function PersonalAssetsTab({
                   title="更多操作"
                   onClick={(event) => openMenu(event, asset)}
                 >
-                  <MoreHorizontal size={14} />
+                  <Ellipsis size={14} strokeWidth={1.75} aria-hidden="true" />
                 </button>
               </div>
             </article>

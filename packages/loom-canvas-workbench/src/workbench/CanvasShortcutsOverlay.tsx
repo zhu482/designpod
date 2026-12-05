@@ -76,7 +76,7 @@ export function CanvasShortcutsOverlay({
         <header className="loom-shortcuts-head">
           <div className="loom-shortcuts-title-wrap">
             <span className="loom-shortcuts-icon">
-              <Keyboard size={16} strokeWidth={1.9} aria-hidden="true" />
+              <Keyboard size={16} strokeWidth={1.75} aria-hidden="true" />
             </span>
             <div>
               <h2>画布快捷键</h2>
@@ -89,7 +89,7 @@ export function CanvasShortcutsOverlay({
             aria-label="关闭快捷键面板"
             onClick={onClose}
           >
-            <X size={15} strokeWidth={2} aria-hidden="true" />
+            <X size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </header>
 

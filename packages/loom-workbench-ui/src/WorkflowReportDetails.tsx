@@ -106,7 +106,7 @@ export function WorkflowReportDetails({ title, value, placement = 'center', onSa
       <div className={styles.controls}>
         {saving && <span className={styles.saveStatus} role="status">{wu().m9ca32f98}</span>}
         {message && <><span className={styles.saveStatus} role="alert">{message}</span><Button variant="ghost" onClick={() => void save()}>{wu().me2d53a6d}</Button></>}
-        <Button variant="ghost" className={styles.closeButton} aria-label={wu().mefa5b01f} onClick={close}><X size={18} strokeWidth={1.8} aria-hidden="true" /></Button>
+        <Button variant="ghost" className={styles.closeButton} aria-label={wu().mefa5b01f} onClick={close}><X size={18} strokeWidth={1.75} aria-hidden="true" /></Button>
       </div>
     </header>
     <div className={styles.content} tabIndex={0}>

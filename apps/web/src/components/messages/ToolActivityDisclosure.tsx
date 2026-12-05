@@ -7,7 +7,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@opendesignbot/ui-web/components/ui/collapsible";
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Clock } from "lucide-react";
 import type { ReactNode } from "react";
 import { Fragment } from "react";
 import { toolStepCount } from "../../lib/chat/tool-activity-view";
@@ -48,13 +48,17 @@ export function ToolSteps({
             ) : null}
             <div className="flex min-w-0 items-center gap-2 leading-5">
               <span
-                className={`text-label ${
+                className={`inline-flex shrink-0 items-center ${
                   isCurrent
                     ? "text-warning motion-safe:animate-[rkPulse_1.2s_ease-in-out_infinite]"
                     : "text-success"
                 }`}
               >
-                {isCurrent ? "◷" : "✓"}
+                {isCurrent ? (
+                  <Clock className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Check className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                )}
               </span>
               <span
                 className={`min-w-0 flex-1 truncate text-body-sm ${

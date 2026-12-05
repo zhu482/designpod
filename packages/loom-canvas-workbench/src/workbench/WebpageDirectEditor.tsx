@@ -559,7 +559,7 @@ export function WebpageDirectEditor({
                 aria-label="层级"
                 onClick={() => setSubPanel(current => current === 'layers' ? 'none' : 'layers')}
               >
-                <Layers size={14} strokeWidth={1.85} />
+                <Layers size={14} strokeWidth={1.75} />
                 <span>层级</span>
               </button>
 
@@ -571,7 +571,7 @@ export function WebpageDirectEditor({
                   aria-label={copy.webStyleTweak}
                   onClick={() => setSubPanel(current => current === 'style' ? 'none' : 'style')}
                 >
-                  <Palette size={14} strokeWidth={1.85} />
+                  <Palette size={14} strokeWidth={1.75} />
                   <span>{copy.webStyleTweak}</span>
                 </button>
               )}
@@ -586,7 +586,7 @@ export function WebpageDirectEditor({
                     disabled={busy || !onUploadImage}
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    <Upload size={14} strokeWidth={1.85} />
+                    <Upload size={14} strokeWidth={1.75} />
                     <span>上传</span>
                   </button>
                   <button
@@ -600,7 +600,7 @@ export function WebpageDirectEditor({
                       setSubPanel(current => current === 'url' ? 'none' : 'url');
                     }}
                   >
-                    <Link2 size={14} strokeWidth={1.85} />
+                    <Link2 size={14} strokeWidth={1.75} />
                     <span>URL 换图</span>
                   </button>
                   <button
@@ -619,7 +619,7 @@ export function WebpageDirectEditor({
                       }
                     }}
                   >
-                    <Wand2 size={14} strokeWidth={1.85} />
+                    <Wand2 size={14} strokeWidth={1.75} />
                     <span>AI 生图</span>
                   </button>
                 </>
@@ -638,7 +638,7 @@ export function WebpageDirectEditor({
                   setSubPanel('none');
                 }}
               >
-                <Sparkles size={13.5} strokeWidth={1.9} />
+                <Sparkles size={13.5} strokeWidth={1.75} />
                 <span>发给 AI</span>
               </button>
 
@@ -652,7 +652,7 @@ export function WebpageDirectEditor({
                 disabled={busy}
                 onClick={handleDeleteSelected}
               >
-                <Trash2 size={14} strokeWidth={1.85} />
+                <Trash2 size={14} strokeWidth={1.75} />
               </button>
             </div>
 
@@ -797,9 +797,9 @@ export function WebpageDirectEditor({
                       onClick={() => selectElement(item.element, true)}
                     >
                       <span className={styles.layerRowLeft}>
-                        {item.kind === 'text' ? <Type size={13} strokeWidth={1.85} />
-                          : item.kind === 'image' ? <ImageIcon size={13} strokeWidth={1.85} />
-                            : <Square size={13} strokeWidth={1.85} />}
+                        {item.kind === 'text' ? <Type size={13} strokeWidth={1.75} />
+                          : item.kind === 'image' ? <ImageIcon size={13} strokeWidth={1.75} />
+                            : <Square size={13} strokeWidth={1.75} />}
                         <span className={styles.layerRowLabel}>{item.label}</span>
                       </span>
                       {item.selected ? <span className={styles.layerSelectedTag}>已选</span> : null}

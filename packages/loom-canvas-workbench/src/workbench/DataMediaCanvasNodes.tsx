@@ -260,7 +260,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
 
       <div className="basic-canvas-label node-drag-surface">
         <span className="basic-node-kind-icon" aria-hidden="true">
-          <Table2 size={14} strokeWidth={1.85} />
+          <Table2 size={14} strokeWidth={1.75} />
         </span>
         <CanvasEditableTitle
           title={node.title || '数据表'}
@@ -286,7 +286,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
               openDetail();
             }}
           >
-            <Maximize2 size={14} strokeWidth={1.85} aria-hidden="true" />
+            <Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>预览</span>
           </button>
           <button
@@ -303,7 +303,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
               }
             }}
           >
-            <Search size={14} strokeWidth={1.85} aria-hidden="true" />
+            <Search size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>筛选</span>
           </button>
           <button
@@ -315,7 +315,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
               handleCopyTsv();
             }}
           >
-            {copied ? <Check size={14} strokeWidth={1.85} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.85} aria-hidden="true" />}
+            {copied ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
             <span>{copied ? '已复制' : '复制'}</span>
           </button>
           <button
@@ -327,7 +327,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
               handleExportCsv();
             }}
           >
-            <Download size={14} strokeWidth={1.85} aria-hidden="true" />
+            <Download size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>CSV</span>
           </button>
           {originalFileUrl ? (
@@ -338,7 +338,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
               onClick={(e) => e.stopPropagation()}
               className="basic-output-open"
             >
-              <Download size={14} strokeWidth={1.85} aria-hidden="true" />
+              <Download size={14} strokeWidth={1.75} aria-hidden="true" />
               <span>原文件</span>
             </a>
           ) : null}
@@ -606,7 +606,7 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
 
       <div className="basic-canvas-label node-drag-surface">
         <span className="basic-node-kind-icon" aria-hidden="true">
-          <BarChart3 size={14} strokeWidth={1.85} />
+          <BarChart3 size={14} strokeWidth={1.75} />
         </span>
         <CanvasEditableTitle
           title={displayTitle}
@@ -632,7 +632,7 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
                 }}
                 className="basic-output-open"
               >
-                <Download size={14} strokeWidth={1.85} aria-hidden="true" />
+                <Download size={14} strokeWidth={1.75} aria-hidden="true" />
                 <span>SVG</span>
               </button>
               <button
@@ -645,7 +645,7 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
                 }}
                 className="basic-output-open"
               >
-                <Download size={14} strokeWidth={1.85} aria-hidden="true" />
+                <Download size={14} strokeWidth={1.75} aria-hidden="true" />
                 <span>PNG</span>
               </button>
               <span className="basic-output-primary-divider" aria-hidden="true" />
@@ -766,7 +766,7 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
 
       <div className="basic-canvas-label node-drag-surface">
         <span className="basic-node-kind-icon" aria-hidden="true">
-          <Music2 size={14} strokeWidth={1.85} />
+          <Music2 size={14} strokeWidth={1.75} />
         </span>
         <CanvasEditableTitle
           title={displayTitle}
@@ -792,7 +792,7 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
                 onClick={(e) => e.stopPropagation()}
                 className="basic-output-open"
               >
-                <Download size={14} strokeWidth={1.85} aria-hidden="true" />
+                <Download size={14} strokeWidth={1.75} aria-hidden="true" />
                 <span>下载</span>
               </a>
               <span className="basic-output-primary-divider" aria-hidden="true" />

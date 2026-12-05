@@ -1,4 +1,5 @@
 import React from 'react';
+import { X } from 'lucide-react';
 import { Button } from '@loom/components';
 import type { ClipEditorExportFormat, ClipEditorExportQuality } from '@loom/contracts';
 import { projectFileUrl } from '../platform/api-base';
@@ -25,7 +26,7 @@ export function ClipExportPanel({ timeline, title, controller, onClose }: { time
   }, [onClose]);
   return <div className={styles.exportBackdrop} onPointerDown={event => { event.stopPropagation(); if (event.target === event.currentTarget) onClose(); }}>
     <section className={styles.exportPanel} role="dialog" aria-modal="true" aria-label={cep().exportClip}>
-      <header><div><strong>{cep().exportClip}</strong><span>{timeline.width || 1280} × {timeline.height || 720}</span></div><Button variant="ghost" size="icon" aria-label={cep().closeExport} onClick={onClose}>×</Button></header>
+      <header><div><strong>{cep().exportClip}</strong><span>{timeline.width || 1280} × {timeline.height || 720}</span></div><Button variant="ghost" size="icon" aria-label={cep().closeExport} onClick={onClose}><X size={15} strokeWidth={1.75} aria-hidden="true" /></Button></header>
       <div className={styles.exportFields}>
         <label><span>{cep().format}</span><select value={format} disabled={busy} onChange={event => setFormat(event.target.value as ClipEditorExportFormat)}><option value="mp4">{cep().videoMp4}</option><option value="png">{cep().framePng}</option><option value="webp">{cep().frameWebp}</option></select></label>
         <label><span>{cep().quality}</span><select value={quality} disabled={busy} onChange={event => setQuality(event.target.value as ClipEditorExportQuality)}><option value="draft">{cep().draft}</option><option value="standard">{cep().standard}</option><option value="high">{cep().high}</option></select></label>

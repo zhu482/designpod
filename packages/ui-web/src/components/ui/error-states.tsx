@@ -1,5 +1,5 @@
 import {
-  AlertTriangle,
+  TriangleAlert,
   Check,
   CircleAlert,
   Copy,
@@ -115,7 +115,7 @@ export function InlineFieldError({
     >
       <CircleAlert
         className="mt-[3px] size-3.5 shrink-0 text-destructive/80"
-        strokeWidth={1.9}
+        strokeWidth={1.75}
         aria-hidden="true"
       />
       <span className="min-w-0 break-words">{message}</span>
@@ -181,9 +181,9 @@ export const FailureStateCard = React.forwardRef<
   const IconNode =
     icon ??
     (tone === "warning" ? (
-      <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400" strokeWidth={1.85} />
+      <TriangleAlert className="size-4 text-amber-600 dark:text-amber-400" strokeWidth={1.75} />
     ) : (
-      <CircleAlert className="size-4 text-muted-foreground" strokeWidth={1.85} />
+      <CircleAlert className="size-4 text-muted-foreground" strokeWidth={1.75} />
     ));
 
   if (variant === "bar") {
@@ -249,7 +249,7 @@ export const FailureStateCard = React.forwardRef<
               onClick={onDismiss}
               className="grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <X className="size-3.5" strokeWidth={2} />
+              <X className="size-3.5" strokeWidth={1.75} />
             </button>
           ) : null}
         </div>

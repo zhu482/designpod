@@ -631,7 +631,7 @@ export function LoomInlineTextEditor({
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => toggleHeading(1)}
       >
-        <Heading1 size={17} strokeWidth={1.85} aria-hidden="true" />
+        <Heading1 size={17} strokeWidth={1.75} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -642,7 +642,7 @@ export function LoomInlineTextEditor({
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => toggleHeading(2)}
       >
-        <Heading2 size={17} strokeWidth={1.85} aria-hidden="true" />
+        <Heading2 size={17} strokeWidth={1.75} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -653,7 +653,7 @@ export function LoomInlineTextEditor({
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => toggleHeading(3)}
       >
-        <Heading3 size={17} strokeWidth={1.85} aria-hidden="true" />
+        <Heading3 size={17} strokeWidth={1.75} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -664,7 +664,7 @@ export function LoomInlineTextEditor({
         onMouseDown={(event) => event.preventDefault()}
         onClick={setParagraph}
       >
-        <Pilcrow size={16} strokeWidth={1.85} aria-hidden="true" />
+        <Pilcrow size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
 
       <span className="markdown-word-toolbar-divider" aria-hidden="true" />
@@ -678,7 +678,7 @@ export function LoomInlineTextEditor({
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => runCommand("bold")}
       >
-        <Bold size={16} strokeWidth={2.1} aria-hidden="true" />
+        <Bold size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -689,7 +689,7 @@ export function LoomInlineTextEditor({
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => runCommand("italic")}
       >
-        <Italic size={16} strokeWidth={1.9} aria-hidden="true" />
+        <Italic size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -700,7 +700,7 @@ export function LoomInlineTextEditor({
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => runCommand("insertUnorderedList")}
       >
-        <List size={17} strokeWidth={1.85} aria-hidden="true" />
+        <List size={17} strokeWidth={1.75} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -711,7 +711,7 @@ export function LoomInlineTextEditor({
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => runCommand("insertOrderedList")}
       >
-        <ListOrdered size={17} strokeWidth={1.85} aria-hidden="true" />
+        <ListOrdered size={17} strokeWidth={1.75} aria-hidden="true" />
       </button>
     </div>
   );

@@ -84,7 +84,7 @@ export function CanvasFailedState({
         onDoubleClick={(event) => event.stopPropagation()}
       >
         <span className="loom-canvas-failed-compact-icon" aria-hidden="true">
-          <X size={11} strokeWidth={2.3} />
+          <X size={11} strokeWidth={1.75} />
         </span>
         <span className="loom-canvas-failed-compact-text" title={rawError || undefined}>
           {reason}
@@ -111,7 +111,7 @@ export function CanvasFailedState({
               onRetry();
             }}
           >
-            <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
+            <RefreshCw size={12} strokeWidth={1.75} aria-hidden="true" />
             <span>重试</span>
           </button>
         ) : null}
@@ -123,9 +123,9 @@ export function CanvasFailedState({
     <div className="loom-canvas-failed-wrap" data-kind={kind} role="alert">
       <div className="loom-canvas-failed-stage">
         <span className="loom-canvas-failed-icon" aria-hidden="true">
-          <Sparkles size={22} strokeWidth={1.65} />
+          <Sparkles size={22} strokeWidth={1.75} />
           <span className="loom-canvas-failed-badge" aria-hidden="true">
-            <X size={12} strokeWidth={2.2} />
+            <X size={12} strokeWidth={1.75} />
           </span>
         </span>
         <div className="loom-canvas-failed-copy">
@@ -148,7 +148,7 @@ export function CanvasFailedState({
                   onRetry();
                 }}
               >
-                <RefreshCw size={14.5} strokeWidth={1.9} aria-hidden="true" />
+                <RefreshCw size={14.5} strokeWidth={1.75} aria-hidden="true" />
                 <span>{retryLabel}</span>
               </button>
             ) : null}

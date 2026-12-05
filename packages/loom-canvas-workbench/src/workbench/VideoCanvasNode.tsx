@@ -235,7 +235,7 @@ export function VideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
           ) : (
             <CanvasEmptyCardSurface
               interactive={false}
-              icon={<Icon name="video" size={22} strokeWidth={1.7} />}
+              icon={<Icon name="video" size={22} strokeWidth={1.75} />}
               hint={vn().errors.noVideoModel}
               ariaLabel={vn().ui.previewArea}
             />
@@ -933,7 +933,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
               openVideoDetail();
             }}
           >
-            <Maximize2 size={14.5} strokeWidth={1.85} aria-hidden="true" />
+            <Maximize2 size={14.5} strokeWidth={1.75} aria-hidden="true" />
             <span>{vn().ui.openDetail}</span>
           </Button>
           <span className="basic-output-primary-divider" aria-hidden="true" />
@@ -945,13 +945,13 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
               {
                 id: 'preview-video',
                 label: vn().labels.enlargePreview,
-                icon: <Eye size={14} strokeWidth={1.85} aria-hidden="true" />,
+                icon: <Eye size={14} strokeWidth={1.75} aria-hidden="true" />,
                 onSelect: () => setPreviewOpen(true),
               },
               {
                 id: 'download-video',
                 label: vn().ui.downloadVideo,
-                icon: <Download size={14} strokeWidth={1.85} aria-hidden="true" />,
+                icon: <Download size={14} strokeWidth={1.75} aria-hidden="true" />,
                 onSelect: downloadActive,
               },
             ]}
@@ -1023,7 +1023,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
           />
         ) : (
           <CanvasEmptyCardSurface
-            icon={<Icon name="video" size={22} strokeWidth={1.7} />}
+            icon={<Icon name="video" size={22} strokeWidth={1.75} />}
             hint="拖入视频，或点击输入提示词生成"
             ariaLabel={vn().ui.previewArea}
           />
@@ -1607,7 +1607,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
                 title={busy ? statusText : canRetrieve ? vn().status.retrieveExisting : vn().labels.generateVideo}
                 disabled={disabled || !hasPromptSource || !supportsCurrentMode || !hasRequiredImages || !selectedProviderReady}
               >
-                {busy || submitting ? <span className="basic-output-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.2} aria-hidden="true" />}
+                {busy || submitting ? <span className="basic-output-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />}
               </Button>
             </div>
           </div>

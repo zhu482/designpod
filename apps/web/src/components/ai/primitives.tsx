@@ -1,5 +1,6 @@
 import { useNow } from "@opendesignbot/chat-ui/hooks";
 import { cn } from "@opendesignbot/ui-web";
+import { Check } from "lucide-react";
 import { useState } from "react";
 import "./beautiful-ui.css";
 
@@ -92,19 +93,7 @@ export function SuccessPop({ label }: { label: string }) {
   return (
     <span role="status" className="flex items-center gap-2">
       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-success text-background motion-safe:animate-[bui-pop-in_300ms_cubic-bezier(0.23,1,0.32,1)_both]">
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
-        >
-          <path d="M20 6L9 17l-5-5" />
-        </svg>
+        <Check className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
       </span>
       <span className="text-body-sm font-medium text-foreground motion-safe:animate-[bui-fade-up_350ms_cubic-bezier(0.23,1,0.32,1)_100ms_both]">
         {label}

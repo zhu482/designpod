@@ -4,7 +4,7 @@ import { bestEffort } from "@opendesignbot/logging";
 import type { Notification } from "pg";
 import { Client } from "pg";
 
-const POSTGRES_CHANNEL = "rakazo_events";
+const POSTGRES_CHANNEL = "odb_events";
 const MAX_NOTIFY_PAYLOAD_BYTES = 7_900;
 
 type Subscriber = (payload: string) => void;

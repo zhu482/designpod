@@ -695,7 +695,7 @@ function AgentNodeConfigCard({ data }: { data: EditorNodeData }) {
     <div className="workflow-agent-card-config">
       <header className="workflow-agent-card-header">
         <div className="workflow-agent-card-title">
-          <Icon name={WORKFLOW_NODE_ICONS.agent} size={17} strokeWidth={1.7}/><span className={stepStyles.cardNumber}>{data.cardNumber}</span>
+          <Icon name={WORKFLOW_NODE_ICONS.agent} size={17} strokeWidth={1.75}/><span className={stepStyles.cardNumber}>{data.cardNumber}</span>
           {renaming ? <Input
             className={`${stepStyles.titleInput} nodrag nowheel`}
             aria-label={wu().mfdbdcbcd}
@@ -734,7 +734,7 @@ function AgentNodeConfigCard({ data }: { data: EditorNodeData }) {
           aria-label={wu().deleteNamed(data.title)}
           onPointerDown={event => event.stopPropagation()}
           onClick={event => { event.stopPropagation(); data.onDelete?.(); }}
-        ><Icon name="close" size={14} strokeWidth={1.6}/></Button>
+        ><Icon name="close" size={14} strokeWidth={1.75}/></Button>
       </header>
 
       <div className="workflow-agent-prompt-field workflow-agent-prompt-entry nodrag nowheel" onPointerDown={event => event.stopPropagation()}>
@@ -879,7 +879,7 @@ function AgentNodeConfigCard({ data }: { data: EditorNodeData }) {
         <div onPointerDown={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setKnowledgeOpen(false); } }}>
           <header className="workflow-agent-knowledge-popover-header">
             <div><strong>{wu().m7e95a8a3}</strong><small>{wu().m5485e212}</small></div>
-            <button type="button" aria-label={wu().mb5f721d4} onClick={() => setKnowledgeOpen(false)}>×</button>          </header>
+            <button type="button" aria-label={wu().mb5f721d4} onClick={() => setKnowledgeOpen(false)}><Icon name="close" size={14} /></button>          </header>
           <KnowledgePicker
             knowledgeIds={config.knowledgeIds}
             wikis={data.knowledgeWikis || []}
@@ -918,7 +918,7 @@ function AgentNodeConfigCard({ data }: { data: EditorNodeData }) {
                     onClick={() => setKnowledgeDetailMode('source')}
                   >{wu().ma55afe4b}</button>
                 </div>
-                <button className="workflow-knowledge-detail-close" type="button" aria-label={wu().m60e47eeb} onClick={() => setKnowledgeDetail(null)}>×</button>
+                <button className="workflow-knowledge-detail-close" type="button" aria-label={wu().m60e47eeb} onClick={() => setKnowledgeDetail(null)}><Icon name="close" size={14} /></button>
               </div>
             </header>
             <div className="workflow-knowledge-detail-content">
@@ -944,7 +944,7 @@ function AgentNodeConfigCard({ data }: { data: EditorNodeData }) {
 function StepSelect(props: React.ComponentProps<typeof Select>) {
   return <span className={stepStyles.selectField}>
     <Select {...props}/>
-    <Icon name="chevron-down" size={12} strokeWidth={1.7}/>
+    <Icon name="chevron-down" size={12} strokeWidth={1.75}/>
   </span>;
 }
 
@@ -1021,7 +1021,7 @@ function ClarificationNodeConfigCard({ data }: { data: EditorNodeData }) {
                   {(Object.entries(clarificationTypeLabels()) as Array<[WorkflowClarificationQuestionConfig['type'], string]>).map(([type, label]) => (
                     <button key={type} type="button" aria-pressed={question.type === type} onClick={() => updateQuestion(question.id, { type })}>{label}</button>                  ))}
                 </div>
-                <button className={inquiryStyles.remove} type="button" aria-label={wu().deleteQuestion(index + 1)} disabled={config.questions.length <= 1} onClick={() => patchConfig({ questions: config.questions.filter(item => item.id !== question.id) })}>×</button>              </header>
+                <button className={inquiryStyles.remove} type="button" aria-label={wu().deleteQuestion(index + 1)} disabled={config.questions.length <= 1} onClick={() => patchConfig({ questions: config.questions.filter(item => item.id !== question.id) })}><Icon name="close" size={14} /></button>              </header>
               <input
                 aria-label={question.titleMode === 'ai' ? wu().questionDirection(index + 1) : wu().questionTitle(index + 1)}                value={question.titleMode === 'ai' ? question.titleDirection : question.title}
                 placeholder={question.titleMode === 'ai' ? wu().m33446f4a : wu().mf578d8be}
@@ -1160,10 +1160,10 @@ function WorkflowEditorNode({ data, selected }: NodeProps<Node<EditorNodeData>>)
         aria-label={wu().deleteNamed(data.title)}
         onPointerDown={event => event.stopPropagation()}
         onClick={event => { event.stopPropagation(); data.onDelete?.(); }}
-      ><Icon name="close" size={14} strokeWidth={1.6} /></button>}
+      ><Icon name="close" size={14} strokeWidth={1.75} /></button>}
       {start ? (
         <div className="workflow-start-card-inner">
-          <span className="workflow-start-card-kind"><Icon name="arrow-right" size={13} strokeWidth={1.7} />{wu().m79cc871c}</span>          {editingStartTitle ? (
+          <span className="workflow-start-card-kind"><Icon name="arrow-right" size={13} strokeWidth={1.75} />{wu().m79cc871c}</span>          {editingStartTitle ? (
             <Input
               ref={startTitleInputRef}
               className={`workflow-start-card-title-input ${stepStyles.titleInput} nodrag nowheel`}
@@ -1208,7 +1208,7 @@ function WorkflowEditorNode({ data, selected }: NodeProps<Node<EditorNodeData>>)
         <ResultNodeConfigCard data={data} />
       ) : (
         <div className="workflow-stage-card-inner">
-          <strong className="workflow-stage-card-title">{data.kind === 'branch' && <Icon name={WORKFLOW_NODE_ICONS.branch} size={17} strokeWidth={1.7}/>}<span className={stepStyles.cardNumber}>{data.cardNumber}</span><span>{data.title}</span>{data.kind === 'branch' && <small>{normalizedBranchConfig(data.branchConfig).routes.length} {wu().branchCountLabel}</small>}</strong>
+          <strong className="workflow-stage-card-title">{data.kind === 'branch' && <Icon name={WORKFLOW_NODE_ICONS.branch} size={17} strokeWidth={1.75}/>}<span className={stepStyles.cardNumber}>{data.cardNumber}</span><span>{data.title}</span>{data.kind === 'branch' && <small>{normalizedBranchConfig(data.branchConfig).routes.length} {wu().branchCountLabel}</small>}</strong>
           {data.kind === 'branch' ? (
             <>
               <div className="workflow-agent-prompt-field workflow-agent-prompt-entry nodrag nowheel" onPointerDown={event => event.stopPropagation()}>
@@ -1452,7 +1452,7 @@ function WorkflowEditorEdge({
                 data?.onDelete?.(id);
               }}
             >
-              <Icon name="trash" size={13} strokeWidth={1.55} />
+              <Icon name="trash" size={13} strokeWidth={1.75} />
             </button>
           </div>
         </EdgeLabelRenderer>
@@ -2378,7 +2378,7 @@ function WorkflowEditorContent({
             </button>;
           })}
         </div> : null}
-        <button type="button" className={`dock-primary${nodeMenuOpen ? ' is-active' : ''}`} onClick={() => setNodeMenuOpen(open => !open)} aria-label={wu().m87cf1cff} aria-haspopup="menu" aria-expanded={nodeMenuOpen}><Icon name="plus" size={18} strokeWidth={1.8} /></button>
+        <button type="button" className={`dock-primary${nodeMenuOpen ? ' is-active' : ''}`} onClick={() => setNodeMenuOpen(open => !open)} aria-label={wu().m87cf1cff} aria-haspopup="menu" aria-expanded={nodeMenuOpen}><Icon name="plus" size={18} strokeWidth={1.75} /></button>
       </div>
     );
   }
@@ -2504,7 +2504,7 @@ function WorkflowEditorContent({
             onDirtyChange?.(false);
             onBack();
           }} aria-label={backLabel}><Icon name="arrow-right" size={17} className="workflow-editor-back-icon" /></Button>
-          <div className="workflow-editor-title-pill" title={displayedWorkflowTitle}><Icon name="layers" size={16} strokeWidth={1.55} /><strong>{displayedWorkflowTitle}</strong></div>        </div>
+          <div className="workflow-editor-title-pill" title={displayedWorkflowTitle}><Icon name="layers" size={16} strokeWidth={1.75} /><strong>{displayedWorkflowTitle}</strong></div>        </div>
         <div className="workflow-editor-actions">
           <span className={dirty || newWorkflow ? 'is-dirty' : ''}>{saving ? wu().m6644f061 : dirty ? wu().mb2680641 : newWorkflow ? wu().notSavedYet : wu().mcdfab96f}</span>
           {onDelete ? <Button variant="ghost" className={deleteArmed ? 'is-danger is-armed' : 'is-danger'} type="button" disabled={loading || Boolean(error) || deleting} onClick={() => { void deleteWorkflow(); }}>{deleting ? wu().m60793243 : deleteArmed ? wu().m3c06abe1 : wu().mfac0de7a}</Button> : null}

@@ -98,7 +98,7 @@ describe("CreateBotDialog", () => {
 
   it("sends the Open DesignBot preview id without an organic family", async () => {
     const onCreate = vi.fn(async (_input: CreateBotDialogInput) => undefined);
-    await render(onCreate, "rakazo");
+    await render(onCreate, "odb");
     await typeName("Scout");
     await click(button("Create"));
     const input = onCreate.mock.lastCall![0];
@@ -113,7 +113,7 @@ describe("CreateBotDialog", () => {
     const onCreate = vi
       .fn(async (_input: CreateBotDialogInput) => undefined)
       .mockRejectedValueOnce(new Error("Try again"));
-    await render(onCreate, "rakazo");
+    await render(onCreate, "odb");
     await click(button("Color #00C972"));
     await typeName("Scout");
     await click(button("Create"));
@@ -175,10 +175,10 @@ it("retains the preview identity and colour through rerenders and a retry", asyn
   const onCreate = vi
     .fn(async (_input: CreateBotDialogInput) => undefined)
     .mockRejectedValueOnce(new Error("Try again"));
-  await render(onCreate, "rakazo");
+  await render(onCreate, "odb");
   const colour = document.querySelector(".odb-logo-avatar")!.getAttribute("data-color");
   await typeName("First name");
-  await render(onCreate, "rakazo");
+  await render(onCreate, "odb");
   expect(document.querySelector(".odb-logo-avatar")!.getAttribute("data-color")).toBe(colour);
   await click(button("Create"));
   const first = onCreate.mock.lastCall![0];

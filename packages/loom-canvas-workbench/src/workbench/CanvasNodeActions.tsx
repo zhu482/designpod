@@ -104,7 +104,7 @@ export function CanvasNodeActions({
       {onDownload ? (
         <Button variant="ghost" size="icon" aria-label={resolvedDownloadLabel} title={resolvedDownloadLabel}
           disabled={downloadDisabled} onClick={event => { event.stopPropagation(); onDownload(); }}>
-          <Download size={15} strokeWidth={1.85} aria-hidden="true" />
+          <Download size={15} strokeWidth={1.75} aria-hidden="true" />
         </Button>
       ) : null}
       {onDuplicate ? (
@@ -118,7 +118,7 @@ export function CanvasNodeActions({
             onDuplicate();
           }}
         >
-          <CopyPlus size={15} strokeWidth={1.85} aria-hidden="true" />
+          <CopyPlus size={15} strokeWidth={1.75} aria-hidden="true" />
         </Button>
       ) : null}
       {onRemove ? (
@@ -135,7 +135,7 @@ export function CanvasNodeActions({
             onRemove();
           }}
         >
-          <Trash2 size={15} strokeWidth={1.85} aria-hidden="true" />
+          <Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />
         </Button>
       ) : null}
     </div>

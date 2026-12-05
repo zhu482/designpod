@@ -19,7 +19,7 @@ import {
   otherAuthor,
 } from "@opendesignbot/core";
 import { BotAvatar, cn, resolvePersonaColorDef } from "@opendesignbot/ui-web";
-import { User as UserRound } from "lucide-react";
+import { Check, User as UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { memo, useCallback, useMemo } from "react";
 import { CollaborationMarker } from "../../../components/ai/CollaborationMarker";
@@ -762,8 +762,8 @@ export const MessageView = memo(function MessageView({
               <div key={i} className="flex justify-start">
                 <div className="flex flex-col gap-2 rounded-2xl bg-muted px-5 py-4">
                   {block.lines.map((line) => (
-                    <div key={line.k} className="flex items-baseline gap-2.5 text-body-lg">
-                      <span className="text-success">✓</span>
+                    <div key={line.k} className="flex items-center gap-2.5 text-body-lg">
+                      <Check className="size-4 shrink-0 text-success" strokeWidth={1.75} aria-hidden="true" />
                       <span className="font-semibold text-foreground">{line.k}</span>
                       <span className="text-muted-foreground">→</span>
                       <span>{line.v}</span>

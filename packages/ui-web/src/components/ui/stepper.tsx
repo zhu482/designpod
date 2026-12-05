@@ -1,5 +1,5 @@
 import { cn } from "@opendesignbot/ui-web/lib/utils";
-import { CheckIcon } from "lucide-react";
+import { Check } from "lucide-react";
 import * as React from "react";
 
 type StepperStatus = "complete" | "current" | "upcoming";
@@ -90,7 +90,7 @@ function Stepper({
                 >
                   {index + 1}
                 </span>
-                <CheckIcon
+                <Check
                   className={cn(
                     "absolute size-4 text-primary-foreground transition-opacity duration-200 motion-reduce:transition-none",
                     complete ? "opacity-100 delay-200" : "opacity-0 delay-200",

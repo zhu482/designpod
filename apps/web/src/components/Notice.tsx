@@ -44,7 +44,7 @@ export function Notice({
         aria-hidden="true"
         className={`mt-px grid size-5 shrink-0 place-items-center rounded-full ${iconBg}`}
       >
-        <Icon className={`size-3.5 ${icon}`} strokeWidth={1.85} />
+        <Icon className={`size-3.5 ${icon}`} strokeWidth={1.75} />
       </span>
       <p className="min-w-0 break-words leading-5">{children}</p>
     </div>

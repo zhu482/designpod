@@ -16,7 +16,7 @@ describe("botProfileLabelsChanged", () => {
     expect(botProfileLabelsChanged({ name: "SEO" })).toBe(true);
     expect(botProfileLabelsChanged({ description: "Helps with SEO" })).toBe(true);
     expect(botProfileLabelsChanged({ color: "#8B5CF6::shape_1" })).toBe(true);
-    expect(botProfileLabelsChanged({ avatarSet: "rakazo" })).toBe(true);
+    expect(botProfileLabelsChanged({ avatarSet: "odb" })).toBe(true);
   });
 });
 
@@ -210,7 +210,7 @@ describe("commitBotUpdate", () => {
           spaceId: "space-1",
           threadId: "thread-1",
           botId: "bot-1",
-          data: { avatarSet: "rakazo" },
+          data: { avatarSet: "odb" },
           emitBotUpdated: true,
           expectedUserAvatarSet: { userId: "user-1", botAvatarSet: "odb" },
         },
@@ -247,7 +247,7 @@ describe("commitBotUpdate", () => {
           spaceId: "space-1",
           threadId: "thread-1",
           botId: "bot-1",
-          data: { avatarSet: "rakazo" },
+          data: { avatarSet: "odb" },
           emitBotUpdated: true,
           expectedUserAvatarSet: { userId: "user-1", botAvatarSet: "odb" },
         },

@@ -405,7 +405,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
             aria-label="切换明暗预览"
             onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
           >
-            {themeMode === "dark" ? <Sun size={14} strokeWidth={1.85} /> : <Moon size={14} strokeWidth={1.85} />}
+            {themeMode === "dark" ? <Sun size={14} strokeWidth={1.75} /> : <Moon size={14} strokeWidth={1.75} />}
             <span>{themeMode === "dark" ? "浅色" : "暗黑"}</span>
           </Button>
           <Button
@@ -416,7 +416,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
             aria-label="查看 DESIGN.md"
             onClick={() => jumpToSection("markdown")}
           >
-            <FileText size={14} strokeWidth={1.85} />
+            <FileText size={14} strokeWidth={1.75} />
             <span>DESIGN.md</span>
           </Button>
           <span className="basic-output-primary-divider" aria-hidden="true" />
@@ -428,7 +428,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
               {
                 id: "copy-md",
                 label: "复制 DESIGN.md",
-                icon: <Copy size={14} strokeWidth={1.85} aria-hidden="true" />,
+                icon: <Copy size={14} strokeWidth={1.75} aria-hidden="true" />,
                 disabled: !markdown,
                 onSelect: () => void handleCopy(markdown, "完整 DESIGN.md"),
               },

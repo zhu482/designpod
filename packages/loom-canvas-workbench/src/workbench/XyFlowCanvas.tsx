@@ -52,6 +52,7 @@ import {
   Send,
   Sparkles,
   Upload,
+  X,
 } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
@@ -312,7 +313,7 @@ function SendIcon() {
 }
 
 function MiniMaxImagePlaceholderIcon() {
-  return <ImageIcon size={22} strokeWidth={1.5} aria-hidden="true" />;
+  return <ImageIcon size={22} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 function MiniMaxImageGeneratorNode({
@@ -565,7 +566,7 @@ function MiniMaxImageGeneratorNode({
             onClick={(event) => event.stopPropagation()}
           >
             <label className="image-empty-upload-btn loom-tooltip" data-tooltip={xy().uploadImage}>
-              <Upload size={14} strokeWidth={1.9} aria-hidden="true" />
+              <Upload size={14} strokeWidth={1.75} aria-hidden="true" />
               <span>{xy().uploadImage}</span>
               <input
                 type="file"
@@ -643,7 +644,7 @@ function MiniMaxImageGeneratorNode({
             <CanvasEmptyCardSurface
               className="minimax-image-empty"
               frameClassName="minimax-image-dropzone"
-              icon={<ImagePlus size={22} strokeWidth={1.7} />}
+              icon={<ImagePlus size={22} strokeWidth={1.75} />}
               hint={feedback || "拖入图片，或点击输入提示词生成"}
             />
           )}
@@ -720,7 +721,7 @@ function MiniMaxImageGeneratorNode({
                     aria-label={xy().addToChat}
                     onClick={() => primaryImageActions.onAddToChat(primaryImage.id)}
                   >
-                    <Sparkles size={15} strokeWidth={1.9} aria-hidden="true" />
+                    <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" />
                   </Button>
                   <CanvasSaveAssetButton nodeId={primaryImage.id} />
                   <span className="image-capsule-divider" aria-hidden="true" />
@@ -729,7 +730,7 @@ function MiniMaxImageGeneratorNode({
                       {
                         id: "rotate-image",
                         label: "旋转 90°",
-                        icon: <RotateCw size={14} strokeWidth={1.85} aria-hidden="true" />,
+                        icon: <RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />,
                         disabled: Boolean(primaryImageCropSaving),
                         onSelect: () => {
                           setInitialRotateDrag(null);
@@ -739,7 +740,7 @@ function MiniMaxImageGeneratorNode({
                       {
                         id: "download-image",
                         label: xy().downloadImage,
-                        icon: <Download size={14} strokeWidth={1.85} aria-hidden="true" />,
+                        icon: <Download size={14} strokeWidth={1.75} aria-hidden="true" />,
                         onSelect: () => primaryImageActions.onDownload(primaryImage.id),
                       },
                     ]}
@@ -987,7 +988,7 @@ function MiniMaxImageGeneratorNode({
                   {generating ? (
                     <span className="minimax-image-submit-spinner" aria-hidden="true" />
                   ) : (
-                    <ArrowUp size={16} strokeWidth={2.2} aria-hidden="true" />
+                    <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />
                   )}
                 </Button>
               </div>
@@ -1110,7 +1111,7 @@ function OtherWorkbenchCardNode({ data, selected }: NodeProps<Node<WorkbenchCard
                       onClick={() => onRemoveAttachment(instance.id, attachment.path)}
                       aria-label={xy().removeAttachment(attachment.name)}
                     >
-                      ×
+                      <X size={12} strokeWidth={1.75} aria-hidden="true" />
                     </Button>
                   </span>
                 ))}
@@ -4989,7 +4990,7 @@ function CanvasSurface({
 
       <div className="xy-drop-hint" aria-hidden="true">
         <span className="xy-drop-hint-pill">
-          <ImagePlus size={16} strokeWidth={1.9} aria-hidden="true" />
+          <ImagePlus size={16} strokeWidth={1.75} aria-hidden="true" />
           <span>{isChineseLocale ? "松手添加到画布" : "Drop to add to canvas"}</span>
         </span>
       </div>

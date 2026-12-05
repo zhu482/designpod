@@ -28,7 +28,7 @@ function addNodeMenuItems(
       disabled: option.disabled,
       className: styles.item,
       content: <>
-        <span className={styles.icon} aria-hidden="true"><Icon name={option.icon} size={18} strokeWidth={1.7} /></span>
+        <span className={styles.icon} aria-hidden="true"><Icon name={option.icon} size={18} strokeWidth={1.75} /></span>
         <span className={styles.label}>{option.label}</span>
       </>,
       onSelect: () => { if (!option.disabled) onAddNode(option.kind); },

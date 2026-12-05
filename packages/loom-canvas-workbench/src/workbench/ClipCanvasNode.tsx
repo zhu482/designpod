@@ -68,7 +68,7 @@ type ClipLibraryDragAsset = {
 };
 
 function ScissorsGlyph({ size = 16 }: { size?: number }) {
-  return <Scissors size={size} strokeWidth={1.8} aria-hidden="true" />;
+  return <Scissors size={size} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 function uid(prefix = 'clip'): string {
@@ -737,7 +737,7 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
             onRename={next => data.onPatch(item.id, { title: next })}
           />
         ) : null}
-        {detailed ? <Button variant="subtle" className={styles.backButton} onClick={() => { stopPlayback(); editorHost.onBack?.(); }}><ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />{cn().actions.backToCanvas}</Button> : null}
+        {detailed ? <Button variant="subtle" className={styles.backButton} onClick={() => { stopPlayback(); editorHost.onBack?.(); }}><ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />{cn().actions.backToCanvas}</Button> : null}
         {selected ? (
           <div className="clip-node-actions nodrag" onPointerDown={event => event.stopPropagation()}>
             {!detailed ? <><Button variant="ghost" size="icon" disabled={!history.current.past.length} aria-label={cn().actions.undoClip} title={cn().actions.undoShortcut} onClick={() => undo()}><span aria-hidden>↶</span></Button>
@@ -746,7 +746,7 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
             <Button variant="ghost" size="icon" disabled={!selectedClip} aria-label={cn().actions.duplicateClip} title={cn().actions.duplicateClipShortcut} onClick={() => selectedClip && edit(duplicateClip(visibleTimeline, selectedClip.id, uid()))}><Icon name="copy" size={16} /></Button>
             <Button variant="ghost" size="icon" disabled={!selectedClip} aria-label={cn().actions.deleteClip} title={cn().actions.deleteClipShortcut} onClick={() => selectedClip && edit(removeClip(visibleTimeline, selectedClip.id))}><Icon name="trash" size={16} /></Button>
             <span className="clip-node-divider" />
-            <Button variant="ghost" size="icon" disabled={!total} aria-label={cn().actions.closeGaps} title={cn().actions.closeGaps} onClick={() => edit(closeTrackGaps(visibleTimeline))}><Shrink size={14} strokeWidth={1.8} /></Button>
+            <Button variant="ghost" size="icon" disabled={!total} aria-label={cn().actions.closeGaps} title={cn().actions.closeGaps} onClick={() => edit(closeTrackGaps(visibleTimeline))}><Shrink size={14} strokeWidth={1.75} /></Button>
             <Button
               variant="ghost"
               size="icon"
@@ -773,9 +773,9 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
               </span>
             </Button>
             <div className="clip-header-zoom">
-              <Button variant="ghost" size="icon" disabled={zoom <= 1 || Boolean(gesture)} aria-label={cn().ui.zoomOut} title={cn().ui.zoomOut} onClick={() => setZoom(v => Math.max(1, Number((v / 1.5).toFixed(2))))}><Minus size={13} strokeWidth={1.8} /></Button>
+              <Button variant="ghost" size="icon" disabled={zoom <= 1 || Boolean(gesture)} aria-label={cn().ui.zoomOut} title={cn().ui.zoomOut} onClick={() => setZoom(v => Math.max(1, Number((v / 1.5).toFixed(2))))}><Minus size={13} strokeWidth={1.75} /></Button>
               <span>{zoom === 1 ? '1×' : `${Number(zoom.toFixed(1))}×`}</span>
-              <Button variant="ghost" size="icon" disabled={zoom >= 4 || Boolean(gesture)} aria-label={cn().ui.zoomIn} title={cn().ui.zoomIn} onClick={() => setZoom(v => Math.min(4, Number((v * 1.5).toFixed(2))))}><Plus size={13} strokeWidth={1.8} /></Button>
+              <Button variant="ghost" size="icon" disabled={zoom >= 4 || Boolean(gesture)} aria-label={cn().ui.zoomIn} title={cn().ui.zoomIn} onClick={() => setZoom(v => Math.min(4, Number((v * 1.5).toFixed(2))))}><Plus size={13} strokeWidth={1.75} /></Button>
             </div>
             </> : null}
             {item.projectFilePath && item.clipExportKey === compositionKey ? <><span className="clip-node-divider" /><a className="nodrag" href={projectFileUrl(item.projectFilePath)} target="_blank" rel="noreferrer" onPointerDown={event => event.stopPropagation()}>{cn().actions.viewExport}</a></> : null}
@@ -807,7 +807,7 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
                 openInDetailEditor();
               }}
             >
-              <Maximize2 size={14.5} strokeWidth={1.85} aria-hidden="true" />
+              <Maximize2 size={14.5} strokeWidth={1.75} aria-hidden="true" />
               <span>{cn().actions.enterDetail}</span>
             </Button>
           ) : null}
@@ -825,7 +825,7 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
                 setPreviewOpen(prev => !prev);
               }}
             >
-              {previewOpen ? <EyeOff size={15} strokeWidth={1.8} /> : <Eye size={15} strokeWidth={1.8} />}
+              {previewOpen ? <EyeOff size={15} strokeWidth={1.75} /> : <Eye size={15} strokeWidth={1.75} />}
             </Button>
           ) : null}
           <span className="basic-output-primary-divider" aria-hidden="true" />
@@ -836,7 +836,7 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
               {
                 id: 'export-clip',
                 label: cn().actions.saveToCanvas,
-                icon: <Download size={14} strokeWidth={1.85} aria-hidden="true" />,
+                icon: <Download size={14} strokeWidth={1.75} aria-hidden="true" />,
                 disabled: !total && !exported,
                 onSelect: () => openInDetailEditor('export'),
               },
@@ -867,7 +867,7 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
           </div>}
           <div className={styles.monitorTransport}>
             <Button variant="subtle" size="icon" className="loom-tooltip" data-tooltip={playing ? cn().ui.pauseMonitor : cn().ui.playMonitor} data-tooltip-placement="top" disabled={!total} aria-label={playing ? cn().ui.pauseMonitor : cn().ui.playMonitor} onClick={togglePlayback}>
-              {playing ? <Pause aria-hidden size={14} strokeWidth={1.7} /> : <Play aria-hidden size={14} strokeWidth={1.7} />}
+              {playing ? <Pause aria-hidden size={14} strokeWidth={1.75} /> : <Play aria-hidden size={14} strokeWidth={1.75} />}
             </Button>
             <span>{formatTime(visibleTimeline.playhead)}<span aria-hidden> / </span>{formatTime(total)}</span>
           </div>
@@ -902,13 +902,13 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
         <div className={styles.timelineTools}>
           <strong>{cn().ui.clipOrder}</strong><span className={styles.timelineHelp}>{total ? cn().ui.dragTrimHint : cn().ui.dragNewTrack}</span>
           <div className={styles.timelineActions}>
-            <Button variant="ghost" size="icon" className="loom-tooltip" data-tooltip={cn().actions.undoShortcut} data-tooltip-placement="top" disabled={!history.current.past.length} aria-label={cn().actions.undoClip} title={cn().actions.undoShortcut} onClick={() => undo()}><Undo2 aria-hidden size={15} strokeWidth={1.7} /></Button>
-            <Button variant="ghost" size="icon" className="loom-tooltip" data-tooltip={cn().actions.redoShortcut} data-tooltip-placement="top" disabled={!history.current.future.length} aria-label={cn().actions.redoClip} title={cn().actions.redoShortcut} onClick={() => undo(true)}><Redo2 aria-hidden size={15} strokeWidth={1.7} /></Button>
+            <Button variant="ghost" size="icon" className="loom-tooltip" data-tooltip={cn().actions.undoShortcut} data-tooltip-placement="top" disabled={!history.current.past.length} aria-label={cn().actions.undoClip} title={cn().actions.undoShortcut} onClick={() => undo()}><Undo2 aria-hidden size={15} strokeWidth={1.75} /></Button>
+            <Button variant="ghost" size="icon" className="loom-tooltip" data-tooltip={cn().actions.redoShortcut} data-tooltip-placement="top" disabled={!history.current.future.length} aria-label={cn().actions.redoClip} title={cn().actions.redoShortcut} onClick={() => undo(true)}><Redo2 aria-hidden size={15} strokeWidth={1.75} /></Button>
             <Button variant="ghost" size="icon" className="loom-tooltip" data-tooltip={cn().ui.splitAtPlayhead} data-tooltip-placement="top" aria-label={cn().actions.splitClip} title={cn().ui.splitAtPlayhead} disabled={!canSplit} onClick={() => selectedClip && edit(splitClip(visibleTimeline, selectedClip.id, visibleTimeline.playhead, uid()))}><ScissorsGlyph size={15} /></Button>
             <i aria-hidden />
-            <Button variant="ghost" size="icon" className="loom-tooltip" data-tooltip={cn().ui.zoomOut} data-tooltip-placement="top" aria-label={cn().ui.zoomOut} disabled={zoom <= 1 || Boolean(gesture)} onClick={() => setZoom(value => Math.max(1, value / 2))}><Minus aria-hidden size={14} strokeWidth={1.7} /></Button>
+            <Button variant="ghost" size="icon" className="loom-tooltip" data-tooltip={cn().ui.zoomOut} data-tooltip-placement="top" aria-label={cn().ui.zoomOut} disabled={zoom <= 1 || Boolean(gesture)} onClick={() => setZoom(value => Math.max(1, value / 2))}><Minus aria-hidden size={14} strokeWidth={1.75} /></Button>
             <span>{zoom}×</span>
-            <Button variant="ghost" size="icon" className="loom-tooltip" data-tooltip={cn().ui.zoomIn} data-tooltip-placement="top" aria-label={cn().ui.zoomIn} disabled={zoom >= 16 || Boolean(gesture)} onClick={() => setZoom(value => Math.min(16, value * 2))}><Plus aria-hidden size={14} strokeWidth={1.7} /></Button>
+            <Button variant="ghost" size="icon" className="loom-tooltip" data-tooltip={cn().ui.zoomIn} data-tooltip-placement="top" aria-label={cn().ui.zoomIn} disabled={zoom >= 16 || Boolean(gesture)} onClick={() => setZoom(value => Math.min(16, value * 2))}><Plus aria-hidden size={14} strokeWidth={1.75} /></Button>
           </div>
         </div>
       </> : null}

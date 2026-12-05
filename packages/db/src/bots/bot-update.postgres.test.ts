@@ -331,7 +331,7 @@ describePostgres("commitBotUpdate against a moving default avatar set (PostgreSQ
       await zoneSave.query("COMMIT").catch(() => zoneSave.query("ROLLBACK"));
       await update;
       expect(await deadlocks()).toBe(before);
-      expect((await rows()).bot.avatarSet).toBe("rakazo");
+      expect((await rows()).bot.avatarSet).toBe("odb");
     } finally {
       await routineWake.query("ROLLBACK").catch(() => undefined);
       await zoneSave.query("ROLLBACK").catch(() => undefined);

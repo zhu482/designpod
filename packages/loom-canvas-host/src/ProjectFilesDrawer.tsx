@@ -19,7 +19,7 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   List,
-  MoreHorizontal,
+  Ellipsis,
   Music,
   Pencil,
   Plus,
@@ -1222,7 +1222,7 @@ export function ProjectFilesDrawer({
               >
                 {selecting ? (
                   <span className="loom-assets-check" data-selected={isChecked ? "true" : "false"} aria-hidden="true">
-                    {isChecked ? <Check size={11} strokeWidth={2.5} /> : null}
+                    {isChecked ? <Check size={11} strokeWidth={1.75} /> : null}
                   </span>
                 ) : null}
 
@@ -1301,7 +1301,7 @@ export function ProjectFilesDrawer({
                       aria-expanded={isMenuOpen}
                       onClick={(event) => openItemMenu(event, file)}
                     >
-                      <MoreHorizontal size={14} />
+                      <Ellipsis size={14} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   </span>
                 </div>

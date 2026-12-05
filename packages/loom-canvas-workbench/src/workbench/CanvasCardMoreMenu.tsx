@@ -1,5 +1,5 @@
 import React from 'react';
-import { CopyPlus, MoreHorizontal, Trash2 } from 'lucide-react';
+import { CopyPlus, Ellipsis, Trash2 } from 'lucide-react';
 import { useCanvasLocale } from '../platform/canvas-locale';
 
 export interface CanvasCardMoreMenuItem {
@@ -76,7 +76,7 @@ export function CanvasCardMoreMenu({
           {
             id: '__duplicate',
             label: resolvedDuplicateLabel,
-            icon: <CopyPlus size={14} strokeWidth={1.85} aria-hidden="true" />,
+            icon: <CopyPlus size={14} strokeWidth={1.75} aria-hidden="true" />,
             shortcut: ['⌘', 'D'],
             onSelect: onDuplicate,
           } satisfies CanvasCardMoreMenuItem,
@@ -89,7 +89,7 @@ export function CanvasCardMoreMenu({
         {
           id: '__remove',
           label: resolvedRemoveLabel,
-          icon: <Trash2 size={14} strokeWidth={1.85} aria-hidden="true" />,
+          icon: <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />,
           shortcut: ['Del'],
           danger: true,
           onSelect: onRemove,
@@ -120,7 +120,7 @@ export function CanvasCardMoreMenu({
           setOpen(prev => !prev);
         }}
       >
-        <MoreHorizontal size={15} strokeWidth={1.9} aria-hidden="true" />
+        <Ellipsis size={15} strokeWidth={1.75} aria-hidden="true" />
       </button>
       {open ? (
         <div

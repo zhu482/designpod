@@ -16,7 +16,7 @@ import {
   Spinner,
 } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useId, useMemo, useState } from "react";
 import type { ActivityListFilters } from "../../lib/activity-list-filters";
@@ -381,7 +381,7 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
       aria-label={t`Clear filter ${label}`}
     >
       <span className="truncate">{label}</span>
-      <span aria-hidden>×</span>
+      <X className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
     </button>
   );
 }

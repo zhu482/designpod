@@ -344,7 +344,7 @@ describe("NativeStackController", () => {
     expect(migrate?.env.DATABASE_MIGRATION_URL).toBe(
       `postgres://odb:${"cd".repeat(16)}@127.0.0.1:40000/odb`,
     );
-    expect(migrate?.env.DATABASE_URL).toMatch(/^postgres:\/\/rakazo_app:/);
+    expect(migrate?.env.DATABASE_URL).toMatch(/^postgres:\/\/odb_app:/);
     expect(migrate?.env.ODB_ENV_FILE).toBe("none");
 
     const [api] = byName("apps/api/dist/index.js");
@@ -625,7 +625,7 @@ describe("NativeStackController", () => {
     await mkdir(stackDir, { recursive: true });
     await writeFile(
       path.join(stackDir, ".env"),
-      `${TEMPLATE.replace("POSTGRES_USER=odb", "POSTGRES_USER=rakazo_app")}DATABASE_MIGRATION_URL=postgres://owner:secret@db/odb\n`,
+      `${TEMPLATE.replace("POSTGRES_USER=odb", "POSTGRES_USER=odb_app")}DATABASE_MIGRATION_URL=postgres://owner:secret@db/odb\n`,
     );
     const targets: string[] = [];
     const { deps, runs, byName } = harness({

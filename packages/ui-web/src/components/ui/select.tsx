@@ -1,6 +1,6 @@
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { cn } from "@opendesignbot/ui-web/lib/utils";
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import type * as React from "react";
 import type { FieldSize } from "../../lib/control-size.js";
 import { controlHeight } from "../../lib/control-size.js";
@@ -56,7 +56,7 @@ function SelectTrigger({
       {children}
       {/* As a child, not render: Base UI would otherwise put its default "▼" into the trigger's text. */}
       <SelectPrimitive.Icon className="pointer-events-none flex text-muted-foreground">
-        <ChevronDownIcon className="size-4" />
+        <ChevronDown className="size-4" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
@@ -132,7 +132,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
           <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />
         }
       >
-        <CheckIcon className="pointer-events-none" />
+        <Check className="pointer-events-none" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
   );
@@ -161,7 +161,7 @@ function SelectScrollUpButton({
       )}
       {...props}
     >
-      <ChevronUpIcon />
+      <ChevronUp />
     </SelectPrimitive.ScrollUpArrow>
   );
 }
@@ -179,7 +179,7 @@ function SelectScrollDownButton({
       )}
       {...props}
     >
-      <ChevronDownIcon />
+      <ChevronDown />
     </SelectPrimitive.ScrollDownArrow>
   );
 }

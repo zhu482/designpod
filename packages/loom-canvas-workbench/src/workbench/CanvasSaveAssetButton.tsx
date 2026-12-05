@@ -28,5 +28,5 @@ export function CanvasSaveAssetButton({ nodeId, className = '', draft }: { nodeI
       })
       .catch(error => setStatus(error instanceof Error ? error.message : cr().saveFailed))
       .finally(() => setBusy(false));
-  }}>{saved ? <Check size={17} strokeWidth={2.2} style={{ color: 'var(--status-success, #16a34a)' }} aria-hidden="true" /> : <FolderPlus size={18} strokeWidth={1.75} aria-hidden="true" />}</Button><span className="sr-only" role="status">{status}</span></>;
+  }}>{saved ? <Check size={17} strokeWidth={1.75} style={{ color: 'var(--status-success, #16a34a)' }} aria-hidden="true" /> : <FolderPlus size={18} strokeWidth={1.75} aria-hidden="true" />}</Button><span className="sr-only" role="status">{status}</span></>;
 }

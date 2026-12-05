@@ -828,7 +828,7 @@ function LoomReasoningCardCover({
         <div className="loom-empty-card-wrap">
           <div className="loom-empty-card-frame is-interactive loom-reasoning-card-empty">
             <div className="loom-card-icon-badge" aria-hidden="true">
-              <FilePenLine size={22} strokeWidth={1.7} />
+              <FilePenLine size={22} strokeWidth={1.75} />
             </div>
             <span className="loom-empty-card-hint">
               {isChinese

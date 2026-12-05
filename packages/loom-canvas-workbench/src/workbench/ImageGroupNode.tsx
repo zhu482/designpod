@@ -4,7 +4,7 @@ import { useCanvasImageModels } from '../platform/media-catalog';
 import { ign } from '../locales/image-group-node';
 
 import React from 'react';
-import { LayoutGrid, Sparkles, Ungroup } from 'lucide-react';
+import { LayoutGrid, Sparkles, Ungroup, X } from 'lucide-react';
 import { notifyCanvasToast } from '../platform/canvas-toast';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
 import { CanvasGroupName } from './CanvasGroupName';
@@ -177,7 +177,7 @@ export const ImageGroupNode = React.memo(function ImageGroupNode({ data, selecte
         <div className="image-continue-panel image-group-continue-panel nodrag nopan" onPointerDown={event => event.stopPropagation()}>
           <div className="image-continue-head">
             <strong>{ign().genTitle}</strong>
-            <Button variant="ghost" size="icon" aria-label={ign().close} onClick={() => setGenOpen(false)}>×</Button>
+            <Button variant="ghost" size="icon" aria-label={ign().close} onClick={() => setGenOpen(false)}><X size={15} strokeWidth={1.75} aria-hidden="true" /></Button>
           </div>
           <div className="icp-field">
             <span className="icp-label">{ign().model}</span>

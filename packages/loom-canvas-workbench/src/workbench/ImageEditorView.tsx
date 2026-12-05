@@ -293,7 +293,7 @@ function Icon({ name }: { name: Tool | 'undo' | 'redo' | 'clear' | 'close' | 'sa
   return <ArrowUp {...p} />;
 }
 
-function CheckIcon() { return <Check size={14} strokeWidth={2} aria-hidden="true" />; }
+function CheckIcon() { return <Check size={14} strokeWidth={1.75} aria-hidden="true" />; }
 function ChevronIcon() { return <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />; }
 function DropletIcon() { return <Droplet size={16} strokeWidth={1.75} aria-hidden="true" />; }
 function HandIcon() { return <Hand size={16} strokeWidth={1.75} aria-hidden="true" />; }

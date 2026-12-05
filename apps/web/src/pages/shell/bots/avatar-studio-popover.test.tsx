@@ -80,9 +80,9 @@ describe("selectable bot icon sets", () => {
     expect(document.querySelector(".odb-organic-avatar")).not.toBeNull();
     expect(changed).not.toHaveBeenCalled();
     await click("Open DesignBot");
-    expect(changed).toHaveBeenLastCalledWith("#10B981", "rakazo");
+    expect(changed).toHaveBeenLastCalledWith("#10B981", "odb");
     expect(document.querySelector(".odb-logo-avatar")).not.toBeNull();
-    await render("#10B981", "rakazo", "reload");
+    await render("#10B981", "odb", "reload");
     await click("Customize bot avatar");
     expect(button("Open DesignBot").getAttribute("aria-selected")).toBe("true");
     await click("Original");

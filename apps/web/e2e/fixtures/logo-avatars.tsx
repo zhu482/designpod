@@ -355,8 +355,8 @@ function Study() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <BotAvatar color={portrait} avatarSet="rakazo" size={38} />
-          <BotAvatar color="#8B5CF6::shape_3" avatarSet="rakazo" size={38} />
+          <BotAvatar color={portrait} avatarSet="odb" size={38} />
+          <BotAvatar color="#8B5CF6::shape_3" avatarSet="odb" size={38} />
           <span className="text-caption text-muted-foreground">
             Custom avatars
             <br />
@@ -555,7 +555,7 @@ function SeededFleet() {
                 <BotAvatar
                   color={bot.color}
                   identity={bot.id}
-                  avatarSet="rakazo"
+                  avatarSet="odb"
                   status="running"
                   size={32}
                 />
@@ -570,7 +570,7 @@ function SeededFleet() {
                 <BotAvatar
                   color={bot.color}
                   identity={bot.id}
-                  avatarSet="rakazo"
+                  avatarSet="odb"
                   activity={activity}
                   size={88}
                   className="mx-auto"
@@ -583,7 +583,7 @@ function SeededFleet() {
                       <BotAvatar
                         color={bot.color}
                         identity={bot.id}
-                        avatarSet="rakazo"
+                        avatarSet="odb"
                         activity={activity}
                         size={size}
                       />

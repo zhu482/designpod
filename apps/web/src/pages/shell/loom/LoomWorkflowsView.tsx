@@ -29,6 +29,7 @@ import { toast } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bot,
+  Check,
   CircleCheck as CheckCircle2,
   Check as ClipboardCheck,
   Clock as Clock3,
@@ -2297,13 +2298,13 @@ export function LoomWorkflowsView({
                             </div>
                           </div>
                           <span
-                            className={`flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] ${
+                            className={`flex size-5 shrink-0 items-center justify-center rounded-full border ${
                               picked
                                 ? "border-[#141518] bg-[#141518] text-white"
                                 : "border-black/15 text-transparent"
                             }`}
                           >
-                            ✓
+                            <Check className="size-3" strokeWidth={1.75} aria-hidden="true" />
                           </span>
                         </button>
                       );

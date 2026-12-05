@@ -2,7 +2,7 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { Button } from "@opendesignbot/ui-web/components/ui/button";
 import { useKitLabels } from "@opendesignbot/ui-web/components/ui/kit-labels";
 import { cn } from "@opendesignbot/ui-web/lib/utils";
-import { XIcon } from "lucide-react";
+import { X } from "lucide-react";
 import type * as React from "react";
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
@@ -63,7 +63,7 @@ function SheetContent({
             data-slot="sheet-close"
             render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}
           >
-            <XIcon />
+            <X />
             <span className="sr-only">{labels.close}</span>
           </SheetPrimitive.Close>
         )}

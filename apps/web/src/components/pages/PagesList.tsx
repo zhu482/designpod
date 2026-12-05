@@ -34,7 +34,7 @@ function PageAudience({ visibility }: { visibility: PageVisibility }) {
   const Icon = visibility === "people" ? Users : Globe;
   return (
     <>
-      <Icon aria-hidden="true" className="size-3" strokeWidth={1.8} />
+      <Icon aria-hidden="true" className="size-3" strokeWidth={1.75} />
       {label}
       <span aria-hidden="true">·</span>
     </>

@@ -1,9 +1,9 @@
 import {
-  CircleCheckIcon,
-  InfoIcon,
-  Loader2Icon,
-  OctagonXIcon,
-  TriangleAlertIcon,
+  CircleAlert,
+  CircleCheck,
+  Info,
+  Loader2,
+  TriangleAlert,
 } from "lucide-react";
 import type * as React from "react";
 import type { ToasterProps } from "sonner";
@@ -27,23 +27,37 @@ const Toaster = ({
       visibleToasts={visibleToasts}
       icons={{
         success: (
-          <CircleCheckIcon
+          <CircleCheck
             className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+            strokeWidth={1.75}
             aria-hidden="true"
           />
         ),
         info: (
-          <InfoIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Info
+            className="size-4 shrink-0 text-muted-foreground"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
         ),
         warning: (
-          <TriangleAlertIcon className="size-4 shrink-0 text-warning" aria-hidden="true" />
+          <TriangleAlert
+            className="size-4 shrink-0 text-warning"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
         ),
         error: (
-          <OctagonXIcon className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+          <CircleAlert
+            className="size-4 shrink-0 text-destructive"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
         ),
         loading: (
-          <Loader2Icon
+          <Loader2
             className="size-4 shrink-0 animate-spin text-muted-foreground"
+            strokeWidth={1.75}
             aria-hidden="true"
           />
         ),

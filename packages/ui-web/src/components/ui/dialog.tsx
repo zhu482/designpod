@@ -7,7 +7,7 @@ import { useKitLabels } from "@opendesignbot/ui-web/components/ui/kit-labels";
 import { cn } from "@opendesignbot/ui-web/lib/utils";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import { XIcon } from "lucide-react";
+import { X } from "lucide-react";
 import type * as React from "react";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -93,7 +93,7 @@ function DialogContent({
               <Button variant="ghost" className="absolute top-4.5 right-4.5" size="icon-sm" />
             }
           >
-            <XIcon />
+            <X />
             <span className="sr-only">{labels.close}</span>
           </DialogPrimitive.Close>
         )}

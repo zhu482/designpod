@@ -11,7 +11,7 @@ import { storyboardShotReferences, storyboardReferenceContext, storyboardReferen
 import { selectedStoryboardShotImage } from './storyboard-shot-images';
 
 import React from 'react';
-import { ArrowUp, ChevronLeft, ChevronRight, Clapperboard, Copy, FilePenLine, Globe, ImagePlus, Maximize2, Minimize2, Monitor, MousePointer2, Pencil, Pointer, Presentation, Smartphone, Sparkles, Tablet, Undo2 } from 'lucide-react';
+import { ArrowUp, ChevronLeft, ChevronRight, Clapperboard, Copy, FilePenLine, Globe, ImagePlus, Maximize2, Minimize2, Monitor, MousePointer2, Pencil, Pointer, Presentation, Smartphone, Sparkles, Tablet, Undo2, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
 import { CanvasTextToolbar } from './CanvasTextToolbar';
@@ -967,7 +967,7 @@ function TextArtifactNode({
             data-tooltip={bn().panels.writeYourself}
             onClick={() => beginInlineEditing()}
           >
-            <Pencil size={14.5} strokeWidth={1.85} aria-hidden="true" /><span>自己编写</span>
+            <Pencil size={14.5} strokeWidth={1.75} aria-hidden="true" /><span>自己编写</span>
           </Button>
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasCardMoreMenu
@@ -992,7 +992,7 @@ function TextArtifactNode({
               data-tooltip={bn().actions.editText}
               onClick={enterTextEditing}
             >
-              <Pencil size={14.5} strokeWidth={1.85} aria-hidden="true" /><span>{bn().actions.editText}</span>
+              <Pencil size={14.5} strokeWidth={1.75} aria-hidden="true" /><span>{bn().actions.editText}</span>
             </Button>
           ) : null}
           <Button
@@ -1005,7 +1005,7 @@ function TextArtifactNode({
               void openEditor();
             }}
           >
-            <Maximize2 size={14.5} strokeWidth={1.85} aria-hidden="true" /><span>预览</span>
+            <Maximize2 size={14.5} strokeWidth={1.75} aria-hidden="true" /><span>预览</span>
           </Button>
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasSendToChatButton node={item} />
@@ -1016,7 +1016,7 @@ function TextArtifactNode({
               {
                 id: 'copy-full-text',
                 label: '复制全文',
-                icon: <Copy size={14} strokeWidth={1.85} aria-hidden="true" />,
+                icon: <Copy size={14} strokeWidth={1.75} aria-hidden="true" />,
                 onSelect: () => {
                   if (item.text?.trim()) void navigator.clipboard?.writeText(item.text);
                 },
@@ -1080,7 +1080,7 @@ function TextArtifactNode({
                           void openEditor();
                         }}
                       >
-                        <Maximize2 size={14.5} strokeWidth={1.85} aria-hidden="true" />
+                        <Maximize2 size={14.5} strokeWidth={1.75} aria-hidden="true" />
                       </button>
                       {!isEmpty ? (
                         <>
@@ -1094,7 +1094,7 @@ function TextArtifactNode({
                           {
                             id: 'copy-full-text',
                             label: '复制全文',
-                            icon: <Copy size={14} strokeWidth={1.85} aria-hidden="true" />,
+                            icon: <Copy size={14} strokeWidth={1.75} aria-hidden="true" />,
                             onSelect: () => {
                               if (item.text?.trim()) void navigator.clipboard?.writeText(item.text);
                             },
@@ -1291,7 +1291,7 @@ function TextArtifactNode({
             <div className="minimax-image-toolbar-left basic-output-options">
               <TextGenerationOptionControls value={item.textOptions || {}} onChange={textOptions => data.onPatch(item.id, { textOptions })}/>
             </div>
-            <div className="minimax-image-toolbar-right"><Button type="submit" variant="primary" size="icon" className="minimax-image-submit basic-output-submit" disabled={running || !hasInstruction} aria-busy={running} aria-label={running ? bn().status.generating : bn().actions.generateText}>{running ? <span className="basic-output-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.2} aria-hidden="true" />}</Button></div>
+            <div className="minimax-image-toolbar-right"><Button type="submit" variant="primary" size="icon" className="minimax-image-submit basic-output-submit" disabled={running || !hasInstruction} aria-busy={running} aria-label={running ? bn().status.generating : bn().actions.generateText}>{running ? <span className="basic-output-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />}</Button></div>
           </div>
         </CanvasComposerShell>
       )}
@@ -1306,8 +1306,8 @@ function TextArtifactNode({
 
 function OutputIcon({ format, size = 15 }: { format: 'html' | 'presentation'; size?: number }) {
   return format === 'html'
-    ? <Globe size={size} strokeWidth={1.8} aria-hidden="true" />
-    : <Presentation size={size} strokeWidth={1.8} aria-hidden="true" />;
+    ? <Globe size={size} strokeWidth={1.75} aria-hidden="true" />
+    : <Presentation size={size} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 function PageBody({
@@ -1945,13 +1945,13 @@ function PageBody({
                 onPointerDown={event => event.stopPropagation()}
                 onClick={handleToggleCollapse}
               >
-                {node.contentCollapsed ? <Maximize2 size={13} strokeWidth={1.85} aria-hidden="true" /> : <Minimize2 size={13} strokeWidth={1.85} aria-hidden="true" />}
+                {node.contentCollapsed ? <Maximize2 size={13} strokeWidth={1.75} aria-hidden="true" /> : <Minimize2 size={13} strokeWidth={1.75} aria-hidden="true" />}
                 <span>{node.contentCollapsed ? bn().actions.webExpandFullPage : bn().actions.webCollapseFold}</span>
               </button>
             )}
             {isPresentation && selected && <div className="basic-output-preview-nav nodrag nopan" aria-label={bn().panels.pptPager} onPointerDown={event => event.stopPropagation()}>
-              <Button variant="ghost" size="icon" aria-label={bn().actions.prevSlide} onClick={() => stepPreview('previous')}><ChevronLeft size={18} strokeWidth={1.7} aria-hidden="true" /></Button>
-              <Button variant="ghost" size="icon" aria-label={bn().actions.nextSlide} onClick={() => stepPreview('next')}><ChevronRight size={18} strokeWidth={1.7} aria-hidden="true" /></Button>
+              <Button variant="ghost" size="icon" aria-label={bn().actions.prevSlide} onClick={() => stepPreview('previous')}><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" /></Button>
+              <Button variant="ghost" size="icon" aria-label={bn().actions.nextSlide} onClick={() => stepPreview('next')}><ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></Button>
             </div>}
             {failed ? (
               <CanvasFailedState
@@ -2012,7 +2012,7 @@ function PageBody({
                 aria-pressed={interactionMode === 'select'}
                 onClick={() => setInteractionMode('select')}
               >
-                <MousePointer2 size={13} strokeWidth={1.9} aria-hidden="true" />
+                <MousePointer2 size={13} strokeWidth={1.75} aria-hidden="true" />
                 <span>{bn().actions.webSelectMode}</span>
               </button>
               <button
@@ -2022,7 +2022,7 @@ function PageBody({
                 aria-pressed={interactionMode === 'interact'}
                 onClick={() => setInteractionMode('interact')}
               >
-                <Pointer size={13} strokeWidth={1.9} aria-hidden="true" />
+                <Pointer size={13} strokeWidth={1.75} aria-hidden="true" />
                 <span>{bn().actions.webInteractMode}</span>
               </button>
             </div>
@@ -2036,7 +2036,7 @@ function PageBody({
                 aria-pressed={viewportPreset === 'desktop'}
                 onClick={() => handleToggleViewport('desktop')}
               >
-                <Monitor size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                <Monitor size={13.5} strokeWidth={1.75} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -2046,7 +2046,7 @@ function PageBody({
                 aria-pressed={viewportPreset === 'tablet'}
                 onClick={() => handleToggleViewport('tablet')}
               >
-                <Tablet size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                <Tablet size={13.5} strokeWidth={1.75} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -2056,7 +2056,7 @@ function PageBody({
                 aria-pressed={viewportPreset === 'mobile'}
                 onClick={() => handleToggleViewport('mobile')}
               >
-                <Smartphone size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                <Smartphone size={13.5} strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
             {historyRef.current.canUndo && (
@@ -2068,7 +2068,7 @@ function PageBody({
                 aria-label={bn().actions.webUndo}
                 onClick={() => { void handleUndoDirectEdit(); }}
               >
-                <Undo2 size={14.5} strokeWidth={1.85} aria-hidden="true" />
+                <Undo2 size={14.5} strokeWidth={1.75} aria-hidden="true" />
               </Button>
             )}
             <span className="basic-output-primary-divider" aria-hidden="true" />
@@ -2083,7 +2083,7 @@ function PageBody({
           onClick={() => {
             void openHtmlDetail(isPresentation ? 'presentation' : 'web');
           }}
-        ><Maximize2 size={14.5} strokeWidth={1.85} aria-hidden="true" /><span>{isPresentation ? bn().actions.editPpt : bn().actions.openDetail}</span></Button>
+        ><Maximize2 size={14.5} strokeWidth={1.75} aria-hidden="true" /><span>{isPresentation ? bn().actions.editPpt : bn().actions.openDetail}</span></Button>
         <span className="basic-output-primary-divider" aria-hidden="true" />
         <CanvasSendToChatButton node={node} />
         {previewReady ? <CanvasSaveAssetButton nodeId={node.id} /> : null}
@@ -2156,7 +2156,7 @@ function PageBody({
                   setDraggingAttachmentPath(null);
                   setDropAttachmentPath(null);
                 }}
-              >{onRemoveReference && <Button type="button" variant="ghost" size="icon" disabled={running} aria-label={bn().actions.removeReference(attachment.name)} onClick={() => onRemoveReference(node.id, attachment.sourceNodeId)}>×</Button>}</CanvasComposerAttachment>
+              >{onRemoveReference && <Button type="button" variant="ghost" size="icon" disabled={running} aria-label={bn().actions.removeReference(attachment.name)} onClick={() => onRemoveReference(node.id, attachment.sourceNodeId)}><X size={13} strokeWidth={1.75} aria-hidden="true" /></Button>}</CanvasComposerAttachment>
             ))}
         </CanvasComposerHeader>
         <div className="minimax-image-prompt-wrap basic-output-prompt-wrap">
@@ -2184,7 +2184,7 @@ function PageBody({
           <div className="minimax-image-toolbar-left">
             <PageGenerationOptionControls isPresentation={isPresentation} presentationOptions={presentationOptions} webpageOptions={webpageOptions} onPresentationOptionsChange={onPresentationOptionsChange} onWebpageOptionsChange={onWebpageOptionsChange}/>
           </div>
-          <div className="minimax-image-toolbar-right"><Button type="submit" variant="primary" size="icon" className="minimax-image-submit basic-output-submit" disabled={running || (!value.trim() && linkedAttachments.length === 0)} aria-busy={running} aria-label={running ? bn().status.generating : isPresentation ? bn().actions.generatePpt : bn().actions.generateWeb}>{running ? <span className="basic-output-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.2} aria-hidden="true" />}</Button></div>
+          <div className="minimax-image-toolbar-right"><Button type="submit" variant="primary" size="icon" className="minimax-image-submit basic-output-submit" disabled={running || (!value.trim() && linkedAttachments.length === 0)} aria-busy={running} aria-label={running ? bn().status.generating : isPresentation ? bn().actions.generatePpt : bn().actions.generateWeb}>{running ? <span className="basic-output-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />}</Button></div>
         </div>
 
       </CanvasComposerShell>}
@@ -2215,7 +2215,7 @@ export function CanvasSendToChatButton({
       aria-label={bn().actions.sendToChat}
       onClick={stage}
     >
-      <Sparkles size={15} strokeWidth={1.9} aria-hidden="true" />
+      <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" />
     </Button>
     {error ? <span className="sr-only" role="alert">{error}</span> : null}
   </>;
@@ -2355,7 +2355,7 @@ function ImageBody({ onPick }: { onPick: (file: File) => void }) {
   return (
     <CanvasEmptyCardSurface
       className="nodrag"
-      icon={<ImagePlus size={22} strokeWidth={1.7} />}
+      icon={<ImagePlus size={22} strokeWidth={1.75} />}
       hint="拖入图片，或点击输入提示词生成"
       onClick={() => inputRef.current?.click()}
       onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') inputRef.current?.click(); }}
@@ -2500,7 +2500,7 @@ function StoryboardArtifactNode({
     <CanvasOutputNode
       className={`storyboard-output-generator${item.storyboard ? ' is-expanded' : ' is-collapsed'}`}
       excludedNodeKinds={excludedCanvasDownstreamKinds('storyboard')}
-      icon={<Clapperboard size={15} strokeWidth={1.8} aria-hidden="true" />}
+      icon={<Clapperboard size={15} strokeWidth={1.75} aria-hidden="true" />}
       title={item.title || bn().labels.storyboardScript}
       titleRight={!item.storyboard && linkedSummaryLabel ? <span className="basic-output-meta-badge">{linkedSummaryLabel}</span> : undefined}
       hideNodeActions
@@ -2610,7 +2610,7 @@ function StoryboardArtifactNode({
         ) : item.storyboardEntryMode === 'generate' ? (
           <CanvasEmptyCardSurface
             interactive={false}
-            icon={<Clapperboard size={22} strokeWidth={1.7} />}
+            icon={<Clapperboard size={22} strokeWidth={1.75} />}
             hint={
               allLinkedSources.length > 0
                 ? `已连入「${allLinkedSources[0]!.name}」${allLinkedSources.length > 1 ? `等 ${allLinkedSources.length} 项素材` : ''}，在下方补充风格或直接生成`
@@ -2683,7 +2683,7 @@ function SketchCanvasNode({ data, selected }: { data: BasicCanvasNodeData; selec
   return <CanvasOutputNode
     className="basic-sketch-node"
     excludedNodeKinds={excludedCanvasDownstreamKinds('sketch')}
-    icon={<FilePenLine size={15} strokeWidth={1.8} aria-hidden="true" />}
+    icon={<FilePenLine size={15} strokeWidth={1.75} aria-hidden="true" />}
     title={item.title || '白板'}
     titleRight={<span className="basic-output-meta-badge">{statsText || '0 元素'}</span>}
     hideNodeActions
@@ -2716,7 +2716,7 @@ function SketchCanvasNode({ data, selected }: { data: BasicCanvasNodeData; selec
             void handleOpen();
           }}
         >
-          <Maximize2 size={14.5} strokeWidth={1.85} aria-hidden="true" />
+          <Maximize2 size={14.5} strokeWidth={1.75} aria-hidden="true" />
           <span>{bn().actions.openReasoning}</span>
         </Button>
         <span className="basic-output-primary-divider" aria-hidden="true" />

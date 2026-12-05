@@ -868,7 +868,7 @@ export function LoomStorageSettingsPanel() {
               label={
                 <div className="flex items-center gap-3">
                   <BotAvatar
-                    avatarSet={(bot.avatarSet as "organic" | "rakazo") ?? "organic"}
+                    avatarSet={(bot.avatarSet as "organic" | "odb") ?? "organic"}
                     color={bot.color}
                     identity={bot.botId}
                     size={28}

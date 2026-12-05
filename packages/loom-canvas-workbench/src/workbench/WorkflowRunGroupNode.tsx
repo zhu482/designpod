@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useReactFlow, useStore, ViewportPortal, type Node, type NodeProps } from '@xyflow/react';
 import { Button } from '@loom/components';
-import { Check, ChevronDown, ChevronUp, Layers, Package, X, AlertCircle } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, CircleAlert, Layers, Package, X } from 'lucide-react';
 import { CanvasNodeActions } from './CanvasNodeActions';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
 import type { WorkflowCanvasRun } from '@loom/contracts';
@@ -182,14 +182,14 @@ export const WorkflowRunGroupNode = memo(function WorkflowRunGroupNode({ id, dat
         <div className={styles.deliveryMeta}><Package size={16} /><span>{copy.deliveries(artifacts.length, memberCount, skipped)}</span></div>
         {artifacts.length > 0 && <div className={styles.artifactNames}>{artifacts.slice(0, 3).map(artifact => <span key={artifact.id} title={artifact.title}>{artifact.title}</span>)}{artifacts.length > 3 && <span>+{artifacts.length - 3}</span>}</div>}
       </div>
-      {notice && <p className={styles.notice} role="status"><AlertCircle size={15} />{notice}</p>}
+      {notice && <p className={styles.notice} role="status"><CircleAlert size={15} strokeWidth={1.75} aria-hidden="true" />{notice}</p>}
     </div>}
     {!layout.collapsed && <>
       <div className={`${styles.progress} nodrag nopan nowheel`} ref={rail} role="navigation" aria-label={copy.progress}>
         {steps.map((item, index) => <button key={item.definition.id} type="button" className={styles.step} data-status={item.status} aria-pressed={chosen?.definition.id === item.definition.id}
           aria-current={active?.definition.id === item.definition.id ? 'step' : undefined}
           title={copy.stepTitle(item.definition.title, labels[item.status] ?? item.status)} aria-expanded={detailsOpen && chosen?.definition.id === item.definition.id} onClick={event => { detailTrigger.current = event.currentTarget; setSelected(item.definition.id); setDetailsOpen(!detailsOpen || chosen?.definition.id !== item.definition.id); }}>
-          <span className={styles.mark}>{item.status === 'succeeded' ? <Check size={13} /> : item.status === 'failed' ? <AlertCircle size={13} /> : item.status === 'skipped' ? '−' : index + 1}</span>
+          <span className={styles.mark}>{item.status === 'succeeded' ? <Check size={13} strokeWidth={1.75} aria-hidden="true" /> : item.status === 'failed' ? <CircleAlert size={13} strokeWidth={1.75} aria-hidden="true" /> : item.status === 'skipped' ? '−' : index + 1}</span>
           <span className={styles.stepText}>{item.definition.title}<small>{labels[item.status]}</small></span>
         </button>)}
       </div>

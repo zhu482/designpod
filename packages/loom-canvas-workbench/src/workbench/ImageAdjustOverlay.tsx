@@ -377,11 +377,11 @@ export async function renderAdjustedImage(
 }
 
 function CloseIcon() {
-  return <X size={18} strokeWidth={1.8} aria-hidden="true" />;
+  return <X size={18} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 function UploadIcon() {
-  return <Upload size={14} strokeWidth={1.8} aria-hidden="true" />;
+  return <Upload size={14} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export default function ImageAdjustOverlay({ src, name, busy, onCancel, onCommit }: Props) {

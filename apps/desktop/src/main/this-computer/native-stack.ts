@@ -568,7 +568,7 @@ export class NativeStackController extends StackLifecycle {
       }
     }
 
-    const databaseUrl = at("rakazo_app", appPassword);
+    const databaseUrl = at("odb_app", appPassword);
     const migrated = await this.deps.run(
       this.deps.nodeBinary,
       [path.join(server.dir, server.manifest.entrypoints.migrate)],

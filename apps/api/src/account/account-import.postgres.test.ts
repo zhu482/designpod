@@ -68,7 +68,7 @@ function sourceRecords(): AccountExportRecord[] {
       description: "",
       instructions: "",
       color: "#F5A03C",
-      avatarSet: "rakazo",
+      avatarSet: "odb",
       notifyOnFinish: true,
       pinned: false,
       position: 0,

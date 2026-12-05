@@ -119,15 +119,15 @@ type DesignTemplatePayload = {
 };
 
 function MiniMaxImagePlaceholderIcon() {
-  return <ImageIcon size={28} strokeWidth={1.5} aria-hidden="true" />;
+  return <ImageIcon size={28} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 function MediaReferencePlaceholderIcon({ kind }: { kind: CanvasReferenceResourceKind }) {
   if (kind === 'audio') {
-    return <Music size={28} strokeWidth={1.5} aria-hidden="true" />;
+    return <Music size={28} strokeWidth={1.75} aria-hidden="true" />;
   }
   if (kind === 'video') {
-    return <Film size={28} strokeWidth={1.5} aria-hidden="true" />;
+    return <Film size={28} strokeWidth={1.75} aria-hidden="true" />;
   }
   return <MiniMaxImagePlaceholderIcon />;
 }
@@ -430,7 +430,7 @@ function LegacyImageReferenceResourcePicker({
                         {item.preview && item.kind === 'image' ? <img src={item.preview} alt="" draggable={false} /> : null}
                         {item.preview && item.kind === 'video' ? <video src={item.preview} muted preload="metadata" playsInline /> : null}
                         {!item.preview || item.kind === 'audio' ? <MediaReferencePlaceholderIcon kind={item.kind || 'image'} /> : null}
-                        {item.checked && <i aria-hidden="true"><Check size={12} strokeWidth={2.2} /></i>}
+                        {item.checked && <i aria-hidden="true"><Check size={12} strokeWidth={1.75} /></i>}
                       </span>
                       <span className="minimax-resource-label" title={item.name}>
                         <b>{item.name}</b>
@@ -645,7 +645,7 @@ function LegacyArtifactTemplateResourcePicker({
                 <CanvasSelectionItem key={template.id} selected={pendingId === template.id} selectedClassName="is-selected" onClick={() => setPendingId(template.id)}>
                   <span className="minimax-resource-thumb is-artifact-template">
                     {template.posterUrl ? <img src={template.posterUrl} alt="" draggable={false} /> : <MiniMaxImagePlaceholderIcon />}
-                    {pendingId === template.id && <i aria-hidden="true"><Check size={12} strokeWidth={2.2} /></i>}
+                    {pendingId === template.id && <i aria-hidden="true"><Check size={12} strokeWidth={1.75} /></i>}
                   </span>
                   <span className="minimax-resource-label" title={template.title}>
                     <b>{template.title}</b><small>{template.category}</small>

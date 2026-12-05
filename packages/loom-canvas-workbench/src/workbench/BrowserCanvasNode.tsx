@@ -1034,7 +1034,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
               })
             }
           >
-            <Maximize2 size={14} strokeWidth={1.85} />
+            <Maximize2 size={14} strokeWidth={1.75} />
             <span>大屏</span>
           </Button>
           <Button
@@ -1046,7 +1046,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             aria-label="截屏"
             onClick={() => void handleCaptureToCanvas()}
           >
-            <Camera size={14.5} strokeWidth={1.85} />
+            <Camera size={14.5} strokeWidth={1.75} />
             <span>截屏</span>
           </Button>
           <Button
@@ -1058,7 +1058,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             aria-label="提取规范"
             onClick={() => void handleExtractSpecsToCanvas()}
           >
-            <Pipette size={14.5} strokeWidth={1.85} />
+            <Pipette size={14.5} strokeWidth={1.75} />
             <span>提取规范</span>
           </Button>
           <span className="basic-output-primary-divider" aria-hidden="true" />
@@ -1070,7 +1070,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
               {
                 id: "copy-url",
                 label: "复制链接",
-                icon: <Link2 size={14} strokeWidth={1.85} aria-hidden="true" />,
+                icon: <Link2 size={14} strokeWidth={1.75} aria-hidden="true" />,
                 disabled: !hasPage,
                 onSelect: () => {
                   if (!state.url) return;
@@ -1230,7 +1230,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             >
               <div className="basic-browser-empty-frame">
                 <div className="basic-browser-empty-icon">
-                  <Compass size={20} strokeWidth={1.7} />
+                  <Compass size={20} strokeWidth={1.75} />
                 </div>
                 <p className="basic-browser-empty-hint">
                   输入网址或点选常用灵感站，支持直接交互与 AI 协作操控
@@ -1380,7 +1380,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                 {isAiControlling ? (
                   <Lock
                     size={11.5}
-                    strokeWidth={2}
+                    strokeWidth={1.75}
                     className="shrink-0 opacity-75"
                     aria-hidden="true"
                   />
@@ -1401,7 +1401,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                       disabled={takingOver}
                       onClick={() => void handleControlMode("user")}
                     >
-                      <Hand size={12.5} strokeWidth={1.9} aria-hidden="true" />
+                      <Hand size={12.5} strokeWidth={1.75} aria-hidden="true" />
                       <span>{takingOver ? "切换中…" : "接管"}</span>
                     </button>
                   </div>
@@ -1413,7 +1413,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                   disabled={takingOver}
                   onClick={() => void handleControlMode("idle")}
                 >
-                  <Play size={12} strokeWidth={1.9} aria-hidden="true" />
+                  <Play size={12} strokeWidth={1.75} aria-hidden="true" />
                   <span>{takingOver ? "切换中…" : "交回 AI"}</span>
                 </button>
               )}

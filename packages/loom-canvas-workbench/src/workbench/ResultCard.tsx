@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Play } from 'lucide-react';
 import { Button } from '@loom/components';
 import { micromark } from 'micromark';
 import { gfm, gfmHtml } from 'micromark-extension-gfm';
@@ -153,7 +154,7 @@ const mediaPreview: ResultPreviewRenderer = ({ artifact }) => {
           {artifact.summary && <span>{artifact.summary}</span>}
         </div>
       )}
-      {isVideo && <span className="result-card-play" aria-hidden="true">▶</span>}
+      {isVideo && <span className="result-card-play" aria-hidden="true"><Play size={14} fill="currentColor" strokeWidth={1.75} /></span>}
     </div>
   );
 };

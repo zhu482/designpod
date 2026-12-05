@@ -1,12 +1,12 @@
 import * as z from "zod";
 
 /** Per-bot set. Missing values belong to the original renderer. */
-export const BotAvatarSetSchema = z.enum(["organic", "rakazo", "croodles"]);
+export const BotAvatarSetSchema = z.enum(["organic", "odb", "croodles"]);
 export type BotAvatarSet = z.infer<typeof BotAvatarSetSchema>;
 export const DEFAULT_NEW_BOT_AVATAR_SET: BotAvatarSet = "organic";
 
 export function resolveBotAvatarSet(value?: string | null): BotAvatarSet {
-  if (value === "rakazo") return "rakazo";
+  if (value === "odb") return "odb";
   if (value === "croodles") return "croodles";
   return "organic";
 }

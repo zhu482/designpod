@@ -496,7 +496,7 @@ export function LoomTableDetailWorkspace(props: LoomTableDetailWorkspaceProps) {
                 aria-hidden="true"
                 className="grid size-10 place-items-center rounded-full border border-border/70 bg-card text-muted-foreground shadow-xs"
               >
-                <Table2 size={18} strokeWidth={1.8} />
+                <Table2 size={18} strokeWidth={1.75} />
               </span>
               <div className="mt-3 space-y-1">
                 <div className="text-[14px] font-semibold text-foreground">

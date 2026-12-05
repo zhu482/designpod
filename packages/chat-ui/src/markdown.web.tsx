@@ -32,6 +32,7 @@ import "./markdown.web.css";
 import "./markdown-table.css";
 import { droppedTableHtmlText, linkLabel } from "@opendesignbot/contracts";
 import { cssVariableName, pageIconBars } from "@opendesignbot/ui-tokens";
+import { LayoutGrid, LOOM_ICON_STROKE_WIDTH } from "@opendesignbot/ui-web/icons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -955,50 +956,12 @@ function PageChip({
 
 function CanvasGridIcon({ className }: { className?: string }) {
   return (
-    <svg
+    <LayoutGrid
       aria-hidden="true"
-      viewBox="0 0 14 14"
-      fill="none"
+      strokeWidth={LOOM_ICON_STROKE_WIDTH}
       className={className}
       style={{ width: "0.95em", height: "0.95em" }}
-    >
-      <rect
-        x="1.5"
-        y="1.5"
-        width="4.5"
-        height="4.5"
-        rx="1.1"
-        stroke="currentColor"
-        strokeWidth="1.25"
-      />
-      <rect
-        x="8"
-        y="1.5"
-        width="4.5"
-        height="4.5"
-        rx="1.1"
-        stroke="currentColor"
-        strokeWidth="1.25"
-      />
-      <rect
-        x="1.5"
-        y="8"
-        width="4.5"
-        height="4.5"
-        rx="1.1"
-        stroke="currentColor"
-        strokeWidth="1.25"
-      />
-      <rect
-        x="8"
-        y="8"
-        width="4.5"
-        height="4.5"
-        rx="1.1"
-        stroke="currentColor"
-        strokeWidth="1.25"
-      />
-    </svg>
+    />
   );
 }
 

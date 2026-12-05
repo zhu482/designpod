@@ -1028,14 +1028,19 @@ export function LoomScheduleView({
 
                       <div className="flex min-h-0 flex-col gap-1 overflow-hidden">
                         {visibleItems.map((entry) => {
-                          const marker =
-                            entry.status === "completed"
-                              ? "✓"
-                              : entry.status === "failed"
-                                ? "×"
-                                : entry.status === "running"
-                                  ? "↻"
-                                  : "•";
+                          const markerIcon =
+                            entry.status === "completed" ? (
+                              <Check className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            ) : entry.status === "failed" ? (
+                              <X className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            ) : entry.status === "running" ? (
+                              <RefreshCw className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            ) : (
+                              <span
+                                className="size-1.5 shrink-0 rounded-full bg-current opacity-60"
+                                aria-hidden="true"
+                              />
+                            );
                           const pillClass =
                             entry.status === "failed"
                               ? "bg-destructive/15 text-destructive"
@@ -1047,9 +1052,12 @@ export function LoomScheduleView({
                               key={entry.id}
                               type="button"
                               onClick={() => handleSelectEntry(entry)}
-                              className={`truncate rounded px-1.5 py-0.5 text-start font-mono text-[11px] leading-tight transition-colors hover:opacity-85 ${pillClass}`}
+                              className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-start font-mono text-[11px] leading-tight transition-colors hover:opacity-85 ${pillClass}`}
                             >
-                              {marker} {entry.timeLabel} {entry.routine.name}
+                              {markerIcon}
+                              <span className="truncate">
+                                {entry.timeLabel} {entry.routine.name}
+                              </span>
                             </button>
                           );
                         })}

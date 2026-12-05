@@ -95,7 +95,7 @@ function AgentOriginIcon({ origin }: { origin: Origin }) {
           aria-hidden
           className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-foreground ring-1 ring-border/80"
         >
-          <Sparkles size={18} strokeWidth={1.8} />
+          <Sparkles size={18} strokeWidth={1.75} />
         </span>
       );
   }

@@ -162,21 +162,21 @@ function KindCoverThumb({ kind, isChinese }: { kind: UnifiedResourceKind; isChin
   const icon = (() => {
     switch (kind) {
       case "image":
-        return <ImageIcon size={26} strokeWidth={1.6} />;
+        return <ImageIcon size={26} strokeWidth={1.75} />;
       case "video":
-        return <Film size={26} strokeWidth={1.6} />;
+        return <Film size={26} strokeWidth={1.75} />;
       case "audio":
-        return <Music size={26} strokeWidth={1.6} />;
+        return <Music size={26} strokeWidth={1.75} />;
       case "webpage":
-        return <Globe size={26} strokeWidth={1.6} />;
+        return <Globe size={26} strokeWidth={1.75} />;
       case "slides":
-        return <Presentation size={26} strokeWidth={1.6} />;
+        return <Presentation size={26} strokeWidth={1.75} />;
       case "whiteboard":
-        return <Layers size={26} strokeWidth={1.6} />;
+        return <Layers size={26} strokeWidth={1.75} />;
       case "text":
-        return <FileText size={26} strokeWidth={1.6} />;
+        return <FileText size={26} strokeWidth={1.75} />;
       default:
-        return <FileCode2 size={26} strokeWidth={1.6} />;
+        return <FileCode2 size={26} strokeWidth={1.75} />;
     }
   })();
   return (
@@ -436,7 +436,7 @@ function UnifiedGrid({
               )}
               {checked ? (
                 <i aria-hidden="true">
-                  <Check size={12} strokeWidth={2.6} />
+                  <Check size={12} strokeWidth={1.75} />
                 </i>
               ) : null}
             </span>
@@ -491,7 +491,7 @@ function UploadDropPanel({
           }
         }}
       >
-        <Upload size={28} strokeWidth={1.6} aria-hidden="true" />
+        <Upload size={28} strokeWidth={1.75} aria-hidden="true" />
         <strong>{title}</strong>
         <span>{hint}</span>
         <input
@@ -1634,7 +1634,7 @@ function LoomDesignSystemPickerModal({
                         )}
                         {checked ? (
                           <i aria-hidden="true">
-                            <Check size={12} strokeWidth={2.6} />
+                            <Check size={12} strokeWidth={1.75} />
                           </i>
                         ) : null}
                       </span>

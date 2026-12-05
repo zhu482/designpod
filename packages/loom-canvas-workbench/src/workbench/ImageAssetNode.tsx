@@ -449,7 +449,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
               </Button>
               <span className="image-capsule-divider" aria-hidden="true" />
               <Button variant="ghost" size="icon" className="loom-card-ai-btn loom-tooltip" data-tooltip={ian().addToChat} aria-label={ian().addToChat} onClick={() => onAddToChat(image.id)}>
-                <Sparkles size={15} strokeWidth={1.9} aria-hidden="true" />
+                <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" />
               </Button>
               <CanvasSaveAssetButton nodeId={image.id} />
               <span className="image-capsule-divider" aria-hidden="true" />
@@ -458,14 +458,14 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
                   {
                     id: 'rotate-image',
                     label: '旋转 90°',
-                    icon: <RotateCw size={14} strokeWidth={1.85} aria-hidden="true" />,
+                    icon: <RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />,
                     disabled: Boolean(cropSaving),
                     onSelect: () => { setInitialRotateDrag(null); setRotating(true); },
                   },
                   {
                     id: 'download-image',
                     label: ian().downloadImage,
-                    icon: <Download size={14} strokeWidth={1.85} aria-hidden="true" />,
+                    icon: <Download size={14} strokeWidth={1.75} aria-hidden="true" />,
                     onSelect: () => onDownload(image.id),
                   },
                 ]}
@@ -630,7 +630,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
             </div>
             <div className="minimax-image-toolbar-right">
               <Button type="submit" variant="primary" size="icon" className="minimax-image-submit" disabled={!canSubmitPrompt} aria-busy={promptSubmitting} aria-label={ian().generateImage} title={canSubmitPrompt ? ian().generateImage : ian().needPrompt}>
-                {promptSubmitting ? <span className="minimax-image-submit-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.2} aria-hidden="true" />}
+                {promptSubmitting ? <span className="minimax-image-submit-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />}
               </Button>
             </div>
           </div>

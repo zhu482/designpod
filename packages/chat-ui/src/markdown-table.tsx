@@ -6,6 +6,16 @@ import {
   DialogTitle,
   useCopyText,
 } from "@opendesignbot/ui-web";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Download,
+  LOOM_ICON_STROKE_WIDTH,
+  Maximize2,
+  X,
+} from "@opendesignbot/ui-web/icons";
 import type { ComponentPropsWithoutRef, ReactElement, ReactNode } from "react";
 import {
   Children,
@@ -560,113 +570,43 @@ function SortIndicator({ direction }: { direction: TableSortDirection | null }) 
 }
 
 function DownloadIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M12 4v11m0 0 4-4m-4 4-4-4"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+  return <Download size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }
 
 function ExpandIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 0 2 2h-3M3 16v3a2 2 0 0 0 2 2h3"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <Maximize2 size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }
 
 function CloseIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
+  return <X size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }
 
 function ChevronUpIcon({ active = false }: { active?: boolean }) {
   return (
-    <svg
-      width="10"
-      height="10"
-      viewBox="0 0 24 24"
-      fill="none"
+    <ChevronUp
+      size={10}
+      strokeWidth={LOOM_ICON_STROKE_WIDTH}
       aria-hidden="true"
       className={active ? "rk-sort-on" : "rk-sort-off"}
-    >
-      <path
-        d="m6 15 6-6 6 6"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    />
   );
 }
 
 function ChevronDownIcon({ active = false }: { active?: boolean }) {
   return (
-    <svg
-      width="10"
-      height="10"
-      viewBox="0 0 24 24"
-      fill="none"
+    <ChevronDown
+      size={10}
+      strokeWidth={LOOM_ICON_STROKE_WIDTH}
       aria-hidden="true"
       className={active ? "rk-sort-on" : "rk-sort-off"}
-    >
-      <path
-        d="m6 9 6 6 6-6"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    />
   );
 }
 
 function ChevronLeftIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="m14 7-5 5 5 5"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <ChevronLeft size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }
 
 function ChevronRightIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="m10 7 5 5-5 5"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <ChevronRight size={14} strokeWidth={LOOM_ICON_STROKE_WIDTH} aria-hidden="true" />;
 }

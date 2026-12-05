@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Copy } from 'lucide-react';
+import { Copy, X } from 'lucide-react';
 import { Button } from '@loom/components';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { CompositionSafeTextarea } from './CompositionSafeField';
@@ -52,7 +52,7 @@ export const PromptCardNode = React.memo(function PromptCardNode({ data, selecte
           <span>PROMPT</span>
           <strong>{cr().imagePrompt}</strong>
         </div>
-        <Button variant="ghost" size="icon" className="nodrag nopan" aria-label={cr().closePrompt} onClick={() => onClose(card.id)}>×</Button>
+        <Button variant="ghost" size="icon" className="nodrag nopan" aria-label={cr().closePrompt} onClick={() => onClose(card.id)}><X size={15} strokeWidth={1.75} aria-hidden="true" /></Button>
       </header>
       <CompositionSafeTextarea
         className={`prompt-card-editor nodrag nopan${selected ? ' nowheel' : ''}`}
@@ -63,7 +63,7 @@ export const PromptCardNode = React.memo(function PromptCardNode({ data, selecte
       />
       <footer className="prompt-card-actions nodrag nopan">
         <Button variant="ghost" className="prompt-copy" onClick={() => void copyPrompt()}>
-          <Copy size={14} strokeWidth={1.85} aria-hidden="true" />{copied ? cr().copied : cr().copy}
+          <Copy size={14} strokeWidth={1.75} aria-hidden="true" />{copied ? cr().copied : cr().copy}
         </Button>
         <Button variant="primary" className="prompt-generate" disabled={busy || !card.text.trim()} onClick={() => onGenerate(card.id)}>
           {busy ? cr().generatingEllipsis : cr().generateWithPrompt}
