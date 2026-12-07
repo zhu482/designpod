@@ -164,6 +164,36 @@ export function missingStackSecrets(env: string, randomHex: (bytes: number) => s
     .join("");
 }
 
+export const DEFAULT_STACK_ENV_TEMPLATE = [
+  "POSTGRES_USER=odb",
+  "POSTGRES_PASSWORD=",
+  "POSTGRES_DB=odb",
+  "POSTGRES_APP_PASSWORD=",
+  "BETTER_AUTH_SECRET=",
+  "ENCRYPTION_KEY=",
+  "MASTER_KEY_PROVIDER=local",
+  "CONTENT_ENCRYPTION=off",
+  "SECRET_STORE=encrypted",
+  "SCREEN_PROXY_SECRET=",
+  "SANDBOX_SUPERVISOR_TOKEN=",
+  "SIGNUPS_ENABLED=true",
+  "MAX_UPLOAD_SIZE_MB=10",
+  "ODB_HOST=localhost",
+  "",
+].join("\n");
+
+/** Reads `<resourceDir>/.env.images.example`, falling back to built-in defaults when absent. */
+export async function readStackEnvTemplate(resourceDir: string): Promise<string> {
+  try {
+    return await readFile(path.join(resourceDir, STACK_ENV_TEMPLATE), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+      return DEFAULT_STACK_ENV_TEMPLATE;
+    }
+    throw error;
+  }
+}
+
 /**
  * Keeps an existing regular `.env` (appending only secrets added since it was
  * created), but replaces a final symlink instead of trusting its target.
@@ -731,7 +761,7 @@ export class LocalStackController extends StackLifecycle {
       path.join(this.deps.resourceDir, STACK_COMPOSE_FILE),
       path.join(this.deps.stackDir, STACK_COMPOSE_FILE),
     );
-    const template = await readFile(path.join(this.deps.resourceDir, STACK_ENV_TEMPLATE), "utf8");
+    const template = await readStackEnvTemplate(this.deps.resourceDir);
     await ensureStackEnv(this.deps.stackDir, template, this.deps.randomHex);
     const stackToken = await ensureStackToken(this.deps.stackDir, this.deps.randomHex);
     this.currentStackToken = stackToken;

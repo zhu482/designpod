@@ -896,6 +896,24 @@ describe("NativeStackController", () => {
     await third.stop();
   });
 
+  it("starts cleanly when the bundled .env.images.example template is absent", async () => {
+    await rm(path.join(resourceDir, STACK_ENV_TEMPLATE));
+    const built = harness();
+    const controller = new NativeStackController(built.deps);
+    const ready = await controller.start();
+    expect(ready.phase).toBe("ready");
+
+    const envText = await readFile(path.join(stackDir, ".env"), "utf8");
+    expect(envText).toMatch(/^POSTGRES_PASSWORD=[0-9a-f]+$/m);
+    expect(envText).toMatch(/^POSTGRES_APP_PASSWORD=[0-9a-f]+$/m);
+    expect(envText).toMatch(/^BETTER_AUTH_SECRET=[0-9a-f]+$/m);
+    expect(envText).toMatch(/^ENCRYPTION_KEY=[0-9a-f]+$/m);
+    expect(envText).toMatch(/^SCREEN_PROXY_SECRET=[0-9a-f]+$/m);
+    expect(envText).toContain("SIGNUPS_ENABLED=true");
+
+    await controller.stop();
+  });
+
   it("forwards ALL_PROXY and auto-enables NODE_USE_ENV_PROXY when HTTP/HTTPS proxy is set", async () => {
     const first = harness({
       env: {

@@ -30,9 +30,9 @@ import {
   initialStackState,
   parseStackEnv,
   portFreeOnLoopback,
+  readStackEnvTemplate,
   readStackToken,
   STACK_ENV_FILE,
-  STACK_ENV_TEMPLATE,
   STACK_HEALTH_TIMEOUT_MS,
   STACK_OUTPUT_LINES,
   STACK_WEB_URL_FILE,
@@ -379,7 +379,7 @@ export class NativeStackController extends StackLifecycle {
       await mkdir(this.dir(sub), { recursive: true, mode: 0o700 });
     }
     this.push({ type: "prepare" });
-    const template = await readFile(path.join(this.deps.resourceDir, STACK_ENV_TEMPLATE), "utf8");
+    const template = await readStackEnvTemplate(this.deps.resourceDir);
     await ensureStackEnv(this.deps.stackDir, template, this.deps.randomHex);
     const stackToken = await ensureStackToken(this.deps.stackDir, this.deps.randomHex);
     const stackEnv = parseStackEnv(await readFile(this.dir(STACK_ENV_FILE), "utf8"));
