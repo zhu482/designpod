@@ -348,12 +348,38 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
       mimeType: string;
       isImage: boolean;
       locked: boolean;
+      source: 'self' | 'linked' | 'extra';
     }> = [];
     const seen = new Set<string>();
+    const seenPaths = new Set<string>();
+    const hasOtherImageRef = Boolean(
+      image.path && (
+        linkedAttachments.some(ref => ref.mimeType.startsWith('image/') && ref.path !== image.path)
+        || extraReferences.some(ref => ref.mimeType.startsWith('image/') && ref.path !== image.path)
+      ),
+    );
+    // Match generateVisualFromImage ordering: when additional image refs exist, show the
+    // current image first as locked Image1 so extra refs align 1:1 with 圖2, 圖3, etc.
+    if (hasOtherImageRef && image.path) {
+      const selfId = `self:${image.path}`;
+      seen.add(selfId);
+      seenPaths.add(image.path);
+      entries.push({
+        id: selfId,
+        name: image.name || ian().currentImage,
+        path: image.path,
+        mimeType: 'image/*',
+        isImage: true,
+        locked: true,
+        source: 'self',
+      });
+    }
     for (const ref of linkedAttachments) {
+      if (hasOtherImageRef && seenPaths.has(ref.path)) continue;
       const id = `linked:${ref.sourceNodeId}:${ref.path}`;
       if (seen.has(id)) continue;
       seen.add(id);
+      if (ref.path) seenPaths.add(ref.path);
       entries.push({
         id,
         name: ref.name,
@@ -361,12 +387,15 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         mimeType: ref.mimeType,
         isImage: ref.mimeType.startsWith('image/'),
         locked: true,
+        source: 'linked',
       });
     }
     for (const ref of extraReferences) {
+      if (hasOtherImageRef && seenPaths.has(ref.path)) continue;
       const id = `extra:${ref.path}`;
       if (seen.has(id)) continue;
       seen.add(id);
+      if (ref.path) seenPaths.add(ref.path);
       entries.push({
         id,
         name: ref.name,
@@ -374,10 +403,11 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         mimeType: ref.mimeType,
         isImage: ref.mimeType.startsWith('image/'),
         locked: false,
+        source: 'extra',
       });
     }
     return entries;
-  }, [linkedAttachments, extraReferences]);
+  }, [image.name, image.path, linkedAttachments, extraReferences]);
 
   const inlineRefById = React.useMemo(
     () => new Map(inlineRefEntries.map(entry => [entry.id, entry])),
@@ -389,6 +419,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         id: entry.id,
         kind: (entry.isImage ? 'image' : 'pill') as 'image' | 'pill',
         locked: entry.locked,
+        pinToStart: entry.source === 'self',
       })),
     [inlineRefEntries],
   );
@@ -743,12 +774,18 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
                   if (!ref) return null;
                   if (ref.isImage) {
                     const idx = inlineImageOrder.get(token.id);
+                    const chipTitle =
+                      ref.source === 'self'
+                        ? (ref.name === ian().currentImage ? ian().currentImage : `${ian().currentImage} · ${ref.name}`)
+                        : ref.source === 'linked'
+                          ? `${ref.name} · ${cr().linkedChipLockedHint}`
+                          : ref.name;
                     return (
                       <RichInlineImageChip
                         src={imageFileUrl(ref.path)}
                         alt={ref.name}
                         badge={idx ? (isZh ? `图${idx}` : `Image${idx}`) : undefined}
-                        title={ref.locked ? `${ref.name} · ${cr().linkedChipLockedHint}` : ref.name}
+                        title={chipTitle}
                         onFocusEdge={side => focusCaret(side === 'before' ? token.start : token.end)}
                         onRemove={!ref.locked ? () => inlineEditor.removeItemById(token.id) : undefined}
                         removeLabel={ian().removeRefNamed(ref.name)}

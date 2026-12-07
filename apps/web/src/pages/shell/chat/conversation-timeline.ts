@@ -1,5 +1,6 @@
 import type { ThreadMessage } from "@opendesignbot/contracts";
 import { previewMessageText } from "@opendesignbot/core";
+import { parseUserMessageDisplay } from "../../../lib/loom/chat-message-display";
 
 export interface ConversationTurn {
   readonly id: string;
@@ -57,6 +58,31 @@ function isEphemeralMessage(message: ThreadMessage): boolean {
   return message.id.startsWith("progress:") || message.id.startsWith("subagent:");
 }
 
+function stripHiddenContextText(raw: string): string {
+  const withoutEnvelope = raw
+    .replace(/<<<LOOM_HIDDEN_CONTEXT>>>[\s\S]*?(?:<<<END_LOOM_HIDDEN_CONTEXT>>>|$)/g, "")
+    .replace(/<<<END_LOOM_HIDDEN_CONTEXT>>>/g, "")
+    .replace(/\[\[LOOM_TAG:[^\]]+\]\]/g, "")
+    .trim();
+  if (!withoutEnvelope) return "";
+  return parseUserMessageDisplay(withoutEnvelope).body.trim();
+}
+
+function sanitizeMessageForPreview(message: ThreadMessage): ThreadMessage {
+  const nextBlocks: ThreadMessage["blocks"] = [];
+  for (const block of message.blocks) {
+    if (block.kind !== "text") {
+      nextBlocks.push(block);
+      continue;
+    }
+    const cleaned = stripHiddenContextText(block.text);
+    if (cleaned) {
+      nextBlocks.push({ ...block, text: cleaned });
+    }
+  }
+  return { ...message, blocks: nextBlocks };
+}
+
 /**
  * Groups linear chat messages into user-initiated conversation turns with
  * compact prompt and reply excerpts for timeline scrubbing.
@@ -76,7 +102,9 @@ export function buildConversationTurns(
 
   for (const msg of messages) {
     if (isEphemeralMessage(msg)) continue;
-    const excerpt = compactSingleLine(previewMessageText(msg, labels));
+    const excerpt = compactSingleLine(
+      stripHiddenContextText(previewMessageText(sanitizeMessageForPreview(msg), labels)),
+    );
     if (msg.role === "user") {
       rawTurns.push({
         id: msg.id,

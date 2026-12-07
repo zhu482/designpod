@@ -14,6 +14,8 @@ export interface InlineCanvasAttachmentItem {
   readonly id: string;
   readonly kind: "image" | "pill";
   readonly locked?: boolean;
+  /** Pin newly added item to the start of the inline surface instead of inserting at the caret. */
+  readonly pinToStart?: boolean;
   /** Optional explicit text marker emitted during serialization & matched on hydration (e.g. `@视频1`). */
   readonly serializeTag?: string;
 }
@@ -285,26 +287,49 @@ export function useInlineAttachmentEditor({
       };
     });
 
-    // 3. Insert newly added attachments at the saved caret position (or current end).
+    // 3. Insert newly added attachments (pinned items at the start; others at the saved caret).
     const presentIds = new Set(nextTokens.map((tok) => tok.id));
     const added = items.filter((item) => !presentIds.has(item.id));
     let focusCaret: number | null = null;
     if (added.length > 0) {
+      const addedPinned = added.filter((item) => item.pinToStart);
+      const addedAtCaret = added.filter((item) => !item.pinToStart);
       const saved = savedSelectionRef.current;
       savedSelectionRef.current = null;
-      const caretStart = saved ? Math.min(saved.start, nextValue.length) : nextValue.length;
-      const caretEnd = saved ? Math.min(saved.end, nextValue.length) : nextValue.length;
-      const inserted = insertRichInlineTokensAt(
-        nextValue,
-        nextTokens,
-        caretStart,
-        caretEnd,
-        added,
-      );
-      nextValue = inserted.value;
-      nextTokens = inserted.tokens;
-      focusCaret = inserted.caret;
-      changed = true;
+      let caretStart = saved ? Math.min(saved.start, nextValue.length) : nextValue.length;
+      let caretEnd = saved ? Math.min(saved.end, nextValue.length) : nextValue.length;
+
+      if (addedPinned.length > 0) {
+        const prevLen = nextValue.length;
+        const insertedPinned = insertRichInlineTokensAt(
+          nextValue,
+          nextTokens,
+          0,
+          0,
+          addedPinned,
+        );
+        nextValue = insertedPinned.value;
+        nextTokens = insertedPinned.tokens;
+        const delta = nextValue.length - prevLen;
+        caretStart += delta;
+        caretEnd += delta;
+        focusCaret = insertedPinned.caret;
+        changed = true;
+      }
+
+      if (addedAtCaret.length > 0) {
+        const inserted = insertRichInlineTokensAt(
+          nextValue,
+          nextTokens,
+          caretStart,
+          caretEnd,
+          addedAtCaret,
+        );
+        nextValue = inserted.value;
+        nextTokens = inserted.tokens;
+        focusCaret = inserted.caret;
+        changed = true;
+      }
     }
 
     if (!changed) return;

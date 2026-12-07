@@ -99,4 +99,56 @@ describe("conversation-timeline", () => {
     expect(recent[0]?.turn.turnIndex).toBe(21);
     expect(recent.at(-1)?.turn.turnIndex).toBe(32);
   });
+
+  it("strips hidden context blocks and internal tags from user prompts and bot replies", () => {
+    const messages: ThreadMessage[] = [
+      makeMessage(
+        "u1",
+        "user",
+        [
+          "你能看到我们现在的灵感库吗",
+          "<<<LOOM_HIDDEN_CONTEXT>>>",
+          "[[LOOM_TAG:focus|未命名项目 1]]",
+          "当前打开的是未命名项目 1",
+          "<<<END_LOOM_HIDDEN_CONTEXT>>>",
+        ].join("\n"),
+        "2026-12-07T10:00:00Z",
+      ),
+      makeMessage("b1", "bot", "能看到，当前读到灵感广场和来源库。", "2026-12-07T10:00:05Z"),
+      makeMessage(
+        "u2",
+        "user",
+        "再查一下未闭合上下文\n<<<LOOM_HIDDEN_CONTEXT>>>\n[[LOOM_TAG:scope|全部]]\ninternal prompt detail",
+        "2026-12-07T10:01:00Z",
+      ),
+      makeMessage("b2", "bot", "已查询，结果如下。", "2026-12-07T10:01:05Z"),
+      {
+        id: "u3",
+        threadId: "thread-1",
+        seq: 5,
+        role: "user",
+        blocks: [
+          {
+            kind: "text",
+            text: "<<<LOOM_HIDDEN_CONTEXT>>>\n[[LOOM_TAG:focus|图片]]\n<<<END_LOOM_HIDDEN_CONTEXT>>>",
+          },
+          {
+            kind: "image",
+            artifactId: "art-1",
+            name: "cat.png",
+            mimeType: "image/png",
+          },
+        ],
+        createdAt: "2026-12-07T10:02:00Z",
+      },
+    ];
+
+    const turns = buildConversationTurns(messages, LABELS);
+    expect(turns).toHaveLength(3);
+    expect(turns[0]?.prompt).toBe("你能看到我们现在的灵感库吗");
+    expect(turns[0]?.prompt).not.toContain("LOOM_HIDDEN_CONTEXT");
+    expect(turns[0]?.prompt).not.toContain("LOOM_TAG");
+    expect(turns[1]?.prompt).toBe("再查一下未闭合上下文");
+    expect(turns[2]?.prompt).toBe(LABELS.photo);
+  });
 });

@@ -129,4 +129,81 @@ describe("ConversationTimelineScrubber", () => {
     });
     expect(onJumpToMessage).toHaveBeenCalledWith("u-2");
   });
+
+  it("hides when right clearance shrinks below fixed left gap (boundary 37px vs 38px)", () => {
+    const callbacks: Array<() => void> = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class MockResizeObserver {
+        constructor(cb: () => void) {
+          callbacks.push(cb);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+
+    renderScrubber(buildHistory(5));
+    const scrollEl = scrollRef.current!;
+    Object.defineProperty(scrollEl, "clientWidth", { configurable: true, value: 900 });
+
+    scrollEl.style.paddingLeft = "28px";
+    act(() => {
+      for (const cb of callbacks) cb();
+    });
+    expect(host.querySelector('[data-testid="conversation-timeline-scrubber"]')).toBeNull();
+
+    // 37px gutter -> 15px right gap (< 16px left gap) -> stays hidden
+    scrollEl.style.paddingLeft = "37px";
+    act(() => {
+      for (const cb of callbacks) cb();
+    });
+    expect(host.querySelector('[data-testid="conversation-timeline-scrubber"]')).toBeNull();
+
+    // 38px gutter -> 16px right gap (=== 16px left gap) -> visible & docked left
+    scrollEl.style.paddingLeft = "38px";
+    act(() => {
+      for (const cb of callbacks) cb();
+    });
+    expect(host.querySelector('[data-testid="conversation-timeline-scrubber"]')).not.toBeNull();
+  });
+
+  it("stays docked to the left edge on wide screens with popover anchored beside it", () => {
+    const callbacks: Array<() => void> = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class MockResizeObserver {
+        constructor(cb: () => void) {
+          callbacks.push(cb);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+
+    renderScrubber(buildHistory(5));
+    const scrollEl = scrollRef.current!;
+    Object.defineProperty(scrollEl, "clientWidth", { configurable: true, value: 1672 });
+    scrollEl.style.paddingLeft = "356px";
+
+    act(() => {
+      for (const cb of callbacks) cb();
+    });
+
+    const nav = host.querySelector<HTMLElement>(
+      '[data-testid="conversation-timeline-scrubber"] nav',
+    );
+    expect(nav).not.toBeNull();
+    expect(nav!.style.left).toBe("");
+    expect(nav!.className).toContain("start-0");
+
+    const dots = host.querySelectorAll<HTMLButtonElement>('[data-testid="timeline-scrubber-turn"]');
+    act(() => {
+      dots[0]!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    });
+    const popover = host.querySelector<HTMLElement>('[data-testid="timeline-scrubber-popover"]');
+    expect(popover).not.toBeNull();
+    expect(popover!.style.left).toBe("");
+    expect(popover!.className).toContain("start-[40px]");
+  });
 });

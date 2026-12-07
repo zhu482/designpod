@@ -7,7 +7,14 @@ import type { TimelineNode } from "./conversation-timeline";
 import { buildConversationTurns, buildTimelineNodes } from "./conversation-timeline";
 
 const MIN_TURNS_TO_SHOW = 3;
-const MIN_CONTAINER_WIDTH_PX = 760;
+/** Fixed distance from the left edge of the chat area to the tick rail (never moves on wide screens). */
+const LEFT_GAP_PX = 16;
+/** Maximum visual width of the tick rail (hovered turn dot = 6px). */
+const TICK_VISUAL_WIDTH_PX = 6;
+/** Minimum safe clearance between the tick rail and message bubbles (matches LEFT_GAP_PX). */
+const MIN_RIGHT_GAP_PX = LEFT_GAP_PX;
+/** Total left gutter required before hiding (16 + 6 + 16 = 38px). */
+const _MIN_GUTTER_PX = LEFT_GAP_PX + TICK_VISUAL_WIDTH_PX + MIN_RIGHT_GAP_PX;
 const POPOVER_CLOSE_DELAY_MS = 120;
 
 function formatTimeHHMM(createdAt: string, locale: string): string {
@@ -100,18 +107,24 @@ export const ConversationTimelineScrubber = memo(function ConversationTimelineSc
 
   const firstTurnIndex = useMemo(() => nodes.findIndex((node) => node.kind === "turn"), [nodes]);
 
-  // Hide automatically when container is narrower than desktop comfortable width
+  // Keep rail docked left with fixed LEFT_GAP_PX; compress right gap until it shrinks below MIN_RIGHT_GAP_PX
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const updateWidth = () => {
+    const updateRoom = () => {
       const width = el.clientWidth;
       // Preserve visibility in JSDOM (clientWidth === 0) while hiding narrow split panes
-      setHasRoom(width === 0 || width >= MIN_CONTAINER_WIDTH_PX);
+      if (width === 0) {
+        setHasRoom(true);
+        return;
+      }
+      const paddingLeft = Number.parseFloat(window.getComputedStyle(el).paddingLeft) || 0;
+      const rightGap = paddingLeft - (LEFT_GAP_PX + TICK_VISUAL_WIDTH_PX);
+      setHasRoom(rightGap >= MIN_RIGHT_GAP_PX);
     };
-    updateWidth();
+    updateRoom();
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(updateWidth);
+    const ro = new ResizeObserver(updateRoom);
     ro.observe(el);
     return () => ro.disconnect();
   }, [scrollRef]);
@@ -212,13 +225,13 @@ export const ConversationTimelineScrubber = memo(function ConversationTimelineSc
       data-testid="conversation-timeline-scrubber"
       className="pointer-events-none absolute inset-y-0 start-0 z-20 hidden w-[340px] md:block print:hidden"
     >
-      {/* Invisible 34px hit gutter so fine 2-3px ticks are easy to hover & click */}
+      {/* Left-docked 38px hit gutter (center 19px -> 16px fixed left margin to 6px dot) */}
       <nav
         aria-label={t`Conversation timeline`}
         data-open={popoverVisible ? "true" : "false"}
         onMouseEnter={clearCloseTimer}
         onMouseLeave={scheduleClose}
-        className="loom-chat-scrubber-hit pointer-events-auto absolute start-0 top-1/2 flex w-[34px] -translate-y-1/2 items-center py-4 ps-2.5 pe-3 select-none"
+        className="loom-chat-scrubber-hit pointer-events-auto absolute start-0 top-1/2 flex w-[38px] -translate-y-1/2 items-center justify-center py-4 select-none"
       >
         <div className="loom-chat-scrubber-rail flex flex-col items-center gap-[5px]">
           {nodes.map((node, index) => {
@@ -319,7 +332,7 @@ export const ConversationTimelineScrubber = memo(function ConversationTimelineSc
           onMouseEnter={clearCloseTimer}
           onMouseLeave={scheduleClose}
           style={{ top: `${popoverTop}px` }}
-          className="pointer-events-auto absolute start-[42px] w-[272px] rounded-2xl border border-border/70 bg-card/95 p-3 shadow-lg backdrop-blur-md"
+          className="pointer-events-auto absolute start-[40px] w-[272px] rounded-2xl border border-border/70 bg-card/95 p-3 shadow-lg backdrop-blur-md"
         >
           {hoveredNode.kind === "turn"
             ? (() => {

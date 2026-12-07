@@ -577,6 +577,126 @@ describe('All canvas card composers & silent submissions', () => {
     expect(editor!.value).toBe('');
   });
 
+  it('Image follow-up composer shows contextual placeholder cleanly in single-image mode and prepends current image as 图1 when other image refs exist', async () => {
+    const callbacks = {
+      onReplace: vi.fn(),
+      onDownload: vi.fn(),
+      onGenerate: vi.fn().mockResolvedValue(undefined),
+      onTogglePrompt: vi.fn(),
+      onRemove: vi.fn(),
+      onDuplicate: vi.fn(),
+      onRetry: vi.fn(),
+      onRotate: vi.fn(),
+      onCutout: vi.fn(),
+      onAddToChat: vi.fn(),
+      onSendAnnotatedToAI: vi.fn(),
+      onAddConnectedNode: vi.fn(),
+      onCropCommit: vi.fn(),
+      onAnnotationCommit: vi.fn(),
+    };
+    const singleNode = buildImageNode({
+      image: {
+        id: 'img-single',
+        name: 'cat.png',
+        path: 'assets/cat.png',
+        src: '/api/loom/agents/chief/files?path=assets/cat.png',
+        x: 0,
+        y: 0,
+        status: 'ready',
+      },
+      callbacks,
+    });
+    const uiHost = createTestUiHost();
+
+    await act(async () => {
+      root.render(
+        <CanvasLocaleProvider locale="zh-CN">
+          <CanvasCompatProvider requestContext={{ projectId: 'proj-test' }}>
+            <CanvasUiHostProvider value={uiHost}>
+              <ImageAssetNode
+                id={singleNode.id}
+                type="imageAsset"
+                data={singleNode.data}
+                selected={true}
+                draggable={true}
+                selectable={true}
+                deletable={true}
+                dragging={false}
+                zIndex={1}
+                isConnectable={true}
+                positionAbsoluteX={0}
+                positionAbsoluteY={0}
+              />
+            </CanvasUiHostProvider>
+          </CanvasCompatProvider>
+        </CanvasLocaleProvider>,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    const singleComposer = container.querySelector('[data-action-ui-id="image-asset-prompt-composer"]');
+    expect(singleComposer).not.toBeNull();
+    expect(singleComposer!.textContent).toContain('基于当前图片修改或继续生成…');
+    expect(singleComposer!.querySelectorAll('[data-inline-token-kind="image"]')).toHaveLength(0);
+
+    const multiNode = buildImageNode({
+      image: {
+        id: 'img-multi',
+        name: 'cat.png',
+        path: 'assets/cat.png',
+        src: '/api/loom/agents/chief/files?path=assets/cat.png',
+        x: 0,
+        y: 0,
+        status: 'ready',
+      },
+      linkedAttachments: [
+        {
+          sourceNodeId: 'img-ref-1',
+          name: 'sunglasses.png',
+          path: 'assets/sunglasses.png',
+          mimeType: 'image/png',
+          size: 1200,
+        },
+      ],
+      callbacks,
+    });
+
+    await act(async () => {
+      root.render(
+        <CanvasLocaleProvider locale="zh-CN">
+          <CanvasCompatProvider requestContext={{ projectId: 'proj-test' }}>
+            <CanvasUiHostProvider value={uiHost}>
+              <ImageAssetNode
+                id={multiNode.id}
+                type="imageAsset"
+                data={multiNode.data}
+                selected={true}
+                draggable={true}
+                selectable={true}
+                deletable={true}
+                dragging={false}
+                zIndex={1}
+                isConnectable={true}
+                positionAbsoluteX={0}
+                positionAbsoluteY={0}
+              />
+            </CanvasUiHostProvider>
+          </CanvasCompatProvider>
+        </CanvasLocaleProvider>,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    const multiComposer = container.querySelector('[data-action-ui-id="image-asset-prompt-composer"]');
+    const chips = Array.from(multiComposer!.querySelectorAll<HTMLElement>('[data-inline-token-kind="image"]'));
+    expect(chips).toHaveLength(2);
+    expect(chips[0]?.textContent).toContain('图1');
+    expect(chips[0]?.querySelector('[title*="当前图片"]')).not.toBeNull();
+    expect(chips[0]?.querySelector('button[aria-label*="cat.png"]')).toBeNull();
+    expect(chips[1]?.textContent).toContain('图2');
+    expect(chips[1]?.querySelector('button[aria-label*="sunglasses.png"]')).toBeNull();
+  });
+
   it('shows subtle streaming border and bottom pill while progressive HTML streams', async () => {
     const streamingPage: CanvasBasicNode = {
       id: 'page-streaming-1',
