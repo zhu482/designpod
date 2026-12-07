@@ -163,6 +163,8 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
 
     const getRes = await app.request("/api/loom/files/agent/bot-1/pages/demo.html");
     expect(getRes.status).toBe(200);
+    expect(getRes.headers.get("content-security-policy")).toContain("allow-same-origin");
+    expect(getRes.headers.get("content-security-policy")).toContain("frame-ancestors 'self'");
     expect(await getRes.text()).toContain("Loom on Open DesignBot");
 
     // 5. Path traversal is blocked with 403

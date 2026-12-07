@@ -62,6 +62,13 @@ export default defineConfig(({ command, mode }) => {
       sourcemap: true,
       rolldownOptions: {
         output: {
+          // BlockSuite's DI container derives service identifiers from class `.name`;
+          // preserve class/function names in Oxc minify without injecting rolldown-runtime
+          // imports into standalone bundles like sw.js.
+          minify: {
+            compress: { keepNames: { function: true, class: true } },
+            mangle: { keepNames: true },
+          },
           codeSplitting: {
             // Shared chunks that build schemas run before the entry chunk's body, so the Zod
             // config only lands in time when it ships inside Zod's own chunk.

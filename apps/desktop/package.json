@@ -80,7 +80,11 @@
       "entitlementsInherit": "assets/entitlements.mac.plist",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Open DesignBot uses the microphone for dictation and voice calls with your bots.",
-        "NSSpeechRecognitionUsageDescription": "Open DesignBot turns what you say into text for dictation and voice calls with your bots."
+        "NSSpeechRecognitionUsageDescription": "Open DesignBot turns what you say into text for dictation and voice calls with your bots.",
+        "NSCameraUsageDescription": "Open DesignBot uses the camera for video calls and visual capture with your bots.",
+        "NSAudioCaptureUsageDescription": "Open DesignBot captures system audio when you share audio with your bots.",
+        "NSLocalNetworkUsageDescription": "Open DesignBot accesses local services and browsers on this Mac to power your workspace.",
+        "NSAppleEventsUsageDescription": "Open DesignBot interacts with other apps such as your browser when you ask a bot to automate a task."
       },
       "extraResources": [
         {
@@ -98,6 +102,10 @@
         {
           "from": "assets/pl.lproj",
           "to": "pl.lproj"
+        },
+        {
+          "from": "assets/zh_CN.lproj",
+          "to": "zh_CN.lproj"
         },
         {
           "from": "build/server-bundle.json",

@@ -26,7 +26,7 @@ describe("app content security policy", () => {
   const policy = directives(APP_CONTENT_SECURITY_POLICY);
 
   it("runs only same-origin script files", () => {
-    expect(policy.get("script-src")).toEqual(["'self'"]);
+    expect(policy.get("script-src")).toEqual(["'self'", "'wasm-unsafe-eval'"]);
     expect(policy.get("default-src")).toEqual(["'self'"]);
     expect(APP_CONTENT_SECURITY_POLICY).not.toContain("'unsafe-eval'");
   });
@@ -69,6 +69,13 @@ describe("app content security policy", () => {
   it("lets only the app frame the HTML viewer shell, whose own meta CSP governs it", () => {
     expect(contentSecurityPolicyFor(HTML_VIEWER_PATH)).toBe("frame-ancestors 'self'");
     expect(contentSecurityPolicyFor(MCP_APP_VIEWER_PATH)).toBe("frame-ancestors 'self'");
+    expect(contentSecurityPolicyFor("/windcraft/editor/embed.html")).toBe("frame-ancestors 'self'");
+    expect(contentSecurityPolicyFor("/windcraft/editor/slide-view.html")).toBe(
+      "frame-ancestors 'self'",
+    );
+    expect(contentSecurityPolicyFor("/opencut/index.html")).toBe("frame-ancestors 'self'");
+    expect(contentSecurityPolicyFor("/windcraft-other")).toBe(APP_CONTENT_SECURITY_POLICY);
+    expect(contentSecurityPolicyFor("/opencut-other")).toBe(APP_CONTENT_SECURITY_POLICY);
   });
 
   it("applies an injected screen policy only to embedded screen paths", () => {
@@ -154,7 +161,11 @@ describe("operator-added origins", () => {
         connectSrc: ["https://beacon.example.com", "https://*.example.net"],
       }),
     );
-    expect(extended.get("script-src")).toEqual(["'self'", "https://static.example.com"]);
+    expect(extended.get("script-src")).toEqual([
+      "'self'",
+      "'wasm-unsafe-eval'",
+      "https://static.example.com",
+    ]);
     expect(extended.get("connect-src")).toEqual([
       "'self'",
       "https://beacon.example.com",
@@ -183,6 +194,7 @@ describe("Crisp chat widget", () => {
     );
     expect(crisp.get("script-src")).toEqual([
       "'self'",
+      "'wasm-unsafe-eval'",
       "https://static.example.com",
       "https://client.crisp.chat",
     ]);

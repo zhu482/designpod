@@ -18,17 +18,20 @@ export function CanvasOutputFrame({
   state,
   hasContent = false,
   generatingLabel,
+  streaming = false,
 }: {
   children: React.ReactNode;
   state: CanvasOutputState;
   hasContent?: boolean;
   generatingLabel?: string;
+  streaming?: boolean;
 }) {
   return (
     <div
       className="basic-output-frame node-drag-surface"
       data-state={state}
       data-has-content={hasContent ? 'true' : undefined}
+      data-streaming={streaming ? 'true' : undefined}
     >
       {children}
       {state === 'generating' && hasContent ? (

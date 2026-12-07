@@ -1573,14 +1573,6 @@ const ComposerBody = memo(function Composer({
             ) : null}
           </div>
         ) : null}
-        {queueSlot ? (
-          <div
-            data-testid="composer-queue-overlay"
-            className="pointer-events-none absolute inset-x-0 bottom-full z-30 [&>*]:pointer-events-auto"
-          >
-            {queueSlot}
-          </div>
-        ) : null}
         {hasTopTray ? (
           <div
             data-testid="composer-top-strip"
@@ -1645,6 +1637,14 @@ const ComposerBody = memo(function Composer({
                 />
               );
             })}
+          </div>
+        ) : null}
+        {queueSlot ? (
+          <div
+            data-testid="composer-queue-overlay"
+            className="relative z-20"
+          >
+            {queueSlot}
           </div>
         ) : null}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: Padding redirects to the keyboard-accessible textarea. */}

@@ -11,7 +11,7 @@ import { storyboardShotReferences, storyboardReferenceContext, storyboardReferen
 import { selectedStoryboardShotImage } from './storyboard-shot-images';
 
 import React from 'react';
-import { ChevronLeft, ChevronRight, Clapperboard, Copy, FilePenLine, FileText, Globe, ImagePlus, Link2, Maximize2, Minimize2, Monitor, MousePointer2, Palette, Pencil, Pointer, Presentation, Smartphone, Sparkles, Tablet, Undo2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Clapperboard, Copy, FilePenLine, FileText, Globe, ImagePlus, Link2, Maximize2, Minimize2, Monitor, MousePointer2, Palette, Pencil, Pointer, Presentation, Smartphone, Sparkles, Tablet, Undo2 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
 import { CanvasTextToolbar } from './CanvasTextToolbar';
@@ -1668,6 +1668,31 @@ function PageBody({
   const [verifiedPreviewUrl, setVerifiedPreviewUrl] = React.useState('');
   const previewUrl = previewPath ? projectFileUrl(previewPath) : '';
   const previewReady = Boolean(previewUrl && verifiedPreviewUrl === previewUrl);
+  const [justFinished, setJustFinished] = React.useState(false);
+  const [streamingClickHint, setStreamingClickHint] = React.useState(false);
+  const prevRunningRef = React.useRef(running);
+  React.useEffect(() => {
+    const wasRunning = prevRunningRef.current;
+    prevRunningRef.current = running;
+    if (running) {
+      setJustFinished(false);
+      return;
+    }
+    setStreamingClickHint(false);
+    if (wasRunning && previewReady && !failed) {
+      setJustFinished(true);
+    }
+  }, [running, previewReady, failed]);
+  React.useEffect(() => {
+    if (!justFinished) return;
+    const timer = window.setTimeout(() => setJustFinished(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [justFinished]);
+  React.useEffect(() => {
+    if (!streamingClickHint) return;
+    const timer = window.setTimeout(() => setStreamingClickHint(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [streamingClickHint]);
   const previewSrc = previewUrl.startsWith('blob:') ? previewUrl : previewUrl
     ? `${previewUrl}${previewUrl.includes('?') ? '&' : '?'}live=${filePreviewRevision}`
     : '';
@@ -2184,7 +2209,13 @@ function PageBody({
       <div
         style={{ display: 'contents' }}
         onDoubleClick={event => {
-          if (running) return;
+          if (running) {
+            if (showProgressiveStream) {
+              event.stopPropagation();
+              setStreamingClickHint(true);
+            }
+            return;
+          }
           if (!isPresentation && selected && previewReady) return;
           event.stopPropagation();
           void openHtmlDetail(isPresentation ? 'presentation' : 'web');
@@ -2194,16 +2225,32 @@ function PageBody({
           state={running ? 'generating' : failed ? 'failed' : previewReady ? 'preview' : 'empty'}
           hasContent={previewReady && !showProgressiveStream}
           generatingLabel={progressDetail}
+          streaming={showProgressiveStream}
         >
           {showProgressiveStream ? (
-            <ProgressiveWebpagePreview
-              html={liveStream!.html}
-              imageSlots={liveStream!.imageSlots}
-              title={node.title}
-              presentation={isPresentation}
-              viewportWidth={viewportWidth}
-              onContentHeightChange={isPresentation ? undefined : handleContentHeightChange}
-            />
+            <>
+              <ProgressiveWebpagePreview
+                html={liveStream!.html}
+                imageSlots={liveStream!.imageSlots}
+                title={node.title}
+                presentation={isPresentation}
+                viewportWidth={viewportWidth}
+                onContentHeightChange={isPresentation ? undefined : handleContentHeightChange}
+              />
+              <div
+                className="basic-output-stream-pill nodrag nopan"
+                data-hint={streamingClickHint ? 'true' : undefined}
+                role="status"
+                aria-live="polite"
+              >
+                <span className="basic-output-stream-dot" aria-hidden="true" />
+                <span>
+                  {streamingClickHint
+                    ? (isZh ? '正在生成收尾，完成后即可进入详情' : 'Finishing up — detail view unlocks once ready')
+                    : (progressDetail || (isZh ? '实时生成中…' : 'Generating live…'))}
+                </span>
+              </div>
+            </>
           ) : previewReady ? <>
             {uiHost?.renderArtifactPreview ? uiHost.renderArtifactPreview({
               src: previewSrc,
@@ -2227,7 +2274,16 @@ function PageBody({
             /> : <div className="canvas-static-preview" data-canvas-preview="static">
               {nearby && uiHost?.renderArtifactThumbnail ? uiHost.renderArtifactThumbnail({ src: previewSrc, title: node.title, presentation: isPresentation }) : <span>{node.title || (isPresentation ? 'PPT' : bn().labels.web)}</span>}
             </div>}
-            {selected && isLongWebpage && (
+            {justFinished ? (
+              <div
+                className="basic-output-stream-pill is-done nodrag nopan"
+                role="status"
+                aria-live="polite"
+              >
+                <Check size={12.5} strokeWidth={2.2} aria-hidden="true" />
+                <span>{isZh ? '已生成' : 'Ready'}</span>
+              </div>
+            ) : selected && isLongWebpage ? (
               <button
                 type="button"
                 className="basic-output-fold-toggle nodrag nopan"
@@ -2237,7 +2293,7 @@ function PageBody({
                 {node.contentCollapsed ? <Maximize2 size={13} strokeWidth={1.75} aria-hidden="true" /> : <Minimize2 size={13} strokeWidth={1.75} aria-hidden="true" />}
                 <span>{node.contentCollapsed ? bn().actions.webExpandFullPage : bn().actions.webCollapseFold}</span>
               </button>
-            )}
+            ) : null}
             {isPresentation && selected && <div className="basic-output-preview-nav nodrag nopan" aria-label={bn().panels.pptPager} onPointerDown={event => event.stopPropagation()}>
               <Button variant="ghost" size="icon" aria-label={bn().actions.prevSlide} onClick={() => stepPreview('previous')}><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" /></Button>
               <Button variant="ghost" size="icon" aria-label={bn().actions.nextSlide} onClick={() => stepPreview('next')}><ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></Button>
@@ -2943,6 +2999,7 @@ function StoryboardArtifactNode({
         {item.storyboard ? (
           <>
             <StoryboardCanvasBody
+              selected={selected}
               onHeightChange={height => { if (item.height !== height) data.onPatch(item.id, { height }); }}
               library={data.storyboardLibrary}
               plan={item.storyboard}

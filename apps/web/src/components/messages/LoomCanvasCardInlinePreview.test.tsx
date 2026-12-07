@@ -105,6 +105,43 @@ describe("resolveCanvasCardPreview", () => {
     });
     expect(resolveCanvasCardPreview(state, "missing", "bot-1")).toBeNull();
   });
+
+  it("maps artifactFormat presentation and nested generation.running status accurately", () => {
+    const state = {
+      workbenchBasicNodes: [
+        {
+          id: "ppt-1",
+          kind: "page",
+          artifactFormat: "presentation",
+          title: "慢屿咖啡｜品牌介绍 PPT",
+          projectFilePath: "outputs/presentations/deck.html",
+        },
+        {
+          id: "web-gen",
+          kind: "page",
+          artifactFormat: "html",
+          title: "生成中的网页",
+          generation: {
+            status: "running",
+            detail: "正在设计网页…",
+            previewPath: "outputs/pages/home.html",
+          },
+        },
+      ],
+    };
+
+    expect(resolveCanvasCardPreview(state, "ppt-1", "bot-1")).toMatchObject({
+      kind: "presentation",
+      status: "ready",
+      mediaUrl: "/api/loom/files/agent/bot-1/outputs/presentations/deck.html",
+    });
+    expect(resolveCanvasCardPreview(state, "web-gen", "bot-1")).toMatchObject({
+      kind: "webpage",
+      status: "generating",
+      statusText: "正在设计网页…",
+      mediaUrl: "/api/loom/files/agent/bot-1/outputs/pages/home.html",
+    });
+  });
 });
 
 describe("LoomCanvasCardInlinePreview", () => {
@@ -466,5 +503,85 @@ describe("LoomCanvasCardInlinePreview", () => {
       return el;
     });
     expect(card.textContent).toContain("Designing webpage…");
+  });
+
+  it("backfills live thumbnail for ready webpage and presentation cards via desktop bridge", async () => {
+    const captureHtml = vi.fn().mockResolvedValue({
+      ok: true,
+      dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+    });
+    (window as unknown as { odbDesktop?: unknown }).odbDesktop = {
+      thumbnail: { captureHtml },
+    };
+    const originalIo = globalThis.IntersectionObserver;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        private readonly cb: IntersectionObserverCallback;
+        constructor(cb: IntersectionObserverCallback) {
+          this.cb = cb;
+        }
+        observe(target: Element) {
+          this.cb([{ isIntersecting: true, target } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+        }
+        disconnect() {}
+        unobserve() {}
+        takeRecords() {
+          return [];
+        }
+      },
+    );
+    try {
+      vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValueOnce({
+        revision: 2,
+        state: {
+          workbenchBasicNodes: [
+            {
+              id: "ppt-ready-1",
+              kind: "page",
+              artifactFormat: "presentation",
+              title: "慢屿咖啡 PPT",
+              projectFilePath: "outputs/presentations/slow-isle.html",
+              updatedAt: 123456,
+            },
+          ],
+        },
+      });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      act(() =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <LoomCanvasNavigationProvider
+              agentId="bot-chief"
+              activeProjectId="proj-1"
+              onOpenCanvasCard={vi.fn()}
+            >
+              <LoomCanvasCardInlinePreview
+                cardRef={{ projectId: "proj-1", cardId: "ppt-ready-1" }}
+                label="慢屿咖啡 PPT"
+              />
+            </LoomCanvasNavigationProvider>
+          </QueryClientProvider>,
+        ),
+      );
+
+      const img = await vi.waitFor(() => {
+        const el = container.querySelector<HTMLImageElement>('img[src="data:image/png;base64,iVBORw0KGgo="]');
+        if (!el) throw new Error("waiting for backfilled thumbnail img");
+        return el;
+      });
+      expect(img).toBeTruthy();
+      expect(captureHtml).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isPresentation: true,
+        }),
+      );
+      const card = container.querySelector<HTMLElement>('[data-testid="loom-canvas-inline-card"]');
+      expect(card?.dataset.cardKind).toBe("presentation");
+    } finally {
+      delete (window as unknown as { odbDesktop?: unknown }).odbDesktop;
+      if (originalIo) vi.stubGlobal("IntersectionObserver", originalIo);
+      else Reflect.deleteProperty(globalThis, "IntersectionObserver");
+    }
   });
 });

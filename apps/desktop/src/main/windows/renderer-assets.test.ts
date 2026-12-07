@@ -49,8 +49,11 @@ describe("bundled desktop renderer", () => {
   });
 
   it("assigns cache and content metadata", () => {
+    expect(contentType("hero.avif")).toBe("image/avif");
     expect(contentType("index.html")).toBe("text/html; charset=utf-8");
     expect(contentType("app.woff2")).toBe("font/woff2");
+    expect(contentType("opencut_wasm_bg.wasm")).toBe("application/wasm");
+    expect(contentType("mod.mjs")).toBe("text/javascript; charset=utf-8");
     expect(immutableRendererAsset(path.join(root, "assets/app-123.js"))).toBe(true);
     expect(immutableRendererAsset(path.join(root, "index.html"))).toBe(false);
   });
@@ -67,6 +70,18 @@ describe("bundled desktop renderer", () => {
       `${origin}${HTML_VIEWER_PATH}`,
     );
     expect(viewer.get("content-security-policy")).toBe("frame-ancestors 'self'");
+    for (const editorPath of [
+      "/windcraft/editor/embed.html",
+      "/windcraft/editor/slide-view.html",
+      "/opencut/index.html",
+    ]) {
+      const editorHeaders = bundledRendererHeaders(
+        path.join(root, editorPath.slice(1)),
+        `${origin}${editorPath}`,
+      );
+      expect(editorHeaders.get("content-security-policy")).toBe("frame-ancestors 'self'");
+      expect(editorHeaders.get("x-frame-options")).toBe("SAMEORIGIN");
+    }
     expect(
       bundledRendererHeaders(path.join(root, "assets/app-1.js"), `${origin}/assets/app-1.js`).get(
         "cache-control",

@@ -22,6 +22,7 @@ import { CanvasLocaleProvider } from '../platform/canvas-locale';
 import { CanvasUiHostProvider, type CanvasUiHost } from '../platform/ui-host';
 import { BasicCanvasNode, buildBasicCanvasNode, type BasicCanvasNodeData, type CanvasBasicNode } from './BasicCanvasNode';
 import { ImageAssetNode, buildImageNode } from './ImageAssetNode';
+import { progressiveHtmlStreamStore } from './progressive-html-morph';
 
 function createTestUiHost(): CanvasUiHost {
   return {
@@ -574,5 +575,37 @@ describe('All canvas card composers & silent submissions', () => {
     );
     expect(submitSpy).not.toHaveBeenCalled();
     expect(editor!.value).toBe('');
+  });
+
+  it('shows subtle streaming border and bottom pill while progressive HTML streams', async () => {
+    const streamingPage: CanvasBasicNode = {
+      id: 'page-streaming-1',
+      kind: 'page',
+      x: 0,
+      y: 0,
+      width: 640,
+      height: 496,
+      title: '慢屿咖啡',
+      artifactFormat: 'html',
+      generation: {
+        requestId: 'req-stream-1',
+        status: 'running',
+        previewPath: 'outputs/pages/stream-test.html',
+      },
+    };
+    progressiveHtmlStreamStore.pushHtml(
+      'page-streaming-1',
+      '<html><body><main><h1>把日子慢慢冲开</h1></main></body></html>',
+    );
+    try {
+      await renderBasicNode(streamingPage);
+      const frame = container.querySelector<HTMLElement>('.basic-output-frame');
+      const pill = container.querySelector<HTMLElement>('.basic-output-stream-pill');
+      expect(frame?.dataset.streaming).toBe('true');
+      expect(pill).not.toBeNull();
+      expect(pill?.textContent?.trim().length).toBeGreaterThan(0);
+    } finally {
+      progressiveHtmlStreamStore.clear('page-streaming-1');
+    }
   });
 });

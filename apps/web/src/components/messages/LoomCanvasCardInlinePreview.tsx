@@ -2,6 +2,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@lingui/core";
 import { msg, t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { StaticHtmlThumb } from "@loom/canvas-host/html-thumbnail";
 import { onLoomCanvasEvent } from "@loom/canvas-workbench";
 import {
   type CanonicalCanvasCardKind,
@@ -50,6 +51,8 @@ export interface ResolvedCanvasCardPreview {
   readonly status: ResolvedCanvasCardStatus;
   readonly title: string;
   readonly mediaUrl?: string | undefined;
+  readonly thumbnailUrl?: string | undefined;
+  readonly cacheVersion?: string | undefined;
   readonly aspectRatio?: string | undefined;
   readonly statusText?: string | undefined;
   readonly error?: string | undefined;
@@ -153,15 +156,20 @@ export function resolveCanvasCardPreview(
   if (matchedBasic) {
     const kind = mapBasicNodeKind(
       nonEmptyString(matchedBasic.kind),
-      nonEmptyString(matchedBasic.format),
+      nonEmptyString(matchedBasic.artifactFormat) ?? nonEmptyString(matchedBasic.format),
     );
     const videoTask = asRecord(matchedBasic.videoTask);
     const videoTaskStatus = nonEmptyString(videoTask?.status);
+    const gen = asRecord(matchedBasic.generation);
+    const genStatus = nonEmptyString(gen?.status);
     const rawStatus = nonEmptyString(matchedBasic.status);
     const status: ResolvedCanvasCardStatus =
-      rawStatus === "generating" || videoTaskStatus === "running"
+      rawStatus === "generating" ||
+      videoTaskStatus === "running" ||
+      genStatus === "running" ||
+      genStatus === "generating"
         ? "generating"
-        : rawStatus === "failed" || videoTaskStatus === "failed"
+        : rawStatus === "failed" || videoTaskStatus === "failed" || genStatus === "failed"
           ? "failed"
           : "ready";
 
@@ -173,11 +181,17 @@ export function resolveCanvasCardPreview(
           matchedBasic.url ??
           matchedBasic.projectFilePath ??
           matchedBasic.filePath ??
+          gen?.previewPath ??
           matchedBasic.path);
 
     const taskProgress = Array.isArray(videoTask?.progress)
       ? nonEmptyString(videoTask.progress[0])
       : undefined;
+    const rawVersion = matchedBasic.updatedAt ?? gen?.updatedAt;
+    const cacheVersion =
+      typeof rawVersion === "number" || typeof rawVersion === "string"
+        ? String(rawVersion)
+        : undefined;
 
     let snippet: string | undefined;
     if (kind === "storyboard" && Array.isArray(matchedBasic.storyboardShots)) {
@@ -211,10 +225,12 @@ export function resolveCanvasCardPreview(
       status,
       title: nonEmptyString(matchedBasic.title) ?? nonEmptyString(matchedBasic.name) ?? "",
       mediaUrl: resolveMediaUrl(agentId, rawMediaCandidate),
+      thumbnailUrl: resolveMediaUrl(agentId, matchedBasic.previewPngPath),
+      cacheVersion,
       aspectRatio:
         nonEmptyString(matchedBasic.videoAspect) ?? nonEmptyString(matchedBasic.aspectRatio),
-      statusText: nonEmptyString(matchedBasic.statusText) ?? taskProgress,
-      error: nonEmptyString(matchedBasic.error) ?? nonEmptyString(videoTask?.error),
+      statusText: nonEmptyString(matchedBasic.statusText) ?? taskProgress ?? nonEmptyString(gen?.detail),
+      error: nonEmptyString(matchedBasic.error) ?? nonEmptyString(videoTask?.error) ?? nonEmptyString(gen?.error),
       snippet,
     };
   }
@@ -795,6 +811,13 @@ export function LoomCanvasCardInlinePreview({
     );
   }
 
+  const showStaticHtmlThumb =
+    (resolved.kind === "webpage" || resolved.kind === "presentation") && Boolean(mediaUrl);
+  const showSketchThumb =
+    resolved.kind === "sketch" &&
+    Boolean(resolved.thumbnailUrl) &&
+    failedMediaUrl !== resolved.thumbnailUrl;
+
   return (
     <button
       type="button"
@@ -804,9 +827,35 @@ export function LoomCanvasCardInlinePreview({
       onClick={() => openCanvasCard?.(cardRef)}
       className="flex w-full max-w-[360px] cursor-pointer items-center gap-3 rounded-2xl border border-border/80 bg-card p-2 text-left shadow-xs transition-all hover:border-border hover:shadow-md"
     >
-      <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted/80 text-foreground/80">
-        <KindIcon className="size-5" aria-hidden="true" />
-      </span>
+      {showStaticHtmlThumb && mediaUrl ? (
+        <StaticHtmlThumb
+          cacheKey={`chat:${effectiveAgentId ?? ""}:${cardRef.cardId}:${mediaUrl}@${resolved.cacheVersion ?? "0"}`}
+          sourceUrl={mediaUrl}
+          isPresentation={resolved.kind === "presentation"}
+          className={`block size-14 shrink-0 overflow-hidden rounded-xl bg-muted/80 ring-1 ring-inset ring-foreground/5 [&_img]:size-full [&_img]:object-cover ${
+            resolved.kind === "presentation" ? "[&_img]:object-center" : "[&_img]:object-top"
+          }`}
+          fallback={
+            <span className="flex size-full items-center justify-center text-foreground/80">
+              <KindIcon className="size-5" aria-hidden="true" />
+            </span>
+          }
+        />
+      ) : showSketchThumb && resolved.thumbnailUrl ? (
+        <span className="block size-14 shrink-0 overflow-hidden rounded-xl bg-muted/80 ring-1 ring-inset ring-foreground/5">
+          <img
+            src={resolved.thumbnailUrl}
+            alt={accessibleTitle}
+            loading="lazy"
+            onError={() => setFailedMediaUrl(resolved.thumbnailUrl!)}
+            className="size-full object-contain p-1"
+          />
+        </span>
+      ) : (
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted/80 text-foreground/80">
+          <KindIcon className="size-5" aria-hidden="true" />
+        </span>
+      )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-body leading-5 font-semibold tracking-tight text-foreground">
           {displayTitle}

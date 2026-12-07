@@ -3409,3 +3409,23 @@ it("inserts canvas commands, skills, and design systems incrementally at the sav
     expect.any(String),
   );
 });
+
+it("keeps queued message tray in normal flow below run errors without overlapping", () => {
+  renderComposer(async () => true, {
+    runError: '429: {"message":"Too many requests"}',
+    runErrorId: "failed-run-overlap",
+    queueSlot: <div data-testid="mock-queue-tray">Queued item</div>,
+  });
+
+  const errorBanner = container?.querySelector('[data-testid="composer-error"]');
+  const queueContainer = container?.querySelector('[data-testid="composer-queue-overlay"]');
+  expect(errorBanner).toBeTruthy();
+  expect(queueContainer).toBeTruthy();
+  expect(queueContainer?.className).not.toContain("absolute");
+  expect(queueContainer?.className).not.toContain("bottom-full");
+  expect(queueContainer?.textContent).toContain("Queued item");
+  // Error banner precedes queue container in DOM flow so they stack cleanly.
+  expect(
+    Boolean(errorBanner && queueContainer && (errorBanner.compareDocumentPosition(queueContainer) & Node.DOCUMENT_POSITION_FOLLOWING)),
+  ).toBe(true);
+});

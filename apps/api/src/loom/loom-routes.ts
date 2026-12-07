@@ -1872,7 +1872,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (mimeType.startsWith("text/html")) {
         headers.set(
           "content-security-policy",
-          "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads",
+          "sandbox allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads; frame-ancestors 'self'",
         );
       } else if (mimeType === "image/svg+xml") {
         headers.set("content-security-policy", "sandbox");
