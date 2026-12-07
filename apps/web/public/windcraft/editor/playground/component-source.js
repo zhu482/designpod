@@ -101,6 +101,9 @@ let previewTheme = null;
 export const setPreviewTheme = (theme) => { previewTheme = theme || null; };
 /** The Tailwind script tag for the open design: the play CDN with the project's official plugins. */
 export const tailwindMarkup = () => tailwindTag(previewTheme);
+/** Disables Tailwind's base Preflight reset while keeping utility generation active for user tweaks. */
+export const preflightOffScript = () =>
+    `<script data-wc-preflight-off>window.tailwind=window.tailwind||{};window.tailwind.config=Object.assign({},window.tailwind.config,{corePlugins:Object.assign({},(window.tailwind.config&&window.tailwind.config.corePlugins)||{},{preflight:false})});<\/script>`;
 /** The head markup for the theme (the font and the config), or nothing without one. */
 export const themeMarkup = () => (previewTheme ? themeHead(previewTheme) : "");
 
@@ -116,6 +119,7 @@ export function buildPreviewDocument(parsed, { width, fixedScreen = false, theme
     if (!parsed.hasTailwindScript) {
         head.push(tailwindTag(theme || previewTheme));
         if (theme || previewTheme) head.push(theme ? themeHead(theme) : themeMarkup()); // `theme`: this one page's own (the project's with the page's config over it)
+        else if (parsed.styles.length > 0) head.push(preflightOffScript());
     }
     head.push(...parsed.links);
     parsed.styles.forEach((s) => {

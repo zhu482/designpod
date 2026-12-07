@@ -29,6 +29,13 @@ import {
 import React from "react";
 import { createPortal } from "react-dom";
 import { isZhLocale, pickLocaleText } from "../locale-utils";
+import type {
+  LoomPresentationAspectRatioId,
+  LoomPresentationDeck,
+  LoomPresentationEditorHandle,
+  LoomPresentationLayoutId,
+  LoomPresentationSlide,
+} from "../presentation";
 import {
   buildLayoutSlideBody,
   buildSingleSlideDocument,
@@ -38,11 +45,6 @@ import {
   extractSlideFromSingleDocument,
   getPresentationAspectRatio,
   inlineDeckImagesForPrint,
-  type LoomPresentationAspectRatioId,
-  type LoomPresentationDeck,
-  type LoomPresentationEditorHandle,
-  type LoomPresentationLayoutId,
-  type LoomPresentationSlide,
   mountLoomPresentationEditor,
   PRESENTATION_ASPECT_RATIOS,
   PRESENTATION_LAYOUTS,
@@ -53,16 +55,17 @@ import {
 } from "../presentation";
 import type { LoomWebSelectionContext } from "../webpage";
 import {
-  type LoomWorkspaceFileSyncPort,
+  hasRelativeAssetRefs,
+  inlineRelativeAssetsInHtml,
+  restoreRelativeAssetsInHtml,
+} from "../workspace/inline-relative-assets";
+import type { LoomWorkspaceFileSyncPort } from "../workspace/live-focus-sync";
+import {
   publishLoomLiveFocusWith,
   startExternalFileWatcherWith,
 } from "../workspace/live-focus-sync";
-import {
-  arrayBufferToBase64Chunked,
-  createReactPanelMount,
-  type LoomPanelMountHandle,
-  type LoomPanelToastAdapter,
-} from "./shared";
+import type { LoomPanelMountHandle, LoomPanelToastAdapter } from "./shared";
+import { arrayBufferToBase64Chunked, createReactPanelMount } from "./shared";
 import { formatWebSelectionChipLabel } from "./WebDetailWorkspace";
 
 const PRESENTATION_SHAPE_ITEMS = [
@@ -82,42 +85,48 @@ const PRESENTATION_BLOCK_ITEMS = [
     label: "主标题",
     labelEn: "Heading",
     html: '<h2 style="margin:0;font-size:44px;font-weight:700;line-height:1.2;color:#0f172a;">输入页面主标题</h2>',
-    htmlEn: '<h2 style="margin:0;font-size:44px;font-weight:700;line-height:1.2;color:#0f172a;">Enter slide headline</h2>',
+    htmlEn:
+      '<h2 style="margin:0;font-size:44px;font-weight:700;line-height:1.2;color:#0f172a;">Enter slide headline</h2>',
   },
   {
     id: "paragraph",
     label: "正文段落",
     labelEn: "Paragraph",
     html: '<p style="margin:0;font-size:20px;line-height:1.65;color:#475569;">在这里输入核心观点或补充说明。</p>',
-    htmlEn: '<p style="margin:0;font-size:20px;line-height:1.65;color:#475569;">Enter key takeaways or supporting details here.</p>',
+    htmlEn:
+      '<p style="margin:0;font-size:20px;line-height:1.65;color:#475569;">Enter key takeaways or supporting details here.</p>',
   },
   {
     id: "bullets",
     label: "要点列表",
     labelEn: "Bullet List",
     html: '<ul style="margin:0;padding-left:24px;font-size:20px;line-height:1.75;color:#334155;"><li>关键要点一</li><li>关键要点二</li><li>关键要点三</li></ul>',
-    htmlEn: '<ul style="margin:0;padding-left:24px;font-size:20px;line-height:1.75;color:#334155;"><li>Key point one</li><li>Key point two</li><li>Key point three</li></ul>',
+    htmlEn:
+      '<ul style="margin:0;padding-left:24px;font-size:20px;line-height:1.75;color:#334155;"><li>Key point one</li><li>Key point two</li><li>Key point three</li></ul>',
   },
   {
     id: "card",
     label: "内容卡片",
     labelEn: "Content Card",
     html: '<div style="padding:24px 28px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:22px;font-weight:600;color:#0f172a;">卡片标题</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">简要阐述这部分内容的核心结论。</p></div>',
-    htmlEn: '<div style="padding:24px 28px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:22px;font-weight:600;color:#0f172a;">Card Title</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">Summarize the key takeaway for this section.</p></div>',
+    htmlEn:
+      '<div style="padding:24px 28px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:22px;font-weight:600;color:#0f172a;">Card Title</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">Summarize the key takeaway for this section.</p></div>',
   },
   {
     id: "metric",
     label: "数据指标卡",
     labelEn: "Metric Card",
     html: '<div style="padding:24px 28px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:44px;font-weight:700;line-height:1.1;color:#0f172a;">98.6%</div><div style="margin-top:8px;font-size:15px;color:#64748b;">核心指标说明</div></div>',
-    htmlEn: '<div style="padding:24px 28px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:44px;font-weight:700;line-height:1.1;color:#0f172a;">98.6%</div><div style="margin-top:8px;font-size:15px;color:#64748b;">Metric description</div></div>',
+    htmlEn:
+      '<div style="padding:24px 28px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:44px;font-weight:700;line-height:1.1;color:#0f172a;">98.6%</div><div style="margin-top:8px;font-size:15px;color:#64748b;">Metric description</div></div>',
   },
   {
     id: "columns",
     label: "两栏内容",
     labelEn: "Two Columns",
     html: '<div style="display:flex;gap:24px;width:100%;"><div style="flex:1;padding:24px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#0f172a;">左侧栏</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">填写第一栏内容。</p></div><div style="flex:1;padding:24px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#0f172a;">右侧栏</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">填写第二栏内容。</p></div></div>',
-    htmlEn: '<div style="display:flex;gap:24px;width:100%;"><div style="flex:1;padding:24px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#0f172a;">Left Column</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">Enter first column copy.</p></div><div style="flex:1;padding:24px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#0f172a;">Right Column</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">Enter second column copy.</p></div></div>',
+    htmlEn:
+      '<div style="display:flex;gap:24px;width:100%;"><div style="flex:1;padding:24px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#0f172a;">Left Column</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">Enter first column copy.</p></div><div style="flex:1;padding:24px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#0f172a;">Right Column</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">Enter second column copy.</p></div></div>',
   },
   {
     id: "divider",
@@ -278,6 +287,8 @@ function cloneDeckState(deck: LoomPresentationDeck): LoomPresentationDeck {
     title: deck.title,
     headMarkup: deck.headMarkup,
     aspectRatio: deck.aspectRatio,
+    ...(deck.stageClassAttr ? { stageClassAttr: deck.stageClassAttr } : {}),
+    ...(deck.stageStyleAttr ? { stageStyleAttr: deck.stageStyleAttr } : {}),
     slides: deck.slides.map((slide) => ({ ...slide })),
   };
 }
@@ -420,6 +431,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const handleRef = React.useRef<LoomPresentationEditorHandle | null>(null);
   const mountedKeyRef = React.useRef("");
+  const assetCacheRef = React.useRef(new Map<string, string>());
+  const reverseAssetMapRef = React.useRef(new Map<string, string>());
+  const inlineSeqRef = React.useRef(0);
 
   const activeSlideIdRef = React.useRef(activeSlideId);
   const activeToolRef = React.useRef(activeTool);
@@ -488,6 +502,61 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
     setDeck(cloneDeckState(workingDeckRef.current));
   }, []);
 
+  const applyHydratedDeck = React.useCallback(
+    (agentId: string, filePath: string, hydratedHtml: string) => {
+      if (mountedKeyRef.current !== `${agentId}::${filePath}`) return;
+      const latest = propsRef.current;
+      const displayName = presentationDisplayName(filePath, latest.locale);
+      const parsed = cloneDeckState(
+        parsePresentationDeck(hydratedHtml, displayName, latest.locale),
+      );
+      if (parsed.slides.length === 0) return;
+      const prevIdx = Math.max(
+        0,
+        workingDeckRef.current.slides.findIndex((slide) => slide.id === activeSlideIdRef.current),
+      );
+      const nextSlides = parsed.slides.map((slide, idx) => {
+        const existing = workingDeckRef.current.slides[idx];
+        return existing ? { ...slide, id: existing.id } : slide;
+      });
+      const hydratedDeck: LoomPresentationDeck = { ...parsed, slides: nextSlides };
+      const targetSlide =
+        hydratedDeck.slides.find((slide) => slide.id === activeSlideIdRef.current) ??
+        hydratedDeck.slides[Math.min(prevIdx, hydratedDeck.slides.length - 1)] ??
+        hydratedDeck.slides[0];
+      if (!targetSlide) return;
+      workingDeckRef.current = hydratedDeck;
+      setDeck(cloneDeckState(hydratedDeck));
+      activeSlideIdRef.current = targetSlide.id;
+      setActiveSlideId(targetSlide.id);
+      const nextDoc = buildSingleSlideDocument(hydratedDeck, targetSlide);
+      activeSlideDocHtmlRef.current = nextDoc;
+      handleRef.current?.loadSlide(nextDoc);
+    },
+    [],
+  );
+
+  const hydrateAndApplyDeckHtml = React.useCallback(
+    async (agentId: string, filePath: string, rawHtml: string) => {
+      if (!hasRelativeAssetRefs(rawHtml)) return;
+      const seq = ++inlineSeqRef.current;
+      const hydrated = await inlineRelativeAssetsInHtml(rawHtml, {
+        agentId,
+        filePath,
+        ...(propsRef.current.serverId !== undefined ? { serverId: propsRef.current.serverId } : {}),
+        dataUrlCache: assetCacheRef.current,
+        reverseMap: reverseAssetMapRef.current,
+      });
+      if (seq !== inlineSeqRef.current || mountedKeyRef.current !== `${agentId}::${filePath}`) {
+        return;
+      }
+      if (hydrated !== rawHtml) {
+        applyHydratedDeck(agentId, filePath, hydrated);
+      }
+    },
+    [applyHydratedDeck],
+  );
+
   const persistDeck = React.useCallback(async (): Promise<void> => {
     if (saveTimerRef.current !== null) {
       clearTimeout(saveTimerRef.current);
@@ -498,7 +567,11 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       if (!dirtyRef.current) return;
     }
     syncActiveHtmlIntoWorkingDeck();
-    const serialized = serializePresentationDeck(workingDeckRef.current, propsRef.current.locale);
+    const serializedRaw = serializePresentationDeck(
+      workingDeckRef.current,
+      propsRef.current.locale,
+    );
+    const serialized = restoreRelativeAssetsInHtml(serializedRaw, reverseAssetMapRef.current);
     dirtyRef.current = false;
 
     if (serialized === lastSavedDeckHtmlRef.current) {
@@ -509,7 +582,11 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
     const latest = propsRef.current;
     if (latest.readOnly) {
       latest.toast?.error?.(
-        pickLocaleText(latest.locale, "当前为只读权限，无法修改共享演示文稿", "Read-only permission: cannot modify shared presentation"),
+        pickLocaleText(
+          latest.locale,
+          "当前为只读权限，无法修改共享演示文稿",
+          "Read-only permission: cannot modify shared presentation",
+        ),
       );
       setSaveState("error");
       return;
@@ -587,7 +664,11 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
     const latest = propsRef.current;
     if (latest.readOnly) {
       latest.toast?.error?.(
-        pickLocaleText(latest.locale, "当前为只读权限，无法上传图片到共享演示文稿", "Read-only permission: cannot upload images to shared presentation"),
+        pickLocaleText(
+          latest.locale,
+          "当前为只读权限，无法上传图片到共享演示文稿",
+          "Read-only permission: cannot upload images to shared presentation",
+        ),
       );
       throw new Error("read-only");
     }
@@ -661,6 +742,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
     (agentId: string, filePath: string, initialHtml: string) => {
       const el = mountRef.current;
       if (!el) return;
+      inlineSeqRef.current += 1;
       handleRef.current?.unmount();
       handleRef.current = null;
       mountedKeyRef.current = `${agentId}::${filePath}`;
@@ -751,8 +833,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
           scheduleSave();
         },
       });
+      void hydrateAndApplyDeckHtml(agentId, filePath, initialHtml);
     },
-    [persistDeck, pickLocalImageUrl, scheduleSave, scheduleThumbSync],
+    [hydrateAndApplyDeckHtml, persistDeck, pickLocalImageUrl, scheduleSave, scheduleThumbSync],
   );
 
   const selectSlide = React.useCallback(
@@ -796,7 +879,11 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       workingDeckRef.current.slides.findIndex((slide) => slide.id === activeSlideIdRef.current),
     );
     const insertAt = currentIndex + 1;
-    const bodyHtml = buildLayoutSlideBody(layoutId, workingDeckRef.current.aspectRatio, props.locale);
+    const bodyHtml = buildLayoutSlideBody(
+      layoutId,
+      workingDeckRef.current.aspectRatio,
+      props.locale,
+    );
     const nextSlideItem = createBlankSlide(insertAt, bodyHtml, "", props.locale);
     workingDeckRef.current.slides.splice(insertAt, 0, nextSlideItem);
     const nextDoc = buildSingleSlideDocument(workingDeckRef.current, nextSlideItem);
@@ -1027,6 +1114,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
           path: latest.filePath,
           savedAt: Date.now(),
         });
+        void hydrateAndApplyDeckHtml(latest.agentId, latest.filePath, freshHtml);
       },
     });
 
@@ -1099,7 +1187,14 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       handleRef.current?.loadSlide(nextDoc);
     }
     setDeck(cloneDeckState(reparsed));
-  }, [mountEditorForDeck, props.agentId, props.filePath, props.initialHtml]);
+    void hydrateAndApplyDeckHtml(props.agentId, props.filePath, props.initialHtml);
+  }, [
+    hydrateAndApplyDeckHtml,
+    mountEditorForDeck,
+    props.agentId,
+    props.filePath,
+    props.initialHtml,
+  ]);
 
   React.useEffect(() => {
     propsRef.current.onPresentModeChange?.(presentMode);
@@ -1413,7 +1508,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                     <DropdownMenu.Item
                       key={block.id}
                       className="loom-subtab-menu-item"
-                      onSelect={() => handleRef.current?.insertBlock(isEn ? block.htmlEn : block.html)}
+                      onSelect={() =>
+                        handleRef.current?.insertBlock(isEn ? block.htmlEn : block.html)
+                      }
                     >
                       <span className="loom-subtab-menu-label">
                         {isEn ? block.labelEn : block.label}

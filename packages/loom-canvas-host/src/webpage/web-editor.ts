@@ -36,7 +36,10 @@ export interface MountLoomWebEditorOptions {
   locale?: string;
   siblingPages?: readonly LoomWebSiblingPage[];
   onWriteHtml: (filePath: string, html: string) => Promise<void> | void;
-  onCreateSiblingPage?: (fields: { title: string; htmlCode: string }) => Promise<{ id: string; version: number }>;
+  onCreateSiblingPage?: (fields: {
+    title: string;
+    htmlCode: string;
+  }) => Promise<{ id: string; version: number }>;
   onSaveStateChange?: (state: "idle" | "saving" | "saved" | "error") => void;
   onSelectionChange?: (selection: LoomWebSelectionContext | null) => void;
   onSendSelectionToAi?: (selection: LoomWebSelectionContext | null) => void;
@@ -50,7 +53,9 @@ export interface LoomWebEditorHandle {
   flushSave: () => Promise<void>;
   setTheme: (theme: "light" | "dark") => void;
   setLocale: (locale: string) => void;
-  setTool: (tool: "move" | "text" | "hand" | "interact" | "frame" | "rect" | "ellipse" | "arrow" | "line") => void;
+  setTool: (
+    tool: "move" | "text" | "hand" | "interact" | "frame" | "rect" | "ellipse" | "arrow" | "line",
+  ) => void;
   setViewport: (viewport: "1280" | "768" | "390" | "fill") => void;
   fitCanvas: () => void;
   undo: () => void;
@@ -204,8 +209,13 @@ function resolveWindcraftEmbedUrl(): string {
   }
 }
 
-export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWebEditorOptions): LoomWebEditorHandle {
+export function mountLoomWebEditor(
+  container: HTMLElement,
+  options: MountLoomWebEditorOptions,
+): LoomWebEditorHandle {
   let disposed = false;
+  let editorMounted = false;
+  let pendingHtml = options.initialHtml;
   let currentHtml = options.initialHtml;
   let lastSavedHtml = options.initialHtml;
   let currentSelection: LoomWebSelectionContext | null = null;
@@ -219,7 +229,8 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
   container.innerHTML = "";
   const iframe = document.createElement("iframe");
   iframe.src = resolveWindcraftEmbedUrl();
-  iframe.title = options.title || pickLocaleText(options.locale, "网页可视化编辑器", "Webpage Visual Editor");
+  iframe.title =
+    options.title || pickLocaleText(options.locale, "网页可视化编辑器", "Webpage Visual Editor");
   iframe.style.width = "100%";
   iframe.style.height = "100%";
   iframe.style.border = "0";
@@ -292,7 +303,8 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
     }
     if (method === "createComponent") {
       const htmlCode = readStringField(args[0], "htmlCode") ?? "";
-      const title = readStringField(args[0], "title") ?? pickLocaleText(currentLocale, "新画板", "New Board");
+      const title =
+        readStringField(args[0], "title") ?? pickLocaleText(currentLocale, "新画板", "New Board");
       if (options.onCreateSiblingPage) {
         return options.onCreateSiblingPage({ title, htmlCode });
       }
@@ -336,13 +348,18 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
         data: {
           id: options.filePath,
           title: options.title,
-          htmlCode: options.initialHtml,
+          htmlCode: pendingHtml,
           version: versionCounter,
           category: "demo",
           description: "",
           tags: [],
           project: { id: options.agentId, name: "Open DesignBot" },
-          categories: [{ group: "Pages", items: [{ slug: "demo", name: pickLocaleText(options.locale, "网页", "Pages") }] }],
+          categories: [
+            {
+              group: "Pages",
+              items: [{ slug: "demo", name: pickLocaleText(options.locale, "网页", "Pages") }],
+            },
+          ],
           plane: (options.siblingPages ?? []).map((item) => ({
             id: item.id,
             title: item.title,
@@ -355,6 +372,7 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
     }
 
     if (msg.t === "mounted") {
+      editorMounted = true;
       if (typeof msg.html === "string") {
         currentHtml = msg.html;
         options.onHtmlChange?.(currentHtml);
@@ -380,7 +398,10 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
           currentHtml = nextHtml;
           options.onHtmlChange?.(nextHtml);
         }
-        if (source === "editor" && normalizeHtmlForCompare(nextHtml) !== normalizeHtmlForCompare(lastSavedHtml)) {
+        if (
+          source === "editor" &&
+          normalizeHtmlForCompare(nextHtml) !== normalizeHtmlForCompare(lastSavedHtml)
+        ) {
           scheduleAutoSave();
         }
       }
@@ -438,9 +459,12 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
       if (disposed) return;
       if (normalizeHtmlForCompare(html) === normalizeHtmlForCompare(lastSavedHtml)) return;
       if (normalizeHtmlForCompare(html) === normalizeHtmlForCompare(currentHtml)) return;
+      pendingHtml = html;
       currentHtml = html;
       lastSavedHtml = html;
-      postToEditor({ t: "setHtml", html });
+      if (editorMounted) {
+        postToEditor({ t: "setHtml", html });
+      }
       options.onHtmlChange?.(html);
     },
     flushSave: async () => {
@@ -451,7 +475,10 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
       if (saveInFlight) {
         await saveInFlight.catch(() => {});
       }
-      if (dirtyPending || normalizeHtmlForCompare(currentHtml) !== normalizeHtmlForCompare(lastSavedHtml)) {
+      if (
+        dirtyPending ||
+        normalizeHtmlForCompare(currentHtml) !== normalizeHtmlForCompare(lastSavedHtml)
+      ) {
         dirtyPending = false;
         await persistHtmlNow(currentHtml);
       }
@@ -494,7 +521,10 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
         window.clearTimeout(saveTimer);
         saveTimer = null;
       }
-      if (dirtyPending || normalizeHtmlForCompare(currentHtml) !== normalizeHtmlForCompare(lastSavedHtml)) {
+      if (
+        dirtyPending ||
+        normalizeHtmlForCompare(currentHtml) !== normalizeHtmlForCompare(lastSavedHtml)
+      ) {
         dirtyPending = false;
         void persistHtmlNow(currentHtml).catch(() => {});
       }

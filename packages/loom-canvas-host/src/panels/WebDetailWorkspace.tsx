@@ -1,25 +1,27 @@
 import { Monitor, PanelLeft, PanelRight, Smartphone, Tablet } from "lucide-react";
 import React from "react";
 import { isZhLocale, pickLocaleText } from "../locale-utils";
-import {
-  type LoomWebEditorHandle,
-  type LoomWebEditorUiState,
-  type LoomWebSelectionContext,
-  mountLoomWebEditor,
-  webPageDisplayName,
+import type {
+  LoomWebEditorHandle,
+  LoomWebEditorUiState,
+  LoomWebSelectionContext,
 } from "../webpage";
+import { mountLoomWebEditor, webPageDisplayName } from "../webpage";
 
 export type { LoomWebSelectionContext };
+
 import {
-  type LoomWorkspaceFileSyncPort,
+  hasRelativeAssetRefs,
+  inlineRelativeAssetsInHtml,
+  restoreRelativeAssetsInHtml,
+} from "../workspace/inline-relative-assets";
+import type { LoomWorkspaceFileSyncPort } from "../workspace/live-focus-sync";
+import {
   publishLoomLiveFocusWith,
   startExternalFileWatcherWith,
 } from "../workspace/live-focus-sync";
-import {
-  createReactPanelMount,
-  type LoomPanelMountHandle,
-  type LoomPanelToastAdapter,
-} from "./shared";
+import type { LoomPanelMountHandle, LoomPanelToastAdapter } from "./shared";
+import { createReactPanelMount } from "./shared";
 
 export function formatWebSelectionChipLabel(selection: LoomWebSelectionContext): string {
   const tag = `<${selection.tag}>`;
@@ -28,7 +30,10 @@ export function formatWebSelectionChipLabel(selection: LoomWebSelectionContext):
     const preview = rawText.length > 14 ? `${rawText.slice(0, 14)}…` : rawText;
     return `${tag} ${preview}`;
   }
-  const rawLabel = selection.label.replace(/^<[^>]+>\s*/, "").replace(/\s+/g, " ").trim();
+  const rawLabel = selection.label
+    .replace(/^<[^>]+>\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (rawLabel && rawLabel !== selection.tag) {
     const preview = rawLabel.length > 14 ? `${rawLabel.slice(0, 14)}…` : rawLabel;
     return `${tag} ${preview}`;
@@ -142,80 +147,126 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
   const lastSelfWriteAtRef = React.useRef(0);
   const currentHtmlRef = React.useRef(props.initialHtml);
   const saveStateRef = React.useRef(saveState);
+  const assetCacheRef = React.useRef(new Map<string, string>());
+  const reverseAssetMapRef = React.useRef(new Map<string, string>());
+  const inlineSeqRef = React.useRef(0);
   const propsRef = React.useRef(props);
   propsRef.current = props;
   currentHtmlRef.current = currentHtml;
   saveStateRef.current = saveState;
 
-  const mountEditor = React.useCallback((agentId: string, filePath: string, initialHtml: string) => {
-    const el = mountRef.current;
-    if (!el) return;
-    handleRef.current?.unmount();
-    handleRef.current = null;
-    mountedKeyRef.current = `${agentId}::${filePath}`;
-    lastAppliedInitialHtmlRef.current = initialHtml;
-    setSaveState("idle");
-    setCurrentHtml(initialHtml);
-    setEditorUi(DEFAULT_WEB_UI_STATE);
+  const hydrateAndApplyHtml = React.useCallback(
+    async (agentId: string, filePath: string, rawHtml: string) => {
+      if (!hasRelativeAssetRefs(rawHtml)) return;
+      const seq = ++inlineSeqRef.current;
+      const hydrated = await inlineRelativeAssetsInHtml(rawHtml, {
+        agentId,
+        filePath,
+        ...(propsRef.current.serverId !== undefined ? { serverId: propsRef.current.serverId } : {}),
+        dataUrlCache: assetCacheRef.current,
+        reverseMap: reverseAssetMapRef.current,
+      });
+      if (seq !== inlineSeqRef.current || mountedKeyRef.current !== `${agentId}::${filePath}`) {
+        return;
+      }
+      if (hydrated !== rawHtml) {
+        handleRef.current?.updateExternalHtml(hydrated);
+      }
+    },
+    [],
+  );
 
-    const displayName = webPageDisplayName(filePath, propsRef.current.locale);
-    handleRef.current = mountLoomWebEditor(el, {
-      agentId,
-      filePath,
-      title: displayName,
-      initialHtml,
-      ...(propsRef.current.theme ? { theme: propsRef.current.theme } : {}),
-      ...(propsRef.current.locale ? { locale: propsRef.current.locale } : {}),
-      onSaveStateChange: (next) => setSaveState(next),
-      onUiStateChange: (nextUi) => setEditorUi(nextUi),
-      onSelectionChange: (nextSelection) => {
-        const latest = propsRef.current;
-        publishLoomLiveFocusWith(latest.fileSyncPort, {
-          agentId,
-          serverId: latest.serverId,
-          readOnly: latest.readOnly,
-          activeView: "file",
-          activeFilePath: filePath,
-          activeFileKind: "webpage",
-          activeElementLabel: nextSelection ? `<${nextSelection.tag}> ${nextSelection.label}` : "",
-        });
-      },
-      onSendSelectionToAi: (targetSelection) => {
-        void (async () => {
-          await handleRef.current?.flushSave();
+  const mountEditor = React.useCallback(
+    (agentId: string, filePath: string, initialHtml: string) => {
+      const el = mountRef.current;
+      if (!el) return;
+      inlineSeqRef.current += 1;
+      handleRef.current?.unmount();
+      handleRef.current = null;
+      mountedKeyRef.current = `${agentId}::${filePath}`;
+      lastAppliedInitialHtmlRef.current = initialHtml;
+      setSaveState("idle");
+      setCurrentHtml(initialHtml);
+      setEditorUi(DEFAULT_WEB_UI_STATE);
+
+      const displayName = webPageDisplayName(filePath, propsRef.current.locale);
+      handleRef.current = mountLoomWebEditor(el, {
+        agentId,
+        filePath,
+        title: displayName,
+        initialHtml,
+        ...(propsRef.current.theme ? { theme: propsRef.current.theme } : {}),
+        ...(propsRef.current.locale ? { locale: propsRef.current.locale } : {}),
+        onSaveStateChange: (next) => setSaveState(next),
+        onUiStateChange: (nextUi) => setEditorUi(nextUi),
+        onSelectionChange: (nextSelection) => {
           const latest = propsRef.current;
-          const en = !isZhLocale(latest.locale);
-          if (targetSelection) {
-            if (latest.onAttachSelection) {
-              latest.onAttachSelection(targetSelection);
-            } else {
-              latest.onStageText(formatWebSelectionPrompt(filePath, latest.fileName, targetSelection, latest.locale));
+          publishLoomLiveFocusWith(latest.fileSyncPort, {
+            agentId,
+            serverId: latest.serverId,
+            readOnly: latest.readOnly,
+            activeView: "file",
+            activeFilePath: filePath,
+            activeFileKind: "webpage",
+            activeElementLabel: nextSelection
+              ? `<${nextSelection.tag}> ${nextSelection.label}`
+              : "",
+          });
+        },
+        onSendSelectionToAi: (targetSelection) => {
+          void (async () => {
+            await handleRef.current?.flushSave();
+            const latest = propsRef.current;
+            const en = !isZhLocale(latest.locale);
+            if (targetSelection) {
+              if (latest.onAttachSelection) {
+                latest.onAttachSelection(targetSelection);
+              } else {
+                latest.onStageText(
+                  formatWebSelectionPrompt(
+                    filePath,
+                    latest.fileName,
+                    targetSelection,
+                    latest.locale,
+                  ),
+                );
+              }
+              latest.toast?.success?.(
+                en ? "Section added to input below" : "已将所选区块填入下方输入框",
+              );
             }
-            latest.toast?.success?.(en ? "Section added to input below" : "已将所选区块填入下方输入框");
+          })();
+        },
+        onHtmlChange: (nextHtml) =>
+          setCurrentHtml(restoreRelativeAssetsInHtml(nextHtml, reverseAssetMapRef.current)),
+        onWriteHtml: async (path, html) => {
+          const latest = propsRef.current;
+          if (latest.readOnly) {
+            latest.toast?.error?.(
+              pickLocaleText(
+                latest.locale,
+                "当前为只读权限，无法修改共享网页",
+                "Read-only permission: cannot modify shared webpage",
+              ),
+            );
+            throw new Error("read-only");
           }
-        })();
-      },
-      onHtmlChange: (nextHtml) => setCurrentHtml(nextHtml),
-      onWriteHtml: async (path, html) => {
-        const latest = propsRef.current;
-        if (latest.readOnly) {
-          latest.toast?.error?.(
-            pickLocaleText(latest.locale, "当前为只读权限，无法修改共享网页", "Read-only permission: cannot modify shared webpage"),
-          );
-          throw new Error("read-only");
-        }
-        setCurrentHtml(html);
-        lastSelfWriteAtRef.current = Date.now();
-        await latest.fileSyncPort.writeFile({
-          agentId,
-          ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
-          path,
-          text: html,
-        });
-        latest.onSaved?.();
-      },
-    });
-  }, []);
+          const diskHtml = restoreRelativeAssetsInHtml(html, reverseAssetMapRef.current);
+          setCurrentHtml(diskHtml);
+          lastSelfWriteAtRef.current = Date.now();
+          await latest.fileSyncPort.writeFile({
+            agentId,
+            ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
+            path,
+            text: diskHtml,
+          });
+          latest.onSaved?.();
+        },
+      });
+      void hydrateAndApplyHtml(agentId, filePath, initialHtml);
+    },
+    [hydrateAndApplyHtml],
+  );
 
   React.useEffect(() => {
     mountEditor(propsRef.current.agentId, propsRef.current.filePath, propsRef.current.initialHtml);
@@ -242,6 +293,7 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
       onExternalContent: (nextHtml) => {
         setCurrentHtml(nextHtml);
         handleRef.current?.updateExternalHtml(nextHtml);
+        void hydrateAndApplyHtml(propsRef.current.agentId, propsRef.current.filePath, nextHtml);
       },
     });
 
@@ -274,13 +326,18 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
     lastAppliedInitialHtmlRef.current = props.initialHtml;
     setCurrentHtml(props.initialHtml);
     handleRef.current?.updateExternalHtml(props.initialHtml);
-  }, [mountEditor, props.agentId, props.filePath, props.initialHtml]);
+    void hydrateAndApplyHtml(props.agentId, props.filePath, props.initialHtml);
+  }, [hydrateAndApplyHtml, mountEditor, props.agentId, props.filePath, props.initialHtml]);
 
   return (
     <>
       <header className="loom-detail-header loom-web-unified-header">
         {!rawMode ? (
-          <div className="loom-web-vp-group" role="toolbar" aria-label={isEn ? "Viewport switcher" : "视口切换"}>
+          <div
+            className="loom-web-vp-group"
+            role="toolbar"
+            aria-label={isEn ? "Viewport switcher" : "视口切换"}
+          >
             <button
               type="button"
               className="loom-web-hud-vp"

@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+
+import { describe, expect, it, vi } from "vitest";
+import {
+  inlineRelativeAssetsInHtml,
+  resolveWorkspaceRelativePath,
+  restoreRelativeAssetsInHtml,
+} from "./inline-relative-assets";
+
+describe("resolveWorkspaceRelativePath", () => {
+  it("resolves ../ and ./ paths relative to the html file directory", () => {
+    expect(
+      resolveWorkspaceRelativePath("outputs/presentations/deck.html", "../images/hero.png"),
+    ).toBe("outputs/images/hero.png");
+    expect(resolveWorkspaceRelativePath("outputs/pages/home.html", "./assets/pic.jpg?v=1")).toBe(
+      "outputs/pages/assets/pic.jpg",
+    );
+    expect(resolveWorkspaceRelativePath("index.html", "banner.webp#top")).toBe("banner.webp");
+  });
+
+  it("ignores external, data, root-absolute, and escaping paths", () => {
+    expect(
+      resolveWorkspaceRelativePath("outputs/pages/home.html", "https://example.com/a.png"),
+    ).toBeNull();
+    expect(
+      resolveWorkspaceRelativePath("outputs/pages/home.html", "data:image/png;base64,abc"),
+    ).toBeNull();
+    expect(
+      resolveWorkspaceRelativePath("outputs/pages/home.html", "/api/loom/files/a.png"),
+    ).toBeNull();
+    expect(resolveWorkspaceRelativePath("outputs/pages/home.html", "#section-1")).toBeNull();
+    expect(
+      resolveWorkspaceRelativePath("outputs/pages/home.html", "../../../etc/passwd"),
+    ).toBeNull();
+  });
+});
+
+describe("inlineRelativeAssetsInHtml & restoreRelativeAssetsInHtml", () => {
+  it("inlines relative <img> and CSS url() assets with caching and restores cleanly on save", async () => {
+    const rawHtml = `<!DOCTYPE html>
+<html>
+<head>
+<style>.hero { background-image: url("../images/bg.png"); }</style>
+</head>
+<body>
+  <div class="hero" style="mask-image: url('../images/mask.svg')">
+    <img src="../images/hero.png" alt="hero">
+    <img src="https://cdn.example.com/external.png" alt="ext">
+  </div>
+</body>
+</html>`;
+
+    const fetchCalls: string[] = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      fetchCalls.push(url);
+      if (url.endsWith("hero.png")) {
+        return new Response(Uint8Array.from([137, 80, 78, 71]), {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        });
+      }
+      if (url.endsWith("bg.png")) {
+        return new Response(Uint8Array.from([1, 2, 3]), {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        });
+      }
+      if (url.endsWith("mask.svg")) {
+        return new Response("<svg></svg>", {
+          status: 200,
+          headers: { "content-type": "image/svg+xml" },
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const dataUrlCache = new Map<string, string>();
+    const reverseMap = new Map<string, string>();
+
+    const hydrated = await inlineRelativeAssetsInHtml(rawHtml, {
+      agentId: "bot-1",
+      filePath: "outputs/presentations/deck.html",
+      dataUrlCache,
+      reverseMap,
+      fetcher: fetcher as unknown as typeof fetch,
+    });
+
+    expect(fetchCalls).toHaveLength(3);
+    expect(hydrated).toContain('src="data:image/png;base64,iVBORw=="');
+    expect(hydrated).toContain('data-loom-orig-src="../images/hero.png"');
+    expect(hydrated).toContain(
+      'url("../images/bg.png")'.replace("../images/bg.png", "data:image/png;base64,AQID"),
+    );
+    expect(hydrated).toContain('src="https://cdn.example.com/external.png"');
+
+    // Second pass reuses cache without hitting network again.
+    await inlineRelativeAssetsInHtml(rawHtml, {
+      agentId: "bot-1",
+      filePath: "outputs/presentations/deck.html",
+      dataUrlCache,
+      reverseMap,
+      fetcher: fetcher as unknown as typeof fetch,
+    });
+    expect(fetchCalls).toHaveLength(3);
+
+    const restored = restoreRelativeAssetsInHtml(hydrated, reverseMap);
+    expect(restored).not.toContain("data-loom-orig-src");
+    expect(restored).not.toContain("data:image/");
+    expect(restored).toContain('src="../images/hero.png"');
+    expect(restored).toContain('url("../images/bg.png")');
+  });
+
+  it("keeps newly uploaded data URLs when user replaces an inlined image", async () => {
+    const rawHtml = `<!DOCTYPE html><html><body><img src="../images/old.png" alt="old"></body></html>`;
+    const fetcher = vi.fn(
+      async () =>
+        new Response(Uint8Array.from([1, 2, 3]), {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        }),
+    );
+    const reverseMap = new Map<string, string>();
+    const hydrated = await inlineRelativeAssetsInHtml(rawHtml, {
+      agentId: "bot-1",
+      filePath: "outputs/pages/home.html",
+      reverseMap,
+      fetcher: fetcher as unknown as typeof fetch,
+    });
+
+    const userReplaced = hydrated.replace(
+      /src="data:image\/png;base64,[^"]+"/,
+      'src="data:image/jpeg;base64,/9j/USERNEW"',
+    );
+    const saved = restoreRelativeAssetsInHtml(userReplaced, reverseMap);
+    expect(saved).toContain('src="data:image/jpeg;base64,/9j/USERNEW"');
+    expect(saved).not.toContain("../images/old.png");
+    expect(saved).not.toContain("data-loom-orig-src");
+  });
+
+  it("leaves HTML unchanged if fetching a missing image fails", async () => {
+    const rawHtml = `<!DOCTYPE html><html><body><img src="../images/missing.png"></body></html>`;
+    const fetcher = vi.fn(async () => new Response("Not Found", { status: 404 }));
+    const result = await inlineRelativeAssetsInHtml(rawHtml, {
+      agentId: "bot-1",
+      filePath: "outputs/pages/home.html",
+      fetcher: fetcher as unknown as typeof fetch,
+    });
+    expect(result).toBe(rawHtml);
+  });
+});
