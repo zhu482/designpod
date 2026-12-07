@@ -131,6 +131,55 @@ export function canvasObjectReference(projectId: string, node: CanvasBasicNode, 
       intent,
     };
   }
+  if (node.kind === 'video') {
+    const isZh = getCanvasActiveLocale() === 'zh-CN';
+    const activeVideo =
+      node.videoResults?.find(r => r.id === node.activeVideoResultId) ||
+      node.videoResults?.[node.videoResults.length - 1];
+    return {
+      projectId,
+      nodeId: node.id,
+      kind: 'clip',
+      label: node.title || (isZh ? '视频' : 'Video'),
+      text: node.text?.trim() || '',
+      path: activeVideo?.path || node.projectFilePath,
+      intent,
+    };
+  }
+  if (node.kind === 'storyboard') {
+    const isZh = getCanvasActiveLocale() === 'zh-CN';
+    const shots = node.storyboard?.shots || [];
+    const summary = shots.length
+      ? `${shots.length} ${isZh ? '个镜头' : 'shots'}: ${shots.slice(0, 6).map((s, i) => `${String(i + 1).padStart(2, '0')} ${s.description || ''}`).join(' / ').slice(0, 400)}`
+      : node.storyboardPrompt || '';
+    return {
+      projectId,
+      nodeId: node.id,
+      kind: 'text',
+      label: node.title || (isZh ? '镜头脚本' : 'Storyboard'),
+      text: summary,
+      path: node.projectFilePath,
+      intent,
+    };
+  }
+  if (node.kind === 'table' || node.kind === 'chart' || node.kind === 'audio' || node.kind === 'artifact') {
+    const fallbackLabels: Record<'table' | 'chart' | 'audio' | 'artifact', [string, string]> = {
+      table: ['表格', 'Table'],
+      chart: ['图表', 'Chart'],
+      audio: ['音频', 'Audio'],
+      artifact: ['产物', 'Artifact'],
+    };
+    const isZh = getCanvasActiveLocale() === 'zh-CN';
+    return {
+      projectId,
+      nodeId: node.id,
+      kind: node.kind === 'audio' ? 'clip' : 'text',
+      label: node.title || (isZh ? fallbackLabels[node.kind][0] : fallbackLabels[node.kind][1]),
+      text: node.text || '',
+      path: node.projectFilePath,
+      intent,
+    };
+  }
   if (node.kind !== 'text' && node.kind !== 'page' && node.kind !== 'sketch') throw new Error(cr().objectNoChatEdit);
   return { projectId, nodeId: node.id, kind: node.kind, label: node.title || cr().canvasObject, text: node.text || '',
     path: node.projectFilePath, format: node.artifactFormat, intent, requestId: node.generation?.requestId };

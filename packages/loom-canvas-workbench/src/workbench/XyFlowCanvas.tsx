@@ -5555,6 +5555,7 @@ function CanvasSurface({
                     panOnScroll={false}
                     panOnScrollMode={PanOnScrollMode.Free}
                     panOnScrollSpeed={1}
+                    preventScrolling={false}
                     zoomOnScroll={false}
                     zoomOnPinch={false}
                     zoomActivationKeyCode={null}

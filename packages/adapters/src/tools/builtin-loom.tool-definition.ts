@@ -941,14 +941,15 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_list_workflows",
     description:
-      "List/inspect Loom workflows, match user intent to chat workflows, or list official presets (列出工作流/意图匹配工作流/预设模板): action='list' | 'get' | 'match_intent' | 'list_presets'.",
+      "List/inspect Loom workflows, query full workflow capabilities (node types, media models, notification channels, library assets), match user intent to chat workflows, or list official presets (列出工作流/查询工作流完整能力/意图匹配/预设模板): action='list' | 'get' | 'match_intent' | 'list_presets' | 'capabilities'.",
     inputSchema: {
       type: "object",
       properties: {
         action: {
           type: "string",
-          enum: ["list", "get", "match_intent", "list_presets"],
-          description: "Workflow query mode (auto-inferred from workflow_id/intent if omitted).",
+          enum: ["list", "get", "match_intent", "list_presets", "capabilities"],
+          description:
+            "Workflow query mode (auto-inferred from workflow_id/intent if omitted). Use 'capabilities' to inspect all supported node kinds, live image/video models, notification channels, and library assets.",
         },
         workflow_id: {
           type: "string",
@@ -967,13 +968,19 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_save_workflow",
     description:
-      "Create/update a runnable Loom workflow DAG or convert canvas cards into a workflow (创建/修改/画布转工作流).",
+      "Create, replace, incrementally patch (modify/add/remove individual nodes or edges without overwriting unrelated config), duplicate, delete, or convert canvas cards into a runnable Loom workflow DAG (创建/修改/局部微调/复制/删除/画布转工作流).",
     inputSchema: {
       type: "object",
       properties: {
+        action: {
+          type: "string",
+          enum: ["save", "patch", "duplicate", "delete"],
+          description:
+            "Operation mode: 'save' (default, create or replace), 'patch' (incremental edits via patch_nodes/add_nodes/remove_node_ids/add_edges/remove_edge_ids), 'duplicate' (clone workflow_id), or 'delete' (remove workflow_id).",
+        },
         workflow_id: {
           type: "string",
-          description: "Existing workflow ID to update; omit to create new.",
+          description: "Existing workflow ID to update/patch/duplicate/delete; omit to create new.",
         },
         from_canvas_project: {
           type: "string",
@@ -1071,6 +1078,123 @@ export const loomTools: ConnectorTool[] = [
             required: ["source", "target"],
             additionalProperties: false,
           },
+        },
+        patch_nodes: {
+          type: "array",
+          description:
+            "Incremental node updates (requires workflow_id). Merges config keys into existing node config unless replace_config=true.",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string", description: "Existing node ID to update." },
+              kind: {
+                type: "string",
+                enum: [
+                  "trigger",
+                  "asset",
+                  "llm",
+                  "media",
+                  "condition",
+                  "approval",
+                  "artifact",
+                  "notify",
+                  "browser",
+                  "tool",
+                  "canvas_op",
+                  "subworkflow",
+                  "note",
+                ],
+              },
+              title: { type: "string" },
+              subtitle: { type: "string" },
+              position: {
+                type: "object",
+                properties: {
+                  x: { type: "number" },
+                  y: { type: "number" },
+                },
+                required: ["x", "y"],
+                additionalProperties: false,
+              },
+              config: { type: "object" },
+              replace_config: {
+                type: "boolean",
+                description: "Replace the entire node config instead of shallow-merging.",
+              },
+            },
+            required: ["id"],
+            additionalProperties: false,
+          },
+        },
+        add_nodes: {
+          type: "array",
+          description: "Incremental nodes to append to an existing workflow (requires workflow_id).",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              kind: {
+                type: "string",
+                enum: [
+                  "trigger",
+                  "asset",
+                  "llm",
+                  "media",
+                  "condition",
+                  "approval",
+                  "artifact",
+                  "notify",
+                  "browser",
+                  "tool",
+                  "canvas_op",
+                  "subworkflow",
+                  "note",
+                ],
+              },
+              title: { type: "string" },
+              subtitle: { type: "string" },
+              position: {
+                type: "object",
+                properties: {
+                  x: { type: "number" },
+                  y: { type: "number" },
+                },
+                required: ["x", "y"],
+                additionalProperties: false,
+              },
+              config: { type: "object" },
+            },
+            required: ["id", "kind", "title"],
+            additionalProperties: false,
+          },
+        },
+        remove_node_ids: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Incremental node IDs to remove from an existing workflow (auto-removes attached edges).",
+        },
+        add_edges: {
+          type: "array",
+          description: "Incremental directed edges to add to an existing workflow.",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              source: { type: "string" },
+              target: { type: "string" },
+              branch: { type: "string" },
+              label: { type: "string" },
+            },
+            required: ["source", "target"],
+            additionalProperties: false,
+          },
+        },
+        remove_edge_ids: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Incremental edge IDs (or 'source->target' strings) to remove from an existing workflow.",
         },
       },
       additionalProperties: false,

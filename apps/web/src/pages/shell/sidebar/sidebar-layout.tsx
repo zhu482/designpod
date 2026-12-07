@@ -49,14 +49,18 @@ export function BotsSidebarLayout({
         data-resizing-sidebar={resizing || undefined}
       >
         {children}
-        {/* The full-screen computer covers the sidebar, and collapsed mode removes the column completely. */}
-        {computerOpen || collapsed ? null : (
+        {/* The full-screen computer covers the sidebar, and collapsed mode removes the column completely (keep handle mounted while dragging so pointerup commits cleanly). */}
+        {computerOpen || (collapsed && !resizing) ? null : (
           <hr
             {...handleProps}
             data-testid="bots-sidebar-edge"
             aria-label={t`Resize bots sidebar`}
             style={{ insetInlineStart: width - 4 }}
-            className={`absolute inset-y-0 z-50 m-0 hidden h-full w-2 border-0 cursor-col-resize touch-none select-none hover:bg-sidebar-border focus-visible:bg-sidebar-border focus-visible:outline-none md:block ${resizing ? "" : "transition-[inset-inline-start] duration-200 ease-out motion-reduce:transition-none"}`}
+            className={`absolute inset-y-0 z-50 m-0 hidden h-full w-2 border-0 bg-transparent cursor-col-resize touch-none select-none focus-visible:outline-none md:block after:pointer-events-none after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] after:-translate-x-1/2 after:transition-colors after:duration-150 ${
+              resizing
+                ? "after:bg-foreground/30"
+                : "transition-[inset-inline-start] duration-200 ease-out motion-reduce:transition-none after:bg-transparent hover:after:bg-foreground/20 focus-visible:after:bg-foreground/30"
+            }`}
           />
         )}
       </SidebarProvider>

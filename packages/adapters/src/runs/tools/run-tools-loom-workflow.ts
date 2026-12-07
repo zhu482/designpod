@@ -510,6 +510,218 @@ function buildWorkflowRunner(
   });
 }
 
+async function buildWorkflowCapabilitiesPayload(
+  ctx: RunContext,
+  spaceKey: string,
+  locale: string | null,
+) {
+  const dataDir = ctx.deps.dataDir!;
+  const services = getLoomServices(dataDir);
+  const store = services.getWorkflowStore(spaceKey);
+  const assetStore = services.getPersonalAssetStore(spaceKey);
+  const engineDataRoot = join(resolve(dataDir), "loom-engine");
+
+  let mediaModels: {
+    imageModels?: readonly { id: string; label?: string; provider?: string }[];
+    videoModels?: readonly { id: string; label?: string; provider?: string }[];
+  } = {};
+  try {
+    await services.mediaReady;
+    const raw = services.mediaService.getModels(locale ?? undefined) as {
+      imageModels?: { id: string; label?: string; provider?: string }[];
+      videoModels?: { id: string; label?: string; provider?: string }[];
+    };
+    mediaModels = {
+      imageModels: (raw.imageModels ?? []).slice(0, 30).map((m) => ({
+        id: m.id,
+        ...(m.label ? { label: m.label } : {}),
+        ...(m.provider ? { provider: m.provider } : {}),
+      })),
+      videoModels: (raw.videoModels ?? []).slice(0, 30).map((m) => ({
+        id: m.id,
+        ...(m.label ? { label: m.label } : {}),
+        ...(m.provider ? { provider: m.provider } : {}),
+      })),
+    };
+  } catch {
+    // Non-fatal if media bridge is unavailable
+  }
+
+  let notificationChannels: Array<{
+    id: string;
+    name: string;
+    provider: string;
+    enabled: boolean;
+  }> = [];
+  try {
+    const channelStore = new LoomNotificationChannelStore(
+      engineDataRoot,
+      createAesSecretCipher(resolveEncryptionKey(process.env)),
+    );
+    notificationChannels = channelStore.list(spaceKey, locale).map((ch) => ({
+      id: ch.id,
+      name: ch.name,
+      provider: ch.provider,
+      enabled: ch.enabled,
+    }));
+  } catch {
+    // Non-fatal if channel store cannot be opened
+  }
+
+  let recentAssets: Array<{ id: string; name: string; kind: string }> = [];
+  let totalAssets = 0;
+  try {
+    const listed = assetStore.list({});
+    const items = Array.isArray(listed)
+      ? listed
+      : Array.isArray((listed as { items?: unknown[] })?.items)
+        ? (listed as { items: Array<{ id: string; name: string; kind: string }> }).items
+        : [];
+    totalAssets = items.length;
+    recentAssets = items.slice(0, 15).map((item) => ({
+      id: item.id,
+      name: item.name,
+      kind: item.kind,
+    }));
+  } catch {
+    // Non-fatal if asset store fails
+  }
+
+  const nodeCatalog = [
+    {
+      kind: "trigger",
+      category: "input",
+      summary: "Workflow entry point: manual brief, chat intent match, cron schedule, or webhook.",
+      keyConfig: {
+        triggerType: ["manual", "chat", "schedule", "webhook"],
+        defaultInput: "Default brief when started manually",
+        includeCanvasContext: "Boolean — read cards from active canvas project",
+        scenario: "Natural-language trigger scenario for chat-triggered workflows",
+        scheduleFreq: ["每天", "每周", "每月", "每小时"],
+        scheduleTime: "Time string e.g. '09:00'",
+      },
+    },
+    {
+      kind: "asset",
+      category: "input",
+      summary: "Inject personal library assets (reference images, docs, brand guidelines) or fixed text.",
+      keyConfig: {
+        assetIds: "Array of personal asset IDs",
+        text: "Optional inline reference text or brand/style constraints",
+      },
+    },
+    {
+      kind: "llm",
+      category: "ai",
+      summary: "AI reasoning / copywriting / prompt-engineering step with template variables.",
+      keyConfig: {
+        executionMode: ["model", "agent"],
+        model: "Optional text model override (provider::modelId)",
+        agentId: "Optional specialized assistant ID when executionMode='agent'",
+        prompt: "Prompt template supporting {{input}} and {{<nodeId>.output}}",
+        system: "Optional system role instruction",
+        skills: "Optional skill names array",
+        assetIds: "Optional personal asset IDs",
+      },
+    },
+    {
+      kind: "condition",
+      category: "condition",
+      summary: "AI or rule-based branching node routing downstream edges by branch ID (e.g. yes / no).",
+      keyConfig: {
+        rule: "Evaluation criterion for routing",
+        routes: "Array of { id, label, condition? } matched against outgoing edge.branch",
+        maxLoops: "1-5 (default 2) for bounded rewrite loops",
+      },
+    },
+    {
+      kind: "approval",
+      category: "condition",
+      summary: "Human-in-the-loop pause node presenting interactive choices or feedback before continuing.",
+      keyConfig: {
+        mode: ["ai", "custom"],
+        questionPrompt: "Instruction for AI to generate structured review questions",
+        maxQuestions: "1-5 (default 2)",
+        questions: "Static [{ id, title, type, options }] list when mode='custom'",
+      },
+    },
+    {
+      kind: "artifact",
+      category: "output",
+      summary: "Generate rich creative outputs (document, webpage, slides, whiteboard, image, video) and deliver to canvas.",
+      keyConfig: {
+        kind: ["document", "webpage", "slides", "whiteboard", "image", "video"],
+        title: "Deliverable title shown on canvas card",
+        prompt: "Generation prompt template ({{input}} / {{<nodeId>.output}})",
+        model: "Optional configured image/video model ID from mediaModels",
+        aspect: "Aspect ratio (e.g. '1:1', '3:4', '16:9', '9:16')",
+        resolution: "Image quality ('1K', '2K', '4K')",
+        deliverToCanvas: "Boolean (default true) to place output card on canvas",
+      },
+    },
+    {
+      kind: "notify",
+      category: "output",
+      summary: "Send completion alerts, save files, post to chat, or push to external IM channels / webhooks.",
+      keyConfig: {
+        target: ["notify", "file", "channel", "messaging", "webhook"],
+        title: "Notification title",
+        message: "Notification body supporting {{input}} and {{<nodeId>.output}}",
+        channelIds: "Array of configured channel IDs when target='messaging'",
+        filePath: "Workspace file path when target='file'",
+      },
+    },
+    {
+      kind: "browser",
+      category: "advanced",
+      summary: "Open URL, inspect page DOM/snapshot, or capture reference screenshot inside workflow.",
+      keyConfig: { action: ["open", "snapshot", "screenshot"], url: "Target URL" },
+    },
+    {
+      kind: "tool",
+      category: "advanced",
+      summary: "Invoke a Loom MCP tool directly inside a deterministic step.",
+      keyConfig: { toolName: "Registered Loom tool name", args: "JSON tool arguments" },
+    },
+    {
+      kind: "canvas_op",
+      category: "advanced",
+      summary: "Read or mutate cards on a target canvas project.",
+      keyConfig: { operation: "Canvas operation type", projectId: "Target project ID" },
+    },
+    {
+      kind: "subworkflow",
+      category: "advanced",
+      summary: "Invoke another saved workflow as a reusable modular step.",
+      keyConfig: { workflowId: "Child workflow ID", inputTemplate: "Prompt forwarded to child" },
+    },
+    {
+      kind: "note",
+      category: "annotation",
+      summary: "Non-executable sticky note explaining workflow sections or team conventions.",
+      keyConfig: { text: "Annotation text" },
+    },
+  ];
+
+  return {
+    ok: true,
+    action: "capabilities",
+    nodeCatalog,
+    templateVariables: [
+      "{{input}} — combined output from upstream connected nodes (or trigger input)",
+      "{{node_id}} — exact text output from a specific upstream node ID",
+    ],
+    mediaModels,
+    notificationChannels,
+    librarySummary: {
+      totalAssets,
+      recentAssets,
+    },
+    savedWorkflowCount: store.list().length,
+    presetCount: createDefaultPresetWorkflows().length,
+  };
+}
+
 async function loomListWorkflows(ctx: RunContext, call: ToolCall) {
   const scoped = scopedKeyForRun(ctx);
   if (!scoped || !ctx.deps.dataDir) {
@@ -530,6 +742,11 @@ async function loomListWorkflows(ctx: RunContext, call: ToolCall) {
   const action = explicitAction ?? (workflowId ? "get" : intentText ? "match_intent" : "list");
 
   try {
+    if (action === "capabilities") {
+      const locale = await resolveRunLocale(ctx);
+      return call.finish(await buildWorkflowCapabilitiesPayload(ctx, scoped.spaceKey, locale));
+    }
+
     if (action === "match_intent") {
       if (!intentText) {
         return call.finish({ error: "intent is required when action='match_intent'." });
@@ -1109,6 +1326,10 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
   const store = services.getWorkflowStore(scoped.spaceKey);
   const locale = await resolveRunLocale(ctx);
 
+  const explicitAction =
+    typeof call.args.action === "string" && call.args.action.trim()
+      ? call.args.action.trim()
+      : undefined;
   const workflowId =
     typeof call.args.workflow_id === "string" && call.args.workflow_id.trim()
       ? call.args.workflow_id.trim()
@@ -1127,9 +1348,243 @@ async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
     typeof call.args.description === "string" ? call.args.description.trim() : undefined;
   const icon =
     typeof call.args.icon === "string" && call.args.icon.trim() ? call.args.icon.trim() : undefined;
+  const hasExplicitAutoLayout = typeof call.args.auto_layout === "boolean";
   const autoLayout = call.args.auto_layout !== false;
 
+  const patchNodesArg = Array.isArray(call.args.patch_nodes) ? call.args.patch_nodes : undefined;
+  const addNodesArg = Array.isArray(call.args.add_nodes) ? call.args.add_nodes : undefined;
+  const removeNodeIdsArg = Array.isArray(call.args.remove_node_ids)
+    ? call.args.remove_node_ids.filter(
+        (id): id is string => typeof id === "string" && id.trim().length > 0,
+      )
+    : undefined;
+  const addEdgesArg = Array.isArray(call.args.add_edges) ? call.args.add_edges : undefined;
+  const removeEdgeIdsArg = Array.isArray(call.args.remove_edge_ids)
+    ? call.args.remove_edge_ids.filter(
+        (id): id is string => typeof id === "string" && id.trim().length > 0,
+      )
+    : undefined;
+  const hasIncrementalOps = Boolean(
+    patchNodesArg?.length ||
+      addNodesArg?.length ||
+      removeNodeIdsArg?.length ||
+      addEdgesArg?.length ||
+      removeEdgeIdsArg?.length,
+  );
+  const resolvedAction = explicitAction ?? (workflowId && hasIncrementalOps ? "patch" : "save");
+
   try {
+    if (resolvedAction === "delete") {
+      if (!workflowId) {
+        return call.finish({ error: "workflow_id is required when action='delete'." });
+      }
+      const deleted = store.delete(workflowId);
+      if (!deleted) {
+        return call.finish({ error: `Workflow not found: ${workflowId}` });
+      }
+      return call.finish({ ok: true, action: "deleted", workflowId });
+    }
+
+    if (resolvedAction === "duplicate") {
+      if (!workflowId) {
+        return call.finish({ error: "workflow_id is required when action='duplicate'." });
+      }
+      const existing = store.get(workflowId);
+      if (!existing) {
+        return call.finish({ error: `Workflow not found: ${workflowId}` });
+      }
+      const copyName =
+        name ||
+        pickLoomText(locale, `${existing.name}（副本）`, `${existing.name} (Copy)`);
+      const cloned = store.create({
+        name: copyName,
+        description: description !== undefined ? description : existing.description,
+        ...(icon || existing.icon ? { icon: icon ?? existing.icon } : {}),
+        nodes: existing.nodes.map((n) => ({
+          ...n,
+          position: { ...n.position },
+          config: { ...n.config },
+        })),
+        edges: existing.edges.map((e) => ({ ...e })),
+      });
+      return call.finish({
+        ok: true,
+        action: "duplicated",
+        sourceWorkflowId: workflowId,
+        workflow: {
+          id: cloned.id,
+          name: cloned.name,
+          description: cloned.description,
+          nodeCount: cloned.nodes.length,
+          edgeCount: cloned.edges.length,
+          nodes: cloned.nodes.map((n) => ({
+            id: n.id,
+            kind: n.kind,
+            title: n.title,
+            position: n.position,
+          })),
+          edges: cloned.edges,
+        },
+      });
+    }
+
+    if (resolvedAction === "patch") {
+      if (!workflowId) {
+        return call.finish({ error: "workflow_id is required when action='patch'." });
+      }
+      const existing = store.get(workflowId);
+      if (!existing) {
+        return call.finish({ error: `Workflow not found: ${workflowId}` });
+      }
+
+      const removeNodeSet = new Set((removeNodeIdsArg ?? []).map((id) => id.trim()));
+      const patchedNodeIds: string[] = [];
+      const addedNodeIds: string[] = [];
+      const removedNodeIds: string[] = [];
+
+      const workingNodes: LoomWorkflowNode[] = [];
+      const patchById = new Map<string, Record<string, unknown>>();
+      for (const rawPatch of patchNodesArg ?? []) {
+        if (!isRecord(rawPatch) || typeof rawPatch.id !== "string" || !rawPatch.id.trim()) {
+          continue;
+        }
+        patchById.set(rawPatch.id.trim(), rawPatch);
+      }
+
+      for (const node of existing.nodes) {
+        if (removeNodeSet.has(node.id)) {
+          removedNodeIds.push(node.id);
+          continue;
+        }
+        const patch = patchById.get(node.id);
+        if (!patch) {
+          workingNodes.push(node);
+          continue;
+        }
+        const nextKind =
+          typeof patch.kind === "string" &&
+          (LOOM_WORKFLOW_NODE_KINDS as readonly string[]).includes(patch.kind)
+            ? (patch.kind as LoomWorkflowNodeKind)
+            : node.kind;
+        const nextTitle =
+          typeof patch.title === "string" && patch.title.trim() ? patch.title.trim() : node.title;
+        const nextSubtitle =
+          typeof patch.subtitle === "string" ? patch.subtitle.trim() : node.subtitle;
+        const nextPos =
+          isRecord(patch.position) &&
+          typeof patch.position.x === "number" &&
+          typeof patch.position.y === "number"
+            ? { x: Math.round(patch.position.x), y: Math.round(patch.position.y) }
+            : node.position;
+        const patchConfig = isRecord(patch.config) ? patch.config : undefined;
+        const nextConfig = patchConfig
+          ? patch.replace_config === true
+            ? { ...patchConfig }
+            : { ...node.config, ...patchConfig }
+          : node.config;
+
+        workingNodes.push({
+          ...node,
+          kind: nextKind,
+          title: nextTitle,
+          ...(nextSubtitle !== undefined ? { subtitle: nextSubtitle } : {}),
+          position: nextPos,
+          config: nextConfig,
+        });
+        patchedNodeIds.push(node.id);
+      }
+
+      const existingIds = new Set(workingNodes.map((n) => n.id));
+      for (const rawAdd of addNodesArg ?? []) {
+        if (!isRecord(rawAdd)) continue;
+        const id = typeof rawAdd.id === "string" && rawAdd.id.trim() ? rawAdd.id.trim() : "";
+        if (!id || existingIds.has(id)) continue;
+        existingIds.add(id);
+        addedNodeIds.push(id);
+        workingNodes.push(rawAdd as unknown as LoomWorkflowNode);
+      }
+
+      const removeEdgeSet = new Set((removeEdgeIdsArg ?? []).map((id) => id.trim()));
+      const workingEdges: LoomWorkflowEdge[] = existing.edges.filter((edge) => {
+        if (removeNodeSet.has(edge.source) || removeNodeSet.has(edge.target)) return false;
+        if (removeEdgeSet.has(edge.id) || removeEdgeSet.has(`${edge.source}->${edge.target}`)) {
+          return false;
+        }
+        return true;
+      });
+
+      const edgeSigSet = new Set(
+        workingEdges.map((e) => `${e.source}->${e.target}::${e.branch ?? ""}`),
+      );
+      for (const rawEdge of addEdgesArg ?? []) {
+        if (!isRecord(rawEdge)) continue;
+        const source = typeof rawEdge.source === "string" ? rawEdge.source.trim() : "";
+        const target = typeof rawEdge.target === "string" ? rawEdge.target.trim() : "";
+        const branch =
+          typeof rawEdge.branch === "string" && rawEdge.branch.trim()
+            ? rawEdge.branch.trim()
+            : undefined;
+        const sig = `${source}->${target}::${branch ?? ""}`;
+        if (!source || !target || edgeSigSet.has(sig)) continue;
+        edgeSigSet.add(sig);
+        workingEdges.push({
+          id:
+            typeof rawEdge.id === "string" && rawEdge.id.trim()
+              ? rawEdge.id.trim()
+              : `e-${source}-${target}-${workingEdges.length + 1}`,
+          source,
+          target,
+          ...(branch ? { branch } : {}),
+          ...(typeof rawEdge.label === "string" && rawEdge.label.trim()
+            ? { label: rawEdge.label.trim() }
+            : {}),
+        });
+      }
+
+      const shouldRelayout = hasExplicitAutoLayout
+        ? autoLayout
+        : addedNodeIds.length > 0 &&
+          (addNodesArg ?? []).some((n) => !isRecord(n) || !isRecord(n.position));
+      const validated = normalizeAndValidateGraph(workingNodes, workingEdges, shouldRelayout);
+      if ("error" in validated) {
+        return call.finish({ error: validated.error });
+      }
+
+      const updated = store.update(workflowId, {
+        ...(name ? { name } : {}),
+        ...(description !== undefined ? { description } : {}),
+        ...(icon ? { icon } : {}),
+        nodes: validated.nodes,
+        edges: validated.edges,
+      });
+
+      return call.finish({
+        ok: true,
+        action: "patched",
+        patchedNodeIds,
+        addedNodeIds,
+        removedNodeIds,
+        workflow: {
+          id: updated.id,
+          name: updated.name,
+          description: updated.description,
+          nodeCount: updated.nodes.length,
+          edgeCount: updated.edges.length,
+          nodes: updated.nodes.map((n) => ({
+            id: n.id,
+            kind: n.kind,
+            title: n.title,
+            position: n.position,
+          })),
+          edges: updated.edges,
+        },
+        ...(validated.warnings.length > 0 ? { warnings: validated.warnings } : {}),
+      });
+    }
+
+    if (resolvedAction !== "save") {
+      return call.finish({ error: `Unsupported loom_save_workflow action: ${resolvedAction}` });
+    }
     let rawNodesArg = call.args.nodes;
     let rawEdgesArg = call.args.edges;
     let convertedProjectId: string | undefined;

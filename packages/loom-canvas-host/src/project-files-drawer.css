@@ -543,23 +543,14 @@
   contain: layout paint style;
   will-change: scroll-position;
   padding: 2px 8px 12px;
-  scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .loom-assets-content::-webkit-scrollbar {
-  width: 6px;
-}
-
-.loom-assets-content::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.loom-assets-content::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: var(--openbot-radius-pill);
-  background: rgba(0, 0, 0, 0.18);
-  background-clip: padding-box;
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .loom-assets-error {
@@ -1570,6 +1561,7 @@
   gap: 4px;
   padding: 8px 10px;
   border-bottom: 1px solid var(--openbot-border);
+  background: var(--openbot-bg-surface);
 }
 
 .loom-collector-nav-btn,
@@ -1582,7 +1574,7 @@
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 9999px;
   color: var(--openbot-text-secondary);
   background: transparent;
   cursor: pointer;
@@ -1603,34 +1595,91 @@
   cursor: default;
 }
 
-.loom-collector-capture-btn:not(:disabled) {
-  color: var(--openbot-text-primary);
-  background: var(--openbot-bg-grouped);
-}
-
-.loom-collector-capture-btn:hover:not(:disabled) {
-  background: var(--openbot-bg-grouped);
-}
-
 .loom-collector-url-form {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   height: 28px;
   min-width: 0;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  border-radius: var(--openbot-radius-md);
+  padding: 0 10px;
+  border: 1px solid var(--openbot-border);
+  border-radius: 9999px;
   background: var(--openbot-bg-grouped);
   transition:
     border-color 120ms ease,
-    background-color 120ms ease;
+    background-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .loom-collector-url-form:focus-within {
   border-color: var(--openbot-border-strong);
   background: var(--openbot-bg-surface);
+  box-shadow: 0 0 0 2px rgba(20, 21, 24, 0.06);
+}
+
+.loom-collector-actions-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--openbot-border);
+  background: var(--openbot-bg-surface);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.loom-collector-actions-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.loom-collector-action-pill {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 10px;
+  border: 1px solid var(--openbot-border);
+  border-radius: 9999px;
+  background: var(--openbot-bg-surface);
+  color: var(--openbot-text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease;
+}
+
+.loom-collector-action-pill:hover:not(:disabled) {
+  border-color: var(--openbot-border-strong);
+  background: var(--openbot-bg-grouped);
+  color: var(--openbot-text-primary);
+}
+
+.loom-collector-action-pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.loom-collector-action-pill.is-active,
+.loom-collector-action-pill.is-primary {
+  border-color: transparent;
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
+}
+
+.loom-collector-action-pill.is-active:hover:not(:disabled),
+.loom-collector-action-pill.is-primary:hover:not(:disabled) {
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
+  opacity: 0.9;
 }
 
 .loom-collector-url-icon {

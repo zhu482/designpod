@@ -22776,3 +22776,162 @@ msgstr "生图"
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
 msgid "Model type"
 msgstr "模型类型"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Workflow Copilot"
+msgstr "工作流助手"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Workflow canvas"
+msgstr "工作流画布"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Clear workflow conversation"
+msgstr "清空工作流对话"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Cleared workflow conversation"
+msgstr "已清空工作流对话"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Failed to clear conversation"
+msgstr "清空对话失败"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Failed to initialize workflow copilot"
+msgstr "初始化工作流助手失败"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Preparing workflow copilot…"
+msgstr "正在准备工作流助手…"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Dedicated workflow conversation"
+msgstr "工作流专属对话"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Isolated from canvas chat. Describe a flow to create, inspect capabilities, optimize nodes, or run tests."
+msgstr "与画布聊天完全隔离。说出想法即可创建新工作流、查能力、优化节点或直接运行测试。"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Adjust \"{0}\", or type / for workflow actions…"
+msgstr "调整「{0}」，或输入 / 使用工作流指令…"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Create a workflow, explore capabilities, or optimize steps (type / for commands)…"
+msgstr "创建工作流、了解能力或优化节点（输入 / 查看指令）…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Media"
+msgstr "媒体生成"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Approval"
+msgstr "人工确认"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Artifact"
+msgstr "产物输出"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Canvas Op"
+msgstr "画布操作"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Step"
+msgstr "步骤"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Create workflow"
+msgstr "创建工作流"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Design and save a new runnable workflow from your goal"
+msgstr "根据目标设计并保存一条可运行的新工作流"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Describe the workflow goal, trigger, and desired outputs…"
+msgstr "描述工作流目标、触发方式和期望输出…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optimize workflow"
+msgstr "优化当前工作流"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Audit prompts, branching, approvals, and bottlenecks on the active workflow"
+msgstr "检查当前工作流的提示词、分支、审批节点与结构瓶颈"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optional: specify what you want to improve or speed up…"
+msgstr "可选：说明你想重点优化或提速的部分…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Add step"
+msgstr "添加步骤节点"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Insert a new node (AI, approval, condition, artifact, notify) into this workflow"
+msgstr "向当前工作流插入新节点（AI、审批、条件、产物、通知等）"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Describe the step to add and where it should connect…"
+msgstr "描述要新增的步骤以及接在哪个节点前后…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Workflow capabilities"
+msgstr "查看工作流能力"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Explore all supported node types, triggers, configured models, and channels"
+msgstr "了解支持的全部节点类型、触发方式、已配模型与通知渠道"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optional: ask about a specific node type or integration…"
+msgstr "可选：想重点了解某类节点或集成能力…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Run / debug workflow"
+msgstr "运行 / 调试工作流"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Start the active workflow, inspect status, or diagnose and rerun failed steps"
+msgstr "启动当前工作流、查看状态，或排查并重跑失败步骤"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optional: enter test input brief or describe a step failure…"
+msgstr "可选：填写测试输入或说明哪一步报错…"
+
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Move chat to bottom center"
+msgstr "切回底部居中悬浮"
+
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Dock chat to right floating panel"
+msgstr "停靠到右侧浮层"
+
+#: apps/web/src/pages/shell/chat/chat-column.tsx
+msgid "Drag to resize chat width"
+msgstr "拖动调整对话浮层宽度"
+
+#: apps/web/src/pages/shell/chat/chat-column.tsx
+msgid "Drag horizontally to resize, double-click to reset"
+msgstr "左右拖动调整宽度，双击恢复默认"
+
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Drag header to move, double-click to reset position"
+msgstr "拖动标题栏可自由移动，双击恢复默认位置"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Doc · {0}"
+msgstr "文档 · {0}"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Edit, polish, expand, or ask about this document…"
+msgstr "修改、润色、扩写或针对这篇文档提问…"
+
+#: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
+msgid "Reset layout"
+msgstr "重置节点布局"

@@ -49,6 +49,7 @@ function browserFetch(url: string, init?: RequestInit): Promise<Response> {
   return fetch(url, { credentials: "include", ...init, headers });
 }
 
+import { BrowserInspirationHome } from "@loom/canvas-host/browser-inspiration";
 import { desktopBridge } from "../../../lib/platform/desktop";
 import {
   AssetEditorialCard,
@@ -56,135 +57,9 @@ import {
   AssetSecondaryButton,
   LoomAssetPreviewModal,
 } from "./LoomAssetPreviewModal";
-import { LoomBrowserInspirationShowcase } from "./LoomBrowserInspirationShowcase";
 
 export type BrowserViewportMode = "desktop" | "tablet" | "mobile";
 type InspectorTab = "specs" | "assets";
-type SiteBrandId =
-  | "godly"
-  | "mobbin"
-  | "awwwards"
-  | "dribbble"
-  | "behance"
-  | "fontsinuse"
-  | "pinterest"
-  | "huaban";
-
-interface QuickLaunchSite {
-  readonly id: SiteBrandId;
-  readonly name: string;
-  readonly url: string;
-}
-
-const QUICK_LAUNCH_SITES: readonly QuickLaunchSite[] = [
-  { id: "godly", name: "Godly", url: "https://godly.website" },
-  { id: "mobbin", name: "Mobbin", url: "https://mobbin.com" },
-  { id: "awwwards", name: "Awwwards", url: "https://www.awwwards.com" },
-  { id: "dribbble", name: "Dribbble", url: "https://dribbble.com" },
-  { id: "behance", name: "Behance", url: "https://www.behance.net" },
-  { id: "fontsinuse", name: "Fonts In Use", url: "https://fontsinuse.com" },
-  { id: "pinterest", name: "Pinterest", url: "https://www.pinterest.com" },
-  { id: "huaban", name: "Huaban", url: "https://huaban.com" },
-];
-
-function SiteBrandIcon({ id }: { readonly id: SiteBrandId }) {
-  switch (id) {
-    case "godly":
-      return (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          className="size-3.5 shrink-0 text-foreground"
-          fill="currentColor"
-        >
-          <path d="M8 1.2L9.65 6.35L14.8 8L9.65 9.65L8 14.8L6.35 9.65L1.2 8L6.35 6.35L8 1.2Z" />
-        </svg>
-      );
-    case "mobbin":
-      return (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          className="size-3.5 shrink-0 text-foreground"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M2.5 12V4L5.8 9L8 5.5L10.2 9L13.5 4V12" />
-        </svg>
-      );
-    case "awwwards":
-      return (
-        <span
-          aria-hidden="true"
-          className="flex size-4 shrink-0 items-center justify-center rounded-[4px] bg-foreground text-[9px] font-bold tracking-tighter text-background"
-        >
-          W.
-        </span>
-      );
-    case "dribbble":
-      return (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          className="size-3.5 shrink-0 text-pink-500"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.45"
-        >
-          <circle cx="8" cy="8" r="6.2" />
-          <path d="M2.2 6.8C5.4 6.8 9 7.8 11.4 12.8" />
-          <path d="M5.2 2.4C8.1 5.2 9.9 8.7 10.6 13.5" />
-          <path d="M2.6 11.4C5.4 8.9 9.2 7.6 14 8.2" />
-        </svg>
-      );
-    case "behance":
-      return (
-        <span
-          aria-hidden="true"
-          className="flex size-4 shrink-0 items-center justify-center rounded-[4px] bg-blue-600 text-[9px] font-bold leading-none text-white"
-        >
-          Bē
-        </span>
-      );
-    case "fontsinuse":
-      return (
-        <span
-          aria-hidden="true"
-          className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-border bg-secondary font-serif text-caption font-bold leading-none text-foreground"
-        >
-          F
-        </span>
-      );
-    case "pinterest":
-      return (
-        <span
-          aria-hidden="true"
-          className="flex size-4 shrink-0 items-center justify-center rounded-full bg-red-600 text-caption font-bold leading-none text-white"
-        >
-          P
-        </span>
-      );
-    case "huaban":
-      return (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          className="size-3.5 shrink-0 text-rose-500"
-          fill="currentColor"
-        >
-          <circle cx="8" cy="4" r="2.2" />
-          <circle cx="11.8" cy="6.8" r="2.2" />
-          <circle cx="10.4" cy="11.2" r="2.2" />
-          <circle cx="5.6" cy="11.2" r="2.2" />
-          <circle cx="4.2" cy="6.8" r="2.2" />
-          <circle cx="8" cy="8" r="1.4" className="text-card" />
-        </svg>
-      );
-  }
-}
 
 interface BrowserAiCursor {
   x: number;
@@ -331,7 +206,7 @@ export function LoomBrowserDetailWorkspace({
   onBackToCanvas,
   onNotice,
 }: LoomBrowserDetailWorkspaceProps) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const nativeBrowser = desktopBridge()?.browser;
   const isNative = Boolean(nativeBrowser);
 
@@ -1420,9 +1295,8 @@ export function LoomBrowserDetailWorkspace({
     void navigate("load", { url: raw });
   };
 
-  const handleStartSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    const raw = startQuery.trim();
+  const handleStartQuery = (rawQuery: string) => {
+    const raw = rawQuery.trim();
     if (!raw) return;
     setAddressDraft(raw);
     void navigate("load", { url: raw });
@@ -2060,14 +1934,6 @@ export function LoomBrowserDetailWorkspace({
       data-testid="loom-browser-detail-workspace"
       className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
     >
-      {/* Ambient Ethereal Mist Glows on Start Page */}
-      {!hasPage ? (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute -top-32 left-1/4 size-96 rounded-full bg-violet-300/18 blur-3xl dark:bg-violet-500/10" />
-          <div className="absolute right-1/4 bottom-0 size-96 rounded-full bg-orange-200/18 blur-3xl dark:bg-amber-500/10" />
-        </div>
-      ) : null}
-
       {/* Unified Top Chrome: Navigation + Centered Address Bar + Designer Tools */}
       <header className="relative z-20 grid h-14 shrink-0 grid-cols-12 items-center gap-2.5 border-b border-border/60 bg-card/90 px-4 backdrop-blur-md">
         {/* Left: Browser Navigation */}
@@ -2119,8 +1985,8 @@ export function LoomBrowserDetailWorkspace({
           onSubmit={handleSubmitUrl}
           className="col-span-5 flex min-w-0 justify-center lg:col-span-4"
         >
-          <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute start-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <div className="flex h-8 w-full max-w-md items-center gap-2 rounded-full border border-border/70 bg-secondary/75 px-3.5 transition-colors focus-within:border-primary/40 focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/10">
+            <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <input
               ref={addressInputRef}
               type="text"
@@ -2144,11 +2010,9 @@ export function LoomBrowserDetailWorkspace({
                 setAddressDraft(formatCompactUrl(state.url));
               }}
               onChange={(event) => setAddressDraft(event.target.value)}
-              className="h-8 w-full rounded-full border border-border/70 bg-secondary/75 ps-9 pe-11 text-body-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:opacity-70"
+              className="h-full min-w-0 flex-1 border-none bg-transparent p-0 text-body-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:opacity-70"
             />
-            <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 font-mono text-caption text-muted-foreground">
-              ⌘L
-            </span>
+            <span className="shrink-0 font-mono text-caption text-muted-foreground">⌘L</span>
           </div>
         </form>
 
@@ -2251,63 +2115,17 @@ export function LoomBrowserDetailWorkspace({
       {/* Main Content Area */}
       {!hasPage ? (
         /* ======================================================= */
-        /* VIEW 1: Editorial Visual Start Page                     */
+        /* VIEW 1: Unified Editorial Visual Start Page             */
         /* ======================================================= */
-        <main className="rk-scroll relative z-10 flex-1 overflow-y-auto">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-6 py-8 pb-20 sm:px-8">
-            {/* Serene Floating Hero Search */}
-            <section className="flex flex-col items-center gap-5 pt-2 text-center">
-              <div className="flex max-w-xl flex-col gap-1.5">
-                <h1 className="text-balance text-[28px] font-semibold tracking-[-0.025em] text-foreground sm:text-[34px]">
-                  {t`Discover & Capture Design Inspiration`}
-                </h1>
-                <p className="text-pretty text-body text-muted-foreground">
-                  {t`Browse curated design sites, inspect live colors and typography, and capture straight to your canvas.`}
-                </p>
-              </div>
-
-              <div className="flex w-full max-w-2xl flex-col gap-3.5">
-                <form
-                  onSubmit={handleStartSubmit}
-                  className="relative flex items-center rounded-full border border-border/70 bg-card/95 p-1.5 ps-5 shadow-[0_6px_24px_rgba(20,21,24,0.05)] backdrop-blur-md focus-within:ring-2 focus-within:ring-primary/15 dark:shadow-none"
-                >
-                  <Search className="size-4 shrink-0 text-muted-foreground" />
-                  <input
-                    type="text"
-                    value={startQuery}
-                    onChange={(event) => setStartQuery(event.target.value)}
-                    placeholder={t`Enter URL (e.g. godly.website) or search "minimal architecture" or "SaaS dashboard"…`}
-                    aria-label={t`Quick open URL or search inspiration`}
-                    className="flex-1 border-none bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/85 focus:outline-none focus:ring-0"
-                  />
-                  <button
-                    type="submit"
-                    className="shrink-0 whitespace-nowrap rounded-full bg-primary px-5 py-2 text-body-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                  >
-                    {t`Open`}
-                  </button>
-                </form>
-
-                {/* Sleek Horizontal Site Dock with Brand Icons */}
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {QUICK_LAUNCH_SITES.map((site) => (
-                    <button
-                      key={site.url}
-                      type="button"
-                      onClick={() => void navigate("load", { url: site.url })}
-                      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-border/60 bg-card/90 px-3.5 py-1.5 text-label font-medium text-foreground shadow-2xs transition-colors hover:border-border hover:bg-card"
-                    >
-                      <SiteBrandIcon id={site.id} />
-                      <span>{site.id === "huaban" ? t`Huaban` : site.name}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </section>
-
-            {/* Curated Websites Section (29 Categorized Design & AI Inspiration Sites) */}
-            <LoomBrowserInspirationShowcase onOpenUrl={(url) => void navigate("load", { url })} />
-          </div>
+        <main className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
+          <BrowserInspirationHome
+            variant="full"
+            locale={i18n.locale}
+            query={startQuery}
+            onQueryChange={setStartQuery}
+            onSubmitQuery={handleStartQuery}
+            onOpenUrl={(url) => void navigate("load", { url })}
+          />
         </main>
       ) : (
         /* ======================================================= */

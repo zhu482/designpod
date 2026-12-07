@@ -239,7 +239,7 @@ export function ShellSidebar({
           <div
             ref={scrollRef}
             onScroll={resetFadeWhenUnscrollable}
-            className="rk-scroll scroll-fade-y scroll-fade-12 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5"
+            className="loom-no-scrollbar scroll-fade-y scroll-fade-12 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5"
           >
             {showSpaceSearch && !mini ? (
               <SpaceSearchResults
@@ -283,7 +283,7 @@ export function ShellSidebar({
             className={
               mini || activityMode
                 ? "hidden"
-                : "rk-scroll flex max-h-[40vh] shrink-0 flex-col overflow-y-auto px-2.5 pb-1"
+                : "loom-no-scrollbar flex max-h-[40vh] shrink-0 flex-col overflow-y-auto px-2.5 pb-1"
             }
           >
             {archived}
@@ -547,7 +547,7 @@ function CollapsedSidebarTrigger({
               </Popover>
             </div>
 
-            <div className="rk-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+            <div className="loom-no-scrollbar min-h-0 flex-1 overflow-y-auto px-2 pb-2">
               {showSpaceSearch ? (
                 <SpaceSearchResults
                   hits={searchHits}

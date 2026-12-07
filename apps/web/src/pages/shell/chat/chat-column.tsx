@@ -1,5 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
-import type { CSSProperties, ReactNode, PointerEvent as ReactPointerEvent, RefObject } from "react";
+import type {
+  CSSProperties,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+  RefObject,
+} from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CallReturnBar } from "../../../components/call/CallCard";
 import { AttachmentPlaybackPausedContext } from "../../../lib/pages/attachment-playback-context";
@@ -12,11 +18,146 @@ export interface FloatingDrawerController {
   isOpen: () => boolean;
 }
 
+export type FloatingChatPlacement = "bottom" | "right";
+
 const FLOATING_DRAWER_HEIGHT_KEY = "loom.canvas.floatingChatHeight";
+const FLOATING_DRAWER_WIDTH_KEY = "loom.canvas.floatingChatRightWidth";
+const FLOATING_DRAWER_RIGHT_HEIGHT_KEY = "loom.canvas.floatingChatRightHeight";
+const FLOATING_DRAWER_RIGHT_OFFSET_KEY = "loom.canvas.floatingChatRightOffset";
+const FLOATING_CHAT_PLACEMENT_KEY = "loom.canvas.floatingChatPlacement";
 const DEFAULT_FLOATING_DRAWER_HEIGHT = 340;
 const MIN_FLOATING_DRAWER_HEIGHT = 160;
+const DEFAULT_RIGHT_PANEL_WIDTH = 420;
+const MIN_RIGHT_PANEL_WIDTH = 340;
+const MAX_RIGHT_PANEL_WIDTH = 620;
+const MIN_RIGHT_PANEL_HEIGHT = 320;
 /** Top bar (56) + top safe gap (24) + bottom gap (16) + drawer header (44) + composer (~120). */
 const FLOATING_DRAWER_CHROME_RESERVE = 260;
+
+interface FloatingOffset {
+  x: number;
+  y: number;
+}
+
+function readSavedRightOffset(): FloatingOffset {
+  try {
+    const raw = window.localStorage.getItem(FLOATING_DRAWER_RIGHT_OFFSET_KEY);
+    if (!raw) return { x: 0, y: 0 };
+    const parsed = JSON.parse(raw) as Partial<FloatingOffset>;
+    const x = typeof parsed.x === "number" && Number.isFinite(parsed.x) ? Math.round(parsed.x) : 0;
+    const y = typeof parsed.y === "number" && Number.isFinite(parsed.y) ? Math.round(parsed.y) : 0;
+    return { x, y };
+  } catch {
+    return { x: 0, y: 0 };
+  }
+}
+
+function writeSavedRightOffset(offset: FloatingOffset): void {
+  try {
+    window.localStorage.setItem(FLOATING_DRAWER_RIGHT_OFFSET_KEY, JSON.stringify(offset));
+  } catch {
+    // Ignore storage quota / disabled localStorage errors.
+  }
+}
+
+function readSavedRightHeight(): number | null {
+  try {
+    const raw = window.localStorage.getItem(FLOATING_DRAWER_RIGHT_HEIGHT_KEY);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= MIN_RIGHT_PANEL_HEIGHT ? Math.round(parsed) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedRightHeight(height: number | null): void {
+  try {
+    if (height === null) {
+      window.localStorage.removeItem(FLOATING_DRAWER_RIGHT_HEIGHT_KEY);
+    } else {
+      window.localStorage.setItem(FLOATING_DRAWER_RIGHT_HEIGHT_KEY, String(Math.round(height)));
+    }
+  } catch {
+    // Ignore storage quota / disabled localStorage errors.
+  }
+}
+
+const placementListeners = new Set<() => void>();
+
+export function readFloatingChatPlacement(): FloatingChatPlacement {
+  try {
+    const raw = window.localStorage.getItem(FLOATING_CHAT_PLACEMENT_KEY);
+    return raw === "right" ? "right" : "bottom";
+  } catch {
+    return "bottom";
+  }
+}
+
+export function setFloatingChatPlacement(next: FloatingChatPlacement): void {
+  try {
+    window.localStorage.setItem(FLOATING_CHAT_PLACEMENT_KEY, next);
+  } catch {
+    // Ignore storage quota / disabled localStorage errors.
+  }
+  for (const listener of placementListeners) {
+    listener();
+  }
+}
+
+export function useFloatingChatPlacement(): readonly [
+  FloatingChatPlacement,
+  (next: FloatingChatPlacement) => void,
+] {
+  const [placement, setPlacementState] = useState<FloatingChatPlacement>(() =>
+    readFloatingChatPlacement(),
+  );
+
+  useEffect(() => {
+    const sync = () => setPlacementState(readFloatingChatPlacement());
+    placementListeners.add(sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      placementListeners.delete(sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  const update = useCallback((next: FloatingChatPlacement) => {
+    setFloatingChatPlacement(next);
+  }, []);
+
+  return [placement, update] as const;
+}
+
+function clampRightPanelWidth(width: number): number {
+  const maxAllowed =
+    typeof window === "undefined"
+      ? MAX_RIGHT_PANEL_WIDTH
+      : Math.min(MAX_RIGHT_PANEL_WIDTH, Math.max(MIN_RIGHT_PANEL_WIDTH, window.innerWidth - 48));
+  return Math.min(maxAllowed, Math.max(MIN_RIGHT_PANEL_WIDTH, Math.round(width)));
+}
+
+function readSavedRightPanelWidth(): number {
+  try {
+    const raw = window.localStorage.getItem(FLOATING_DRAWER_WIDTH_KEY);
+    if (!raw) return DEFAULT_RIGHT_PANEL_WIDTH;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0
+      ? clampRightPanelWidth(parsed)
+      : DEFAULT_RIGHT_PANEL_WIDTH;
+  } catch {
+    return DEFAULT_RIGHT_PANEL_WIDTH;
+  }
+}
+
+function writeSavedRightPanelWidth(width: number): void {
+  try {
+    window.localStorage.setItem(FLOATING_DRAWER_WIDTH_KEY, String(width));
+  } catch {
+    // Ignore storage quota / disabled localStorage errors.
+  }
+}
 
 function maxFloatingDrawerHeight(): number {
   if (typeof window === "undefined") return 560;
@@ -65,6 +206,7 @@ export function ChatColumn({
   floatingDrawerControllerRef,
   floatingDrawer,
   floatingStatus,
+  floatingPlacement,
   onFloatingComposerInteract,
   onFloatingDrawerClose,
   findOpen,
@@ -92,6 +234,8 @@ export function ChatColumn({
   floatingDrawer?: ReactNode;
   /** Background-free running indicator floated above the collapsed canvas composer. */
   floatingStatus?: ReactNode;
+  /** Position of the floating canvas chat ("bottom" centered or "right" floating panel). */
+  floatingPlacement?: FloatingChatPlacement;
   /** Called when the user clicks or focuses into the floating canvas composer input to wake the chat popover. */
   onFloatingComposerInteract?: () => void;
   /** Called when the user clicks outside the expanded floating chat popover to collapse it. */
@@ -157,6 +301,8 @@ export function ChatColumn({
           floatingDrawerControllerRef={floatingDrawerControllerRef}
           floatingDrawer={floatingDrawer}
           floatingStatus={floatingStatus}
+          placement={floatingPlacement}
+          rightTopOffsetClass="top-6"
           onFloatingComposerInteract={onFloatingComposerInteract}
           onFloatingDrawerClose={onFloatingDrawerClose}
           composer={composer}
@@ -166,7 +312,7 @@ export function ChatColumn({
   );
 }
 
-function FloatingCanvasDock({
+export function FloatingCanvasDock({
   floating,
   dropZone,
   floatingDrawerEnabled = true,
@@ -174,6 +320,8 @@ function FloatingCanvasDock({
   floatingDrawerControllerRef,
   floatingDrawer,
   floatingStatus,
+  placement: controlledPlacement,
+  rightTopOffsetClass = "top-6",
   onFloatingComposerInteract,
   onFloatingDrawerClose,
   composer,
@@ -185,18 +333,27 @@ function FloatingCanvasDock({
   floatingDrawerControllerRef?: RefObject<FloatingDrawerController | null>;
   floatingDrawer?: ReactNode;
   floatingStatus?: ReactNode;
+  placement?: FloatingChatPlacement;
+  /** Top offset class applied in right-floating panel mode so the card clears any overlying header bar. */
+  rightTopOffsetClass?: string;
   onFloatingComposerInteract?: () => void;
   onFloatingDrawerClose?: () => void;
   composer: ReactNode;
 }) {
   const { t } = useLingui();
+  const [savedPlacement] = useFloatingChatPlacement();
+  const placement: FloatingChatPlacement = controlledPlacement ?? savedPlacement;
+  const isRightFloating = floating && floatingDrawerEnabled && placement === "right";
   const isControlled = floatingDrawerOpen !== undefined;
   const [localOpen, setLocalOpen] = useState(false);
   const effectiveOpen =
-    floating && floatingDrawerEnabled && (isControlled ? floatingDrawerOpen : localOpen);
+    floating &&
+    floatingDrawerEnabled &&
+    (isRightFloating || (isControlled ? floatingDrawerOpen : localOpen));
   const effectiveOpenRef = useRef(effectiveOpen);
   effectiveOpenRef.current = effectiveOpen;
 
+  const floatingContainerRef = useRef<HTMLDivElement>(null);
   const floatingCardRef = useRef<HTMLDivElement>(null);
   const [floatingCardEl, setFloatingCardEl] = useState<HTMLElement | null>(null);
   const setFloatingCardNode = useCallback((node: HTMLDivElement | null) => {
@@ -205,9 +362,36 @@ function FloatingCanvasDock({
   }, []);
   const [hasOpened, setHasOpened] = useState(effectiveOpen);
   const [drawerHeight, setDrawerHeight] = useState<number>(() => readSavedFloatingDrawerHeight());
+  const [rightWidth, setRightWidth] = useState<number>(() => readSavedRightPanelWidth());
+  const [rightHeight, setRightHeight] = useState<number | null>(() => readSavedRightHeight());
+  const [rightOffset, setRightOffset] = useState<FloatingOffset>(() => readSavedRightOffset());
   const [resizing, setResizing] = useState(false);
+  const [draggingPosition, setDraggingPosition] = useState(false);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const prevEffectiveOpenRef = useRef(effectiveOpen);
+
+  const clampRightOffset = useCallback((candidate: FloatingOffset): FloatingOffset => {
+    const container = floatingContainerRef.current;
+    const card = floatingCardRef.current;
+    if (!container || !card) {
+      return {
+        x: Math.min(16, Math.max(-1600, Math.round(candidate.x))),
+        y: Math.min(16, Math.max(-1200, Math.round(candidate.y))),
+      };
+    }
+    const cRect = container.getBoundingClientRect();
+    const cardWidth = card.offsetWidth || DEFAULT_RIGHT_PANEL_WIDTH;
+    const cardHeight = card.offsetHeight || MIN_RIGHT_PANEL_HEIGHT;
+    const padX = 20;
+    const minX = Math.min(0, -(cRect.width - cardWidth - padX * 2));
+    const maxX = 12;
+    const minY = Math.min(0, -(cRect.height - cardHeight));
+    const maxY = 12;
+    return {
+      x: Math.min(maxX, Math.max(minX, Math.round(candidate.x))),
+      y: Math.min(maxY, Math.max(minY, Math.round(candidate.y))),
+    };
+  }, []);
 
   useEffect(() => {
     if (effectiveOpen) setHasOpened(true);
@@ -237,10 +421,12 @@ function FloatingCanvasDock({
   useEffect(() => {
     const onResize = () => {
       setDrawerHeight((prev) => clampFloatingDrawerHeight(prev));
+      setRightWidth((prev) => clampRightPanelWidth(prev));
+      setRightOffset((prev) => clampRightOffset(prev));
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, []);
+  }, [clampRightOffset]);
 
   useEffect(() => {
     const wasOpen = prevEffectiveOpenRef.current;
@@ -303,9 +489,202 @@ function FloatingCanvasDock({
     [drawerHeight],
   );
 
-  // Collapse the expanded canvas chat popover when clicking outside on the canvas.
+  const startRightWidthResizeDrag = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0 && event.pointerType !== "touch") return;
+      event.preventDefault();
+      event.stopPropagation();
+      dragCleanupRef.current?.();
+
+      const startX = event.clientX;
+      const startWidth = rightWidth;
+      let latestWidth = startWidth;
+      let frame: number | null = null;
+      setResizing(true);
+
+      const paintWidth = () => {
+        frame = null;
+        floatingCardRef.current?.style.setProperty("--floating-right-width", `${latestWidth}px`);
+      };
+
+      const onMove = (moveEvent: PointerEvent) => {
+        const next = clampRightPanelWidth(startWidth + (startX - moveEvent.clientX));
+        latestWidth = next;
+        if (frame === null) {
+          frame = window.requestAnimationFrame(paintWidth);
+        }
+      };
+
+      const finish = () => {
+        dragCleanupRef.current?.();
+        dragCleanupRef.current = null;
+        paintWidth();
+        setResizing(false);
+        setRightWidth(latestWidth);
+        writeSavedRightPanelWidth(latestWidth);
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
+      dragCleanupRef.current = () => {
+        if (frame !== null) {
+          window.cancelAnimationFrame(frame);
+          frame = null;
+        }
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", finish);
+        window.removeEventListener("pointercancel", finish);
+      };
+    },
+    [rightWidth],
+  );
+
+  const startRightHeightResizeDrag = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0 && event.pointerType !== "touch") return;
+      event.preventDefault();
+      event.stopPropagation();
+      dragCleanupRef.current?.();
+
+      const containerHeight = floatingContainerRef.current?.clientHeight ?? window.innerHeight - 96;
+      const startY = event.clientY;
+      const startHeight =
+        rightHeight ?? floatingCardRef.current?.offsetHeight ?? Math.max(MIN_RIGHT_PANEL_HEIGHT, containerHeight);
+      let latestHeight = startHeight;
+      let frame: number | null = null;
+      setResizing(true);
+
+      const paintHeight = () => {
+        frame = null;
+        floatingCardRef.current?.style.setProperty("height", `${latestHeight}px`);
+      };
+
+      const onMove = (moveEvent: PointerEvent) => {
+        const maxH = Math.max(MIN_RIGHT_PANEL_HEIGHT, containerHeight);
+        const next = Math.min(maxH, Math.max(MIN_RIGHT_PANEL_HEIGHT, Math.round(startHeight + (startY - moveEvent.clientY))));
+        latestHeight = next;
+        if (frame === null) {
+          frame = window.requestAnimationFrame(paintHeight);
+        }
+      };
+
+      const finish = () => {
+        dragCleanupRef.current?.();
+        dragCleanupRef.current = null;
+        const maxH = Math.max(MIN_RIGHT_PANEL_HEIGHT, containerHeight);
+        const snapFull = latestHeight >= maxH - 12;
+        if (snapFull) {
+          floatingCardRef.current?.style.removeProperty("height");
+          setRightHeight(null);
+          writeSavedRightHeight(null);
+        } else {
+          paintHeight();
+          setRightHeight(latestHeight);
+          writeSavedRightHeight(latestHeight);
+        }
+        setResizing(false);
+        setRightOffset((prev) => {
+          const clamped = clampRightOffset(prev);
+          writeSavedRightOffset(clamped);
+          return clamped;
+        });
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
+      dragCleanupRef.current = () => {
+        if (frame !== null) {
+          window.cancelAnimationFrame(frame);
+          frame = null;
+        }
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", finish);
+        window.removeEventListener("pointercancel", finish);
+      };
+    },
+    [clampRightOffset, rightHeight],
+  );
+
+  const handleRightPanelPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0 && event.pointerType !== "touch") return;
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      const handle = target.closest("[data-floating-drag-handle='true']");
+      if (!handle) return;
+      if (target.closest("button, a, input, textarea, select, [role='button']")) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      dragCleanupRef.current?.();
+
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const startOffset = rightOffset;
+      let latest = startOffset;
+      let frame: number | null = null;
+      setDraggingPosition(true);
+
+      const paintTransform = () => {
+        frame = null;
+        if (floatingCardRef.current) {
+          floatingCardRef.current.style.transform = `translate3d(${latest.x}px, ${latest.y}px, 0)`;
+        }
+      };
+
+      const onMove = (moveEvent: PointerEvent) => {
+        latest = clampRightOffset({
+          x: startOffset.x + (moveEvent.clientX - startX),
+          y: startOffset.y + (moveEvent.clientY - startY),
+        });
+        if (frame === null) {
+          frame = window.requestAnimationFrame(paintTransform);
+        }
+      };
+
+      const finish = () => {
+        dragCleanupRef.current?.();
+        dragCleanupRef.current = null;
+        paintTransform();
+        setDraggingPosition(false);
+        setRightOffset(latest);
+        writeSavedRightOffset(latest);
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
+      dragCleanupRef.current = () => {
+        if (frame !== null) {
+          window.cancelAnimationFrame(frame);
+          frame = null;
+        }
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", finish);
+        window.removeEventListener("pointercancel", finish);
+      };
+    },
+    [clampRightOffset, rightOffset],
+  );
+
+  const handleRightPanelDoubleClick = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    if (!target.closest("[data-floating-drag-handle='true']")) return;
+    if (target.closest("button, a, input, textarea, select, [role='button']")) return;
+    const reset = { x: 0, y: 0 };
+    setRightOffset(reset);
+    writeSavedRightOffset(reset);
+    setRightHeight(null);
+    writeSavedRightHeight(null);
+  }, []);
+
+  // Collapse the expanded bottom-center popover when clicking outside on the canvas.
+  // In right-floating mode, keep the panel pinned open so the user can interact with the canvas side-by-side.
   useEffect(() => {
-    if (!effectiveOpen) return;
+    if (!effectiveOpen || isRightFloating) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target) return;
@@ -323,7 +702,7 @@ function FloatingCanvasDock({
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [effectiveOpen, isControlled, onFloatingDrawerClose]);
+  }, [effectiveOpen, isControlled, isRightFloating, onFloatingDrawerClose]);
 
   const handleCollapsedComposerInteract = (event: React.SyntheticEvent) => {
     const target = event.target as HTMLElement | null;
@@ -343,9 +722,98 @@ function FloatingCanvasDock({
     onFloatingComposerInteract?.();
   };
 
+  if (isRightFloating) {
+    return (
+      <FileDropZoneContext value={floatingCardEl}>
+        <div
+          ref={floatingContainerRef}
+          data-floating-placement="right"
+          className={`pointer-events-none absolute inset-x-0 bottom-6 ${rightTopOffsetClass} z-40 flex flex-col items-end justify-end px-5`}
+        >
+          <div
+            ref={setFloatingCardNode}
+            data-testid="floating-right-chat-panel"
+            data-floating-chat-drop-zone="true"
+            data-floating-placement="right"
+            data-dragging={draggingPosition ? "true" : undefined}
+            style={
+              {
+                "--floating-right-width": `${rightWidth}px`,
+                width: "min(var(--floating-right-width, 420px), calc(100vw - 40px))",
+                ...(rightHeight !== null ? { height: `${rightHeight}px` } : {}),
+                transform: `translate3d(${rightOffset.x}px, ${rightOffset.y}px, 0)`,
+                willChange: draggingPosition || resizing ? "transform, width, height" : undefined,
+              } as CSSProperties
+            }
+            onPointerDown={handleRightPanelPointerDown}
+            onDoubleClick={handleRightPanelDoubleClick}
+            className={`rk-canvas-floating-dock--right pointer-events-auto relative flex flex-col overflow-hidden rounded-[24px] border border-black/[0.08] bg-white shadow-[0_18px_48px_rgba(20,21,24,0.12),0_2px_10px_rgba(20,21,24,0.05)] dark:border-border dark:bg-card ${
+              rightHeight === null ? "h-full" : ""
+            }`}
+          >
+            <button
+              type="button"
+              data-testid="floating-right-resize-handle"
+              aria-label={t`Drag to resize chat width`}
+              title={t`Drag horizontally to resize, double-click to reset`}
+              onPointerDown={startRightWidthResizeDrag}
+              onDoubleClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                const reset = clampRightPanelWidth(DEFAULT_RIGHT_PANEL_WIDTH);
+                setRightWidth(reset);
+                writeSavedRightPanelWidth(reset);
+              }}
+              className="group/resize-x absolute inset-y-6 start-0 z-20 flex w-2.5 cursor-ew-resize touch-none items-center justify-start ps-0.5 outline-none"
+            >
+              <span
+                aria-hidden="true"
+                className={`w-[2.5px] rounded-full transition-[height,opacity,background-color] duration-150 ${
+                  resizing
+                    ? "h-12 bg-foreground/40 opacity-100"
+                    : "h-8 bg-foreground/22 opacity-0 group-hover/resize-x:opacity-100 group-focus-visible/resize-x:opacity-100"
+                }`}
+              />
+            </button>
+            <button
+              type="button"
+              data-testid="floating-right-height-handle"
+              aria-label={t`Drag to resize chat window`}
+              title={t`Drag vertically to resize, double-click to reset`}
+              onPointerDown={startRightHeightResizeDrag}
+              onDoubleClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setRightHeight(null);
+                writeSavedRightHeight(null);
+              }}
+              className="group/resize-y absolute inset-x-8 top-0 z-20 flex h-2.5 cursor-ns-resize touch-none items-start justify-center pt-0.5 outline-none"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-[2.5px] rounded-full transition-[width,opacity,background-color] duration-150 ${
+                  resizing
+                    ? "w-12 bg-foreground/40 opacity-100"
+                    : "w-8 bg-foreground/22 opacity-0 group-hover/resize-y:opacity-100 group-focus-visible/resize-y:opacity-100"
+                }`}
+              />
+            </button>
+            {floatingDrawer ? (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{floatingDrawer}</div>
+            ) : null}
+            <div className="rk-canvas-floating-composer rk-canvas-floating-composer--docked rk-canvas-floating-composer--right-card relative z-[2] mx-3 mb-3 mt-1.5 rounded-[18px] border border-black/[0.08] bg-white shadow-[0_2px_10px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card">
+              {composer}
+            </div>
+          </div>
+        </div>
+      </FileDropZoneContext>
+    );
+  }
+
   return (
     <FileDropZoneContext value={floating ? floatingCardEl : dropZone}>
       <div
+        data-floating-placement={floating ? "bottom" : undefined}
         className={
           floating
             ? "pointer-events-none absolute inset-x-0 bottom-4 top-6 z-40 flex flex-col items-center justify-end px-4"
@@ -425,10 +893,10 @@ function FloatingCanvasDock({
               >
                 <span
                   aria-hidden="true"
-                  className={`h-1 rounded-full transition-[width,opacity,background-color] duration-150 ${
+                  className={`h-[2.5px] rounded-full transition-[width,opacity,background-color] duration-150 ${
                     resizing
-                      ? "w-14 bg-foreground/45 opacity-100"
-                      : "w-9 bg-foreground/25 opacity-0 group-hover/resize:opacity-100 group-focus-visible/resize:opacity-100"
+                      ? "w-12 bg-foreground/40 opacity-100"
+                      : "w-8 bg-foreground/22 opacity-0 group-hover/resize:opacity-100 group-focus-visible/resize:opacity-100"
                   }`}
                 />
               </button>

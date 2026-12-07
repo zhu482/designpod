@@ -115,7 +115,14 @@ describe("ensureFirstBot", () => {
     const { deps, run } = fixture({ madeSpaces: ["space-1", "team-space"], bot: { id: "scout" } });
     await expect(run()).resolves.toEqual({ botId: null });
     const where = { spaceId: { in: ["space-1", "space-1", "team-space"] } };
-    expect(deps.prisma.bot.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where }));
+    expect(deps.prisma.bot.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          ...where,
+          OR: [{ spawnKey: null }, { NOT: { spawnKey: { startsWith: "system:" } } }],
+        }),
+      }),
+    );
     expect(deps.prisma.chatGroup.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where }),
     );

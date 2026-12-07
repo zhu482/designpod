@@ -15,16 +15,64 @@ import { loadStoredModelSecret } from "../models/model-selection.js";
 const CHAT_PROVIDER_TO_LOOM_MEDIA: Readonly<Record<string, LoomMediaProviderId>> = {
   openai: "openai",
   google: "nanobanana",
+  "google-ai": "nanobanana",
+  "google-gemini": "nanobanana",
   gemini: "nanobanana",
   openrouter: "openrouter",
   minimax: "minimax",
   xai: "grok",
   grok: "grok",
   volcengine: "volcengine",
+  "volcengine-ark": "volcengine",
   ark: "volcengine",
+  bytedance: "volcengine",
+  doubao: "volcengine",
   dashscope: "dashscope",
+  bailian: "dashscope",
+  qwen: "dashscope",
+  alibaba: "dashscope",
   siliconflow: "siliconflow",
+  fal: "fal",
+  replicate: "replicate",
+  bfl: "bfl",
+  ideogram: "ideogram",
+  recraft: "recraft",
+  kling: "kling",
+  runway: "runway",
+  luma: "luma",
+  vidu: "vidu",
+  elevenlabs: "elevenlabs",
 };
+
+function inferMediaProviderFromBaseUrl(baseUrl?: string): LoomMediaProviderId | undefined {
+  if (!baseUrl?.trim()) return undefined;
+  let host = "";
+  try {
+    host = new URL(baseUrl.trim()).hostname.toLowerCase();
+  } catch {
+    return undefined;
+  }
+  if (host === "api.openai.com" || host.endsWith(".openai.com")) return "openai";
+  if (host === "openrouter.ai" || host.endsWith(".openrouter.ai")) return "openrouter";
+  if (host.includes("volces.com") || host.includes("volcengine.com")) return "volcengine";
+  if (host.includes("dashscope.aliyuncs.com") || host.includes("dashscope-intl.aliyuncs.com")) {
+    return "dashscope";
+  }
+  if (host.includes("siliconflow.cn") || host.includes("siliconflow.com")) return "siliconflow";
+  if (host === "api.x.ai" || host.endsWith(".x.ai")) return "grok";
+  if (host.includes("minimax.io") || host.includes("minimaxi.com")) return "minimax";
+  if (host.includes("generativelanguage.googleapis.com")) return "nanobanana";
+  if (host.endsWith("fal.run") || host.endsWith("fal.ai")) return "fal";
+  if (host.endsWith("replicate.com")) return "replicate";
+  if (host.endsWith("bfl.ai") || host.endsWith("bfl.ml")) return "bfl";
+  if (host.endsWith("ideogram.ai")) return "ideogram";
+  if (host.endsWith("recraft.ai")) return "recraft";
+  if (host.endsWith("runwayml.com")) return "runway";
+  if (host.endsWith("lumalabs.ai")) return "luma";
+  if (host.endsWith("vidu.cn") || host.endsWith("vidu.com")) return "vidu";
+  if (host.endsWith("elevenlabs.io")) return "elevenlabs";
+  return undefined;
+}
 
 export async function resolveInheritedMediaCredentials(
   prisma: Pick<PrismaClient, "userModelCredential" | "secret"> | undefined,
@@ -50,17 +98,25 @@ export async function resolveInheritedMediaCredentials(
     if (disabledIds.has(row.id)) continue;
     const rawProvider = row.provider.trim().toLowerCase();
     const canonical = canonicalPiProviderId(row.provider).toLowerCase();
-    const mediaProvider =
+    const directMediaProvider =
       CHAT_PROVIDER_TO_LOOM_MEDIA[rawProvider] ?? CHAT_PROVIDER_TO_LOOM_MEDIA[canonical];
-    if (!mediaProvider || out[mediaProvider]) continue;
+    const mayInferFromUrl =
+      !directMediaProvider &&
+      (rawProvider === "openai-compatible" || rawProvider === "openai_compatible" || rawProvider === "custom");
+    if (!directMediaProvider && !mayInferFromUrl) continue;
+    if (directMediaProvider && out[directMediaProvider]) continue;
 
     try {
       const loaded = await loadStoredModelSecret(prisma, secretStore, row.userId, row.secretId);
       if (loaded.status !== "loaded") continue;
       const parsed = parseModelSecret(loaded.plaintext);
       if (parsed.kind === "api_key" && parsed.key.trim()) {
-        out[mediaProvider] = { apiKey: parsed.key.trim() };
+        if (!directMediaProvider) continue;
+        out[directMediaProvider] = { apiKey: parsed.key.trim() };
       } else if (parsed.kind === "openai_compatible" && parsed.apiKey?.trim()) {
+        const mediaProvider =
+          directMediaProvider ?? inferMediaProviderFromBaseUrl(parsed.baseUrl);
+        if (!mediaProvider || out[mediaProvider]) continue;
         out[mediaProvider] = {
           apiKey: parsed.apiKey.trim(),
           ...(parsed.baseUrl?.trim() ? { baseUrl: parsed.baseUrl.trim() } : {}),

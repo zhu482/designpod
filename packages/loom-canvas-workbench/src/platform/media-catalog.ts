@@ -29,7 +29,7 @@ type Catalog = {
   image?: CanvasMediaModel[];
   video?: CanvasMediaModel[];
   music?: CanvasMediaModel[];
-  providers?: Array<{ id: string; integrated?: boolean; capabilities?: string[] }>;
+  providers?: Array<{ id: string; label?: string; integrated?: boolean; capabilities?: string[] }>;
 };
 type Config = {
   defaultImageModel?: string | null;
@@ -47,6 +47,7 @@ export type CanvasMediaSnapshot = {
   aspects?: string[];
   videoLengthsSec?: number[];
   musicLengthsSec?: number[];
+  providers?: Array<{ id: string; label?: string }>;
   image: CanvasMediaModel[];
   video: CanvasMediaModel[];
   music?: CanvasMediaModel[];
@@ -66,8 +67,8 @@ export function configuredCanvasModels(
     configuredDefault === "codex-gpt-image-2" ? "codex-gpt2" : configuredDefault;
   const configuredVideoDefault = config.defaultVideoModel?.trim();
   const configuredMusicDefault = config.defaultMusicModel?.trim();
-  const select = (surface: "image" | "video" | "music") =>
-    (catalog[surface] ?? [])
+  const select = (surface: "image" | "video" | "music") => {
+    const base = (catalog[surface] ?? [])
       .filter((model) => {
         const provider = catalog.providers?.find((item) => item.id === model.provider);
         if (!isCanvasMediaProviderEnabled(model.provider) || model.provider === "hyperframes")
@@ -107,6 +108,46 @@ export function configuredCanvasModels(
           ...(providerHealth ? { health: providerHealth } : {}),
         };
       });
+
+    // Mirror Settings (`collectReadyModelsForSurface`): include any user-configured custom model ID
+    // (e.g. Volcengine Ark endpoint ID, custom FAL/OpenRouter/DashScope/SiliconFlow model) on ready providers.
+    const seenIds = new Set(base.map((item) => item.id));
+    for (const provider of catalog.providers ?? []) {
+      if (
+        !provider.integrated ||
+        !provider.capabilities?.includes(surface) ||
+        !isCanvasMediaProviderEnabled(provider.id) ||
+        provider.id === "hyperframes"
+      ) {
+        continue;
+      }
+      const isPlaceholderOnly =
+        provider.id === "custom-image" ||
+        provider.id === "custom-video" ||
+        provider.id === "custom-music" ||
+        provider.id === "midjourney" ||
+        provider.id === "suno";
+      if (isPlaceholderOnly) continue;
+      const providerCfg = config.providers?.[provider.id];
+      const customId = providerCfg?.model?.trim();
+      if (!providerCfg?.configured || !customId || seenIds.has(customId)) continue;
+      seenIds.add(customId);
+      base.push({
+        id: customId,
+        label: customId,
+        provider: provider.id,
+        transport: "api",
+        caps:
+          surface === "music"
+            ? ["t2m"]
+            : surface === "video"
+              ? ["t2v", "i2v"]
+              : ["t2i", "i2i"],
+        ...(providerCfg.health ? { health: providerCfg.health } : {}),
+      });
+    }
+    return base;
+  };
   const prioritizeHealthy = (list: CanvasMediaModel[]): CanvasMediaModel[] => {
     const healthy = list.filter((item) => item.health?.status !== "degraded");
     const degraded = list.filter((item) => item.health?.status === "degraded");
@@ -145,6 +186,14 @@ export function configuredCanvasModels(
     ...(catalog.aspects ? { aspects: catalog.aspects } : {}),
     ...(catalog.videoLengthsSec ? { videoLengthsSec: catalog.videoLengthsSec } : {}),
     ...(catalog.musicLengthsSec ? { musicLengthsSec: catalog.musicLengthsSec } : {}),
+    ...(catalog.providers
+      ? {
+          providers: catalog.providers.map((p) => ({
+            id: p.id,
+            ...(p.label ? { label: p.label } : {}),
+          })),
+        }
+      : {}),
   };
 }
 

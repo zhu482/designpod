@@ -1,20 +1,25 @@
 import { t } from "@lingui/core/macro";
-import { buildLoomFileUrl, type LoomCanvasJsonValue } from "@loom/canvas-host/canvas";
-import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
-import { mutateCanvasStateWithRetry } from "./canvas-state-mutator";
+import type { LoomCanvasJsonValue } from "@loom/canvas-host/canvas";
+import { buildLoomFileUrl } from "@loom/canvas-host/canvas";
+import { emitLoomCanvasEvent, getCanvasNodeIdForFile } from "@loom/canvas-workbench";
 import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
-import { isAttachmentImageMimeType, type ThreadMessage } from "@opendesignbot/contracts";
+import type { ThreadMessage } from "@opendesignbot/contracts";
+import { isAttachmentImageMimeType } from "@opendesignbot/contracts";
 import { inferAttachmentMimeType } from "@opendesignbot/core";
 import { toast } from "@opendesignbot/ui-web";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchArtifactBytes, type ArtifactTarget } from "../pages/artifact-open";
-import {
-  extractMarkdownFromBytes,
-  isBinarySpreadsheetFile,
-  isWordDocumentFile,
-  parseSpreadsheetBytes,
-  type CanvasTableData,
-} from "./chat-file-parser";
+import type { ArtifactTarget } from "../pages/artifact-open";
+import { fetchArtifactBytes } from "../pages/artifact-open";
+import { mutateCanvasStateWithRetry } from "./canvas-state-mutator";
+import type {
+  CanvasViewportHint,
+  ChatCanvasSyncKind,
+  ChatCanvasSyncZone,
+  ExistingCanvasBasicNodeLike,
+  ExistingCanvasGroupLike,
+  ExistingCanvasImageLike,
+  SyncableChatItem,
+} from "./chat-canvas-sync-layout";
 import {
   chatFileCardId,
   chatMoodboardHashCardId,
@@ -25,14 +30,14 @@ import {
   computeMoodboardPosition,
   estimateImageDisplaySize,
   extractCanvasViewportHint,
-  type CanvasViewportHint,
-  type ChatCanvasSyncKind,
-  type ChatCanvasSyncZone,
-  type ExistingCanvasBasicNodeLike,
-  type ExistingCanvasGroupLike,
-  type ExistingCanvasImageLike,
-  type SyncableChatItem,
 } from "./chat-canvas-sync-layout";
+import type { CanvasTableData } from "./chat-file-parser";
+import {
+  extractMarkdownFromBytes,
+  isBinarySpreadsheetFile,
+  isWordDocumentFile,
+  parseSpreadsheetBytes,
+} from "./chat-file-parser";
 import { createOdbLoomBackend } from "./loom-api-client";
 import type {
   ChatCanvasLocateTarget,
@@ -71,15 +76,14 @@ export type SendToCanvasPayload =
     }
   | { kind: "document"; title?: string; content: string; format?: "markdown" | "html" };
 
-function safeFileExt(
-  name: string,
-  mimeType: string | undefined,
-  kind: ChatCanvasSyncKind,
-): string {
+function safeFileExt(name: string, mimeType: string | undefined, kind: ChatCanvasSyncKind): string {
   const cleanName = name.split("?")[0]?.split("#")[0] ?? "";
   const dot = cleanName.lastIndexOf(".");
   if (dot > 0 && dot < cleanName.length - 1) {
-    const ext = cleanName.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "");
+    const ext = cleanName
+      .slice(dot + 1)
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
     if (ext.length >= 2 && ext.length <= 6) return ext;
   }
   const lowerMime = (mimeType ?? "").toLowerCase();
@@ -169,7 +173,9 @@ type DirectSyncPayload = {
   readonly bytes: Uint8Array;
   readonly hash16: string;
   readonly tableData?: CanvasTableData | undefined;
-  readonly chartData?: { svg?: string; spec?: Record<string, unknown>; data?: unknown[] } | undefined;
+  readonly chartData?:
+    | { svg?: string; spec?: Record<string, unknown>; data?: unknown[] }
+    | undefined;
 };
 
 function resolvePendingAttachmentKind(
@@ -209,6 +215,7 @@ export function useChatCanvasSync({
   const localKnownRef = useRef<Set<string>>(new Set());
   const artifactCardIdMapRef = useRef<Map<string, string>>(new Map());
   const pendingAttachmentCardIdRef = useRef<Map<string, string>>(new Map());
+  const existingCanvasNodeByHashRef = useRef<Map<string, string>>(new Map());
   const scopeKeyRef = useRef("");
   const workspaceModeRef = useRef(workspaceMode);
   workspaceModeRef.current = workspaceMode;
@@ -219,6 +226,7 @@ export function useChatCanvasSync({
     localKnownRef.current = new Set();
     artifactCardIdMapRef.current = new Map();
     pendingAttachmentCardIdRef.current = new Map();
+    existingCanvasNodeByHashRef.current = new Map();
   }
 
   useEffect(() => {
@@ -257,14 +265,7 @@ export function useChatCanvasSync({
       if (!agentId) return;
       const placeInCreation = (
         size: { width: number; height: number },
-        artifactGroup:
-          | "image"
-          | "video"
-          | "page"
-          | "table"
-          | "chart"
-          | "audio"
-          | "text",
+        artifactGroup: "image" | "video" | "page" | "table" | "chart" | "audio" | "text",
       ) =>
         computeCreationZonePosition(
           nextImages,
@@ -280,8 +281,7 @@ export function useChatCanvasSync({
       const isPdf =
         spec.kind === "text" &&
         (spec.mimeType?.toLowerCase() === "application/pdf" || /\.pdf$/i.test(spec.name));
-      const isWord =
-        spec.kind === "text" && isWordDocumentFile(spec.mimeType ?? "", spec.name);
+      const isWord = spec.kind === "text" && isWordDocumentFile(spec.mimeType ?? "", spec.name);
       const ext = safeFileExt(spec.name, spec.mimeType, spec.kind);
       const folder = spec.zone === "moodboard" ? "chat-sync/moodboard" : "chat-sync/outputs";
       const stem = spec.artifactId ?? spec.hash16;
@@ -401,8 +401,7 @@ export function useChatCanvasSync({
             text,
           });
         }
-        const tableData =
-          spec.tableData ??
+        const tableData = spec.tableData ??
           (await parseSpreadsheetBytes(spec.bytes, spec.name, spec.mimeType)) ?? {
             columns: [t`Notice`],
             rows: [
@@ -589,18 +588,21 @@ export function useChatCanvasSync({
           shouldAbort: () => scopeKeyRef.current !== currentScope,
           plan: async (remoteState) => {
             if (scopeKeyRef.current !== currentScope) {
-              return { skip: true, result: { addedCount: 0, restoredCount: 0, resolvedCardIds: [] } };
+              return {
+                skip: true,
+                result: { addedCount: 0, restoredCount: 0, resolvedCardIds: [] },
+              };
             }
 
             const existingImages = asArray<ExistingCanvasImageLike & Record<string, unknown>>(
               remoteState.workbenchImages,
             );
-            const existingBasicNodes = asArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
-              remoteState.workbenchBasicNodes,
-            );
-            const existingInstances = asArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
-              remoteState.workbenchInstances,
-            );
+            const existingBasicNodes = asArray<
+              ExistingCanvasBasicNodeLike & Record<string, unknown>
+            >(remoteState.workbenchBasicNodes);
+            const existingInstances = asArray<
+              ExistingCanvasBasicNodeLike & Record<string, unknown>
+            >(remoteState.workbenchInstances);
             const placementContext = {
               instances: existingInstances,
               organizationGroups: asArray<ExistingCanvasGroupLike & Record<string, unknown>>(
@@ -709,18 +711,21 @@ export function useChatCanvasSync({
           shouldAbort: () => scopeKeyRef.current !== currentScope,
           plan: async (remoteState) => {
             if (scopeKeyRef.current !== currentScope) {
-              return { skip: true, result: { addedCount: 0, restoredCount: 0, resolvedCardIds: [] } };
+              return {
+                skip: true,
+                result: { addedCount: 0, restoredCount: 0, resolvedCardIds: [] },
+              };
             }
 
             const existingImages = asArray<ExistingCanvasImageLike & Record<string, unknown>>(
               remoteState.workbenchImages,
             );
-            const existingBasicNodes = asArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
-              remoteState.workbenchBasicNodes,
-            );
-            const existingInstances = asArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
-              remoteState.workbenchInstances,
-            );
+            const existingBasicNodes = asArray<
+              ExistingCanvasBasicNodeLike & Record<string, unknown>
+            >(remoteState.workbenchBasicNodes);
+            const existingInstances = asArray<
+              ExistingCanvasBasicNodeLike & Record<string, unknown>
+            >(remoteState.workbenchInstances);
             const placementContext = {
               instances: existingInstances,
               organizationGroups: asArray<ExistingCanvasGroupLike & Record<string, unknown>>(
@@ -770,7 +775,9 @@ export function useChatCanvasSync({
                 !forceRestore &&
                 (knownSet.has(item.cardId) || localKnownRef.current.has(item.cardId))
               ) {
-                resolvedCardIds.push(artifactCardIdMapRef.current.get(item.artifactId) ?? item.cardId);
+                resolvedCardIds.push(
+                  artifactCardIdMapRef.current.get(item.artifactId) ?? item.cardId,
+                );
                 continue;
               }
               pendingItems.push(item);
@@ -787,8 +794,8 @@ export function useChatCanvasSync({
             let restoredCount = 0;
             let metadataUpdated = false;
 
-            const target: ArtifactTarget =
-              options?.fetchTarget ?? artifactTarget ?? { botId: agentId };
+            const target: ArtifactTarget = options?.fetchTarget ??
+              artifactTarget ?? { botId: agentId };
 
             for (const item of pendingItems) {
               const wasPreviouslyKnown = knownSet.has(item.cardId);
@@ -797,13 +804,20 @@ export function useChatCanvasSync({
                 const hash16 = await computeBytesShortHash(bytes);
 
                 // Check hash-based deduplication against pending draft cards synced on upload
+                // and existing canvas cards that were sent to chat via "Add to chat".
+                const existingMappedNodeId = existingCanvasNodeByHashRef.current.get(hash16);
                 const hashMatchImgIdx = nextImages.findIndex(
-                  (img) => typeof img.chatSyncHash === "string" && img.chatSyncHash === hash16,
+                  (img) =>
+                    (existingMappedNodeId !== undefined && img.id === existingMappedNodeId) ||
+                    (typeof img.chatSyncHash === "string" && img.chatSyncHash === hash16),
                 );
                 const hashMatchBasicIdx =
                   hashMatchImgIdx === -1
                     ? nextBasicNodes.findIndex(
-                        (node) => typeof node.chatSyncHash === "string" && node.chatSyncHash === hash16,
+                        (node) =>
+                          (existingMappedNodeId !== undefined &&
+                            node.id === existingMappedNodeId) ||
+                          (typeof node.chatSyncHash === "string" && node.chatSyncHash === hash16),
                       )
                     : -1;
 
@@ -811,10 +825,13 @@ export function useChatCanvasSync({
                   const matched = nextImages[hashMatchImgIdx]!;
                   const matchedId = typeof matched.id === "string" ? matched.id : item.cardId;
                   const prevArtifacts = asStringArray(matched.chatArtifactIds);
-                  if (!prevArtifacts.includes(item.artifactId)) {
+                  if (!prevArtifacts.includes(item.artifactId) || matched.chatSyncHash !== hash16) {
                     nextImages[hashMatchImgIdx] = {
                       ...matched,
-                      chatArtifactIds: [...prevArtifacts, item.artifactId],
+                      chatSyncHash: hash16,
+                      chatArtifactIds: prevArtifacts.includes(item.artifactId)
+                        ? prevArtifacts
+                        : [...prevArtifacts, item.artifactId],
                     };
                     metadataUpdated = true;
                   }
@@ -829,10 +846,13 @@ export function useChatCanvasSync({
                   const matched = nextBasicNodes[hashMatchBasicIdx]!;
                   const matchedId = typeof matched.id === "string" ? matched.id : item.cardId;
                   const prevArtifacts = asStringArray(matched.chatArtifactIds);
-                  if (!prevArtifacts.includes(item.artifactId)) {
+                  if (!prevArtifacts.includes(item.artifactId) || matched.chatSyncHash !== hash16) {
                     nextBasicNodes[hashMatchBasicIdx] = {
                       ...matched,
-                      chatArtifactIds: [...prevArtifacts, item.artifactId],
+                      chatSyncHash: hash16,
+                      chatArtifactIds: prevArtifacts.includes(item.artifactId)
+                        ? prevArtifacts
+                        : [...prevArtifacts, item.artifactId],
                     };
                     metadataUpdated = true;
                   }
@@ -918,6 +938,19 @@ export function useChatCanvasSync({
       const attachmentIds: string[] = [];
 
       for (const att of uncached) {
+        const existingNodeId = getCanvasNodeIdForFile(att.file);
+        if (existingNodeId) {
+          // Reuse the original canvas card instead of duplicating it onto the canvas.
+          pendingAttachmentCardIdRef.current.set(att.id, existingNodeId);
+          try {
+            const buffer = await att.file.arrayBuffer();
+            const hash16 = await computeBytesShortHash(new Uint8Array(buffer));
+            existingCanvasNodeByHashRef.current.set(hash16, existingNodeId);
+          } catch {
+            // Keep existingNodeId mapping even if hashing fails.
+          }
+          continue;
+        }
         const resolved = resolvePendingAttachmentKind(att);
         if (!resolved) {
           pendingAttachmentCardIdRef.current.set(att.id, "");
@@ -1068,6 +1101,15 @@ export function useChatCanvasSync({
 
   const locatePendingAttachment = useCallback(
     async (attachment: PendingAttachmentLocateTarget) => {
+      const existingNodeId = getCanvasNodeIdForFile(attachment.file);
+      if (existingNodeId) {
+        pendingAttachmentCardIdRef.current.set(attachment.id, existingNodeId);
+        await onOpenCanvasCard({
+          projectId: projectId || "active",
+          cardId: existingNodeId,
+        });
+        return;
+      }
       const resolvedKind = resolvePendingAttachmentKind({
         id: attachment.id,
         file: attachment.file,
@@ -1128,9 +1170,7 @@ export function useChatCanvasSync({
       let mimeType = "text/plain";
       let bytes: Uint8Array;
       let tableData: { columns: string[]; rows: string[][] } | undefined;
-      let chartData:
-        | { svg?: string; spec?: Record<string, unknown>; data?: unknown[] }
-        | undefined;
+      let chartData: { svg?: string; spec?: Record<string, unknown>; data?: unknown[] } | undefined;
 
       if (payload.kind === "svg") {
         kind = "image";

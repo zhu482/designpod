@@ -361,7 +361,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
     body: `Help the user turn a creative or operational need into a real, clean, runnable ODB workflow using native workflow tools. Call \`loom_save_workflow\` directly (native Tier-1 tool — no \`find_tool\` needed) to create, update, or convert a canvas project into a workflow. Discover \`loom_list_workflows\` / \`loom_run_workflow\` via \`find_tool\` + \`use_tool\` to query workflows, match intents, list official presets, start runs, inspect status, approve steps, rerun steps, or cancel runs. NEVER use terminal or shell commands to inspect or edit workflows.
 
 1. Match existing flows, presets, or convert from canvas before designing from scratch:
-   - Call \`loom_list_workflows(action: "match_intent", intent)\` when the user describes a recurring chat intent that may match an existing \`chat\`-triggered workflow, \`action: "list_presets"\` to inspect official preset blueprints, or \`action: "list"\` / \`action: "get"\` (\`workflow_id\`) when modifying an existing flow.
+   - Call \`loom_list_workflows(action: "capabilities")\` when the user asks what workflows can do or before configuring models/channels/assets; call \`action: "match_intent"\` for recurring chat intents, \`action: "list_presets"\` for official presets, or \`action: "list"\` / \`action: "get"\` (\`workflow_id\`) to inspect existing flows.
    - **Canvas → Workflow (\`from_canvas_project\`)**: When the user asks to turn cards/connections on the active (or a named) canvas into a reusable workflow, call \`loom_save_workflow(from_canvas_project: "active" | projectId, node_ids?, name?)\` directly.
    - If critical intent is genuinely missing for a brand-new flow (trigger mode, target deliverable formats, or whether a human approval gate is needed), ask 2–3 crisp questions first.
    - Pre-flight checks before saving:
@@ -430,7 +430,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - **对话快捷接管流**: \`trigger(chat, scenario)\` → \`llm\` → \`artifact(slides or webpage)\`.
 
 5. Save, Canvas-Embed & Control Runs Cleanly:
-   - Persist directly via \`loom_save_workflow\` (pass \`workflow_id\` to refine an existing flow, or \`from_canvas_project\` / \`node_ids\` to convert a canvas subgraph).
+   - Persist directly via \`loom_save_workflow\`: omit \`workflow_id\` to create a new flow, pass \`workflow_id\` with \`action: "patch"\` (\`patch_nodes\` / \`add_nodes\` / \`remove_node_ids\` / \`add_edges\` / \`remove_edge_ids\`) for surgical refinements without disturbing untouched nodes, \`action: "duplicate"\` / \`"delete"\` for lifecycle ops, or \`from_canvas_project\` / \`node_ids\` to convert a canvas subgraph.
    - **Workflow → Canvas embedding & execution**: call \`loom_run_workflow(action: "start", workflow_id, trigger_input?, project_id?)\`. Passing \`project_id\` (or running inside a Canvas flow frame) delivers \`artifact\` nodes directly onto the canvas without duplicate cards.
    - **Runtime inspection & step control (\`loom_run_workflow\`)**:
      * \`action: "get_status"\` (\`run_id\`) — read live step states and any pending \`approvalQuestions\`.

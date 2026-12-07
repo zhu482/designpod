@@ -14,6 +14,7 @@ import {
   InstructionVersionSchema,
   initialBotMemory,
   resolveBotAvatarSet,
+  SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
 } from "@opendesignbot/contracts";
 import { displayName, phoneCallSettings, ringingCall } from "@opendesignbot/core";
 import type { ComputerMode } from "../computers/computers.js";
@@ -41,6 +42,13 @@ import {
 import { readStateFor, snoozedUntilFor, unreadFor } from "../threads/thread-reads.js";
 import { chooseBotAvatar } from "./bot-avatar-choice.js";
 import { botThreadPreviews } from "./bot-previews.js";
+
+const VISIBLE_ROSTER_BOT_WHERE: Prisma.BotWhereInput = {
+  OR: [
+    { spawnKey: null },
+    { NOT: { spawnKey: { startsWith: SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } } },
+  ],
+};
 
 function isBotCreateConflict(error: unknown, clientId?: string): boolean {
   if (!isUniqueViolation(error)) return false;
@@ -194,6 +202,7 @@ export function createRepos(
       where: {
         spaceId: { in: spaceIds },
         archivedAt: null,
+        AND: [VISIBLE_ROSTER_BOT_WHERE],
       },
       select: {
         id: true,
@@ -248,6 +257,7 @@ export function createRepos(
           id: options.botId,
           spaceId: actor.spaceId,
           archivedAt: options.archived ? { not: null } : null,
+          ...(options.botId === undefined ? { AND: [VISIBLE_ROSTER_BOT_WHERE] } : {}),
         },
         omit: { instructionHistory: options.botId === undefined },
         include: {

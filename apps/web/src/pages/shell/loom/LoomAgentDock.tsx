@@ -764,7 +764,7 @@ export function LoomDockChatPopover({
             {/* Transcript */}
             <div
               ref={scrollRef}
-              className="rk-scroll relative z-10 min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3"
+              className="loom-no-scrollbar relative z-10 min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3"
             >
               {loading && !snapshot ? (
                 <div className="flex h-full flex-col items-center justify-center gap-2 text-body-sm text-muted-foreground">

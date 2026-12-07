@@ -5,7 +5,7 @@ import { buildWebPageScopedPrompt } from "@loom/canvas-host/panels/webpage";
 import type { AgentSkillCatalogEntry, Bot, Group, ThreadSnapshot } from "@opendesignbot/contracts";
 import { messageAuthorName } from "@opendesignbot/core";
 import { toast } from "@opendesignbot/ui-web";
-import { Layers, Sparkles } from "lucide-react";
+import { Layers, Sparkles, Waypoints } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TRANSCRIPT_CONTENT_PADDING } from "../../../lib/chat/transcript-layout";
@@ -49,6 +49,12 @@ import {
   LOOM_SLASH_COMMANDS,
 } from "./loom-composer-ecosystem";
 import type { useComposerActions } from "./use-composer-actions";
+import type { WorkflowComposerScope } from "./workflow-focus-context";
+import {
+  buildWorkflowScopeContext,
+  formatWorkflowNodeChipLabel,
+  getWorkflowSlashCommands,
+} from "./workflow-focus-context";
 
 type ComposerProps = ComponentProps<typeof Composer>;
 
@@ -62,7 +68,7 @@ export interface CanvasDetailComposerSelection {
 }
 
 export interface CanvasDetailComposerScope {
-  kind: "webpage" | "presentation";
+  kind: "webpage" | "presentation" | "document";
   filePath: string;
   fileName: string;
   scopeLabel: string;
@@ -120,6 +126,7 @@ export function ChatComposerArea({
   onOpenSchedule,
   onOpenInspiration,
   canvasDetailScope,
+  workflowScope,
   embedded = false,
 }: {
   composer: ReturnType<typeof useComposerActions>;
@@ -168,11 +175,23 @@ export function ChatComposerArea({
   onOpenSchedule?: (() => void) | undefined;
   onOpenInspiration?: (() => void) | undefined;
   canvasDetailScope?: CanvasDetailComposerScope | null;
+  /** Workflow-editor dedicated mode: focuses composer strictly on the active workflow canvas. */
+  workflowScope?: WorkflowComposerScope | null;
   /** Compact embedded styling (used by the floating Agent Dock popover). */
   embedded?: boolean;
 }) {
   const { t, i18n } = useLingui();
-  const loomCommands = useMemo(() => getLoomSlashCommands((d) => i18n._(d)), [i18n]);
+  const loomCommands = useMemo(
+    () =>
+      workflowScope
+        ? getWorkflowSlashCommands((d) => i18n._(d))
+        : getLoomSlashCommands((d) => i18n._(d)),
+    [i18n, workflowScope],
+  );
+  const scopedMentionTargets = useMemo(() => {
+    if (!workflowScope || !mentionTargets) return mentionTargets;
+    return mentionTargets.filter((target) => target.kind !== "canvas_card");
+  }, [mentionTargets, workflowScope]);
   const [designSystemPickerOpen, setDesignSystemPickerOpen] = useState(false);
   const [draftText, setDraftText] = useState("");
   const [stagedContexts, setStagedContexts] = useState<
@@ -294,7 +313,20 @@ export function ChatComposerArea({
     : undefined;
   const detailContextChips = useMemo(() => {
     const chips: NonNullable<ComposerProps["contextChips"]>[number][] = [];
-    if (canvasDetailScope) {
+    if (workflowScope) {
+      if (workflowScope.selectedNode) {
+        const nodeLabel = formatWorkflowNodeChipLabel(workflowScope.selectedNode, (d) => i18n._(d));
+        chips.push({
+          id: `focus-workflow-node:${workflowScope.selectedNode.id}`,
+          label: nodeLabel,
+          variant: "focus",
+          testId: "focused-workflow-node-chip",
+          icon: <Waypoints size={12} className="shrink-0 text-muted-foreground" />,
+          removeLabel: t`Unfocus ${workflowScope.selectedNode.title}`,
+          onRemove: workflowScope.onClearSelectedNode,
+        });
+      }
+    } else if (canvasDetailScope) {
       chips.push({
         id: `scope:${canvasDetailScope.filePath}:${canvasDetailScope.slideIndex ?? 0}`,
         label: canvasDetailScope.scopeLabel,
@@ -363,7 +395,10 @@ export function ChatComposerArea({
     canvasDetailScope,
     effectiveDismissFocusedCanvasCard,
     effectiveFocusedCanvasCards,
+    i18n,
     mentionTargets,
+    t,
+    workflowScope,
   ]);
 
   const inlineReferenceChips = useMemo(() => {
@@ -633,16 +668,23 @@ export function ChatComposerArea({
               userPrompt: trimmed,
               selections: canvasDetailScope.selections,
             })
-          : buildPresentationScopedPrompt({
-              filePath: canvasDetailScope.filePath,
-              fileName: canvasDetailScope.fileName,
-              slideIndex: canvasDetailScope.slideIndex ?? 0,
-              totalSlides: canvasDetailScope.totalSlides ?? 1,
-              ...(canvasDetailScope.slideTitle ? { slideTitle: canvasDetailScope.slideTitle } : {}),
-              ...(canvasDetailScope.outline ? { outline: canvasDetailScope.outline } : {}),
-              userPrompt: trimmed,
-              selections: canvasDetailScope.selections,
-            });
+          : canvasDetailScope.kind === "document"
+            ? [
+                `[Active Document Detail: "${canvasDetailScope.fileName}" (path: ${canvasDetailScope.filePath})]`,
+                "The user is currently viewing/editing this document inside the Document Detail editor. If the user asks to revise, polish, expand, reorganize, or summarize this document, read the latest file content first, update the file in place (the open editor live-reloads automatically), and reply concisely with what changed.",
+                "",
+                trimmed,
+              ].join("\n")
+            : buildPresentationScopedPrompt({
+                filePath: canvasDetailScope.filePath,
+                fileName: canvasDetailScope.fileName,
+                slideIndex: canvasDetailScope.slideIndex ?? 0,
+                totalSlides: canvasDetailScope.totalSlides ?? 1,
+                ...(canvasDetailScope.slideTitle ? { slideTitle: canvasDetailScope.slideTitle } : {}),
+                ...(canvasDetailScope.outline ? { outline: canvasDetailScope.outline } : {}),
+                userPrompt: trimmed,
+                selections: canvasDetailScope.selections,
+              });
       const detailTags: UserMessageContextTag[] = [
         { kind: "scope", label: canvasDetailScope.scopeLabel },
         ...canvasDetailScope.selections.map((sel) => ({
@@ -681,26 +723,45 @@ export function ChatComposerArea({
     const alreadyWrapped = trimmed.includes(LOOM_HIDDEN_CONTEXT_START);
     const hasFocusPrefix = trimmed.startsWith("[当前聚焦项目：");
     const focusedCardsCtx =
-      !canvasDetailScope && effectiveFocusedCanvasCards.length > 0
+      !workflowScope && !canvasDetailScope && effectiveFocusedCanvasCards.length > 0
         ? buildFocusedCanvasCardsContext(effectiveFocusedCanvasCards)
         : { tags: [], hiddenContext: "" };
     const hasPayload =
       Boolean(trimmed) ||
       Boolean(extraStagedHidden) ||
       composer.activePendingAttachments.length > 0;
+    const workflowScopeHidden = workflowScope && hasPayload ? buildWorkflowScopeContext(workflowScope) : "";
+    const workflowTags: UserMessageContextTag[] =
+      workflowScope && hasPayload
+        ? [
+            ...(workflowScope.workflow
+              ? [{ kind: "scope" as const, label: workflowScope.workflow.name }]
+              : []),
+            ...(workflowScope.selectedNode
+              ? [
+                  {
+                    kind: "focus" as const,
+                    label: formatWorkflowNodeChipLabel(workflowScope.selectedNode, (d) => i18n._(d)),
+                  },
+                ]
+              : []),
+          ]
+        : [];
     const silentProjectHidden =
-      !focusedLoomProject && activeCanvasProject && hasPayload && !hasFocusPrefix
+      !workflowScope && !focusedLoomProject && activeCanvasProject && hasPayload && !hasFocusPrefix
         ? buildSilentCanvasProjectContext(activeCanvasProject)
         : "";
     const tags: UserMessageContextTag[] = [
-      ...(focusedLoomProject && hasPayload && !hasFocusPrefix
+      ...workflowTags,
+      ...(!workflowScope && focusedLoomProject && hasPayload && !hasFocusPrefix
         ? [{ kind: "focus" as const, label: focusedLoomProject.title }]
         : []),
       ...(hasPayload ? focusedCardsCtx.tags : []),
       ...extraStagedTags,
     ];
     const hiddenParts = [
-      ...(focusedLoomProject && hasPayload && !hasFocusPrefix
+      ...(workflowScopeHidden ? [workflowScopeHidden] : []),
+      ...(!workflowScope && focusedLoomProject && hasPayload && !hasFocusPrefix
         ? [`[当前聚焦项目：${focusedLoomProject.title} (project_id: ${focusedLoomProject.id})]`]
         : []),
       ...(silentProjectHidden ? [silentProjectHidden] : []),
@@ -825,23 +886,29 @@ export function ChatComposerArea({
             onClear={handleClearQueue}
           />
         }
-        onPickDesignSystem={() => setDesignSystemPickerOpen(true)}
-        onImportFigma={onImportFigma}
-        onTeachTask={onTeachTask}
-        placeholderOverride={canvasDetailScope?.placeholder}
+        onPickDesignSystem={workflowScope ? undefined : () => setDesignSystemPickerOpen(true)}
+        onImportFigma={workflowScope ? undefined : onImportFigma}
+        onTeachTask={workflowScope ? undefined : onTeachTask}
+        placeholderOverride={
+          workflowScope
+            ? workflowScope.selectedNode
+              ? t`Adjust "${workflowScope.selectedNode.title}", or type / for workflow actions…`
+              : t`Create a workflow, explore capabilities, or optimize steps (type / for commands)…`
+            : canvasDetailScope?.placeholder
+        }
         contextChips={detailContextChips}
         inlineContextChips={inlineReferenceChips}
-        focusedProject={focusedLoomProject}
-        onDismissFocusedProject={onDismissFocusedLoomProject}
-        phoneCallsEnabled={phoneCallsEnabled}
+        focusedProject={workflowScope ? null : focusedLoomProject}
+        onDismissFocusedProject={workflowScope ? undefined : onDismissFocusedLoomProject}
+        phoneCallsEnabled={workflowScope ? false : phoneCallsEnabled}
         dictationTranscribe={dictationTranscribe}
         artifactTarget={artifactTarget}
         replyTarget={replyTarget}
         replyQuote={composer.replyQuote}
         replyTargetName={replyTargetName}
         onClearReply={composer.clearReply}
-        mentionTargets={mentionTargets}
-        agentSkills={agentSkills}
+        mentionTargets={scopedMentionTargets}
+        agentSkills={workflowScope ? [] : agentSkills}
         loomCommands={loomCommands}
         onSlashOpen={onSlashOpen}
         onLoomCommandAction={(command) => {

@@ -1,5 +1,5 @@
 import { Button } from "@loom/components";
-import { Code, Download, ExternalLink, FileText, FolderOpen, Minus, Plus, Send } from "lucide-react";
+import { Code, Download, ExternalLink, FileText, FolderOpen, Minus, Plus } from "lucide-react";
 import React from "react";
 import { type BlocksuiteDocHandle, mountBlocksuiteDocEditor, setBlocksuiteLocale } from "../blocksuite";
 import { buildLoomFileUrl } from "../ipc-transport";
@@ -33,6 +33,7 @@ export interface LoomDocumentDetailWorkspaceProps {
   onReveal?: (() => void) | undefined;
   onStageText: (text: string) => void;
   onSaved?: (() => void) | undefined;
+  onRegisterFlushSave?: ((flush: (() => Promise<void>) | null) => void) | undefined;
   toast?: LoomPanelToastAdapter | undefined;
 }
 
@@ -442,23 +443,14 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
     props.serverId,
   ]);
 
-  const handleSendToAi = async () => {
-    await handleRef.current?.flushSave();
-    window.dispatchEvent(
-      new CustomEvent("loom:stage-composer-context", {
-        detail: {
-          id: `doc:${props.filePath}`,
-          kind: "canvas",
-          label: isEn ? `Doc · ${props.fileName}` : `文档 · ${props.fileName}`,
-          hiddenContext: isEn
-            ? `[Document: ${props.fileName}] (${props.filePath})`
-            : `[文档：${props.fileName}] (${props.filePath})`,
-          openChat: true,
-        },
-      }),
-    );
-    props.toast?.success?.(isEn ? "Document attached to chat" : "已将文档引用加入对话框");
-  };
+  React.useEffect(() => {
+    const register = props.onRegisterFlushSave;
+    if (!register) return;
+    register(async () => {
+      await handleRef.current?.flushSave();
+    });
+    return () => register(null);
+  }, [props.onRegisterFlushSave]);
 
   const statusLabel = resolveSaveStatusLabel(saveState, undefined, isEn);
 
@@ -527,17 +519,6 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
               </Button>
             </div>
           ) : null}
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="xs"
-            className="loom-detail-ai-btn"
-            onClick={() => void handleSendToAi()}
-          >
-            <Send size={13} aria-hidden="true" />
-            <span>{isEn ? "Send to AI" : "发给 AI"}</span>
-          </Button>
 
           {isPdf && pdfSourceUrl ? (
             <a

@@ -193,3 +193,52 @@ it("restores the starting mode and width when a snap is cancelled or capture is 
   expect(commitCollapsed).not.toHaveBeenCalled();
   expect(readBotsSidebarWidth("user")).toBe(316);
 });
+
+it("recovers full width and remains draggable when dragging left to collapse and reopening", async () => {
+  let toggleExternal: ((next: boolean) => void) | null = null;
+  function ConditionalHandleHarness() {
+    const [collapsed, setCollapsed] = useState(false);
+    toggleExternal = setCollapsed;
+    current = useSidebarResize({
+      userId: "user",
+      collapsed,
+      onCollapsedChange: (value) => {
+        commitCollapsed(value);
+        setCollapsed(value);
+      },
+      onPreviewCollapsedChange: setCollapsed,
+    });
+    return collapsed && !current.resizing ? null : (
+      <hr {...current.handleProps} aria-label="Resize bots" data-collapsed={collapsed} />
+    );
+  }
+
+  await act(async () => root.render(<ConditionalHandleHarness />));
+  const attachCapture = () => {
+    const h = host.querySelector("hr");
+    if (!h) return;
+    h.setPointerCapture = vi.fn();
+    h.hasPointerCapture = vi.fn(() => true);
+    h.releasePointerCapture = vi.fn();
+  };
+  attachCapture();
+
+  // Drag left past snap threshold to collapse, then release.
+  await pointer("pointerdown", 316);
+  await pointer("pointermove", 120);
+  expect(host.querySelector("hr")).not.toBeNull();
+  expect(current.resizing).toBe(true);
+  await pointer("pointerup", 120);
+  expect(current.resizing).toBe(false);
+  expect(commitCollapsed).toHaveBeenCalledWith(true);
+  expect(host.querySelector("hr")).toBeNull();
+
+  // Reopen via top-bar button: width must restore to 316px (not stuck at 72px) and dragging must still work.
+  await act(async () => toggleExternal?.(false));
+  expect(current.width).toBe(316);
+  attachCapture();
+  await pointer("pointerdown", 316);
+  await pointer("pointermove", 380);
+  await pointer("pointerup", 380);
+  expect(current.width).toBe(380);
+});

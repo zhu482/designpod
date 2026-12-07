@@ -351,3 +351,29 @@ html[data-loom-dock="true"] #root {
   width: 0;
   height: 0;
 }
+
+/* Hide visible scrollbar tracks/thumbs on all sidebars while preserving scrolling */
+aside,
+aside *,
+[data-slot="sidebar"],
+[data-slot="sidebar"] *,
+.loom-assets-sidebar,
+.loom-assets-sidebar *,
+.loom-ppt-rail,
+.loom-ppt-rail * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none;
+}
+
+aside::-webkit-scrollbar,
+aside *::-webkit-scrollbar,
+[data-slot="sidebar"]::-webkit-scrollbar,
+[data-slot="sidebar"] *::-webkit-scrollbar,
+.loom-assets-sidebar::-webkit-scrollbar,
+.loom-assets-sidebar *::-webkit-scrollbar,
+.loom-ppt-rail::-webkit-scrollbar,
+.loom-ppt-rail *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}

@@ -24,6 +24,10 @@ export type {
   CanvasWorkflowPendingRequest,
 } from './CanvasWorkbenchSurface';
 
+export {
+  getCanvasNodeIdForFile,
+  tagFileWithCanvasNode,
+} from './platform/agent-bridge';
 export type {
   AgentTaskDisplay,
   CanvasArtifactGenerationResult,

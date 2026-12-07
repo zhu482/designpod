@@ -695,8 +695,7 @@
 .canvas-workbench .basic-node-inline-title-input:focus {
   border-color: var(--canvas-card-ring-color);
 }
-.canvas-workbench .prompt-card-node.is-selected,
-.canvas-workbench .storyboard-image-stack.is-selected {
+.canvas-workbench .prompt-card-node.is-selected {
   border-color: transparent;
   border-radius: var(--canvas-card-radius);
   box-shadow: var(--canvas-card-selected-shadow);

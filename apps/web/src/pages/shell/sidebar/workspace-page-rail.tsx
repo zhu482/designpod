@@ -913,7 +913,7 @@ function ModelUsageRingButton({
                   </div>
                 ) : null}
 
-                <div className="rk-scroll max-h-[156px] space-y-0.5 overflow-y-auto pr-0.5">
+                <div className="loom-no-scrollbar max-h-[156px] space-y-0.5 overflow-y-auto pr-0.5">
                   {activeProviderModels.map((choice) => {
                     const isSelected = choice.key === shownKey;
                     const modelStats =
@@ -1033,7 +1033,7 @@ function ModelUsageRingButton({
                   </div>
                 ) : null}
 
-                <div className="rk-scroll max-h-[144px] space-y-1 overflow-y-auto pr-0.5">
+                <div className="loom-no-scrollbar max-h-[144px] space-y-1 overflow-y-auto pr-0.5">
                   {usageViewMode === "providers"
                     ? providerUsageRows.map((row) => {
                         const metricText = row.hasUsage

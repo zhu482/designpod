@@ -55,6 +55,28 @@ export function useSidebarResize({
 
   useEventListener(window, "resize", () => setMaxWidth(maximumBotsSidebarWidth(window.innerWidth)));
 
+  // Safety net: if the resize handle is unmounted mid-drag (e.g., layout mode change),
+  // guarantee drag state never stays orphaned at mini width or blocks future pointerdowns.
+  useEffect(() => {
+    if (dragWidth === null) return;
+    const onWindowPointerEnd = (event: globalThis.PointerEvent) => {
+      if (!drag.current || drag.current.pointerId !== event.pointerId) return;
+      if (event.type === "pointerup") {
+        commit(previewAt(event.clientX));
+      } else {
+        onPreviewCollapsedChange(drag.current.initialCollapsed);
+      }
+      drag.current = null;
+      setDragWidth(null);
+    };
+    window.addEventListener("pointerup", onWindowPointerEnd);
+    window.addEventListener("pointercancel", onWindowPointerEnd);
+    return () => {
+      window.removeEventListener("pointerup", onWindowPointerEnd);
+      window.removeEventListener("pointercancel", onWindowPointerEnd);
+    };
+  });
+
   function commit(next: number) {
     if (next < BOTS_SIDEBAR_SNAP_WIDTH) {
       onCollapsedChange(true);

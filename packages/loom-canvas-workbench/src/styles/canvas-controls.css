@@ -321,6 +321,7 @@
 }
 .canvas-workbench .storyboard-card-toolbar {
   display: flex;
+  flex-shrink: 0;
   flex-wrap: wrap;
   width: 100%;
   min-height: 56px;

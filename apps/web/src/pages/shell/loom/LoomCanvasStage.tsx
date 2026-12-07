@@ -2334,17 +2334,36 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     setDetailSelections([]);
   }, [presentationSlideScope?.slideIndex]);
 
-  // Keep the native floating canvas composer active on HTML Webpage & Presentation detail tabs
+  // Keep the native floating canvas composer active on HTML Webpage, Presentation, and Document detail tabs
   // (hide it only for other detail editors or while presenting fullscreen).
   useEffect(() => {
     const isNativeComposerDetail =
       activeTab !== null &&
-      (activeTab.kind === "webpage" || activeTab.kind === "presentation") &&
+      (activeTab.kind === "webpage" ||
+        activeTab.kind === "presentation" ||
+        activeTab.kind === "document") &&
       !presentationPresentMode;
     onActiveTabChange?.(Boolean(activeTab) && !isNativeComposerDetail);
 
     if (!isNativeComposerDetail) {
       onDetailComposerScopeChange?.(null);
+      return;
+    }
+
+    if (activeTab.kind === "document") {
+      onDetailComposerScopeChange?.({
+        kind: "document",
+        filePath: activeTab.path,
+        fileName: activeTab.name,
+        scopeLabel: t`Doc · ${activeTab.name}`,
+        placeholder: t`Edit, polish, expand, or ask about this document…`,
+        selections: [],
+        onRemoveSelection: () => undefined,
+        onClearSelections: () => undefined,
+        onBeforeSend: async () => {
+          await detailFlushSaveRef.current?.();
+        },
+      });
       return;
     }
 
@@ -2887,6 +2906,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     }
                     onStageText={handleStageText}
                     onSaved={handleEditorSaved}
+                    onRegisterFlushSave={handleRegisterDetailFlushSave}
                     toast={toastAdapter}
                   />
                 ) : activeTab.kind === "reasoning" ? (

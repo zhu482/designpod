@@ -1,0 +1,784 @@
+.loom-browser-home {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar, rgba(20, 21, 24, 0.16)) transparent;
+  background: var(--background, var(--openbot-bg-surface, #f7f7f9));
+  color: var(--foreground, var(--openbot-text-primary, #141518));
+}
+
+.loom-browser-home--compact {
+  background: var(--openbot-bg-surface, #ffffff);
+}
+
+.loom-bh-ambient {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.loom-bh-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(56px);
+}
+
+.loom-bh-orb--violet {
+  top: -110px;
+  left: 20%;
+  width: 360px;
+  height: 360px;
+  background: rgba(196, 181, 253, 0.22);
+}
+
+.loom-bh-orb--peach {
+  right: 18%;
+  top: 220px;
+  width: 340px;
+  height: 340px;
+  background: rgba(254, 215, 170, 0.22);
+}
+
+.loom-browser-home--compact .loom-bh-orb--violet {
+  top: -70px;
+  left: -40px;
+  width: 210px;
+  height: 210px;
+  filter: blur(44px);
+  background: rgba(196, 181, 253, 0.2);
+}
+
+.loom-browser-home--compact .loom-bh-orb--peach {
+  top: -30px;
+  right: -50px;
+  width: 190px;
+  height: 190px;
+  filter: blur(44px);
+  background: rgba(254, 215, 170, 0.2);
+}
+
+:root[data-theme="dark"] .loom-bh-orb--violet,
+.dark .loom-bh-orb--violet {
+  background: rgba(139, 92, 246, 0.12);
+}
+
+:root[data-theme="dark"] .loom-bh-orb--peach,
+.dark .loom-bh-orb--peach {
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.loom-bh-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.loom-browser-home--full .loom-bh-inner {
+  max-width: 1152px;
+  gap: 40px;
+  padding: 32px 32px 80px;
+}
+
+.loom-browser-home--compact .loom-bh-inner {
+  gap: 18px;
+  padding: 18px 12px 16px;
+}
+
+/* Hero */
+.loom-bh-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.loom-browser-home--full .loom-bh-hero {
+  gap: 20px;
+  padding-top: 8px;
+}
+
+.loom-browser-home--compact .loom-bh-hero {
+  align-items: stretch;
+  text-align: left;
+  gap: 12px;
+}
+
+.loom-bh-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.loom-browser-home--full .loom-bh-hero-copy {
+  max-width: 576px;
+}
+
+.loom-bh-title {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--foreground, var(--openbot-text-primary, #141518));
+}
+
+.loom-browser-home--full .loom-bh-title {
+  font-size: 34px;
+  line-height: 1.2;
+}
+
+.loom-browser-home--compact .loom-bh-title {
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.loom-bh-subtitle {
+  margin: 0;
+  color: var(--muted-foreground, var(--openbot-text-muted, #6b7280));
+}
+
+.loom-browser-home--full .loom-bh-subtitle {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.loom-browser-home--compact .loom-bh-subtitle {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.loom-bh-search-stack {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.loom-browser-home--full .loom-bh-search-stack {
+  max-width: 672px;
+  gap: 14px;
+}
+
+.loom-browser-home--compact .loom-bh-search-stack {
+  gap: 10px;
+}
+
+.loom-bh-search-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  border: 1px solid rgba(20, 21, 24, 0.1);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 6px 24px rgba(20, 21, 24, 0.05);
+  backdrop-filter: blur(12px);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.loom-browser-home--full .loom-bh-search-form {
+  padding: 6px 6px 6px 20px;
+}
+
+.loom-browser-home--compact .loom-bh-search-form {
+  padding: 4px 4px 4px 12px;
+  box-shadow: 0 4px 14px rgba(20, 21, 24, 0.045);
+}
+
+.loom-bh-search-form:focus-within {
+  border-color: rgba(20, 21, 24, 0.24);
+  box-shadow: 0 0 0 2px rgba(20, 21, 24, 0.08);
+}
+
+:root[data-theme="dark"] .loom-bh-search-form,
+.dark .loom-bh-search-form {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(28, 30, 36, 0.92);
+  box-shadow: none;
+}
+
+.loom-bh-search-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--muted-foreground, var(--openbot-text-muted, #6b7280));
+}
+
+.loom-browser-home--compact .loom-bh-search-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.loom-bh-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--foreground, var(--openbot-text-primary, #141518));
+  font: inherit;
+  user-select: text;
+}
+
+.loom-browser-home--full .loom-bh-search-input {
+  padding: 8px 4px;
+  font-size: 14px;
+}
+
+.loom-browser-home--compact .loom-bh-search-input {
+  padding: 5px 2px;
+  font-size: 12px;
+}
+
+.loom-bh-search-input::placeholder {
+  color: var(--muted-foreground, var(--openbot-text-muted, #8e929b));
+}
+
+.loom-bh-search-input:focus,
+.loom-bh-search-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.loom-bh-search-submit {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+
+.loom-browser-home--full .loom-bh-search-submit {
+  padding: 8px 20px;
+  font-size: 13px;
+}
+
+.loom-browser-home--compact .loom-bh-search-submit {
+  padding: 5px 12px;
+  font-size: 11.5px;
+}
+
+.loom-bh-search-submit:hover {
+  opacity: 0.9;
+}
+
+/* Quick Launch Dock */
+.loom-bh-quick-dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.loom-browser-home--full .loom-bh-quick-dock {
+  justify-content: center;
+  gap: 8px;
+}
+
+.loom-browser-home--compact .loom-bh-quick-dock {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.loom-bh-quick-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 9999px;
+  border: 1px solid rgba(20, 21, 24, 0.08);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--foreground, var(--openbot-text-primary, #141518));
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(20, 21, 24, 0.03);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.loom-browser-home--full .loom-bh-quick-pill {
+  padding: 6px 14px;
+  font-size: 12px;
+}
+
+.loom-browser-home--compact .loom-bh-quick-pill {
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.loom-bh-quick-pill:hover {
+  border-color: rgba(20, 21, 24, 0.18);
+  background: #ffffff;
+}
+
+:root[data-theme="dark"] .loom-bh-quick-pill,
+.dark .loom-bh-quick-pill {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(30, 32, 39, 0.9);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .loom-bh-quick-pill:hover,
+.dark .loom-bh-quick-pill:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(40, 43, 52, 0.95);
+}
+
+/* Brand Icons */
+.loom-bh-brand-svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+.loom-browser-home--compact .loom-bh-brand-svg {
+  width: 12px;
+  height: 12px;
+}
+
+.loom-bh-brand-svg--fg {
+  color: var(--foreground, var(--openbot-text-primary, #141518));
+}
+
+.loom-bh-brand-svg--dribbble {
+  color: #ec4899;
+}
+
+.loom-bh-brand-svg--huaban {
+  color: #f43f5e;
+}
+
+.loom-bh-brand-huaban-core {
+  color: var(--card, #ffffff);
+}
+
+.loom-bh-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.loom-browser-home--compact .loom-bh-brand-badge {
+  width: 14px;
+  height: 14px;
+  font-size: 8px;
+}
+
+.loom-bh-brand-badge--awwwards {
+  background: var(--foreground, #141518);
+  color: var(--background, #ffffff);
+  letter-spacing: -0.04em;
+}
+
+.loom-bh-brand-badge--behance {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.loom-bh-brand-badge--fontsinuse {
+  border: 1px solid rgba(20, 21, 24, 0.14);
+  background: var(--secondary, #f3f4f6);
+  color: var(--foreground, #141518);
+  font-family: Georgia, serif;
+}
+
+.loom-bh-brand-badge--pinterest {
+  border-radius: 9999px;
+  background: #dc2626;
+  color: #ffffff;
+}
+
+/* Showcase Section */
+.loom-bh-showcase {
+  display: flex;
+  flex-direction: column;
+}
+
+.loom-browser-home--full .loom-bh-showcase {
+  gap: 20px;
+}
+
+.loom-browser-home--compact .loom-bh-showcase {
+  gap: 10px;
+}
+
+.loom-bh-showcase-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .loom-browser-home--full .loom-bh-showcase-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.loom-bh-showcase-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.loom-bh-section-title {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--foreground, var(--openbot-text-primary, #141518));
+}
+
+.loom-browser-home--full .loom-bh-section-title {
+  font-size: 18px;
+}
+
+.loom-browser-home--compact .loom-bh-section-title {
+  font-size: 13.5px;
+}
+
+.loom-bh-section-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground, var(--openbot-text-muted, #6b7280));
+}
+
+.loom-bh-categories {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.loom-browser-home--compact .loom-bh-categories {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.loom-browser-home--compact .loom-bh-categories::-webkit-scrollbar {
+  display: none;
+}
+
+.loom-bh-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--muted-foreground, var(--openbot-text-secondary, #5c5e68));
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.loom-browser-home--full .loom-bh-cat-pill {
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.loom-browser-home--compact .loom-bh-cat-pill {
+  padding: 4px 10px;
+  font-size: 11px;
+  line-height: 15px;
+  background: var(--openbot-bg-grouped, #f3f4f6);
+}
+
+.loom-bh-cat-pill:hover {
+  background: #ffffff;
+  color: var(--foreground, var(--openbot-text-primary, #141518));
+}
+
+.loom-browser-home--compact .loom-bh-cat-pill:hover {
+  background: rgba(20, 21, 24, 0.08);
+}
+
+.loom-bh-cat-pill.is-active {
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
+  box-shadow: 0 1px 2px rgba(20, 21, 24, 0.12);
+}
+
+.loom-bh-cat-pill.is-active:hover {
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
+}
+
+:root[data-theme="dark"] .loom-bh-cat-pill:not(.is-active),
+.dark .loom-bh-cat-pill:not(.is-active) {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.loom-bh-cat-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.62;
+}
+
+.loom-bh-cat-pill.is-active .loom-bh-cat-count {
+  opacity: 0.78;
+}
+
+/* Site Grid & Cards */
+.loom-bh-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.loom-browser-home--full .loom-bh-grid {
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .loom-browser-home--full .loom-bh-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .loom-browser-home--full .loom-bh-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.loom-browser-home--compact .loom-bh-grid {
+  gap: 8px;
+}
+
+.loom-bh-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  border: 1px solid rgba(20, 21, 24, 0.08);
+  background: rgba(255, 255, 255, 0.92);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition:
+    transform 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.loom-browser-home--full .loom-bh-card {
+  gap: 14px;
+  padding: 16px;
+  border-radius: 16px;
+}
+
+.loom-browser-home--compact .loom-bh-card {
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 13px;
+}
+
+.loom-bh-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(20, 21, 24, 0.2);
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(20, 21, 24, 0.07);
+}
+
+.loom-browser-home--compact .loom-bh-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(20, 21, 24, 0.06);
+}
+
+:root[data-theme="dark"] .loom-bh-card,
+.dark .loom-bh-card {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(28, 30, 36, 0.88);
+}
+
+:root[data-theme="dark"] .loom-bh-card:hover,
+.dark .loom-bh-card:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(34, 37, 45, 0.96);
+  box-shadow: none;
+}
+
+.loom-bh-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.loom-bh-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.loom-bh-card-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  box-shadow: 0 1px 2px rgba(20, 21, 24, 0.06);
+}
+
+.loom-browser-home--compact .loom-bh-card-emblem {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 11px;
+}
+
+.loom-bh-card-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.loom-bh-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--foreground, var(--openbot-text-primary, #141518));
+}
+
+.loom-browser-home--compact .loom-bh-card-name {
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+.loom-bh-card-domain {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--muted-foreground, var(--openbot-text-muted, #6b7280));
+}
+
+.loom-browser-home--compact .loom-bh-card-domain {
+  font-size: 10.5px;
+  line-height: 14px;
+}
+
+.loom-bh-card-arrow {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: rgba(107, 114, 128, 0.55);
+  transition:
+    transform 150ms ease,
+    color 150ms ease;
+}
+
+.loom-bh-card:hover .loom-bh-card-arrow {
+  transform: translate(2px, -2px);
+  color: var(--foreground, var(--openbot-text-primary, #141518));
+}
+
+.loom-bh-card-summary {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground, var(--openbot-text-muted, #6b7280));
+}
+
+.loom-browser-home--compact .loom-bh-card-summary {
+  font-size: 11.5px;
+  line-height: 16.5px;
+}
+
+.loom-bh-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.loom-bh-card-tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 2px 9px;
+  background: var(--background, var(--openbot-bg-grouped, #f3f4f6));
+  color: var(--muted-foreground, var(--openbot-text-secondary, #5c5e68));
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 15px;
+}
+
+.loom-bh-card-tag--accent {
+  background: var(--secondary, #ececef);
+  color: var(--foreground, var(--openbot-text-primary, #141518));
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root[data-theme="dark"] .loom-bh-card-tag,
+.dark .loom-bh-card-tag {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.loom-bh-footer-tip {
+  margin: 4px 0 0;
+  padding: 6px 4px 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted-foreground, var(--openbot-text-muted, #8e929b));
+}

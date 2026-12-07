@@ -1,5 +1,9 @@
 import type { Actor, Bot } from "@opendesignbot/contracts";
-import { BOT_COLOR_LIST, FIRST_BOT_SPAWN_KEY } from "@opendesignbot/contracts";
+import {
+  BOT_COLOR_LIST,
+  FIRST_BOT_SPAWN_KEY,
+  SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
+} from "@opendesignbot/contracts";
 import type { PrismaClient } from "@opendesignbot/db";
 import { runAsSystem } from "@opendesignbot/db";
 import { bestEffort } from "@opendesignbot/logging";
@@ -112,9 +116,16 @@ export function hasChatHistory(prisma: PrismaClient, actor: Actor): Promise<bool
       select: { id: true },
     });
     const where = { spaceId: { in: [actor.spaceId, ...created.map((space) => space.id)] } };
+    const visibleBotWhere = {
+      ...where,
+      OR: [
+        { spawnKey: null },
+        { NOT: { spawnKey: { startsWith: SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } } },
+      ],
+    };
     const select = { id: true } as const;
     const found = await Promise.all([
-      prisma.bot.findFirst({ where, select }),
+      prisma.bot.findFirst({ where: visibleBotWhere, select }),
       prisma.chatGroup.findFirst({ where, select }),
       prisma.botDeletion.findFirst({ where, select }),
     ]);

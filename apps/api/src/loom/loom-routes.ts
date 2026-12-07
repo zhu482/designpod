@@ -77,8 +77,12 @@ import {
   WebSocketServer,
 } from "@opendesignbot/adapters";
 import type { Actor } from "@opendesignbot/contracts";
+import {
+  SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
+  WORKFLOW_COPILOT_SPAWN_KEY,
+} from "@opendesignbot/contracts";
 import type { PrismaClient } from "@opendesignbot/db";
-import { runAsSystem, runAsTenant } from "@opendesignbot/db";
+import { createRepos, runAsSystem, runAsTenant } from "@opendesignbot/db";
 import type { Context, Hono } from "hono";
 import {
   isLoomVisualGalleryEnabled,
@@ -4136,6 +4140,94 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   });
 
   // --- Workflows ---
+  const WORKFLOW_COPILOT_INSTRUCTIONS_ZH = [
+    "你是工作流专属助手，专注于当前工作流画布：设计新工作流、讲解完整节点与模型能力、优化现有步骤提示词与连线、增量增删改节点以及运行/排查工作流。",
+    "所有操作优先使用原生工作流工具：loom_list_workflows（含 action=\"capabilities\" 查全部节点/模型/通知渠道能力、action=\"list_presets\" 查预设）、loom_save_workflow（修改已有工作流优先用 action=\"patch\" 避免覆盖其他节点，新建时省略 workflow_id，支持 duplicate/delete）与 loom_run_workflow。",
+    "绝不要在普通创意画布上乱建无关卡片，除非用户明确要求。回答简洁直白，给明确方案后再执行。",
+  ].join("\n");
+  const WORKFLOW_COPILOT_INSTRUCTIONS_EN = [
+    "You are the dedicated Workflow Copilot focused exclusively on the Workflow Editor canvas: designing new workflows, explaining full node/model capabilities, optimizing prompts and edges, patching individual steps, and running/debugging workflows.",
+    "Always prefer native workflow tools: loom_list_workflows (including action=\"capabilities\" and action=\"list_presets\"), loom_save_workflow (prefer action=\"patch\" when editing an existing workflow so untouched nodes stay intact; omit workflow_id to create; supports duplicate/delete), and loom_run_workflow.",
+    "Do not create unrelated cards on the regular creative canvas unless the user explicitly asks. Keep answers concise and direct.",
+  ].join("\n");
+
+  app.post("/api/loom/workflows/copilot", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    if (!deps.prisma) {
+      return c.json({ ok: false, error: "Database unavailable" }, 503);
+    }
+    const prisma = deps.prisma;
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    const body = await c.req.json().catch(() => ({}));
+    const sourceBotId =
+      isPlainObject(body) && typeof body.sourceBotId === "string" && body.sourceBotId.trim()
+        ? body.sourceBotId.trim()
+        : undefined;
+
+    try {
+      const bot = await runAsTenant(actor, async () => {
+        const repos = createRepos(prisma);
+        const existing = await prisma.bot.findFirst({
+          where: {
+            spaceId: actor.spaceId,
+            spawnKey: WORKFLOW_COPILOT_SPAWN_KEY,
+            archivedAt: null,
+          },
+          select: { id: true },
+        });
+        if (existing) {
+          return repos.getBotView(actor, existing.id);
+        }
+
+        // Inherit model selection from the active visible bot (or first visible bot in space)
+        // when first created so the copilot works immediately without extra model setup.
+        const modelSource = sourceBotId
+          ? await prisma.bot.findFirst({
+              where: { id: sourceBotId, spaceId: actor.spaceId, archivedAt: null },
+              select: { modelProvider: true, modelId: true, thinkingLevel: true },
+            })
+          : await prisma.bot.findFirst({
+              where: {
+                spaceId: actor.spaceId,
+                archivedAt: null,
+                OR: [
+                  { spawnKey: null },
+                  { NOT: { spawnKey: { startsWith: SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } } },
+                ],
+              },
+              orderBy: [{ pinned: "desc" }, { position: "asc" }, { createdAt: "asc" }],
+              select: { modelProvider: true, modelId: true, thinkingLevel: true },
+            });
+
+        return repos.createBot(actor, {
+          name: pickLoomText(locale, "工作流助手", "Workflow Copilot"),
+          description: pickLoomText(
+            locale,
+            "专注工作流画布：创建流程、查能力、优化节点与运行调试",
+            "Focused on the workflow canvas: create flows, inspect capabilities, refine steps, and debug runs",
+          ),
+          instructions: pickLoomText(
+            locale,
+            WORKFLOW_COPILOT_INSTRUCTIONS_ZH,
+            WORKFLOW_COPILOT_INSTRUCTIONS_EN,
+          ),
+          notifyOnFinish: false,
+          dailyCheckIns: false,
+          fleetManagement: false,
+          color: "#6366F1",
+          spawnKey: WORKFLOW_COPILOT_SPAWN_KEY,
+          modelProvider: modelSource?.modelProvider ?? null,
+          modelId: modelSource?.modelId ?? null,
+          thinkingLevel: modelSource?.thinkingLevel ?? null,
+        });
+      });
+      return c.json({ ok: true, bot });
+    } catch (error) {
+      return jsonError(c, error);
+    }
+  });
+
   app.get("/api/loom/workflows", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -4647,7 +4739,14 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       { userId: actor.userId, spaceId: actor.spaceId },
       async () => {
         const spaceBots = await prisma.bot.findMany({
-          where: { spaceId: actor.spaceId, archivedAt: null },
+          where: {
+            spaceId: actor.spaceId,
+            archivedAt: null,
+            OR: [
+              { spawnKey: null },
+              { NOT: { spawnKey: { startsWith: SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } } },
+            ],
+          },
           select: { id: true, instructions: true },
         });
         let count = 0;

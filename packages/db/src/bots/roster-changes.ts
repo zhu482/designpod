@@ -1,4 +1,5 @@
 import type { RealtimeFanout } from "@opendesignbot/adapter-kit";
+import { SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } from "@opendesignbot/contracts";
 import { abortableDelay } from "@opendesignbot/core";
 import { getLogger } from "@opendesignbot/logging";
 import type { PrismaClient } from "../database/client.js";
@@ -53,7 +54,21 @@ export function loadRosterScope(prisma: PrismaClient, userId: string): Promise<R
     });
     const spaceIds = memberships.map((membership) => membership.spaceId);
     const threads = await prisma.thread.findMany({
-      where: { spaceId: { in: spaceIds }, helperBotId: null },
+      where: {
+        spaceId: { in: spaceIds },
+        helperBotId: null,
+        OR: [
+          { botId: null },
+          {
+            bot: {
+              OR: [
+                { spawnKey: null },
+                { NOT: { spawnKey: { startsWith: SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } } },
+              ],
+            },
+          },
+        ],
+      },
       select: { id: true },
     });
     return { spaceIds, threadIds: threads.map((thread) => thread.id) };

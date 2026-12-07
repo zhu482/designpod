@@ -24,7 +24,7 @@ import {
   RichInlineSurface,
 } from '@loom/components';
 import type { MediaTaskResumeRequest, ProjectMediaTasksResponse } from '@loom/contracts';
-import { platformFetch, projectFetch, projectFileUrl } from '../platform/api-base';
+import { projectFetch, projectFileUrl } from '../platform/api-base';
 import { useCanvasLocale } from '../platform/canvas-locale';
 import { openArtifact } from '../platform/artifact-bridge';
 import { CanvasSendToChatButton, type BasicCanvasNodeData, type CanvasVideoResult } from './BasicCanvasNode';
@@ -59,41 +59,6 @@ type VideoModel = {
   caps: string[];
   default?: boolean;
 };
-
-type MediaCatalog = {
-  providers?: Array<{ id: string; label: string; integrated?: boolean }>;
-  video?: VideoModel[];
-  aspects?: string[];
-  videoLengthsSec?: number[];
-};
-
-type MediaConfig = {
-  providers?: Record<string, { configured?: boolean }>;
-};
-
-let sharedVideoMetaCache: { catalog: MediaCatalog | null; config: MediaConfig | null; fetchedAt: number } | null = null;
-let sharedVideoMetaPromise: Promise<{ catalog: MediaCatalog | null; config: MediaConfig | null }> | null = null;
-const VIDEO_META_CACHE_TTL_MS = 60_000;
-
-function loadSharedVideoMediaMeta(): Promise<{ catalog: MediaCatalog | null; config: MediaConfig | null }> {
-  if (sharedVideoMetaCache && Date.now() - sharedVideoMetaCache.fetchedAt < VIDEO_META_CACHE_TTL_MS) {
-    return Promise.resolve({ catalog: sharedVideoMetaCache.catalog, config: sharedVideoMetaCache.config });
-  }
-  if (!sharedVideoMetaPromise) {
-    sharedVideoMetaPromise = Promise.all([
-      platformFetch('/api/media/models'),
-      platformFetch('/api/media/config'),
-    ]).then(async ([modelsResponse, configResponse]) => {
-      const catalog = modelsResponse.ok ? (await modelsResponse.json() as MediaCatalog) : null;
-      const config = configResponse.ok ? (await configResponse.json() as MediaConfig) : null;
-      sharedVideoMetaCache = { catalog, config, fetchedAt: Date.now() };
-      return { catalog, config };
-    }).catch(() => ({ catalog: null, config: null })).finally(() => {
-      sharedVideoMetaPromise = null;
-    });
-  }
-  return sharedVideoMetaPromise;
-}
 
 type EffectiveVideoMode = 't2v' | 'i2v' | 'firstlast' | 'omni';
 type OmniMediaEntry = NonNullable<BasicCanvasNodeData['node']['videoReferenceMedia']>[number] & {
@@ -134,9 +99,12 @@ const FALLBACK_MODEL: VideoModel = {
   caps: ['t2v', 'i2v', 'firstlast'],
 };
 const FALLBACK_ASPECTS = ['16:9', '9:16', '1:1'];
-function providerLabel(catalog: MediaCatalog | null, model: VideoModel | undefined): string {
+function providerLabel(
+  providers: readonly { id: string; label?: string }[] | undefined,
+  model: VideoModel | undefined,
+): string {
   if (!model) return vn().labels.videoModel;
-  return catalog?.providers?.find(provider => provider.id === model.provider)?.label ?? model.provider;
+  return providers?.find(provider => provider.id === model.provider)?.label ?? model.provider;
 }
 
 function mergeResults(results: readonly CanvasVideoResult[] | undefined, next?: CanvasVideoResult): CanvasVideoResult[] {
@@ -266,9 +234,6 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
     return () => { mountedRef.current = false; };
   }, []);
   const [note, setNote] = React.useState('');
-  const [catalog, setCatalog] = React.useState<MediaCatalog | null>(null);
-  const [config, setConfig] = React.useState<MediaConfig | null>(null);
-  const [catalogReady, setCatalogReady] = React.useState(false);
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [expanded, setExpanded] = React.useState(false);
@@ -390,17 +355,6 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
     return merged;
   }, [item.videoReferenceMedia, linkedMediaEntries]);
 
-  React.useEffect(() => {
-    let active = true;
-    void loadSharedVideoMediaMeta().then(({ catalog: nextCatalog, config: nextConfig }) => {
-      if (!active) return;
-      if (nextCatalog) setCatalog(nextCatalog);
-      if (nextConfig) setConfig(nextConfig);
-      setCatalogReady(true);
-    });
-    return () => { active = false; };
-  }, []);
-
   const firstFrameUrl = item.videoFirstFrameUrl?.trim() ?? '';
   const lastFrameUrl = item.videoLastFrameUrl?.trim() ?? '';
   const omniImages = React.useMemo(
@@ -454,7 +408,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
   const canRetrieve = false;
   const hasPromptSource = Boolean(item.text?.trim() || textSources.length);
   const disabled = busy || submitting;
-  const lengthOptions = videoGenerationLengths(selectedModel.id, catalog?.videoLengthsSec);  const generationLength = lengthOptions.includes(item.videoLength ?? 5) ? item.videoLength ?? 5 : lengthOptions[0]!;
+  const lengthOptions = videoGenerationLengths(selectedModel.id, media.videoLengthsSec);  const generationLength = lengthOptions.includes(item.videoLength ?? 5) ? item.videoLength ?? 5 : lengthOptions[0]!;
 
   const linkedPathSet = React.useMemo(
     () => new Set(linkedImages.map(img => img.path)),
@@ -611,19 +565,19 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
   const consumedAutoRequest = React.useRef<string | undefined>(undefined);
   React.useEffect(() => {
     const request = item.videoSubmitRequestId;
-    if (!request || request === consumedAutoRequest.current || !catalogReady || !media.ready) return;
+    if (!request || request === consumedAutoRequest.current || !media.ready) return;
     consumedAutoRequest.current = request;
     patchRef.current(item.id, { videoSubmitRequestId: undefined });
     if (disabled) return;
     if (!hasPromptSource || !supportsCurrentMode || !hasRequiredImages) { setNote(vn().errors.cannotAutoGen); return; }
     void generate();
-  }, [item.videoSubmitRequestId, catalogReady, media.ready, disabled, hasPromptSource, supportsCurrentMode, hasRequiredImages]);
+  }, [item.videoSubmitRequestId, media.ready, disabled, hasPromptSource, supportsCurrentMode, hasRequiredImages]);
 
   React.useEffect(() => {
-    if (!catalog || !config || !media.ready || !selectedProviderReady) return;
+    if (!media.ready || !selectedProviderReady) return;
     if (item.videoModel === selectedModel.id) return;
     patchRef.current(item.id, { videoModel: selectedModel.id });
-  }, [catalog, config, media.ready, selectedProviderReady, item.id, item.videoModel, selectedModel.id]);
+  }, [media.ready, selectedProviderReady, item.id, item.videoModel, selectedModel.id]);
 
   React.useEffect(() => {
     if (!isLegacyVideoFrameSize(item.width, item.height)) return;
@@ -843,7 +797,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
           : effectiveModeLabel(effectiveMode);
   const taskError = task?.status === 'failed' && task.error ? localizeDaemonMessage(task.error) : '';
   const providerError = media.ready && !selectedProviderReady
-    ? vn().errors.providerNotConfigured(providerLabel(catalog, selectedModel))
+    ? vn().errors.providerNotConfigured(providerLabel(media.providers, selectedModel))
     : '';
 
   const downloadActive = () => {
@@ -1366,7 +1320,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
                     className="minimax-image-chip is-video-model"
                     disabled={disabled}
                     aria-expanded={openToolbarMenu === 'model'}
-                    title={`${selectedModel.hint ?? selectedModel.label} · ${providerLabel(catalog, selectedModel)}`}
+                    title={`${selectedModel.hint ?? selectedModel.label} · ${providerLabel(media.providers, selectedModel)}`}
                   >
                     {uiHost?.renderModelIcon?.({
                       modelId: selectedModel.id,
@@ -1457,7 +1411,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
                     <section>
                       <strong>{vn().ui.aspect}</strong>
                       <div className="minimax-image-option-grid is-ratio">
-                        {[...new Set([effectiveAspect, ...(catalog?.aspects?.length ? catalog.aspects : FALLBACK_ASPECTS)])].map(aspect => (
+                        {[...new Set([effectiveAspect, ...(media.aspects?.length ? media.aspects : FALLBACK_ASPECTS)])].map(aspect => (
                           <CanvasSelectionItem
                             key={aspect}
                             selected={effectiveAspect === aspect}

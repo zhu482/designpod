@@ -618,7 +618,7 @@ export function SlashPicker({
   );
 }
 
-/** Hold-to-talk, Send, and while a reply runs, Stop (plus Queue Send when content is ready). */
+/** Hold-to-talk, Send, and while a reply runs: Stop when empty, or Send (queued) once draft is ready. */
 export function ComposerActions({
   actionsRef,
   talk,
@@ -637,7 +637,7 @@ export function ComposerActions({
   expanded?: boolean;
   talk: ReturnType<typeof useHoldToTalk>;
   running: boolean;
-  /** When true while running, show a Queue Send pill beside Stop. */
+  /** When true while running, morph the single action button from Stop into Send (queued). */
   canQueueSend?: boolean;
   /** Hold-to-talk shows beside Send while the draft is empty. */
   showTalk: boolean;
@@ -671,37 +671,23 @@ export function ComposerActions({
       ) : (
         <>
           {showTalk ? <HoldToTalkControls talk={talk} disabled={talkDisabled} /> : null}
-          {running ? (
-            <>
-              {canQueueSend ? (
-                <Button
-                  size="sm"
-                  data-testid="composer-queue-send-btn"
-                  aria-label={t`Add to queue`}
-                  title={t`Add to queue (Enter)`}
-                  disabled={sendDisabled}
-                  onClick={onSend}
-                  style={sendStyle}
-                  className={`h-8 gap-1 rounded-full px-3 text-body-sm font-medium ${sendClassName}`}
-                >
-                  <ArrowUp size={13} />
-                  <span>{t`Queue`}</span>
-                </Button>
-              ) : null}
-              <Button
-                size="icon"
-                aria-label={t`Stop`}
-                disabled={stopDisabled}
-                onClick={onStop}
-                className="shrink-0 rounded-full bg-primary text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.18)] transition-all hover:bg-primary-hover active:scale-95"
-              >
-                <Square size={11} fill="currentColor" />
-              </Button>
-            </>
+          {running && !canQueueSend ? (
+            <Button
+              size="icon"
+              aria-label={t`Stop`}
+              title={t`Stop`}
+              disabled={stopDisabled}
+              onClick={onStop}
+              className="shrink-0 rounded-full bg-primary text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.18)] transition-all hover:bg-primary-hover active:scale-95"
+            >
+              <Square size={11} fill="currentColor" />
+            </Button>
           ) : (
             <Button
               size="icon"
-              aria-label={t`Send`}
+              data-testid={canQueueSend ? "composer-queue-send-btn" : undefined}
+              aria-label={canQueueSend ? t`Add to queue` : t`Send`}
+              title={canQueueSend ? t`Add to queue (Enter)` : t`Send`}
               disabled={sendDisabled}
               onClick={onSend}
               style={sendStyle}

@@ -26,6 +26,7 @@ import {
   Minus,
   Plus,
   PlusSquare,
+  RotateCcw,
   Search,
   Sparkles,
   Tag,
@@ -34,7 +35,18 @@ import {
   Workflow,
   X,
 } from "lucide-react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  extractPinnedGraphPositions,
+  type GraphNodePosition,
+  type GraphPhysicsState,
+  readSavedGraphPositions,
+  saveGraphPositions,
+  snapshotGraphPositions,
+  stepGraphPhysics,
+  syncGraphPhysicsState,
+} from "./library-graph-physics";
 import type { LibraryItem } from "./LoomLibraryDetailModal";
 import { formatLibraryBytes } from "./LoomLibraryDetailModal";
 
@@ -158,6 +170,8 @@ export function LoomLibraryGraphView({
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
   const [zoom, setZoom] = useState(0.92);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const dragRef = useRef<{
     startX: number;
@@ -168,6 +182,25 @@ export function LoomLibraryGraphView({
   } | null>(null);
   const didMoveRef = useRef(false);
   const hasCenteredRef = useRef(false);
+
+  const [savedPositions, setSavedPositions] = useState<Record<string, GraphNodePosition>>(() =>
+    readSavedGraphPositions(),
+  );
+  const physicsRef = useRef<GraphPhysicsState | null>(null);
+  const [nodePositions, setNodePositions] = useState<Record<string, GraphNodePosition>>({});
+  const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
+  const activeNeighborsRef = useRef<Set<string> | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const nodeDragRef = useRef<{
+    nodeId: string;
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickNodeIdRef = useRef<string | null>(null);
 
   const itemByRowId = useMemo(() => new Map(items.map((item) => [item.key, item])), [items]);
 
@@ -275,6 +308,55 @@ export function LoomLibraryGraphView({
     showLineage,
   ]);
 
+  // Sync physics simulation bodies whenever the underlying graph structure updates.
+  useEffect(() => {
+    const next = syncGraphPhysicsState(
+      physicsRef.current,
+      graphModel.nodes,
+      graphModel.edges,
+      savedPositions,
+    );
+    physicsRef.current = next;
+    setNodePositions(snapshotGraphPositions(next));
+  }, [graphModel.edges, graphModel.nodes, savedPositions]);
+
+  const stopPhysicsLoop = useCallback(() => {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }, []);
+
+  const ensurePhysicsLoop = useCallback(() => {
+    if (rafRef.current !== null) return;
+    const tick = () => {
+      rafRef.current = null;
+      const state = physicsRef.current;
+      if (!state) return;
+      const active = stepGraphPhysics(state, activeNeighborsRef.current);
+      setNodePositions(snapshotGraphPositions(state));
+      if (active) {
+        rafRef.current = window.requestAnimationFrame(tick);
+      } else {
+        activeNeighborsRef.current = null;
+      }
+    };
+    rafRef.current = window.requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => stopPhysicsLoop, [stopPhysicsLoop]);
+
+  const getNodePos = useCallback(
+    (node: LoomKnowledgeGraphNode): GraphNodePosition =>
+      nodePositions[node.id] ?? { x: node.x, y: node.y },
+    [nodePositions],
+  );
+
+  const hasCustomLayout = useMemo(
+    () => Object.keys(savedPositions).some((id) => graphModel.nodeById.has(id)),
+    [graphModel.nodeById, savedPositions],
+  );
+
   const fitView = useCallback(() => {
     const el = containerRef.current;
     if (!el || graphModel.nodes.length === 0) return;
@@ -283,10 +365,11 @@ export function LoomLibraryGraphView({
     let minY = Infinity;
     let maxY = -Infinity;
     for (const n of graphModel.nodes) {
-      minX = Math.min(minX, n.x - n.radius - 48);
-      maxX = Math.max(maxX, n.x + n.radius + 48);
-      minY = Math.min(minY, n.y - n.radius - 48);
-      maxY = Math.max(maxY, n.y + n.radius + 48);
+      const pos = physicsRef.current?.bodies.get(n.id) ?? n;
+      minX = Math.min(minX, pos.x - n.radius - 48);
+      maxX = Math.max(maxX, pos.x + n.radius + 48);
+      minY = Math.min(minY, pos.y - n.radius - 48);
+      maxY = Math.max(maxY, pos.y + n.radius + 48);
     }
     const rect = el.getBoundingClientRect();
     const graphW = Math.max(240, maxX - minX);
@@ -303,6 +386,25 @@ export function LoomLibraryGraphView({
       y: rect.height * 0.5 - cy * nextZoom,
     });
   }, [graphModel.nodes]);
+
+  const resetLayout = useCallback(() => {
+    stopPhysicsLoop();
+    saveGraphPositions({});
+    setSavedPositions({});
+    const state = physicsRef.current;
+    if (state) {
+      state.draggingId = null;
+      for (const body of state.bodies.values()) {
+        body.x = body.homeX;
+        body.y = body.homeY;
+        body.vx = 0;
+        body.vy = 0;
+        body.pinned = false;
+      }
+      setNodePositions(snapshotGraphPositions(state));
+    }
+    window.requestAnimationFrame(() => fitView());
+  }, [fitView, stopPhysicsLoop]);
 
   useEffect(() => {
     if (graphModel.nodes.length > 0 && !hasCenteredRef.current) {
@@ -358,6 +460,10 @@ export function LoomLibraryGraphView({
   }, [graphModel.edges, selectedNode]);
 
   const handleNodeClick = (node: LoomKnowledgeGraphNode) => {
+    if (suppressClickNodeIdRef.current === node.id) {
+      suppressClickNodeIdRef.current = null;
+      return;
+    }
     if (linkingMode) {
       if (!linkSourceId) {
         setLinkSourceId(node.id);
@@ -373,6 +479,99 @@ export function LoomLibraryGraphView({
     }
     setSelectedNodeId((prev) => (prev === node.id ? null : node.id));
   };
+
+  const handleNodePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>, node: LoomKnowledgeGraphNode) => {
+      if (event.button !== 0) return;
+      event.stopPropagation();
+      const body = physicsRef.current?.bodies.get(node.id);
+      const origX = body?.x ?? node.x;
+      const origY = body?.y ?? node.y;
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore capture errors in synthetic test environments
+      }
+      nodeDragRef.current = {
+        nodeId: node.id,
+        pointerId: event.pointerId,
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        origX,
+        origY,
+        moved: false,
+      };
+    },
+    [],
+  );
+
+  const handleNodePointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>, node: LoomKnowledgeGraphNode) => {
+      const drag = nodeDragRef.current;
+      if (!drag || drag.nodeId !== node.id || drag.pointerId !== event.pointerId) return;
+      const dxScreen = event.clientX - drag.startClientX;
+      const dyScreen = event.clientY - drag.startClientY;
+      if (!drag.moved) {
+        if (Math.hypot(dxScreen, dyScreen) < 4) return;
+        drag.moved = true;
+        suppressClickNodeIdRef.current = node.id;
+        setDraggingNodeId(node.id);
+        const state = physicsRef.current;
+        if (state) {
+          state.draggingId = node.id;
+          const body = state.bodies.get(node.id);
+          if (body) body.pinned = true;
+        }
+        const neighbors = new Set<string>(graphModel.neighborsById.get(node.id) ?? []);
+        activeNeighborsRef.current = neighbors;
+        ensurePhysicsLoop();
+      }
+      const state = physicsRef.current;
+      const body = state?.bodies.get(node.id);
+      if (body && state) {
+        const currentZoom = zoomRef.current || 1;
+        body.x = drag.origX + dxScreen / currentZoom;
+        body.y = drag.origY + dyScreen / currentZoom;
+        body.vx = 0;
+        body.vy = 0;
+        body.pinned = true;
+        setNodePositions(snapshotGraphPositions(state));
+      }
+    },
+    [ensurePhysicsLoop, graphModel.neighborsById],
+  );
+
+  const finishNodeDrag = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>, node: LoomKnowledgeGraphNode) => {
+      const drag = nodeDragRef.current;
+      if (!drag || drag.nodeId !== node.id || drag.pointerId !== event.pointerId) return;
+      nodeDragRef.current = null;
+      try {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+      } catch {
+        // Ignore release errors
+      }
+      if (!drag.moved) return;
+
+      const state = physicsRef.current;
+      if (state) {
+        state.draggingId = null;
+        const pinned = extractPinnedGraphPositions(state);
+        saveGraphPositions(pinned);
+        setSavedPositions(pinned);
+        ensurePhysicsLoop();
+      }
+      setDraggingNodeId(null);
+      window.setTimeout(() => {
+        if (suppressClickNodeIdRef.current === node.id) {
+          suppressClickNodeIdRef.current = null;
+        }
+      }, 0);
+    },
+    [ensurePhysicsLoop],
+  );
 
   const commitManualLink = (label: string) => {
     if (!linkSourceId || !linkDraftTargetId) return;
@@ -628,12 +827,16 @@ export function LoomLibraryGraphView({
             const s = graphModel.nodeById.get(edge.source);
             const t = graphModel.nodeById.get(edge.target);
             if (!s || !t) return null;
-            const curve = edgeCurvePath(s.x, s.y, t.x, t.y);
+            const sp = getNodePos(s);
+            const tp = getNodePos(t);
+            const curve = edgeCurvePath(sp.x, sp.y, tp.x, tp.y);
+            const focusId = draggingNodeId ?? selectedNodeId;
             const isDim =
-              highlightedIds !== null && (!highlightedIds.has(s.id) || !highlightedIds.has(t.id));
+              draggingNodeId === null &&
+              highlightedIds !== null &&
+              (!highlightedIds.has(s.id) || !highlightedIds.has(t.id));
             const isBright =
-              selectedNodeId !== null &&
-              (edge.source === selectedNodeId || edge.target === selectedNodeId);
+              focusId !== null && (edge.source === focusId || edge.target === focusId);
 
             let stroke = "#8E929B";
             let strokeOpacity = isDim ? 0.08 : isBright ? 0.55 : 0.28;
@@ -700,8 +903,25 @@ export function LoomLibraryGraphView({
         {graphModel.nodes.map((node) => {
           const isSelected = selectedNodeId === node.id;
           const isLinkSource = linkSourceId === node.id;
-          const isDim = highlightedIds !== null && !highlightedIds.has(node.id);
+          const isDragging = draggingNodeId === node.id;
+          const isDim =
+            draggingNodeId === null && highlightedIds !== null && !highlightedIds.has(node.id);
           const wrapperOpacity = isDim ? "opacity-25" : "opacity-100";
+          const pos = getNodePos(node);
+          const nodeStyle = {
+            left: 0,
+            top: 0,
+            transform: `translate3d(${pos.x}px, ${pos.y}px, 0) translate(-50%, -50%)${isDragging ? " scale(1.06)" : ""}`,
+          } as const;
+          const dragHandlers = {
+            onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => handleNodePointerDown(e, node),
+            onPointerMove: (e: ReactPointerEvent<HTMLButtonElement>) => handleNodePointerMove(e, node),
+            onPointerUp: (e: ReactPointerEvent<HTMLButtonElement>) => finishNodeDrag(e, node),
+            onPointerCancel: (e: ReactPointerEvent<HTMLButtonElement>) => finishNodeDrag(e, node),
+          };
+          const dragSurfaceClass = isDragging
+            ? "z-30 cursor-grabbing shadow-[0_18px_40px_rgba(20,21,24,0.18)]"
+            : "cursor-grab active:cursor-grabbing";
 
           if (node.kind === "agent") {
             const bot = node.agent?.id ? botsById.get(node.agent.id) : undefined;
@@ -710,12 +930,15 @@ export function LoomLibraryGraphView({
                 key={node.id}
                 type="button"
                 data-graph-interactive
+                data-graph-node-id={node.id}
+                data-dragging={isDragging ? "true" : undefined}
+                {...dragHandlers}
                 onClick={() => handleNodeClick(node)}
-                style={{ left: node.x, top: node.y }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-2 whitespace-nowrap rounded-full border bg-card px-3.5 py-2 shadow-[0_8px_24px_rgba(20,21,24,0.08)] transition-all duration-150 hover:scale-105 ${
-                  isSelected || isLinkSource
+                style={nodeStyle}
+                className={`absolute flex touch-none items-center gap-2 whitespace-nowrap rounded-full border bg-card px-3.5 py-2 shadow-[0_8px_24px_rgba(20,21,24,0.08)] transition-[box-shadow,border-color,opacity] duration-150 ${dragSurfaceClass} ${
+                  isSelected || isLinkSource || isDragging
                     ? "border-primary ring-2 ring-primary/20"
-                    : "border-border/60"
+                    : "border-border/60 hover:border-foreground/25"
                 } ${wrapperOpacity}`}
               >
                 {bot ? (
@@ -745,18 +968,21 @@ export function LoomLibraryGraphView({
                 key={node.id}
                 type="button"
                 data-graph-interactive
+                data-graph-node-id={node.id}
+                data-dragging={isDragging ? "true" : undefined}
+                {...dragHandlers}
                 onClick={() => handleNodeClick(node)}
-                style={{ left: node.x, top: node.y }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-label font-medium shadow-xs transition-all duration-150 hover:scale-105 ${
-                  isSelected || isLinkSource
+                style={nodeStyle}
+                className={`absolute flex touch-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-label font-medium shadow-xs transition-[box-shadow,border-color,background-color,opacity] duration-150 ${dragSurfaceClass} ${
+                  isSelected || isLinkSource || isDragging
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-[#C7BEDB]/60 bg-muted text-foreground dark:border-border dark:bg-muted"
+                    : "border-[#C7BEDB]/60 bg-muted text-foreground hover:border-primary/40 dark:border-border dark:bg-muted"
                 } ${wrapperOpacity}`}
               >
                 <span># {truncate(node.label, 14)}</span>
                 <span
                   className={`font-mono text-caption tabular-nums ${
-                    isSelected || isLinkSource
+                    isSelected || isLinkSource || isDragging
                       ? "text-primary-foreground/80"
                       : "text-muted-foreground"
                   }`}
@@ -773,10 +999,13 @@ export function LoomLibraryGraphView({
                 key={node.id}
                 type="button"
                 data-graph-interactive
+                data-graph-node-id={node.id}
+                data-dragging={isDragging ? "true" : undefined}
+                {...dragHandlers}
                 onClick={() => handleNodeClick(node)}
-                style={{ left: node.x, top: node.y }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-primary-foreground shadow-[0_12px_32px_rgba(20,21,24,0.18)] transition-all duration-150 hover:scale-105 ${
-                  isSelected ? "ring-2 ring-[#C7BEDB]" : ""
+                style={nodeStyle}
+                className={`absolute flex touch-none items-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-primary-foreground shadow-[0_12px_32px_rgba(20,21,24,0.18)] transition-[box-shadow,opacity] duration-150 ${dragSurfaceClass} ${
+                  isSelected || isDragging ? "ring-2 ring-[#C7BEDB]" : ""
                 } ${wrapperOpacity}`}
               >
                 <GitFork className="size-3.5 text-[#C7BEDB]" />
@@ -797,9 +1026,14 @@ export function LoomLibraryGraphView({
               key={node.id}
               type="button"
               data-graph-interactive
+              data-graph-node-id={node.id}
+              data-dragging={isDragging ? "true" : undefined}
+              {...dragHandlers}
               onClick={() => handleNodeClick(node)}
-              style={{ left: node.x, top: node.y }}
-              className={`group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 transition-opacity duration-150 ${wrapperOpacity}`}
+              style={nodeStyle}
+              className={`group absolute flex touch-none flex-col items-center gap-1.5 transition-opacity duration-150 ${
+                isDragging ? "z-30 cursor-grabbing" : "cursor-grab active:cursor-grabbing"
+              } ${wrapperOpacity}`}
             >
               {isImage && assetItem?.previewUrl ? (
                 <div
@@ -1109,6 +1343,18 @@ export function LoomLibraryGraphView({
           >
             <Maximize2 className="size-3.5" />
           </button>
+          {hasCustomLayout ? (
+            <button
+              type="button"
+              data-testid="graph-reset-layout"
+              aria-label={t`Reset layout`}
+              title={t`Reset layout`}
+              onClick={resetLayout}
+              className="flex size-6 items-center justify-center rounded-full text-foreground hover:bg-muted"
+            >
+              <RotateCcw className="size-3.5" />
+            </button>
+          ) : null}
         </div>
 
         <div className="hidden items-center gap-3.5 text-label font-medium text-foreground sm:flex">

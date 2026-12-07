@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import type { Bot } from "@opendesignbot/contracts";
 import type {
   LoomCanvasBackend,
   LoomCanvasFileInfo,
@@ -1314,18 +1315,18 @@ export function createOdbLoomBackend(options: {
           return toCollectorState(next);
         },
         collectorBrowserNavigate: async (input) => {
-          const requestedMode =
-            input.mode ?? (input.action === "load" ? collectorLastState.viewportMode : undefined);
+          // Collector sidebar is strictly mobile-only to keep narrow drawer browsing crisp.
+          const lockedMode = "mobile" as const;
           const next = await nativeBrowser.navigate({
             sessionId: COLLECTOR_SESSION_ID,
             action: input.action,
             ...(input.url ? { url: input.url } : {}),
-            ...(requestedMode ? { mode: requestedMode } : {}),
+            ...(input.action === "load" || input.action === "set-mode"
+              ? { mode: lockedMode }
+              : {}),
           });
-          if (input.action === "set-mode" && input.mode) {
-            collectorLastState = { ...collectorLastState, viewportMode: input.mode };
-          }
-          return toCollectorState(next);
+          collectorLastState = { ...collectorLastState, viewportMode: lockedMode };
+          return { ...toCollectorState(next), viewportMode: lockedMode };
         },
         collectorBrowserCapturePage: async (input) => {
           collectorActiveAgentId = input.agentId;
@@ -1509,7 +1510,12 @@ export function createOdbLoomBackend(options: {
         collectorBrowserNavigate: (input) =>
           loomJsonFetch("/api/loom/browser/sessions/collector/navigate", {
             method: "POST",
-            body: JSON.stringify(input),
+            body: JSON.stringify({
+              ...input,
+              ...(input.action === "load" || input.action === "set-mode"
+                ? { mode: "mobile" }
+                : {}),
+            }),
           }),
         collectorBrowserCapturePage: async (input) => {
           const res = await loomJsonFetch<{
@@ -1794,6 +1800,12 @@ export function createOdbLoomPorts(backend: LoomCanvasBackend): {
 }
 
 export const loomWorkflowsApi = {
+  ensureCopilot(input?: { sourceBotId?: string }): Promise<{ ok: boolean; bot: Bot }> {
+    return loomJsonFetch("/api/loom/workflows/copilot", {
+      method: "POST",
+      body: JSON.stringify(input ?? {}),
+    });
+  },
   list(): Promise<{ workflows: LoomWorkflowSummary[] }> {
     return loomJsonFetch("/api/loom/workflows");
   },

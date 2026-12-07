@@ -30,7 +30,12 @@ function AssetRelationsEditor({ asset, shots, library }: { asset: StoryboardAsse
         const linked = asset.kind === 'scene' ? shot.scene?.assetId === asset.id : Boolean(shot.characters?.some(ref => ref.assetId === asset.id));
         const otherScene = asset.kind === 'scene' && shot.scene?.assetId !== asset.id ? library.assets.find(a => a.id === shot.scene?.assetId) : undefined;
         return <CanvasSelectionItem key={shot.id} selected={linked} aria-label={sag().linkedShot(index)} onClick={() => library.onSetShotAssociation?.(asset.id, shot.id, !linked)}>
-          <span>{String(index + 1).padStart(2, '0')}</span><span>{shot.description || sag().noDescription}{otherScene && <small>{sag().replaceScene(otherScene.name)}</small>}</span><Icon name={linked ? 'check' : 'plus'} size={14} />
+          <span className="storyboard-asset-shot-index">{String(index + 1).padStart(2, '0')}</span>
+          <span className="storyboard-asset-shot-body">
+            <span className="storyboard-asset-shot-desc" title={shot.description || undefined}>{shot.description || sag().noDescription}</span>
+            {otherScene && <small>{sag().replaceScene(otherScene.name)}</small>}
+          </span>
+          <Icon name={linked ? 'check' : 'plus'} size={14} />
         </CanvasSelectionItem>;
       })}
       {!shots.length && <span>{sag().noShots}</span>}

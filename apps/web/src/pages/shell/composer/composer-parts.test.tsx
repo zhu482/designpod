@@ -75,7 +75,7 @@ it("names the kind of routines and connectors that share a name", async () => {
   ]);
 });
 
-it("shows both queue-send and stop buttons while running when canQueueSend is true", async () => {
+it("merges Stop and Queue Send into a single action button that morphs to Send while running with draft content", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
@@ -111,7 +111,8 @@ it("shows both queue-send and stop buttons while running when canQueueSend is tr
     const queueBtn = host.querySelector<HTMLButtonElement>('[data-testid="composer-queue-send-btn"]');
     const stopBtn = host.querySelector<HTMLButtonElement>('button[aria-label="Stop"]');
     expect(queueBtn).not.toBeNull();
-    expect(stopBtn).not.toBeNull();
+    expect(stopBtn).toBeNull();
+    expect(host.querySelectorAll("button")).toHaveLength(1);
 
     await act(async () => {
       queueBtn!.click();
@@ -135,7 +136,14 @@ it("shows both queue-send and stop buttons while running when canQueueSend is tr
       ),
     );
     expect(host.querySelector('[data-testid="composer-queue-send-btn"]')).toBeNull();
-    expect(host.querySelector('button[aria-label="Stop"]')).not.toBeNull();
+    const stopAfterClear = host.querySelector<HTMLButtonElement>('button[aria-label="Stop"]');
+    expect(stopAfterClear).not.toBeNull();
+    expect(host.querySelectorAll("button")).toHaveLength(1);
+
+    await act(async () => {
+      stopAfterClear!.click();
+    });
+    expect(onStop).toHaveBeenCalledTimes(1);
   } finally {
     await act(async () => root.unmount());
     host.remove();

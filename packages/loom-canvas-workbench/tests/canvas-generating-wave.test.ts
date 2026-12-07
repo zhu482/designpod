@@ -99,6 +99,21 @@ const clipNodeSrc = readFileSync(resolve(testsDir, '../src/workbench/ClipCanvasN
   assert.ok(!designSystemSrc.includes('borderRadius: 22'));
   assert.ok(browserSrc.includes('<CanvasSaveAssetButton'));
   assert.ok(browserSrc.includes('onRenameTitle='));
+
+  // 6. Storyboard linked-shots popover width/overflow & stack card single-ring contract
+  const genCss = readFileSync(resolve(testsDir, '../src/styles/canvas-generation-nodes.css'), 'utf8');
+  assert.ok(foundationCss.includes(':where(.canvas-workbench.canvas-workbench-portal)'));
+  assert.ok(controlsCss.includes('grid-template-columns: minmax(0, 1fr);'));
+  assert.ok(controlsCss.includes('.storyboard-assets-popover:has(.storyboard-asset-relations-editor)'));
+  assert.ok(!editorsCss.includes('.storyboard-image-stack.is-selected'));
+  assert.ok(genCss.includes('.canvas-workbench .node-inner > .node-drag-surface'));
+
+  // 7. Selected storyboard wheel scroll, video focus outline suppression, and left-aligned clip preview
+  const xyFlowSrc = readFileSync(resolve(testsDir, '../src/workbench/XyFlowCanvas.tsx'), 'utf8');
+  const videoCss = readFileSync(resolve(testsDir, '../src/styles/canvas-video-node.css'), 'utf8');
+  assert.ok(xyFlowSrc.includes('preventScrolling={false}'));
+  assert.ok(videoCss.includes('.video-node-interaction-layer:focus'));
+  assert.ok(clipCss.includes('left: 0;'));
 }
 
 console.log('canvas-generating-wave.test.ts passed');

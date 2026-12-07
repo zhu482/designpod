@@ -1,4 +1,4 @@
-import { GROUP_MEMBER_MIN } from "@opendesignbot/contracts";
+import { GROUP_MEMBER_MIN, SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX } from "@opendesignbot/contracts";
 import { GUEST_ROLE } from "../billing/billing.js";
 import type { PrismaClient } from "../database/client.js";
 import { runAsSystem } from "../database/row-security.js";
@@ -16,6 +16,7 @@ export function countUnreadInboxChats(
   // Cross-Space RLS bypass is restricted to this user's memberships.
   return runAsSystem("count unread inbox chats across the member's Spaces", async () => {
     const organizationId = await homeOrganizationId(prisma, { userId, spaceId });
+    const hiddenPrefixPattern = `${SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX}%`;
     const [result] = await prisma.$queryRaw<Array<{ count: number }>>`
       WITH member_spaces AS (
         SELECT m."spaceId" FROM space_members m
@@ -32,7 +33,8 @@ export function countUnreadInboxChats(
         AND t."externalConversationId" IS NULL
         AND (
           EXISTS (SELECT 1 FROM bots b WHERE b.id = t."botId"
-            AND b."spaceId" = t."spaceId" AND b."archivedAt" IS NULL)
+            AND b."spaceId" = t."spaceId" AND b."archivedAt" IS NULL
+            AND (b."spawnKey" IS NULL OR b."spawnKey" NOT LIKE ${hiddenPrefixPattern}))
           OR EXISTS (SELECT 1 FROM chat_groups g WHERE g.id = t."groupId"
             AND g."spaceId" = t."spaceId" AND g."archivedAt" IS NULL
             AND (SELECT count(*) FROM chat_group_members gm JOIN bots b ON b.id = gm."botId"

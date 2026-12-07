@@ -22720,3 +22720,162 @@ msgstr "Image"
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
 msgid "Model type"
 msgstr "Model type"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Workflow Copilot"
+msgstr "Workflow Copilot"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Workflow canvas"
+msgstr "Workflow canvas"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Clear workflow conversation"
+msgstr "Clear workflow conversation"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Cleared workflow conversation"
+msgstr "Cleared workflow conversation"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Failed to clear conversation"
+msgstr "Failed to clear conversation"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Failed to initialize workflow copilot"
+msgstr "Failed to initialize workflow copilot"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Preparing workflow copilot…"
+msgstr "Preparing workflow copilot…"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Dedicated workflow conversation"
+msgstr "Dedicated workflow conversation"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Isolated from canvas chat. Describe a flow to create, inspect capabilities, optimize nodes, or run tests."
+msgstr "Isolated from canvas chat. Describe a flow to create, inspect capabilities, optimize nodes, or run tests."
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Adjust \"{0}\", or type / for workflow actions…"
+msgstr "Adjust \"{0}\", or type / for workflow actions…"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Create a workflow, explore capabilities, or optimize steps (type / for commands)…"
+msgstr "Create a workflow, explore capabilities, or optimize steps (type / for commands)…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Media"
+msgstr "Media"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Approval"
+msgstr "Approval"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Artifact"
+msgstr "Artifact"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Canvas Op"
+msgstr "Canvas Op"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Step"
+msgstr "Step"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Create workflow"
+msgstr "Create workflow"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Design and save a new runnable workflow from your goal"
+msgstr "Design and save a new runnable workflow from your goal"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Describe the workflow goal, trigger, and desired outputs…"
+msgstr "Describe the workflow goal, trigger, and desired outputs…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optimize workflow"
+msgstr "Optimize workflow"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Audit prompts, branching, approvals, and bottlenecks on the active workflow"
+msgstr "Audit prompts, branching, approvals, and bottlenecks on the active workflow"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optional: specify what you want to improve or speed up…"
+msgstr "Optional: specify what you want to improve or speed up…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Add step"
+msgstr "Add step"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Insert a new node (AI, approval, condition, artifact, notify) into this workflow"
+msgstr "Insert a new node (AI, approval, condition, artifact, notify) into this workflow"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Describe the step to add and where it should connect…"
+msgstr "Describe the step to add and where it should connect…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Workflow capabilities"
+msgstr "Workflow capabilities"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Explore all supported node types, triggers, configured models, and channels"
+msgstr "Explore all supported node types, triggers, configured models, and channels"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optional: ask about a specific node type or integration…"
+msgstr "Optional: ask about a specific node type or integration…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Run / debug workflow"
+msgstr "Run / debug workflow"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Start the active workflow, inspect status, or diagnose and rerun failed steps"
+msgstr "Start the active workflow, inspect status, or diagnose and rerun failed steps"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optional: enter test input brief or describe a step failure…"
+msgstr "Optional: enter test input brief or describe a step failure…"
+
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Move chat to bottom center"
+msgstr "Move chat to bottom center"
+
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Dock chat to right floating panel"
+msgstr "Dock chat to right floating panel"
+
+#: apps/web/src/pages/shell/chat/chat-column.tsx
+msgid "Drag to resize chat width"
+msgstr "Drag to resize chat width"
+
+#: apps/web/src/pages/shell/chat/chat-column.tsx
+msgid "Drag horizontally to resize, double-click to reset"
+msgstr "Drag horizontally to resize, double-click to reset"
+
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Drag header to move, double-click to reset position"
+msgstr "Drag header to move, double-click to reset position"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Doc · {0}"
+msgstr "Doc · {0}"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Edit, polish, expand, or ask about this document…"
+msgstr "Edit, polish, expand, or ask about this document…"
+
+#: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
+msgid "Reset layout"
+msgstr "Reset layout"

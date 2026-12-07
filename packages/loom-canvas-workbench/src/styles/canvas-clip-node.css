@@ -142,9 +142,8 @@
 
 .canvas-workbench .clip-node-preview {
   position: absolute;
-  left: 50%;
+  left: 0;
   bottom: calc(100% + 12px);
-  transform: translateX(-50%);
   z-index: 12;
   width: 280px;
   height: 158px;
@@ -158,8 +157,10 @@
 
 .canvas-workbench .clip-canvas-node[data-preview-visible="true"] > .basic-output-primary-actions {
   top: auto;
-  bottom: calc(100% + 182px);
-  transform: translateX(-50%);
+  left: auto;
+  right: 0;
+  bottom: calc(100% + 12px);
+  transform: none;
 }
 
 .canvas-workbench .clip-node-preview-label {

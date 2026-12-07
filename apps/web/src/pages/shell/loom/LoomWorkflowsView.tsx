@@ -12,6 +12,7 @@ import {
   EdgeLabelRenderer,
   getBezierPath,
   LoomFlowCanvasShell,
+  onLoomCanvasEvent,
 } from "@loom/canvas-workbench";
 import type { LoomMediaModelsResult, LoomPersonalAsset } from "@loom/contracts/ipc";
 import type {
@@ -60,6 +61,7 @@ import {
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../../components/ConfirmDialog";
 import {
@@ -69,10 +71,15 @@ import {
   loomPersonalAssetsApi,
   loomWorkflowsApi,
 } from "../../../lib/loom/loom-api-client";
-import { emitLoomWorkflowsChanged } from "../../../lib/loom/loom-workflow-bridge";
+import {
+  emitLoomWorkflowsChanged,
+  LOOM_WORKFLOWS_CHANGED_EVENT,
+} from "../../../lib/loom/loom-workflow-bridge";
 import { connectedModelOptions } from "../../../lib/models/model-catalog";
 import { useSpaceQueries } from "../../../lib/query/query";
 import { useSpaceRpc } from "../../../lib/query/space-rpc";
+import { collectReadyModelsForSurface } from "../../model-settings/LoomMediaConfigSection";
+import type { WorkflowComposerScope } from "../composer/workflow-focus-context";
 import { ShellTopBarSlot } from "../shell-topbar-context";
 import { normalizeConditionRoutes } from "./LoomWorkflowConditionCard";
 import type { LoomWorkflowBotOption, LoomWorkflowFlowNodeData } from "./LoomWorkflowNodeCard";
@@ -87,6 +94,8 @@ interface LoomWorkflowsViewProps {
   onOpenCanvasCard?: (target: { projectId: string; cardId: string }) => void;
   onOpenLibrary?: () => void;
   onOpenMessagingSettings?: () => void;
+  floatingComposer?: ReactNode;
+  onWorkflowScopeChange?: (scope: WorkflowComposerScope | null) => void;
 }
 
 type SidebarFilter = "all" | "running" | "waiting";
@@ -414,6 +423,8 @@ export function LoomWorkflowsView({
   onOpenCanvasCard,
   onOpenLibrary,
   onOpenMessagingSettings,
+  floatingComposer,
+  onWorkflowScopeChange,
 }: LoomWorkflowsViewProps) {
   const { t, i18n } = useLingui();
   const [summaries, setSummaries] = useState<LoomWorkflowSummary[]>([]);
@@ -524,6 +535,20 @@ export function LoomWorkflowsView({
 
   const saveTimerRef = useRef<number | null>(null);
   const pendingWorkflowRef = useRef<LoomWorkflowDefinition | null>(null);
+  const summariesRef = useRef<LoomWorkflowSummary[]>(summaries);
+  summariesRef.current = summaries;
+  const selectedIdRef = useRef<string | null>(selectedId);
+  selectedIdRef.current = selectedId;
+  const selfEmitCountRef = useRef(0);
+
+  const notifyWorkflowChanged = useCallback((workflowId?: string | null) => {
+    selfEmitCountRef.current += 1;
+    try {
+      emitLoomWorkflowsChanged(workflowId);
+    } finally {
+      selfEmitCountRef.current = Math.max(0, selfEmitCountRef.current - 1);
+    }
+  }, []);
 
   const activeRun = useMemo(() => {
     if (activeRunId) {
@@ -531,6 +556,32 @@ export function LoomWorkflowsView({
     }
     return runs[0] ?? null;
   }, [runs, activeRunId]);
+
+  const selectedWorkflowNode = useMemo(() => {
+    if (!workflow || selectedNodeIds.length !== 1) return null;
+    const targetId = selectedNodeIds[0];
+    return workflow.nodes.find((n) => n.id === targetId) ?? null;
+  }, [selectedNodeIds, workflow]);
+
+  const clearSelectedWorkflowNode = useCallback(() => {
+    setSelectedNodeIds([]);
+  }, []);
+
+  useEffect(() => {
+    if (!onWorkflowScopeChange) return;
+    onWorkflowScopeChange({
+      workflow,
+      selectedNode: selectedWorkflowNode,
+      latestRun: activeRun,
+      onClearSelectedNode: clearSelectedWorkflowNode,
+    });
+  }, [activeRun, clearSelectedWorkflowNode, onWorkflowScopeChange, selectedWorkflowNode, workflow]);
+
+  useEffect(() => {
+    return () => {
+      onWorkflowScopeChange?.(null);
+    };
+  }, [onWorkflowScopeChange]);
 
   const refreshSummaries = useCallback(async (selectFallbackId?: string) => {
     try {
@@ -548,38 +599,94 @@ export function LoomWorkflowsView({
     }
   }, [t]);
 
-  const loadWorkflowDetail = useCallback(async (wfId: string) => {
-    try {
-      const res = await loomWorkflowsApi.get(wfId);
-      let loadedWorkflow = res.workflow;
-      if (loadedWorkflow.nodes.length >= 2 && hasCrampedNodeOverlap(loadedWorkflow.nodes)) {
-        const posMap = buildAutoLayoutPositions(loadedWorkflow.nodes, loadedWorkflow.edges);
-        loadedWorkflow = {
-          ...loadedWorkflow,
-          nodes: loadedWorkflow.nodes.map((n) => ({
-            ...n,
-            position: posMap[n.id] ?? n.position,
-          })),
-        };
-        void loomWorkflowsApi
-          .update(loadedWorkflow.id, {
-            name: loadedWorkflow.name,
-            description: loadedWorkflow.description,
-            nodes: loadedWorkflow.nodes,
-            edges: loadedWorkflow.edges,
-          })
-          .catch(() => {});
+  const loadWorkflowDetail = useCallback(
+    async (wfId: string, options?: { preserveSelection?: boolean }) => {
+      try {
+        const res = await loomWorkflowsApi.get(wfId);
+        let loadedWorkflow = res.workflow;
+        if (loadedWorkflow.nodes.length >= 2 && hasCrampedNodeOverlap(loadedWorkflow.nodes)) {
+          const posMap = buildAutoLayoutPositions(loadedWorkflow.nodes, loadedWorkflow.edges);
+          loadedWorkflow = {
+            ...loadedWorkflow,
+            nodes: loadedWorkflow.nodes.map((n) => ({
+              ...n,
+              position: posMap[n.id] ?? n.position,
+            })),
+          };
+          void loomWorkflowsApi
+            .update(loadedWorkflow.id, {
+              name: loadedWorkflow.name,
+              description: loadedWorkflow.description,
+              nodes: loadedWorkflow.nodes,
+              edges: loadedWorkflow.edges,
+            })
+            .catch(() => {});
+        }
+        setWorkflow(loadedWorkflow);
+        setTitleDraft(loadedWorkflow.name);
+        setRuns(res.runs);
+        setActiveRunId(res.runs[0]?.id ?? null);
+        if (options?.preserveSelection) {
+          const validIds = new Set(loadedWorkflow.nodes.map((n) => n.id));
+          setSelectedNodeIds((prev) => prev.filter((id) => validIds.has(id)));
+        } else {
+          setSelectedNodeIds([]);
+          setSelectedEdgeIds([]);
+        }
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : t`Failed to load workflow details`);
       }
-      setWorkflow(loadedWorkflow);
-      setTitleDraft(loadedWorkflow.name);
-      setRuns(res.runs);
-      setActiveRunId(res.runs[0]?.id ?? null);
-      setSelectedNodeIds([]);
-      setSelectedEdgeIds([]);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t`Failed to load workflow details`);
-    }
-  }, [t]);
+    },
+    [t],
+  );
+
+  // Live-sync workflow canvas whenever external AI workflow tools create/patch/delete/run a workflow
+  useEffect(() => {
+    const onExternalWorkflowsChanged = (event: Event) => {
+      if (selfEmitCountRef.current > 0) return;
+      const explicitId = (event as CustomEvent<{ workflowId?: string | null }>).detail?.workflowId;
+      void (async () => {
+        try {
+          const prevIds = new Set(summariesRef.current.map((s) => s.workflow.id));
+          const res = await loomWorkflowsApi.list();
+          setSummaries(res.workflows);
+          const currentId = selectedIdRef.current;
+
+          const newlyCreated = res.workflows.find((s) => !prevIds.has(s.workflow.id))?.workflow.id;
+          const targetId =
+            (explicitId && res.workflows.some((s) => s.workflow.id === explicitId)
+              ? explicitId
+              : null) ??
+            newlyCreated ??
+            (currentId && res.workflows.some((s) => s.workflow.id === currentId)
+              ? currentId
+              : res.workflows[0]?.workflow.id ?? null);
+
+          if (!targetId) {
+            setSelectedId(null);
+            setWorkflow(null);
+            setRuns([]);
+            setActiveRunId(null);
+            return;
+          }
+
+          if (targetId !== currentId) {
+            setSelectedId(targetId);
+            await loadWorkflowDetail(targetId);
+            window.setTimeout(() => canvasApiRef.current?.fitView(0.18), 80);
+          } else {
+            await loadWorkflowDetail(targetId, { preserveSelection: true });
+          }
+        } catch {
+          // Non-fatal background refresh
+        }
+      })();
+    };
+    window.addEventListener(LOOM_WORKFLOWS_CHANGED_EVENT, onExternalWorkflowsChanged);
+    return () => {
+      window.removeEventListener(LOOM_WORKFLOWS_CHANGED_EVENT, onExternalWorkflowsChanged);
+    };
+  }, [loadWorkflowDetail]);
 
   const refreshAssets = useCallback(async () => {
     try {
@@ -625,14 +732,47 @@ export function LoomWorkflowsView({
     }
   };
 
+  const loadReadyMediaModels = useCallback(async () => {
+    try {
+      const [modelsRes, configRes] = await Promise.all([
+        loomMediaApi.getModels(),
+        loomMediaApi.getConfig(false).catch(() => null),
+      ]);
+      if (!configRes) {
+        setMediaModels(modelsRes);
+        return;
+      }
+      const readyImages = collectReadyModelsForSurface("image", modelsRes, configRes).map(
+        (entry) => entry.model,
+      );
+      const readyVideos = collectReadyModelsForSurface("video", modelsRes, configRes).map(
+        (entry) => entry.model,
+      );
+      const readyMusic = collectReadyModelsForSurface("music", modelsRes, configRes).map(
+        (entry) => entry.model,
+      );
+      setMediaModels({
+        ...modelsRes,
+        image: readyImages,
+        video: readyVideos,
+        music: readyMusic,
+      });
+    } catch {
+      // Non-fatal if media bridge is unavailable
+    }
+  }, []);
+
   useEffect(() => {
     void refreshSummaries();
     void refreshAssets();
-    void loomMediaApi
-      .getModels()
-      .then((res) => setMediaModels(res))
-      .catch(() => {});
-  }, [refreshSummaries, refreshAssets]);
+    void loadReadyMediaModels();
+  }, [refreshSummaries, refreshAssets, loadReadyMediaModels]);
+
+  useEffect(() => {
+    return onLoomCanvasEvent("loom:media-config-saved", () => {
+      void loadReadyMediaModels();
+    });
+  }, [loadReadyMediaModels]);
 
   useEffect(() => {
     const onChanged = () => {
@@ -736,7 +876,7 @@ export function LoomWorkflowsView({
       setSummaries((prev) =>
         prev.map((s) => (s.workflow.id === res.workflow.id ? { ...s, workflow: res.workflow } : s)),
       );
-      emitLoomWorkflowsChanged(res.workflow.id);
+      notifyWorkflowChanged(res.workflow.id);
     } catch (err) {
       setSavingStatus("idle");
       toast.error(err instanceof Error ? err.message : t`Failed to save workflow`);
@@ -954,7 +1094,7 @@ export function LoomWorkflowsView({
         ],
       });
       await refreshSummaries(res.workflow.id);
-      emitLoomWorkflowsChanged(res.workflow.id);
+      notifyWorkflowChanged(res.workflow.id);
       toast.success(t`Workflow created`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t`Failed to create workflow`);
@@ -972,7 +1112,7 @@ export function LoomWorkflowsView({
     if (!ok) return;
     try {
       await loomWorkflowsApi.remove(id);
-      emitLoomWorkflowsChanged(id);
+      notifyWorkflowChanged(id);
       toast.success(t`Workflow deleted`);
       await refreshSummaries();
     } catch (err) {
@@ -2225,6 +2365,7 @@ export function LoomWorkflowsView({
               </div>
             </aside>
           )}
+          {floatingComposer}
         </main>
       </div>
 

@@ -8,41 +8,18 @@ import {
   ExternalLink,
   Home,
   Images,
-  Monitor,
   PanelTopOpen,
   Plus,
   RotateCw,
   Search,
-  Smartphone,
   X,
 } from "lucide-react";
 import React from "react";
+import { BrowserInspirationHome, resolveBrowserAddressInput } from "./browser-inspiration";
 import { buildLoomFileUrl } from "./ipc-transport";
 import { formatWorkspaceFileTitle } from "./html-thumbnail";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
 import type { LoomCanvasBackend, LoomCanvasFileInfo, LoomCollectorBrowserState } from "./types";
-
-interface InspirationSite {
-  readonly name: string;
-  readonly nameEn?: string;
-  readonly url: string;
-  readonly desc: string;
-  readonly descEn: string;
-  readonly badge: string;
-  readonly badgeEn?: string;
-  readonly color: string;
-}
-
-const INSPIRATION_SITES: readonly InspirationSite[] = [
-  { name: "Dribbble", url: "https://dribbble.com", desc: "UI 与视觉灵感", descEn: "UI & visual inspiration", badge: "Dr", color: "#ea4c89" },
-  { name: "Behance", url: "https://www.behance.net", desc: "完整设计案例", descEn: "Full design case studies", badge: "Bē", color: "#1769ff" },
-  { name: "Pinterest", url: "https://www.pinterest.com", desc: "情绪板与配图", descEn: "Moodboards & visual references", badge: "P", color: "#e60023" },
-  { name: "Mobbin", url: "https://mobbin.com", desc: "产品界面参考", descEn: "Product UI references", badge: "Mb", color: "#171717" },
-  { name: "花瓣", nameEn: "Huaban", url: "https://huaban.com", desc: "中文设计素材", descEn: "Chinese design gallery", badge: "花", badgeEn: "Hb", color: "#f43f5e" },
-  { name: "Awwwards", url: "https://www.awwwards.com", desc: "先锋网页动效", descEn: "Avant-garde web & motion", badge: "W.", color: "#262626" },
-  { name: "Godly", url: "https://godly.website", desc: "精品官网合集", descEn: "Curated web showcase", badge: "G", color: "#6366f1" },
-  { name: "小红书", nameEn: "Xiaohongshu", url: "https://www.xiaohongshu.com", desc: "视觉与生活方式", descEn: "Visuals & lifestyle", badge: "红", badgeEn: "X", color: "#ff2442" },
-];
 
 const EMPTY_STATE: LoomCollectorBrowserState = {
   url: "",
@@ -53,16 +30,6 @@ const EMPTY_STATE: LoomCollectorBrowserState = {
   viewportMode: "mobile",
   loadError: null,
 };
-
-function resolveAddressInput(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (!/\s/.test(trimmed) && (trimmed.includes(".") || /^localhost(:\d+)?(\/|$)/i.test(trimmed))) {
-    return `https://${trimmed}`;
-  }
-  return `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
-}
 
 function formatDisplayUrl(raw: string): string {
   if (!raw) return "";
@@ -143,10 +110,11 @@ export function CollectorBrowserTab({
       .collectorBrowserGetState?.()
       .then((state) => {
         if (!mounted || !state) return;
-        setBrowserState(state);
-        onStateChange?.(state);
+        const normalizedState: LoomCollectorBrowserState = { ...state, viewportMode: "mobile" };
+        setBrowserState(normalizedState);
+        onStateChange?.(normalizedState);
         if (!editingAddressRef.current) {
-          setAddressDraft(formatDisplayUrl(state.url));
+          setAddressDraft(formatDisplayUrl(normalizedState.url));
         }
       })
       .catch(() => undefined);
@@ -159,10 +127,11 @@ export function CollectorBrowserTab({
   React.useEffect(() => {
     const unsub = backend.subscribeCollectorBrowserEvent?.((event) => {
       if (event.type === "state") {
-        setBrowserState(event.state);
-        onStateChange?.(event.state);
+        const normalizedState: LoomCollectorBrowserState = { ...event.state, viewportMode: "mobile" };
+        setBrowserState(normalizedState);
+        onStateChange?.(normalizedState);
         if (!editingAddressRef.current) {
-          setAddressDraft(formatDisplayUrl(event.state.url));
+          setAddressDraft(formatDisplayUrl(normalizedState.url));
         }
       } else if (event.type === "captured-to-canvas") {
         if (event.agentId === agentId) {
@@ -311,20 +280,21 @@ export function CollectorBrowserTab({
 
   const navigate = React.useCallback(
     async (
-      action: "load" | "back" | "forward" | "reload" | "home" | "set-mode",
-      options?: { url?: string; mode?: "mobile" | "desktop" },
+      action: "load" | "back" | "forward" | "reload" | "home",
+      options?: { url?: string },
     ) => {
       if (!backend.collectorBrowserNavigate) return;
       try {
         const next = await backend.collectorBrowserNavigate({
           action,
           ...(options?.url ? { url: options.url } : {}),
-          ...(options?.mode ? { mode: options.mode } : {}),
+          ...(action === "load" ? { mode: "mobile" as const } : {}),
         });
-        setBrowserState(next);
-        onStateChange?.(next);
+        const normalizedNext: LoomCollectorBrowserState = { ...next, viewportMode: "mobile" };
+        setBrowserState(normalizedNext);
+        onStateChange?.(normalizedNext);
         if (!editingAddressRef.current) {
-          setAddressDraft(formatDisplayUrl(next.url));
+          setAddressDraft(formatDisplayUrl(normalizedNext.url));
         }
       } catch (error) {
         onNotice(error instanceof Error ? error.message : t("页面加载失败", "Failed to load page"));
@@ -333,12 +303,19 @@ export function CollectorBrowserTab({
     [backend, locale, onNotice, onStateChange],
   );
 
+  const handleOpenRawQuery = React.useCallback(
+    (raw: string) => {
+      const resolved = resolveBrowserAddressInput(raw);
+      if (!resolved) return;
+      setEditingAddress(false);
+      void navigate("load", { url: resolved });
+    },
+    [navigate],
+  );
+
   const handleSubmitAddress = (event: React.FormEvent) => {
     event.preventDefault();
-    const resolved = resolveAddressInput(addressDraft);
-    if (!resolved) return;
-    setEditingAddress(false);
-    void navigate("load", { url: resolved });
+    handleOpenRawQuery(addressDraft);
   };
 
   const onStateChangeRef = React.useRef(onStateChange);
@@ -393,13 +370,13 @@ export function CollectorBrowserTab({
       if (!target) return null;
       const rect = target.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return null;
-      const vw = liveFrame?.width || (browserState.viewportMode === "desktop" ? 1280 : 430);
-      const vh = liveFrame?.height || (browserState.viewportMode === "desktop" ? 800 : 844);
+      const vw = liveFrame?.width || 430;
+      const vh = liveFrame?.height || 844;
       const x = Math.max(0, Math.min(vw, Math.round(((clientX - rect.left) / rect.width) * vw)));
       const y = Math.max(0, Math.min(vh, Math.round(((clientY - rect.top) / rect.height) * vh)));
       return { x, y };
     },
-    [browserState.viewportMode, liveFrame?.height, liveFrame?.width],
+    [liveFrame?.height, liveFrame?.width],
   );
 
   const sendBrowserInput = React.useCallback(
@@ -491,7 +468,7 @@ export function CollectorBrowserTab({
         detail: {
           url: browserState.url || "",
           title: browserState.title || t("浏览器", "Browser"),
-          mode: browserState.viewportMode || "desktop",
+          mode: "mobile",
         },
       }),
     );
@@ -506,11 +483,6 @@ export function CollectorBrowserTab({
     }
   };
 
-  const handleToggleMode = () => {
-    const nextMode = browserState.viewportMode === "mobile" ? "desktop" : "mobile";
-    void navigate("set-mode", { mode: nextMode });
-  };
-
   const handleOpenInBuiltIn = () => {
     if (!browserState.url) return;
     if (backend.openInBuiltInBrowser) {
@@ -521,7 +493,6 @@ export function CollectorBrowserTab({
   };
 
   const hasPage = Boolean(browserState.url);
-  const isMobile = browserState.viewportMode !== "desktop";
 
   return (
     <div className="loom-collector-tab" data-testid="loom-collector-tab">
@@ -551,8 +522,8 @@ export function CollectorBrowserTab({
         <button
           type="button"
           className="loom-collector-nav-btn"
-          title={t("灵感导航", "Inspiration home")}
-          aria-label={t("灵感导航", "Inspiration home")}
+          title={t("灵感首页", "Inspiration home")}
+          aria-label={t("灵感首页", "Inspiration home")}
           disabled={!hasPage}
           onClick={() => void navigate("home")}
         >
@@ -581,33 +552,6 @@ export function CollectorBrowserTab({
 
         <button
           type="button"
-          className={`loom-collector-nav-btn${isMobile ? " is-mode-active" : ""}`}
-          title={
-            isMobile
-              ? t("当前：手机视图（点此切换为桌面视图）", "Current: Mobile view (click for Desktop)")
-              : t("当前：桌面视图（点此切换为手机视图）", "Current: Desktop view (click for Mobile)")
-          }
-          aria-label={isMobile ? t("切换为桌面视图", "Switch to desktop view") : t("切换为手机视图", "Switch to mobile view")}
-          onClick={handleToggleMode}
-        >
-          {isMobile ? <Smartphone size={13.5} /> : <Monitor size={13.5} />}
-        </button>
-
-        {backend.collectorBrowserExtractPage ? (
-          <button
-            type="button"
-            className={`loom-collector-nav-btn${extractedImages !== null ? " is-mode-active" : ""}`}
-            title={t("扒取本页图片", "Extract page images")}
-            aria-label={t("扒取本页图片", "Extract page images")}
-            disabled={!hasPage || extractingImages || Boolean(browserState.loadError)}
-            onClick={() => void handleExtractImages()}
-          >
-            <Images size={13.5} />
-          </button>
-        ) : null}
-
-        <button
-          type="button"
           className="loom-collector-nav-btn"
           title={t("放到画布（创建浏览器节点）", "Add to canvas (create browser node)")}
           aria-label={t("放到画布", "Add to canvas")}
@@ -615,29 +559,46 @@ export function CollectorBrowserTab({
         >
           <PanelTopOpen size={13.5} />
         </button>
-
-        <button
-          type="button"
-          className="loom-collector-capture-btn"
-          title={t("截取当前画面到画布", "Capture screenshot to canvas")}
-          aria-label={t("截取当前画面到画布", "Capture screenshot to canvas")}
-          disabled={!hasPage || capturing || Boolean(browserState.loadError)}
-          onClick={() => void handleCaptureViewport("canvas")}
-        >
-          <Camera size={14} />
-        </button>
-
-        <button
-          type="button"
-          className="loom-collector-nav-btn"
-          title={t("截取当前画面存到资料库", "Capture screenshot to library")}
-          aria-label={t("截取当前画面存到资料库", "Capture screenshot to library")}
-          disabled={!hasPage || capturing || Boolean(browserState.loadError)}
-          onClick={() => void handleCaptureViewport("personal-asset")}
-        >
-          <BookmarkPlus size={13.5} />
-        </button>
       </div>
+
+      {hasPage && !browserState.loadError ? (
+        <div className="loom-collector-actions-bar">
+          {backend.collectorBrowserExtractPage ? (
+            <button
+              type="button"
+              className={`loom-collector-action-pill${extractedImages !== null ? " is-active" : ""}`}
+              title={t("扒取本页图片", "Extract page images")}
+              disabled={extractingImages}
+              onClick={() => void handleExtractImages()}
+            >
+              <Images size={12.5} />
+              <span>{t("扒图", "Images")}</span>
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            className="loom-collector-action-pill is-primary"
+            title={t("截取当前画面到画布", "Capture screenshot to canvas")}
+            disabled={capturing}
+            onClick={() => void handleCaptureViewport("canvas")}
+          >
+            <Camera size={12.5} />
+            <span>{t("截屏到画布", "To canvas")}</span>
+          </button>
+
+          <button
+            type="button"
+            className="loom-collector-action-pill"
+            title={t("截取当前画面存到资料库", "Capture screenshot to library")}
+            disabled={capturing}
+            onClick={() => void handleCaptureViewport("personal-asset")}
+          >
+            <BookmarkPlus size={12.5} />
+            <span>{t("存资料库", "Save")}</span>
+          </button>
+        </div>
+      ) : null}
 
       <div className="loom-collector-stage">
         {hasPage ? (
@@ -802,33 +763,17 @@ export function CollectorBrowserTab({
             </div>
           )
         ) : (
-          <div className="loom-collector-home" data-testid="loom-collector-home">
-            <div className="loom-collector-home-label">{t("常用灵感站点", "Popular Inspiration Sites")}</div>
-            <div className="loom-collector-site-grid">
-              {INSPIRATION_SITES.map((site) => (
-                <button
-                  key={site.url}
-                  type="button"
-                  className="loom-collector-site-card"
-                  onClick={() => void navigate("load", { url: site.url })}
-                >
-                  <span className="loom-collector-site-badge" style={{ background: site.color }}>
-                    {zh ? site.badge : (site.badgeEn ?? site.badge)}
-                  </span>
-                  <span className="loom-collector-site-meta">
-                    <strong>{zh ? site.name : (site.nameEn ?? site.name)}</strong>
-                    <span>{zh ? site.desc : site.descEn}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-            <p className="loom-collector-home-tip">
-              {t(
-                "浏览时右键网页图片即可添加到画布，或点右上角相机截屏",
-                "Right-click any image while browsing to add it to canvas, or use the camera button to screenshot.",
-              )}
-            </p>
-          </div>
+          <BrowserInspirationHome
+            variant="compact"
+            locale={locale}
+            testId="loom-collector-home"
+            onOpenUrl={(url) => void navigate("load", { url })}
+            onSubmitQuery={handleOpenRawQuery}
+            footerTip={t(
+              "浏览时右键网页图片即可添加到画布，或点击上方截屏按钮",
+              "Right-click any image while browsing to add it to canvas, or use the capture bar above.",
+            )}
+          />
         )}
       </div>
 

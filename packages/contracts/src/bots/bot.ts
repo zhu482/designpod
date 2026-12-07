@@ -11,6 +11,16 @@ import { DisabledBuiltinToolsSchema } from "./builtin-tools.js";
 /** The spawn key of the bot a new account starts with. */
 export const FIRST_BOT_SPAWN_KEY = "onboarding:first";
 
+/** Prefix reserved for hidden internal system assistants excluded from rosters, docks, and search. */
+export const SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX = "system:";
+
+/** Dedicated hidden copilot backing the Workflows editor chat surface. */
+export const WORKFLOW_COPILOT_SPAWN_KEY = `${SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX}loom-workflow-copilot`;
+
+export function isSystemHiddenBotSpawnKey(spawnKey: string | null | undefined): boolean {
+  return typeof spawnKey === "string" && spawnKey.startsWith(SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX);
+}
+
 export const AgentSecretSchema = z.object({
   id: Id,
   name: z.string().regex(AGENT_SECRET_NAME_PATTERN),

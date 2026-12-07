@@ -1,5 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import type {
   LoomCliCatalogSnapshot,
   LoomCliProviderId,
@@ -337,6 +338,7 @@ export function ModelSettingsOverlay({
         MEDIA_READY_COUNT_QUERY_KEY,
         computeMediaReadyCounts(modelsRes.providers, configRes),
       );
+      emitLoomCanvasEvent("loom:media-config-saved");
     } catch {
       // Gracefully ignore when media routes are unavailable.
     }
@@ -441,6 +443,7 @@ export function ModelSettingsOverlay({
     void queryClient.invalidateQueries({ queryKey: queries.models.credentials.key() });
     void queryClient.invalidateQueries({ queryKey: queries.models.list.key() });
     void queryClient.invalidateQueries({ queryKey: queries.models.forRole.key() });
+    emitLoomCanvasEvent("loom:media-config-saved");
   }, [queryClient, queries]);
 
   const handleToggleCliEnabled = useCallback(

@@ -1,5 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@loom/canvas-workbench";
+import {
+  emitLoomCanvasEvent,
+  onLoomCanvasEvent,
+  tagFileWithCanvasNode,
+} from "@loom/canvas-workbench";
 import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
 import type { Bot } from "@opendesignbot/contracts";
 import { DEFAULT_NEW_BOT_AVATAR_SET } from "@opendesignbot/contracts";
@@ -8,7 +12,7 @@ import { bestEffort } from "@opendesignbot/logging/best-effort";
 import { BotAvatar, Button, toast } from "@opendesignbot/ui-web";
 import { useIsMobile } from "@opendesignbot/ui-web/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Maximize2, Plus } from "lucide-react";
+import { ChevronDown, Maximize2, PanelBottom, PanelRight, Plus } from "lucide-react";
 import type { Ref, RefObject } from "react";
 import {
   lazy,
@@ -68,7 +72,12 @@ import { SpaceRpcProvider } from "../lib/query/space-rpc";
 import { InboundOriginProvider } from "../lib/routines/inbound-url";
 import type { CreateBotDialogInput } from "./shell/bots/create-bot-dialog";
 import { useTeaching } from "./shell/bots/use-teaching";
-import { ChatColumn, type FloatingDrawerController } from "./shell/chat/chat-column";
+import {
+  ChatColumn,
+  type FloatingChatPlacement,
+  type FloatingDrawerController,
+  useFloatingChatPlacement,
+} from "./shell/chat/chat-column";
 import { useChatMenu } from "./shell/chat/chat-context-menu";
 import type { WorkspaceMode } from "./shell/chat/chat-header";
 import { ChatHeader } from "./shell/chat/chat-header";
@@ -82,6 +91,7 @@ import { useThreadSync } from "./shell/chat/use-thread-sync";
 import { useTranscriptView } from "./shell/chat/use-transcript-view";
 import type { CanvasDetailComposerScope } from "./shell/composer/chat-composer-area";
 import { ChatComposerArea } from "./shell/composer/chat-composer-area";
+import type { WorkflowComposerScope } from "./shell/composer/workflow-focus-context";
 import { useComposerActions } from "./shell/composer/use-composer-actions";
 import { useComposerMentions } from "./shell/composer/use-composer-mentions";
 import { useComposerModelShortcuts } from "./shell/composer/use-composer-model-shortcuts";
@@ -91,6 +101,7 @@ import { useComputerControls, useComputerState } from "./shell/computers/use-com
 import { HostComputerPrompt } from "./shell/host-computer-prompt";
 import { KeyboardShortcutsDialog } from "./shell/keyboard-shortcuts-dialog";
 import { LoomAgentDockOverlay } from "./shell/loom/LoomAgentDock";
+import { WorkflowFloatingChatDock } from "./shell/loom/WorkflowFloatingChatDock";
 import type { InspirationHubTab } from "./shell/loom/LoomInspirationView";
 import type { ScreenshotActionKind } from "./shell/loom/LoomScreenshotOverlay";
 import type { ScreenshotLibraryDraft } from "./shell/loom/LoomScreenshotSaveLibraryModal";
@@ -308,6 +319,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   );
   const floatingDrawerControllerRef = useRef<FloatingDrawerController | null>(null);
   const canvasTranscriptScrollRef = useRef<HTMLDivElement | null>(null);
+  const [floatingChatPlacement, setFloatingChatPlacement] = useFloatingChatPlacement();
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleInitialRoutineId, setScheduleInitialRoutineId] = useState<string | null>(null);
   const [scheduleInitialDraft, setScheduleInitialDraft] = useState<{
@@ -319,6 +331,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const [marketplaceTab, setMarketplaceTab] = useState<"apps" | "assistants" | "skills">("apps");
   const [workflowsOpen, setWorkflowsOpen] = useState(false);
   const [workflowsInitialId, setWorkflowsInitialId] = useState<string | null>(null);
+  const [workflowComposerScope, setWorkflowComposerScope] = useState<WorkflowComposerScope | null>(
+    null,
+  );
   const [topbarSlotEl, setTopbarSlotEl] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (overlay) {
@@ -1068,10 +1083,26 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     />
   );
 
+  const isBottomOnlyDetail =
+    workspaceMode === "canvas" &&
+    !canvasDetailTabOpen &&
+    (canvasDetailScope?.kind === "webpage" || canvasDetailScope?.kind === "presentation");
+  const effectiveCanvasFloatingPlacement: FloatingChatPlacement = isBottomOnlyDetail
+    ? "bottom"
+    : floatingChatPlacement;
+
   const canvasFloatingDrawer =
     workspaceMode === "canvas" && !canvasDetailTabOpen ? (
       <>
-        <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-black/[0.06] bg-white px-4 dark:border-border/70 dark:bg-card">
+        <div
+          data-floating-drag-handle="true"
+          title={
+            effectiveCanvasFloatingPlacement === "right"
+              ? t`Drag header to move, double-click to reset position`
+              : undefined
+          }
+          className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-black/[0.06] bg-white px-4 dark:border-border/70 dark:bg-card"
+        >
           <div className="flex min-w-0 items-center gap-2">
             {active ? (
               <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-lg ring-1 ring-[#C7BEDB]/60">
@@ -1087,9 +1118,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             <span className="truncate text-body font-semibold text-foreground">
               {active?.name || activeGroup?.name || t`AI Bot`}
             </span>
-            {loom.activeProject?.title ? (
+            {canvasDetailScope?.scopeLabel || loom.activeProject?.title ? (
               <span className="truncate text-label text-muted-foreground">
-                · {loom.activeProject.title}
+                · {canvasDetailScope?.scopeLabel || loom.activeProject?.title}
               </span>
             ) : null}
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F4F2F7] px-2 py-0.5 text-caption font-medium text-foreground dark:bg-muted">
@@ -1100,6 +1131,34 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {!isBottomOnlyDetail ? (
+              <button
+                type="button"
+                data-testid="canvas-chat-placement-toggle"
+                onClick={() => {
+                  const next = effectiveCanvasFloatingPlacement === "right" ? "bottom" : "right";
+                  setFloatingChatPlacement(next);
+                  floatingDrawerControllerRef.current?.setOpen(true);
+                }}
+                title={
+                  effectiveCanvasFloatingPlacement === "right"
+                    ? t`Move chat to bottom center`
+                    : t`Dock chat to right floating panel`
+                }
+                aria-label={
+                  effectiveCanvasFloatingPlacement === "right"
+                    ? t`Move chat to bottom center`
+                    : t`Dock chat to right floating panel`
+                }
+                className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[#F5F5F7] hover:text-foreground dark:hover:bg-muted"
+              >
+                {effectiveCanvasFloatingPlacement === "right" ? (
+                  <PanelBottom className="size-3.5" />
+                ) : (
+                  <PanelRight className="size-3.5" />
+                )}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => {
@@ -1112,15 +1171,17 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             >
               <Maximize2 className="size-3.5" />
             </button>
-            <button
-              type="button"
-              onClick={() => floatingDrawerControllerRef.current?.setOpen(false)}
-              title={t`Collapse to input`}
-              aria-label={t`Collapse to input`}
-              className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[#F5F5F7] hover:text-foreground dark:hover:bg-muted"
-            >
-              <ChevronDown className="size-4" />
-            </button>
+            {effectiveCanvasFloatingPlacement !== "right" ? (
+              <button
+                type="button"
+                onClick={() => floatingDrawerControllerRef.current?.setOpen(false)}
+                title={t`Collapse to input`}
+                aria-label={t`Collapse to input`}
+                className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[#F5F5F7] hover:text-foreground dark:hover:bg-muted"
+              >
+                <ChevronDown className="size-4" />
+              </button>
+            ) : null}
           </div>
         </div>
         <div className="rk-canvas-mini-transcript relative flex h-[var(--floating-drawer-height,340px)] min-h-0 shrink flex-col overflow-hidden bg-muted/35 dark:bg-muted/15">
@@ -1128,6 +1189,31 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
         </div>
       </>
     ) : null;
+
+  const workflowFloatingComposer = workflowsOpen ? (
+    <WorkflowFloatingChatDock
+      rpc={rpc}
+      queries={queries}
+      spaceId={shellSpaceId}
+      userId={userId}
+      bootstrapMe={bootstrapMe}
+      sourceBotId={active?.id}
+      workflowScope={workflowComposerScope}
+      streamReplies={chatPreferences.streamReplies}
+      enterToSend={enterToSend}
+      showToolActivity={showToolActivity}
+      composerModelPickerEnabled={chatPreferences.composerModelPicker}
+      dictationTranscribe={voiceStatus ? Boolean(voiceStatus.transcribe) : undefined}
+      mentionTargets={composerMentionTargets}
+      navigate={navigate}
+      openSettings={openSettings}
+      openChatSettings={openChatSettings}
+      setPanel={setPanel}
+      setModelFocusRequest={setModelFocusRequest}
+      onOpenBot={openBot}
+      onAddRoutine={addSkillRoutine}
+    />
+  ) : null;
 
   const workflowBots = useMemo(
     () =>
@@ -1654,9 +1740,12 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                           const blobRes = await fetch(added.src, { credentials: "include" });
                           if (blobRes.ok) {
                             const blob = await blobRes.blob();
-                            attachedFile = new File([blob], filename, {
-                              type: added.contentType || blob.type || "image/webp",
-                            });
+                            attachedFile = tagFileWithCanvasNode(
+                              new File([blob], filename, {
+                                type: added.contentType || blob.type || "image/webp",
+                              }),
+                              added.cardId,
+                            );
                           }
                         }
                       } catch {
@@ -2145,6 +2234,8 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     setLibraryOpen(true);
                   }}
                   onOpenMessagingSettings={() => openSettings("messaging")}
+                  floatingComposer={workflowFloatingComposer}
+                  onWorkflowScopeChange={setWorkflowComposerScope}
                 />
               </Suspense>
             ) : null}
@@ -2283,6 +2374,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 hideTopFade={workspaceMode === "canvas"}
                 floatingComposer={workspaceMode === "canvas"}
                 floatingDrawerEnabled={workspaceMode === "canvas" && !canvasDetailTabOpen}
+                floatingPlacement={effectiveCanvasFloatingPlacement}
                 floatingDrawerControllerRef={floatingDrawerControllerRef}
                 floatingDrawer={canvasFloatingDrawer}
                 floatingStatus={
@@ -2340,7 +2432,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   />
                 }
                 composer={
-                  workspaceMode === "canvas" && canvasDetailTabOpen ? null : (
+                  workflowsOpen || (workspaceMode === "canvas" && canvasDetailTabOpen) ? null : (
                     <ChatComposerArea
                       composer={composer}
                       inGroup={inGroup}
@@ -2697,20 +2789,29 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             </BotsSidebarLayout>
           </div>
         </div>
-        <LoomAgentDockOverlay
-          bots={bots}
-          activeBotId={active?.id}
-          onOpenSettings={() => openSettings("agent-dock")}
-          onOpenInMain={(botIdToOpen) => {
-            setOverlay(null);
-            setInspirationOpen(false);
-            setLibraryOpen(false);
-            setScheduleOpen(false);
-            setMarketplaceOpen(false);
-            setWorkflowsOpen(false);
-            openBot(botIdToOpen);
-          }}
-        />
+        {(workflowsOpen && floatingChatPlacement === "right") ||
+        (effectiveCanvasFloatingPlacement === "right" &&
+          workspaceMode === "canvas" &&
+          !canvasDetailTabOpen &&
+          !inspirationOpen &&
+          !libraryOpen &&
+          !scheduleOpen &&
+          !marketplaceOpen) ? null : (
+          <LoomAgentDockOverlay
+            bots={bots}
+            activeBotId={active?.id}
+            onOpenSettings={() => openSettings("agent-dock")}
+            onOpenInMain={(botIdToOpen) => {
+              setOverlay(null);
+              setInspirationOpen(false);
+              setLibraryOpen(false);
+              setScheduleOpen(false);
+              setMarketplaceOpen(false);
+              setWorkflowsOpen(false);
+              openBot(botIdToOpen);
+            }}
+          />
+        )}
         {screenshotSession ? (
           <Suspense fallback={null}>
             <LoomScreenshotOverlay

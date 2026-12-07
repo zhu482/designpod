@@ -142,6 +142,7 @@ function LoomPopover({
         height: "auto",
         maxWidth: "calc(100vw - 24px)",
         maxHeight: "min(82vh, calc(100vh - 24px))",
+        overflowX: "hidden",
         overflowY: "auto",
         scrollbarWidth: "none",
         overscrollBehavior: "contain",

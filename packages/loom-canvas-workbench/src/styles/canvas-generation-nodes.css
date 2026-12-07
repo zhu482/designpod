@@ -21,6 +21,8 @@
 }
 .canvas-workbench .node-drag-surface {
   cursor: grab;
+}
+.canvas-workbench .node-inner > .node-drag-surface {
   /* 吃掉 node-inner 顶部与左右 padding，让拖动热区一直贴到卡片边缘，
      消除顶部靠边的死区；再用等量内边距把内容视觉位置补回来 */
   margin: -18px -18px 0;

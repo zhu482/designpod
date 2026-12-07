@@ -84,8 +84,12 @@ describe("loom workflow tools", () => {
 
     const listed = await runTool("loom_list_workflows", ctx, {});
     expect(listed.ok).toBe(true);
-    const workflows = listed.workflows as Array<{ id: string; name: string }>;
-    expect(workflows.length).toBeGreaterThan(0);
+    expect(Array.isArray(listed.workflows)).toBe(true);
+
+    const presetsRes = await runTool("loom_list_workflows", ctx, { action: "list_presets" });
+    expect(presetsRes.ok).toBe(true);
+    const presets = presetsRes.presets as Array<{ id: string; name: string }>;
+    expect(presets.length).toBeGreaterThan(0);
 
     const simpleWf = store.create({
       name: "本地轻量生成测试流",
@@ -108,6 +112,11 @@ describe("loom workflow tools", () => {
       ],
       edges: [{ id: "e-1", source: "trig-1", target: "llm-1" }],
     });
+
+    const listedAfterCreate = await runTool("loom_list_workflows", ctx, {});
+    expect(listedAfterCreate.ok).toBe(true);
+    const workflows = listedAfterCreate.workflows as Array<{ id: string; name: string }>;
+    expect(workflows.some((w) => w.id === simpleWf.id)).toBe(true);
 
     const detail = await runTool("loom_list_workflows", ctx, { workflow_id: simpleWf.id });
     expect(detail.ok).toBe(true);
@@ -238,6 +247,92 @@ describe("loom workflow tools", () => {
     expect(updated.action).toBe("updated");
     expect((updated.workflow as { name: string }).name).toBe("AI 搭建的新品策划流 v2");
     expect((updated.warnings as string[])[0]).toContain("schedule/webhook");
+  });
+
+  it("exposes live workflow capabilities and supports incremental patch, duplicate, and delete", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+
+    // 1. Capabilities introspection
+    const caps = await runTool("loom_list_workflows", ctx, { action: "capabilities" });
+    expect(caps.ok).toBe(true);
+    expect(caps.action).toBe("capabilities");
+    const catalog = caps.nodeCatalog as Array<{ kind: string }>;
+    expect(catalog.map((c) => c.kind)).toEqual(
+      expect.arrayContaining(["trigger", "asset", "llm", "condition", "approval", "artifact", "notify"]),
+    );
+    expect(Array.isArray(caps.notificationChannels)).toBe(true);
+    expect(caps.librarySummary).toBeTruthy();
+
+    // 2. Create base workflow
+    const created = await runTool("loom_save_workflow", ctx, {
+      name: "主视觉海报流",
+      nodes: [
+        { id: "n-trig", kind: "trigger", title: "入口", config: { triggerType: "manual", defaultInput: "新品发布" } },
+        { id: "n-llm", kind: "llm", title: "创意策划", config: { executionMode: "model", model: "gpt-4o", prompt: "策划：{{input}}" } },
+        { id: "n-img", kind: "artifact", title: "生成海报", config: { kind: "image", aspect: "3:4", prompt: "{{input}}" } },
+      ],
+      edges: [
+        { source: "n-trig", target: "n-llm" },
+        { source: "n-llm", target: "n-img" },
+      ],
+    });
+    expect(created.ok).toBe(true);
+    const wfId = (created.workflow as { id: string }).id;
+
+    // 3. Surgical patch: merge config on n-llm (keeping model='gpt-4o'), insert approval, rewire edges
+    const patched = await runTool("loom_save_workflow", ctx, {
+      action: "patch",
+      workflow_id: wfId,
+      patch_nodes: [
+        { id: "n-llm", title: "资深创意策划", config: { prompt: "深度策划：{{input}}" } },
+      ],
+      add_nodes: [
+        { id: "n-appr", kind: "approval", title: "风格拍板", config: { mode: "ai" } },
+      ],
+      remove_edge_ids: ["n-llm->n-img"],
+      add_edges: [
+        { source: "n-llm", target: "n-appr" },
+        { source: "n-appr", target: "n-img" },
+      ],
+    });
+    expect(patched.ok).toBe(true);
+    expect(patched.action).toBe("patched");
+    expect(patched.patchedNodeIds).toEqual(["n-llm"]);
+    expect(patched.addedNodeIds).toEqual(["n-appr"]);
+
+    const inspected = await runTool("loom_list_workflows", ctx, { action: "get", workflow_id: wfId });
+    const inspectedWf = inspected.workflow as {
+      nodes: Array<{ id: string; title: string; config: Record<string, unknown> }>;
+      edges: Array<{ source: string; target: string }>;
+    };
+    const llmNode = inspectedWf.nodes.find((n) => n.id === "n-llm");
+    expect(llmNode?.title).toBe("资深创意策划");
+    expect(llmNode?.config.model).toBe("gpt-4o");
+    expect(llmNode?.config.prompt).toBe("深度策划：{{input}}");
+    expect(inspectedWf.edges.some((e) => e.source === "n-llm" && e.target === "n-appr")).toBe(true);
+    expect(inspectedWf.edges.some((e) => e.source === "n-appr" && e.target === "n-img")).toBe(true);
+    expect(inspectedWf.edges.some((e) => e.source === "n-llm" && e.target === "n-img")).toBe(false);
+
+    // 4. Duplicate and delete
+    const dup = await runTool("loom_save_workflow", ctx, {
+      action: "duplicate",
+      workflow_id: wfId,
+      name: "主视觉海报流 · 备份",
+    });
+    expect(dup.ok).toBe(true);
+    expect(dup.action).toBe("duplicated");
+    const dupId = (dup.workflow as { id: string }).id;
+    expect(dupId).not.toBe(wfId);
+
+    const del = await runTool("loom_save_workflow", ctx, {
+      action: "delete",
+      workflow_id: dupId,
+    });
+    expect(del.ok).toBe(true);
+    expect(del.action).toBe("deleted");
+    const missing = await runTool("loom_list_workflows", ctx, { action: "get", workflow_id: dupId });
+    expect(missing.error).toContain("Workflow not found");
   });
 });
 

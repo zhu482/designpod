@@ -19,7 +19,6 @@ import { CanvasSegmentedControl } from './CanvasSegmentedControl';
 import { storyboardTableViewportHeight } from './storyboard-table-layout';
 import { projectFileUrl } from '../platform/api-base';
 import { CanvasPreviewImage } from './CanvasPreviewImage';
-import { useCanvasRenderDetail } from './CanvasRenderPolicy';
 import { AssetPopover, StoryboardShotAssets } from './StoryboardAssetsControl';
 import { storyboardFrame, storyboardShotImages, selectedStoryboardShotImage } from './storyboard-shot-images';
 import { ImageReferenceResourcePicker } from './ImageReferenceResourcePicker';
@@ -1191,6 +1190,7 @@ function StoryboardShotInspectorDrawer({
 
 export function StoryboardCanvasBody({
   plan,
+  selected = false,
   onChange,
   onCreateImageNode,
   library,
@@ -1202,6 +1202,7 @@ export function StoryboardCanvasBody({
 }: {
   library?: StoryboardAssetLibrary;
   plan: StoryboardPlan;
+  selected?: boolean;
   onChange: (plan: StoryboardPlan) => void;
   onCreateImageNode: (shot: StoryboardShot) => void;
   onHeightChange?: (height: number) => void;
@@ -1221,7 +1222,6 @@ export function StoryboardCanvasBody({
   const [dropTarget, setDropTarget] = React.useState<{ shotId: string; placement: 'before' | 'after' } | null>(null);
   const [batchProgress, setBatchProgress] = React.useState<{ kind: 'image' | 'video'; done: number; total: number } | null>(null);
 
-  const { detail } = useCanvasRenderDetail();
   const duration = storyboardDuration(plan);
   const relatedShots = relatedStoryboardShots(plan.shots, library?.assets || [], library?.relation);
   const imgs = library?.images || [];
@@ -1238,10 +1238,6 @@ export function StoryboardCanvasBody({
 
   const readyVideoCount = React.useMemo(() => (
     plan.shots.filter(shot => shotVideos[shot.id]?.status === 'done').length
-  ), [plan.shots, shotVideos]);
-
-  const generatingVideoCount = React.useMemo(() => (
-    plan.shots.filter(shot => shotVideos[shot.id]?.status === 'running').length
   ), [plan.shots, shotVideos]);
 
   const hasAnyMedia = readyImageCount > 0 || readyVideoCount > 0 || plan.shots.some(shot => Boolean(shot.videoNodeId || shot.selectedImagePath));
@@ -1350,13 +1346,13 @@ export function StoryboardCanvasBody({
 
   React.useEffect(() => {
     const body = bodyRef.current;
-    if (!detail || !body || !onHeightChange || typeof ResizeObserver === 'undefined') return;
+    if (!body || !onHeightChange || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => {
       if (body.offsetHeight > 0) onHeightChange(Math.ceil(body.offsetHeight) + 2);
     });
     observer.observe(body);
     return () => observer.disconnect();
-  }, [detail, onHeightChange]);
+  }, [onHeightChange]);
 
   const canToggleExpand = viewMode === 'board' ? plan.shots.length > 6 : plan.shots.length > 4;
   const boardScrollable = viewMode === 'board' && !expandedAll && plan.shots.length > 6;
@@ -1381,12 +1377,6 @@ export function StoryboardCanvasBody({
             <i className="storyboard-progress-dot" aria-hidden="true" />
             {sb.labels.progressImages(readyImageCount, plan.shots.length)}
           </span>
-          {(readyVideoCount > 0 || generatingVideoCount > 0) && (
-            <span className={`storyboard-progress-chip${readyVideoCount === plan.shots.length && plan.shots.length > 0 ? ' is-done' : ''}${generatingVideoCount > 0 ? ' is-running' : ''}`}>
-              <i className="storyboard-progress-dot" aria-hidden="true" />
-              {sb.labels.progressVideos(readyVideoCount, plan.shots.length)}
-            </span>
-          )}
         </div>
 
         <div className="storyboard-card-actions nodrag nopan">
@@ -1527,28 +1517,9 @@ export function StoryboardCanvasBody({
       )}
 
       <div className="storyboard-workspace-stage">
-        {!detail ? (
-          <section className="storyboard-board-section" aria-label={sb.labels.shotList}>
-            <div className="storyboard-board-grid">
-              {plan.shots.map((shot, index) => {
-                const shotImage = selectedStoryboardShotImage(shot, imgs);
-                return (
-                  <article key={shot.id} data-shot-id={shot.id} className="storyboard-overview-card">
-                    <div className="storyboard-overview-stage">
-                      {shotImage?.path ? (
-                        <CanvasPreviewImage src={projectFileUrl(shotImage.path)} previewSize={240} alt="" draggable={false} />
-                      ) : null}
-                      <span className="storyboard-overview-num">{String(index + 1).padStart(2, '0')}</span>
-                    </div>
-                    <p className="storyboard-overview-caption">{shot.description || shot.dialogue || ''}</p>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        ) : viewMode === 'board' ? (
+        {viewMode === 'board' ? (
           <section
-            className={`storyboard-board-section nodrag nopan${boardScrollable ? ' is-scrollable' : ''}`}
+            className={`storyboard-board-section nodrag nopan${boardScrollable ? ' is-scrollable' : ''}${selected ? ' nowheel' : ''}`}
             aria-label={sb.labels.shotList}
           >
             <div className="storyboard-board-grid">
@@ -1747,7 +1718,7 @@ export function StoryboardCanvasBody({
         ) : (
           <section
             ref={tableRef}
-            className={`storyboard-shot-section nodrag nopan${listScrollable ? ' is-scrollable' : ''}`}
+            className={`storyboard-shot-section nodrag nopan${listScrollable ? ' is-scrollable' : ''}${selected ? ' nowheel' : ''}`}
             style={{ maxHeight: listScrollable ? tableHeight : undefined }}
             aria-label={sb.labels.shotList}
             role="table"

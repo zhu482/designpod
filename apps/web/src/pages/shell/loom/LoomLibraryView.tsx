@@ -1253,7 +1253,7 @@ export function LoomLibraryView({
 
       {/* Left Library Sidebar (5.html: w-56 bg-card/65 backdrop-blur-md border-e border-border/50 p-3) */}
       <aside className="relative flex w-56 shrink-0 flex-col justify-between border-e border-border/50 bg-card/65 p-3 backdrop-blur-md">
-        <div className="rk-scroll flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+        <div className="loom-no-scrollbar flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
           {/* Search Pill */}
           <form role="search" onSubmit={(e) => e.preventDefault()}>
             <ListSearchInput

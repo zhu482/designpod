@@ -36,7 +36,7 @@ export function LoomExploreFilterSidebar({
       aria-label={ariaLabel}
       className="flex w-64 shrink-0 flex-col justify-between gap-4 border-e border-border/60 bg-card px-4 py-5"
     >
-      <div className="rk-scroll flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">{children}</div>
+      <div className="loom-no-scrollbar flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">{children}</div>
       {footer ? <div className="shrink-0 border-t border-border/50 pt-4">{footer}</div> : null}
     </aside>
   );

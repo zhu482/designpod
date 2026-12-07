@@ -1,5 +1,9 @@
 import type { Actor, MessageBlock, SearchHit } from "@opendesignbot/contracts";
-import { GROUP_MEMBER_MIN } from "@opendesignbot/contracts";
+import {
+  GROUP_MEMBER_MIN,
+  isSystemHiddenBotSpawnKey,
+  SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
+} from "@opendesignbot/contracts";
 import {
   displayName,
   escapeJsonSearchWildcards,
@@ -207,6 +211,7 @@ export async function querySpaceSearch(
     take: CONVERSATION_HIT_LIMIT,
   });
   for (const bot of bots) {
+    if (isSystemHiddenBotSpawnKey((bot as { spawnKey?: string | null }).spawnKey)) continue;
     pushInto(
       conversationHits,
       {
@@ -378,6 +383,7 @@ export async function querySpaceSearch(
 
   signal?.throwIfAborted();
   const match = await messageMatch(prisma, actor.spaceId, query);
+  const hiddenBotPrefixPattern = `${SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX}%`;
   const scopes: MessageScope[] = [
     {
       destination: Prisma.sql`b.id AS "botId", b.name AS "botName"`,
@@ -385,7 +391,9 @@ export async function querySpaceSearch(
         FROM messages m
         INNER JOIN threads t ON t.id = m."threadId"
         INNER JOIN bots b ON b.id = t."botId" AND b."spaceId" = t."spaceId"
-        WHERE t."spaceId" = ${actor.spaceId} AND b."archivedAt" IS NULL AND ${NOT_DELIVERY}`,
+        WHERE t."spaceId" = ${actor.spaceId} AND b."archivedAt" IS NULL
+          AND (b."spawnKey" IS NULL OR b."spawnKey" NOT LIKE ${hiddenBotPrefixPattern})
+          AND ${NOT_DELIVERY}`,
     },
     {
       destination: Prisma.sql`g.id AS "groupId", g.name AS "groupName"`,

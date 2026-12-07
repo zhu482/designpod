@@ -88,6 +88,18 @@ describe("createOdbLoomBackend collector & library unification", () => {
     });
     expect(navState.viewportMode).toBe("mobile");
 
+    // Collector sidebar stays locked to mobile even if desktop mode is requested
+    const lockedState = await backend.collectorBrowserNavigate!({
+      action: "set-mode",
+      mode: "desktop",
+    });
+    expect(navigate).toHaveBeenLastCalledWith({
+      sessionId: "collector",
+      action: "set-mode",
+      mode: "mobile",
+    });
+    expect(lockedState.viewportMode).toBe("mobile");
+
     // Bounds sync passes collector sessionId & coordinates
     await backend.collectorBrowserSetBounds!({
       visible: true,

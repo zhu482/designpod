@@ -443,6 +443,7 @@ function LoomFlowCanvasInner({
           multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
           panOnScroll={false}
           panOnScrollMode={PanOnScrollMode.Free}
+          preventScrolling={false}
           zoomOnScroll={false}
           zoomOnPinch={false}
           zoomActivationKeyCode={null}

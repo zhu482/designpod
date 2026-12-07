@@ -110,6 +110,17 @@ export type HostConversationReader = () => HostConversationMessage[];
 let submitter: AgentTaskSubmitter | null = null;
 let conversationReader: HostConversationReader | null = null;
 let attachmentStager: HostChatAttachmentStager | null = null;
+const canvasNodeIdByFile = new WeakMap<File, string>();
+
+/** Tag an in-memory File with the existing canvas node it originated from so chat-to-canvas sync reuses that card instead of creating a duplicate. */
+export function tagFileWithCanvasNode(file: File, nodeId: string): File {
+  if (nodeId) canvasNodeIdByFile.set(file, nodeId);
+  return file;
+}
+
+export function getCanvasNodeIdForFile(file: File): string | undefined {
+  return canvasNodeIdByFile.get(file);
+}
 
 /** 宿主（CanvasWorkbenchSurface）挂载时注入真实提交实现。 */
 export function setAgentTaskSubmitter(next: AgentTaskSubmitter | null): void {

@@ -36,6 +36,11 @@
   cursor: grab;
 }
 
+.video-node-interaction-layer:focus,
+.video-node-interaction-layer:focus-visible {
+  outline: none;
+}
+
 .react-flow__node.dragging .video-node-interaction-layer {
   cursor: grabbing;
   user-select: none;

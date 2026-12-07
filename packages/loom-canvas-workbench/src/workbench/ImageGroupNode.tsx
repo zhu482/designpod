@@ -116,6 +116,18 @@ export const ImageGroupNode = React.memo(function ImageGroupNode({ data, selecte
   const [genAnchor, setGenAnchor] = React.useState<{ top: number; left: number } | null>(null);
   const [genModels, setGenModels] = React.useState<string[]>([defaultVisualModel()]);
   const modelOptions = useCanvasImageModels();
+  React.useEffect(() => {
+    const enabledIds = modelOptions
+      .filter(({ value }) => isVisualModelEnabled(value))
+      .map(({ value }) => value);
+    if (enabledIds.length === 0) return;
+    setGenModels((prev) => {
+      const valid = prev.filter((id) => enabledIds.includes(id));
+      if (valid.length > 0) return valid.length === prev.length ? prev : valid;
+      const fallback = defaultVisualModel();
+      return [enabledIds.includes(fallback) ? fallback : enabledIds[0]!];
+    });
+  }, [modelOptions]);
   const [genCount, setGenCount] = React.useState(1);
   const [genRatios, setGenRatios] = React.useState<string[]>([members[0]?.ratio || '9:16']);
   const [genResolution, setGenResolution] = React.useState('2K');
