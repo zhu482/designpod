@@ -241,4 +241,54 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
     expect(mobRes.items[0]?.id).toBe("web:60fps:3");
     expect(mobRes.categories).toEqual([{ value: "交互微动效", count: 1 }]);
   });
+
+  it("treats freshly synced cloud manifests with older upstream updatedAt as fresh via syncedAt", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-brand-synced-at-"));
+    tmpDirs.push(dir);
+    process.env.LOOM_BRAND_INSPIRATION_CDN_BASE = "https://cdn.example.test/brand-inspiration";
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          schemaVersion: 1,
+          updatedAt: "2026-12-01T00:00:00.000Z",
+          sourceStatus: { "posts-design": { ok: true } },
+          items: [
+            {
+              id: "brand:posts:1",
+              title: "Launch Card",
+              thumbnailUrl: "https://example.com/launch.webp",
+              imagePath: "images/0123456789abcdef0123.webp",
+              scope: "module",
+              carrier: "screenshot",
+              liveUrl: "https://example.com",
+              category: "新品与功能发布",
+              styles: ["创意动效"],
+              tags: ["launch"],
+              sourceId: "posts-design",
+              sourceName: "Posts.design",
+              fetchedAt: 1,
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const { resolveBrandInspirationMirrorBase } = await import("../cloud-mirror.js");
+    const svc = new WebInspirationService(dir, {
+      fileName: "brand-inspiration.json",
+      mirrorBaseResolver: resolveBrandInspirationMirrorBase,
+      disableInlineFallback: true,
+    });
+    await svc.refresh();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    const after = svc.search();
+    expect(after.total).toBe(1);
+    expect(after.refreshing).toBe(false);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    delete process.env.LOOM_BRAND_INSPIRATION_CDN_BASE;
+  });
 });

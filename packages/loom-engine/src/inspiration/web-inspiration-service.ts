@@ -60,6 +60,7 @@ interface WebSourceDef {
 interface StoredWebInspirationFile {
   readonly schemaVersion?: number;
   readonly updatedAt: string;
+  readonly syncedAt?: string;
   readonly items: WebInspirationItem[];
   readonly sourceStatus: Record<string, { ok: boolean; error?: string }>;
 }
@@ -154,98 +155,98 @@ export const WEB_INSPIRATION_LABEL_EN: Readonly<Record<string, string>> = {
   // Full-site categories
   "AI 与科技": "AI & Tech",
   "SaaS 工具": "SaaS Tools",
-  "创意机构": "Creative Studios",
-  "个人作品集": "Portfolios",
-  "电商消费": "E-Commerce",
-  "文化内容": "Culture & Media",
-  "金融与空间": "Finance & Spatial",
+  创意机构: "Creative Studios",
+  个人作品集: "Portfolios",
+  电商消费: "E-Commerce",
+  文化内容: "Culture & Media",
+  金融与空间: "Finance & Spatial",
   // Web section categories
   "Hero 首屏": "Hero",
-  "导航栏": "Navigation",
+  导航栏: "Navigation",
   "特性与 Bento": "Features & Bento",
-  "定价页": "Pricing",
+  定价页: "Pricing",
   "CTA 召唤": "Call to Action",
   "CTA 行动召唤": "Call to Action",
-  "页脚": "Footer",
-  "用户评价": "Testimonials",
-  "用户评价与信任": "Testimonials & Trust",
+  页脚: "Footer",
+  用户评价: "Testimonials",
+  用户评价与信任: "Testimonials & Trust",
   "FAQ 与表单": "FAQ & Forms",
   "FAQ 与表单联系": "FAQ & Contact",
   "404 与空状态": "404 & Empty States",
   "背景与 Shader": "Backgrounds & Shaders",
   "动态 Shader": "Animated Shaders",
-  "背景纹理": "Background Textures",
+  背景纹理: "Background Textures",
   "Bento 网格": "Bento Grid",
-  "特性展示": "Feature Showcase",
-  "关于与团队": "About & Team",
-  "登录与注册": "Sign In & Sign Up",
-  "电商与消费": "E-Commerce & Consumer",
-  "开发与科技": "Dev & Tech",
+  特性展示: "Feature Showcase",
+  关于与团队: "About & Team",
+  登录与注册: "Sign In & Sign Up",
+  电商与消费: "E-Commerce & Consumer",
+  开发与科技: "Dev & Tech",
   "金融与 Web3": "Finance & Web3",
-  "建站模板": "Site Templates",
-  "健康与生活": "Health & Lifestyle",
-  "教育与内容": "Education & Media",
-  "建筑与空间": "Architecture & Spatial",
+  建站模板: "Site Templates",
+  健康与生活: "Health & Lifestyle",
+  教育与内容: "Education & Media",
+  建筑与空间: "Architecture & Spatial",
   "OG 社交卡片": "OG Social Cards",
-  "品牌社媒视觉": "Brand Social Visuals",
+  品牌社媒视觉: "Brand Social Visuals",
   "3D 与动效": "3D & Motion",
   "UI 交互组件": "UI Components",
-  "图标字体与品牌": "Icons, Type & Brand",
-  "复古排版": "Retro Typography",
+  图标字体与品牌: "Icons, Type & Brand",
+  复古排版: "Retro Typography",
   // B-end categories
-  "仪表盘工作台": "Dashboards",
-  "数据表格": "Data Tables",
-  "编辑器画布": "Editors & Canvas",
-  "设置与账单": "Settings & Billing",
-  "登录与引导": "Auth & Onboarding",
-  "弹窗与筛选": "Modals & Filters",
-  "空状态表单": "Empty States & Forms",
+  仪表盘工作台: "Dashboards",
+  数据表格: "Data Tables",
+  编辑器画布: "Editors & Canvas",
+  设置与账单: "Settings & Billing",
+  登录与引导: "Auth & Onboarding",
+  弹窗与筛选: "Modals & Filters",
+  空状态表单: "Empty States & Forms",
   // Mobile categories
-  "首页核心页": "Home & Core",
-  "交互微动效": "Micro-Interactions",
-  "引导与登录": "Onboarding & Auth",
-  "付费墙订阅": "Paywalls & Subscriptions",
+  首页核心页: "Home & Core",
+  交互微动效: "Micro-Interactions",
+  引导与登录: "Onboarding & Auth",
+  付费墙订阅: "Paywalls & Subscriptions",
   "AI 与对话": "AI & Chat",
-  "个人与设置": "Profile & Settings",
-  "搜索与发现": "Search & Discovery",
+  个人与设置: "Profile & Settings",
+  搜索与发现: "Search & Discovery",
   // Brand inspiration categories
-  "新品与功能发布": "Product & Feature Launches",
-  "品牌与活动海报": "Brand & Campaign Posters",
-  "数据与融资里程碑": "Metrics & Funding Milestones",
+  新品与功能发布: "Product & Feature Launches",
+  品牌与活动海报: "Brand & Campaign Posters",
+  数据与融资里程碑: "Metrics & Funding Milestones",
   "OG 社交分享卡": "OG Social Cards",
-  "封面与社媒头图": "Covers & Social Banners",
+  封面与社媒头图: "Covers & Social Banners",
   "Logo 与字体": "Logos & Typography",
   // Style buckets
-  "极简克制": "Minimal",
-  "编辑杂志": "Editorial",
-  "科技未来": "Futuristic Tech",
+  极简克制: "Minimal",
+  编辑杂志: "Editorial",
+  科技未来: "Futuristic Tech",
   "3D 立体": "3D",
-  "毛玻璃": "Glassmorphism",
-  "插画趣味": "Playful Illustration",
-  "复古印刷": "Retro Print",
+  毛玻璃: "Glassmorphism",
+  插画趣味: "Playful Illustration",
+  复古印刷: "Retro Print",
   // Industry buckets
-  "AI": "AI",
-  "SaaS": "SaaS",
-  "金融": "Fintech",
-  "电商": "E-Commerce",
-  "社交": "Social",
-  "出行": "Mobility",
-  "健康": "Health",
-  "效率工具": "Productivity",
-  "媒体内容": "Media & Content",
-  "创意设计": "Creative & Design",
+  AI: "AI",
+  SaaS: "SaaS",
+  金融: "Fintech",
+  电商: "E-Commerce",
+  社交: "Social",
+  出行: "Mobility",
+  健康: "Health",
+  效率工具: "Productivity",
+  媒体内容: "Media & Content",
+  创意设计: "Creative & Design",
   // Parser / fallback labels & sources
-  "极简留白": "Minimal Whitespace",
-  "暗黑科技": "Dark Tech",
-  "创意动效": "Creative Motion",
-  "色彩鲜明": "Vibrant Color",
+  极简留白: "Minimal Whitespace",
+  暗黑科技: "Dark Tech",
+  创意动效: "Creative Motion",
+  色彩鲜明: "Vibrant Color",
   "AI 产品": "AI Products",
   "SaaS 应用": "SaaS Apps",
-  "作品集": "Portfolios",
-  "产品落地页": "Product Landing Pages",
-  "官网品牌": "Brand Websites",
+  作品集: "Portfolios",
+  产品落地页: "Product Landing Pages",
+  官网品牌: "Brand Websites",
   "404 / 空状态": "404 & Empty States",
-  "移动端界面": "Mobile UI",
+  移动端界面: "Mobile UI",
   "Dark.Design（示例）": "Dark.Design (Sample)",
 };
 
@@ -284,12 +285,12 @@ const FIXED_SUFFIX_DESCRIPTIONS_EN: Readonly<Record<string, string>> = {
 
 const AUTHORED_INSPIRATION_PREFIX_EN: Readonly<Record<string, string>> = {
   "移动端 App 界面设计灵感": "Mobile app UI design inspiration",
-  "桌面产品界面设计灵感": "Desktop product UI design inspiration",
-  "应用图标设计设计灵感": "App icon design inspiration",
-  "应用图标设计灵感": "App icon design inspiration",
-  "空间计算界面设计灵感": "Spatial computing UI design inspiration",
-  "智能手表界面设计灵感": "Smartwatch UI design inspiration",
-  "产品插画视觉设计灵感": "Product illustration visual inspiration",
+  桌面产品界面设计灵感: "Desktop product UI design inspiration",
+  应用图标设计设计灵感: "App icon design inspiration",
+  应用图标设计灵感: "App icon design inspiration",
+  空间计算界面设计灵感: "Spatial computing UI design inspiration",
+  智能手表界面设计灵感: "Smartwatch UI design inspiration",
+  产品插画视觉设计灵感: "Product illustration visual inspiration",
 };
 
 const AUTHORED_INSPIRATION_SUFFIX_RE =
@@ -868,6 +869,7 @@ export class WebInspirationService {
           typeof parsed.updatedAt === "string" && parsed.updatedAt
             ? parsed.updatedAt
             : new Date().toISOString(),
+        syncedAt: new Date().toISOString(),
         items: parsed.items,
         sourceStatus: parsed.sourceStatus ?? {},
       };
@@ -1059,6 +1061,7 @@ export class WebInspirationService {
     const interleaved = interleaveBySource(deduped);
     this.writeFile({
       updatedAt: new Date(now).toISOString(),
+      syncedAt: new Date(now).toISOString(),
       items: interleaved,
       sourceStatus,
     });
@@ -1091,12 +1094,13 @@ export class WebInspirationService {
     const locale = options.locale ?? query.locale;
     const isZh = isLoomZhLocale(locale);
     const stored = this.readFile();
-    const updatedMs = stored?.updatedAt ? Date.parse(stored.updatedAt) : NaN;
+    const freshnessAt = stored?.syncedAt ?? stored?.updatedAt;
+    const freshnessMs = freshnessAt ? Date.parse(freshnessAt) : NaN;
     const isStale =
       !stored ||
       stored.items.length === 0 ||
-      !Number.isFinite(updatedMs) ||
-      Date.now() - updatedMs > STALE_MS;
+      !Number.isFinite(freshnessMs) ||
+      Date.now() - freshnessMs > STALE_MS;
 
     if (options.triggerAutoRefresh !== false && isStale && !this.inflight) {
       this.inflight = this.runRefresh()

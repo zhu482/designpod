@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 
 import { i18n } from "@lingui/core";
-import type { AgentSkillCatalogEntry, BillingStatus, ThreadMessage } from "@opendesignbot/contracts";
+import type {
+  AgentSkillCatalogEntry,
+  BillingStatus,
+  ThreadMessage,
+} from "@opendesignbot/contracts";
 import type { ComposerMention } from "@opendesignbot/core";
 import { MODEL_REQUIRED_SEND_ERROR, resolveComposerSendPlan } from "@opendesignbot/core";
 import type { Deferred } from "@opendesignbot/core/test-async";
@@ -20,7 +24,10 @@ vi.mock("@lingui/react/macro", () => {
     _: (d: { message?: string; id?: string } | string) =>
       typeof d === "string" ? d : (d.message ?? d.id ?? ""),
   };
-  return { useLingui: () => ({ t, i18n }), Trans: ({ children }: { children: ReactNode }) => children };
+  return {
+    useLingui: () => ({ t, i18n }),
+    Trans: ({ children }: { children: ReactNode }) => children,
+  };
 });
 
 const billing = vi.hoisted(() => ({ status: null as BillingStatus | null }));
@@ -1010,7 +1017,9 @@ describe("Composer", () => {
     const draftKey = "bot:draft-restore-test";
     const first = renderComposer(onSend, { draftKey });
     type(first, "unsent thought");
-    expect(window.localStorage.getItem(`opendesignbot.devposerDraft.${draftKey}`)).toBe("unsent thought");
+    expect(window.localStorage.getItem(`opendesignbot.devposerDraft.${draftKey}`)).toBe(
+      "unsent thought",
+    );
     act(() => root?.unmount());
     container?.remove();
     const second = renderComposer(onSend, { draftKey });
@@ -1125,7 +1134,9 @@ describe("Composer", () => {
     pressEnter(textarea);
     expect(onSend).not.toHaveBeenCalled();
     expect(textarea.value.startsWith("@Bob please ")).toBe(true);
-    expect(container?.querySelector("[data-testid='skill-chip']")?.textContent?.trim()).toBe("summarize");
+    expect(container?.querySelector("[data-testid='skill-chip']")?.textContent?.trim()).toBe(
+      "summarize",
+    );
     // Incremental skills: typing another / opens the picker to add more skills.
     const withSkill = textarea.value;
     type(textarea, `${withSkill}/s`);
@@ -1257,7 +1268,9 @@ describe("Composer", () => {
       container?.querySelector<HTMLButtonElement>("button[aria-label='Skill summarize']")?.click(),
     );
     expect(textarea.value.startsWith("please ")).toBe(true);
-    expect(container?.querySelector("[data-testid='skill-chip']")?.textContent?.trim()).toBe("summarize");
+    expect(container?.querySelector("[data-testid='skill-chip']")?.textContent?.trim()).toBe(
+      "summarize",
+    );
   });
 
   it("lets Shift+Tab leave the field while the slash menu is open", () => {
@@ -1494,7 +1507,9 @@ it.each([
       expect(localStorage.getItem(`opendesignbot.devposerDraft.${draftKey}`)).toBe(saved);
       expect(localStorage.getItem(`opendesignbot.devposerBindings.${draftKey}`)).toBe(bindings);
       if (differentChat)
-        expect(localStorage.getItem("opendesignbot.devposerDraft.bot:bot-1")).toBe("original draft");
+        expect(localStorage.getItem("opendesignbot.devposerDraft.bot:bot-1")).toBe(
+          "original draft",
+        );
       act(() => root?.unmount());
       container?.remove();
       const reloaded = renderComposer(vi.fn(), { draftKey });
@@ -1585,14 +1600,18 @@ it("shows late dictated words in the chat's composer when the user came back fir
     act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-1:again" />));
-    const returned = container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]');
+    const returned = container?.querySelector<ComposerInputElement>(
+      '[data-testid="composer-input"]',
+    );
     if (!returned) throw new Error("composer textarea not found");
     act(() => onFinal("and a hotel"));
     await act(async () => {});
     expect(returned.value).toBe("and a hotel");
     // The next edit keeps the words instead of writing over them.
     type(returned, "and a hotel please");
-    expect(localStorage.getItem("opendesignbot.devposerDraft.bot:bot-1")).toBe("and a hotel please");
+    expect(localStorage.getItem("opendesignbot.devposerDraft.bot:bot-1")).toBe(
+      "and a hotel please",
+    );
   } finally {
     state.mockRestore();
     listen.mockRestore();
@@ -1653,7 +1672,9 @@ it("keeps the failed send's text with the late dictated words", async () => {
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => onFinal("new words"));
     await act(async () => finish.resolve(false));
-    expect(localStorage.getItem("opendesignbot.devposerDraft.bot:bot-1")).toBe("not sent new words");
+    expect(localStorage.getItem("opendesignbot.devposerDraft.bot:bot-1")).toBe(
+      "not sent new words",
+    );
   } finally {
     state.mockRestore();
     listen.mockRestore();
@@ -1679,7 +1700,9 @@ it("keeps late dictated words that landed during a send that then fails", async 
     act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-1:again" />));
-    const returned = container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]');
+    const returned = container?.querySelector<ComposerInputElement>(
+      '[data-testid="composer-input"]',
+    );
     if (!returned) throw new Error("composer textarea not found");
     type(returned, "not sent");
     pressEnter(returned);
@@ -2080,7 +2103,9 @@ it("keeps a newer draft typed after returning to the chat when the queued send f
     // The user leaves the chat, comes back and types a newer draft before the send fails.
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-1:again" />));
-    const returned = container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]');
+    const returned = container?.querySelector<ComposerInputElement>(
+      '[data-testid="composer-input"]',
+    );
     if (!returned) throw new Error("composer textarea not found");
     type(returned, "newer draft");
     await act(async () => finish.resolve(false));
@@ -2115,7 +2140,9 @@ it("recovers a queued dictation's failed send for a chat that was left and not e
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     // The user comes back without editing; the open field follows the recovered draft.
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-1:again" sending={false} />));
-    const returned = container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]');
+    const returned = container?.querySelector<ComposerInputElement>(
+      '[data-testid="composer-input"]',
+    );
     if (!returned) throw new Error("composer textarea not found");
     expect(returned.value).toBe("and a hotel");
     await act(async () => finish.resolve(false));
@@ -2152,7 +2179,9 @@ it("keeps a mention bound after reopening the chat when the queued send fails", 
     await act(async () => {});
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-1:again" sending={false} />));
-    const returned = container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]');
+    const returned = container?.querySelector<ComposerInputElement>(
+      '[data-testid="composer-input"]',
+    );
     if (!returned) throw new Error("composer textarea not found");
     // The user binds the dictated name to Bob through the picker, keeping its spelling.
     type(returned, "@Bo");
@@ -2271,7 +2300,9 @@ it("does not auto-send a queued dictation into a page opened before the earlier 
     renderInChat({ sending: false });
     await act(async () => {});
     expect(onSend).toHaveBeenCalledTimes(1);
-    expect(container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]')?.value).toBe("second words");
+    expect(
+      container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]')?.value,
+    ).toBe("second words");
   } finally {
     listen.mockRestore();
   }
@@ -2317,7 +2348,10 @@ function renderWithOpenPage(onSend: ComponentProps<typeof Composer>["onSend"]) {
       </PagesProvider>,
     ),
   );
-  return { session, textarea: container!.querySelector<ComposerInputElement>('[data-testid="composer-input"]')! };
+  return {
+    session,
+    textarea: container!.querySelector<ComposerInputElement>('[data-testid="composer-input"]')!,
+  };
 }
 
 it("does not store a retry nonce for a send made with a page open", async () => {
@@ -2776,7 +2810,9 @@ it("answers the page, not an earlier picked message, when the page's reply butto
   );
   act(() => session.offerReply("Mark task 3 done"));
   expect(onClearReply).toHaveBeenCalledTimes(1);
-  expect(container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]')?.value).toBe("Mark task 3 done");
+  expect(
+    container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]')?.value,
+  ).toBe("Mark task 3 done");
 });
 
 it.each([
@@ -3044,7 +3080,9 @@ it("inserts pasted image inline at the exact caret position and sends positional
   const inlineChip = field?.querySelector('[data-testid="inline-attachment-chip"]');
   expect(inlineChip).not.toBeNull();
   expect(inlineChip?.textContent?.trim()).toBe("");
-  expect(inlineChip?.querySelector<HTMLImageElement>("img")?.getAttribute("src")).toBe("blob:dog-1");
+  expect(inlineChip?.querySelector<HTMLImageElement>("img")?.getAttribute("src")).toBe(
+    "blob:dog-1",
+  );
   expect(container!.querySelector('[data-testid="composer-top-strip"]')).toBeNull();
 
   await act(async () => {
@@ -3126,26 +3164,34 @@ it("keeps pasted image intact during Chinese IME typing and inserts skill after 
 
   // Both image and skill exist, and skill stays AFTER image in DOM order!
   const chipsOrder = Array.from(
-    container!.querySelectorAll('[data-testid="inline-attachment-chip"], [data-testid="skill-chip"]'),
+    container!.querySelectorAll(
+      '[data-testid="inline-attachment-chip"], [data-testid="skill-chip"]',
+    ),
   ).map((el) => el.getAttribute("data-testid"));
   expect(chipsOrder).toEqual(["inline-attachment-chip", "skill-chip"]);
 
   // 4. Click + -> 使用技能 a 2nd time: picker opens AND existing skill does NOT disappear!
   openPlusSkill();
   expect(container!.querySelector('[data-testid="slash-picker"]')).not.toBeNull();
-  expect(container!.querySelector('[data-testid="skill-chip"]')?.textContent?.trim()).toBe("summarize");
+  expect(container!.querySelector('[data-testid="skill-chip"]')?.textContent?.trim()).toBe(
+    "summarize",
+  );
 
   // Pressing Escape cancels cleanly and keeps the existing skill intact
   act(() => {
     textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
   expect(container!.querySelector('[data-testid="slash-picker"]')).toBeNull();
-  expect(container!.querySelector('[data-testid="skill-chip"]')?.textContent?.trim()).toBe("summarize");
+  expect(container!.querySelector('[data-testid="skill-chip"]')?.textContent?.trim()).toBe(
+    "summarize",
+  );
 
   // Opening a 3rd time and picking another skill incrementally ADDS it (unlimited skills!)
   openPlusSkill();
   act(() => {
-    container!.querySelector<HTMLButtonElement>('button[aria-label="Skill release-notes"]')!.click();
+    container!
+      .querySelector<HTMLButtonElement>('button[aria-label="Skill release-notes"]')!
+      .click();
   });
   const skillNames = Array.from(container!.querySelectorAll('[data-testid="skill-chip"]')).map(
     (el) => el.textContent?.trim(),
@@ -3272,7 +3318,9 @@ it("supports Loom ecosystem slash commands (prompt chip + action trigger) and ca
   type(textarea, "/生");
   const createBtn = [
     ...(container?.querySelectorAll('[data-testid="slash-picker"] [role="option"]') ?? []),
-  ].find((btn) => btn.getAttribute("aria-label") === "Canvas image") as HTMLButtonElement | undefined;
+  ].find((btn) => btn.getAttribute("aria-label") === "Canvas image") as
+    | HTMLButtonElement
+    | undefined;
   expect(createBtn).toBeDefined();
   act(() => createBtn?.click());
   expect(container?.querySelector('[data-testid="loom-command-chip"]')?.textContent).toContain(
@@ -3355,7 +3403,9 @@ it("inserts canvas commands, skills, and design systems incrementally at the sav
   // 1. Click + -> 选择设计规范 twice: both stack incrementally right between 前缀 and 后缀
   const clickPlusMenu = (label: string) => {
     act(() => {
-      const trigger = container!.querySelector<HTMLButtonElement>('[data-testid="composer-plus-trigger"]')!;
+      const trigger = container!.querySelector<HTMLButtonElement>(
+        '[data-testid="composer-plus-trigger"]',
+      )!;
       trigger.dispatchEvent(new Event("pointerdown", { bubbles: true }));
       trigger.click();
     });
@@ -3369,9 +3419,9 @@ it("inserts canvas commands, skills, and design systems incrementally at the sav
   clickPlusMenu("Choose design system");
   clickPlusMenu("Choose design system");
 
-  const refLabels = Array.from(container!.querySelectorAll('[data-testid="staged-reference-chip"]')).map(
-    (el) => el.textContent?.trim(),
-  );
+  const refLabels = Array.from(
+    container!.querySelectorAll('[data-testid="staged-reference-chip"]'),
+  ).map((el) => el.textContent?.trim());
   expect(refLabels).toEqual(["设计规范 · Brand1", "设计规范 · Brand2"]);
   expect(textarea.value.startsWith("前缀")).toBe(true);
   expect(textarea.value.endsWith("后缀")).toBe(true);
@@ -3388,9 +3438,9 @@ it("inserts canvas commands, skills, and design systems incrementally at the sav
   pickOption("Canvas image");
   pickOption("Canvas video");
 
-  const cmdLabels = Array.from(container!.querySelectorAll('[data-testid="loom-command-chip"]')).map(
-    (el) => el.textContent?.trim(),
-  );
+  const cmdLabels = Array.from(
+    container!.querySelectorAll('[data-testid="loom-command-chip"]'),
+  ).map((el) => el.textContent?.trim());
   expect(cmdLabels).toEqual(["Canvas image", "Canvas video"]);
   expect(textarea.value.startsWith("前缀")).toBe(true);
   expect(textarea.value.endsWith("后缀")).toBe(true);
@@ -3398,7 +3448,9 @@ it("inserts canvas commands, skills, and design systems incrementally at the sav
   // 3. Rich contentEditable editor keeps natural 22px base line-height & non-editable atomic inline tokens
   expect(textarea.getAttribute("contenteditable")).toBe("true");
   expect(textarea.className).toContain("leading-[22px]");
-  expect(textarea.querySelectorAll('[contenteditable="false"][data-inline-token-id]').length).toBe(4);
+  expect(textarea.querySelectorAll('[contenteditable="false"][data-inline-token-id]').length).toBe(
+    4,
+  );
 
   // 4. Sending composes BOTH canvas commands in order around the clean text
   pressEnter(textarea);
@@ -3426,6 +3478,46 @@ it("keeps queued message tray in normal flow below run errors without overlappin
   expect(queueContainer?.textContent).toContain("Queued item");
   // Error banner precedes queue container in DOM flow so they stack cleanly.
   expect(
-    Boolean(errorBanner && queueContainer && (errorBanner.compareDocumentPosition(queueContainer) & Node.DOCUMENT_POSITION_FOLLOWING)),
+    Boolean(
+      errorBanner &&
+        queueContainer &&
+        errorBanner.compareDocumentPosition(queueContainer) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ),
   ).toBe(true);
+});
+
+it("inserts externally added image attachments (e.g. canvas Add to chat) inline inside RichInlineEditor without falling back to leading chips", () => {
+  const onSend = vi.fn().mockResolvedValue(true);
+  const textarea = renderComposer(onSend);
+  const imgA = new File(["a"], "card-a.png", { type: "image/png" });
+  const imgB = new File(["b"], "card-b.png", { type: "image/png" });
+
+  rerenderComposer({
+    pendingAttachments: [
+      { id: "ext-1", threadKey: "bot:bot-1", file: imgA, previewUrl: "blob:ext-1" },
+    ],
+  });
+  rerenderComposer({
+    pendingAttachments: [
+      { id: "ext-1", threadKey: "bot:bot-1", file: imgA, previewUrl: "blob:ext-1" },
+      { id: "ext-2", threadKey: "bot:bot-1", file: imgB, previewUrl: "blob:ext-2" },
+    ],
+  });
+
+  expect(container!.querySelector('[data-testid="composer-leading-chips"]')).toBeNull();
+  const inlineChips = textarea.querySelectorAll('[data-testid="inline-attachment-chip"]');
+  expect(inlineChips).toHaveLength(2);
+  expect(inlineChips[0]?.getAttribute("data-attachment-id")).toBe("ext-1");
+  expect(inlineChips[1]?.getAttribute("data-attachment-id")).toBe("ext-2");
+});
+
+it("reserves at least 52px editor height when pre-mounted with an unanchored leading image so the thumbnail is never clipped", () => {
+  const img = new File(["img"], "premnt.png", { type: "image/png" });
+  const textarea = renderComposer(async () => true, {
+    pendingAttachments: [
+      { id: "pre-1", threadKey: "bot:bot-1", file: img, previewUrl: "blob:pre-1" },
+    ],
+  });
+
+  expect(Number.parseInt(textarea.style.minHeight || "0", 10)).toBeGreaterThanOrEqual(52);
 });

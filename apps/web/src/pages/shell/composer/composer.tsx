@@ -68,10 +68,7 @@ import { ComposerError } from "./composer-error";
 import { ComposerChip, InlineAttachmentLeadingChip } from "./composer-mentions";
 import { ComposerActions, MentionPicker, SlashPicker } from "./composer-parts";
 import { HoldToTalkStrip, useHoldToTalk } from "./hold-to-talk";
-import type {
-  InlineAttachmentBinding,
-  InlineTokenBinding,
-} from "./inline-attachments";
+import type { InlineAttachmentBinding, InlineTokenBinding } from "./inline-attachments";
 import {
   buildInlinePillToken,
   findSafeComposerMentionQuery,
@@ -99,7 +96,8 @@ import { useComposerTriggers } from "./use-composer-triggers";
 export const LARGE_PASTE_THRESHOLD = 4_000;
 
 const ATTACHMENT_ACCEPT = attachmentPickerAccept(navigator.userAgent);
-const COMPOSER_TEXT = "loom-no-scrollbar whitespace-pre-wrap break-words pt-[7px] pb-[3px] pl-[3px] pr-[7px] text-[14px] leading-[22px]";
+const COMPOSER_TEXT =
+  "loom-no-scrollbar whitespace-pre-wrap break-words pt-[7px] pb-[3px] pl-[3px] pr-[7px] text-[14px] leading-[22px]";
 function FocusChipThumbnail({ src, alt }: { src: string; alt: string }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -551,11 +549,15 @@ const ComposerBody = memo(function Composer({
         const field = textareaRef.current;
         const caret =
           field && document.activeElement === field ? field.selectionStart : cur.text.length;
-        placeInlineSkillOrCommand("skill", { kind: "skill", skill: entry }, {
-          text: cur.text,
-          bindings: cur.bindings,
-          caret,
-        });
+        placeInlineSkillOrCommand(
+          "skill",
+          { kind: "skill", skill: entry },
+          {
+            text: cur.text,
+            bindings: cur.bindings,
+            caret,
+          },
+        );
         window.setTimeout(() => textareaRef.current?.focus(), 40);
       }),
     [clearSlashQuery, setSelectedSkills],
@@ -654,9 +656,14 @@ const ComposerBody = memo(function Composer({
     queuedDictation.current = null;
     if (editRevision.current === dictationSendDue) void send();
   }, [dictationSendDue, sending]);
-  const [leadingLayout, setLeadingLayout] = useState<{ topPx: number; indentPx: number }>({
+  const [leadingLayout, setLeadingLayout] = useState<{
+    topPx: number;
+    indentPx: number;
+    minHeightPx: number;
+  }>({
     topPx: 0,
     indentPx: 0,
+    minHeightPx: 0,
   });
   const boundAttachmentIds = useMemo(
     () =>
@@ -776,13 +783,15 @@ const ComposerBody = memo(function Composer({
   } = useComposerLayout(
     draft,
     hasLeadingChips || (contextChips?.length ?? 0) > 0 || pendingAttachments.length > 0,
-    `${leadingLayout.topPx}:${leadingLayout.indentPx}:${attachmentBindings.length}`,
+    `${leadingLayout.topPx}:${leadingLayout.indentPx}:${leadingLayout.minHeightPx}:${attachmentBindings.length}`,
   );
 
   useLayoutEffect(() => {
     if (!hasLeadingChips || talk.recording !== null) {
       setLeadingLayout((prev) =>
-        prev.topPx === 0 && prev.indentPx === 0 ? prev : { topPx: 0, indentPx: 0 },
+        prev.topPx === 0 && prev.indentPx === 0 && prev.minHeightPx === 0
+          ? prev
+          : { topPx: 0, indentPx: 0, minHeightPx: 0 },
       );
       return;
     }
@@ -798,7 +807,9 @@ const ComposerBody = memo(function Composer({
       );
       if (children.length === 0) {
         setLeadingLayout((prev) =>
-          prev.topPx === 0 && prev.indentPx === 0 ? prev : { topPx: 0, indentPx: 0 },
+          prev.topPx === 0 && prev.indentPx === 0 && prev.minHeightPx === 0
+            ? prev
+            : { topPx: 0, indentPx: 0, minHeightPx: 0 },
         );
         return;
       }
@@ -808,12 +819,26 @@ const ComposerBody = memo(function Composer({
       const lastRect = last.getBoundingClientRect();
       const relTop = Math.max(0, Math.round(lastRect.top - firstRect.top));
       const relRight = Math.max(0, Math.round(lastRect.right - parentRect.left));
+      const contentBottom =
+        Math.ceil(lastRect.bottom - parentRect.top) + (hasLeadingImages ? 6 : 4);
       const next =
         parentRect.width - relRight < 68
-          ? { topPx: Math.max(0, Math.round(lastRect.bottom - parentRect.top)) + 4, indentPx: 0 }
-          : { topPx: relTop, indentPx: relRight + 6 };
+          ? {
+              topPx: Math.max(0, Math.round(lastRect.bottom - parentRect.top)) + 4,
+              indentPx: 0,
+              minHeightPx: Math.max(contentBottom + 26, hasLeadingImages ? 52 : 32),
+            }
+          : {
+              topPx: relTop,
+              indentPx: relRight + 6,
+              minHeightPx: Math.max(contentBottom, hasLeadingImages ? 52 : 32),
+            };
       setLeadingLayout((prev) =>
-        prev.topPx === next.topPx && prev.indentPx === next.indentPx ? prev : next,
+        prev.topPx === next.topPx &&
+        prev.indentPx === next.indentPx &&
+        prev.minHeightPx === next.minHeightPx
+          ? prev
+          : next,
       );
     };
 
@@ -821,7 +846,7 @@ const ComposerBody = memo(function Composer({
     const observer = new ResizeObserver(measure);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [hasLeadingChips, leadingChipsSignature, talk.recording, leadingScrollRef]);
+  }, [hasLeadingChips, hasLeadingImages, leadingChipsSignature, talk.recording, leadingScrollRef]);
   // Cmd/Ctrl+D in the message field dictates hands-free, like a keyboard press on the mic button,
   // and sends once pressed again. The field hides while recording, so the key is heard window-wide.
   const dictateKey = useRef({ talk, available: false });
@@ -920,6 +945,9 @@ const ComposerBody = memo(function Composer({
     end: number;
     prevIds: Set<string>;
   } | null>(null);
+  const knownAttachmentIdsRef = useRef<Set<string>>(
+    new Set(pendingAttachments.map((att) => att.id)),
+  );
 
   useLayoutEffect(() => {
     const validIds = new Set(pendingAttachments.map((att) => att.id));
@@ -927,7 +955,10 @@ const ComposerBody = memo(function Composer({
 
     // 1. Prune attachment tokens whose attachment was removed externally (e.g. after send or discard).
     const staleIds = cur.attachments
-      .filter((b): b is InlineAttachmentBinding => b.kind === "attachment" && !validIds.has(b.attachmentId))
+      .filter(
+        (b): b is InlineAttachmentBinding =>
+          b.kind === "attachment" && !validIds.has(b.attachmentId),
+      )
       .map((b) => b.attachmentId);
     let workingText = cur.text;
     let workingMentions = cur.bindings;
@@ -946,14 +977,15 @@ const ComposerBody = memo(function Composer({
       changed = true;
     }
 
-    // 2. Insert tokens at the recorded caret for attachments added via paste / picker / drop.
+    // 2. Insert tokens inline for attachments added via paste / picker / drop OR external actions
+    //    such as canvas "Add to chat" so both paths share the identical RichInlineAttachmentWidget.
+    const boundIds = new Set(
+      workingAttachments
+        .filter((b): b is InlineAttachmentBinding => b.kind === "attachment")
+        .map((b) => b.attachmentId),
+    );
     const pendingInsert = pendingInlineInsertRef.current;
     if (pendingInsert) {
-      const boundIds = new Set(
-        workingAttachments
-          .filter((b): b is InlineAttachmentBinding => b.kind === "attachment")
-          .map((b) => b.attachmentId),
-      );
       const newlyAdded = pendingAttachments.filter(
         (att) => !pendingInsert.prevIds.has(att.id) && !boundIds.has(att.id),
       );
@@ -973,7 +1005,30 @@ const ComposerBody = memo(function Composer({
         pendingCaret.current = { start: inserted.caret, end: inserted.caret };
         changed = true;
       }
+    } else {
+      const externallyAdded = pendingAttachments.filter(
+        (att) => !knownAttachmentIdsRef.current.has(att.id) && !boundIds.has(att.id),
+      );
+      if (externallyAdded.length > 0) {
+        const insertRange = resolveInsertionRange();
+        const inserted = insertInlineAttachmentTokens(
+          workingText,
+          insertRange.start,
+          insertRange.end,
+          workingMentions,
+          workingAttachments,
+          externallyAdded,
+        );
+        workingText = inserted.text;
+        workingMentions = inserted.mentions;
+        workingAttachments = inserted.attachments;
+        pendingCaret.current = { start: inserted.caret, end: inserted.caret };
+        lastCaretRef.current = { start: inserted.caret, end: inserted.caret };
+        changed = true;
+      }
     }
+
+    knownAttachmentIdsRef.current = validIds;
 
     if (changed) {
       commitComposition(
@@ -1428,9 +1483,7 @@ const ComposerBody = memo(function Composer({
         : binding,
     );
     const shiftedTokens = current.attachments.map((tok) =>
-      tok.start >= caret
-        ? { ...tok, start: tok.start + delta, end: tok.end + delta }
-        : tok,
+      tok.start >= caret ? { ...tok, start: tok.start + delta, end: tok.end + delta } : tok,
     );
     autoInsertedSlashRef.current = { start: caret, end: nextCaret };
     commitComposition({
@@ -1661,10 +1714,7 @@ const ComposerBody = memo(function Composer({
           </div>
         ) : null}
         {queueSlot ? (
-          <div
-            data-testid="composer-queue-overlay"
-            className="relative z-20"
-          >
+          <div data-testid="composer-queue-overlay" className="relative z-20">
             {queueSlot}
           </div>
         ) : null}
@@ -1709,7 +1759,7 @@ const ComposerBody = memo(function Composer({
                   <div
                     ref={leadingScrollRef}
                     className={`flex flex-wrap items-center gap-1.5 ${
-                      hasLeadingImages ? "min-h-[44px] pt-0.5" : "min-h-[26px] pt-[1px]"
+                      hasLeadingImages ? "min-h-[52px] pt-[6px] pb-[4px]" : "min-h-[26px] pt-[1px]"
                     }`}
                   >
                     {leadingSkills.map((skill, idx) => (
@@ -1817,9 +1867,19 @@ const ComposerBody = memo(function Composer({
                 }
                 ariaActiveDescendant={activeOptionId}
                 style={{
+                  ...(leadingLayout.minHeightPx > 0 || hasLeadingImages
+                    ? {
+                        minHeight: `${Math.max(
+                          leadingLayout.minHeightPx,
+                          hasLeadingImages ? 52 : 0,
+                        )}px`,
+                      }
+                    : {}),
                   ...(leadingLayout.topPx > 0
                     ? { paddingTop: `${leadingLayout.topPx + 7}px` }
-                    : {}),
+                    : hasLeadingImages && leadingLayout.indentPx > 0
+                      ? { paddingTop: "15px" }
+                      : {}),
                   ...(leadingLayout.indentPx > 0
                     ? { textIndent: `${leadingLayout.indentPx}px` }
                     : {}),
@@ -2108,9 +2168,7 @@ const ComposerBody = memo(function Composer({
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
                     >
-                      <FileText
-                        className="size-4 shrink-0 text-muted-foreground"
-                      />
+                      <FileText className="size-4 shrink-0 text-muted-foreground" />
                       <span>{t`Attach file`}</span>
                     </button>
                     <button
@@ -2134,9 +2192,7 @@ const ComposerBody = memo(function Composer({
                         }}
                         className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
                       >
-                        <Palette
-                          className="size-4 shrink-0 text-muted-foreground"
-                        />
+                        <Palette className="size-4 shrink-0 text-muted-foreground" />
                         <span>{t`Choose design system`}</span>
                       </button>
                     ) : null}
@@ -2149,9 +2205,7 @@ const ComposerBody = memo(function Composer({
                         }}
                         className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
                       >
-                        <Layers
-                          className="size-4 shrink-0 text-muted-foreground"
-                        />
+                        <Layers className="size-4 shrink-0 text-muted-foreground" />
                         <span>{t`Import Figma`}</span>
                       </button>
                     ) : null}
@@ -2183,9 +2237,7 @@ const ComposerBody = memo(function Composer({
               talk={talk}
               running={running}
               canQueueSend={Boolean(queueOnRunning && running && canSend && !sending && !disabled)}
-              showTalk={
-                Boolean(phoneCallsEnabled) && plainDraftWithoutTokens.trim().length === 0
-              }
+              showTalk={Boolean(phoneCallsEnabled) && plainDraftWithoutTokens.trim().length === 0}
               talkDisabled={disabled || onCall}
               sendDisabled={sending || !canSend || disabled}
               stopDisabled={sending}

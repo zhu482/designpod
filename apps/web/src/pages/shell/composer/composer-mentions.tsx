@@ -44,21 +44,15 @@ export function slashActionLabel(id: SlashActionId) {
 function LoomCardGlyph({ cardKind, size }: { cardKind?: string; size: number }) {
   switch (cardKind) {
     case "image":
-      return (
-        <ImageIcon size={size} className="shrink-0 text-muted-foreground" />
-      );
+      return <ImageIcon size={size} className="shrink-0 text-muted-foreground" />;
     case "video":
       return <Video size={size} className="shrink-0 text-muted-foreground" />;
     case "webpage":
       return <Globe size={size} className="shrink-0 text-muted-foreground" />;
     case "presentation":
-      return (
-        <Presentation size={size} className="shrink-0 text-muted-foreground" />
-      );
+      return <Presentation size={size} className="shrink-0 text-muted-foreground" />;
     case "storyboard":
-      return (
-        <Clapperboard size={size} className="shrink-0 text-muted-foreground" />
-      );
+      return <Clapperboard size={size} className="shrink-0 text-muted-foreground" />;
     case "sketch":
       return <PenTool size={size} className="shrink-0 text-muted-foreground" />;
     case "design-system":
@@ -66,9 +60,7 @@ function LoomCardGlyph({ cardKind, size }: { cardKind?: string; size: number }) 
     case "text":
       return <FileText size={size} className="shrink-0 text-muted-foreground" />;
     default:
-      return (
-        <LayoutGrid size={size} className="shrink-0 text-muted-foreground" />
-      );
+      return <LayoutGrid size={size} className="shrink-0 text-muted-foreground" />;
   }
 }
 
@@ -152,10 +144,37 @@ export function InlineAttachmentGlyph({ file, size = 14 }: { file: File; size?: 
     syncKind === "page" ||
     file.type.startsWith("text/") ||
     file.type === "application/pdf";
-  if (isAudio) return <AudioLines size={size} strokeWidth={1.6} className="shrink-0 text-[#5B5E66] dark:text-muted-foreground" />;
-  if (isVideo) return <Film size={size} strokeWidth={1.6} className="shrink-0 text-[#5B5E66] dark:text-muted-foreground" />;
-  if (isDoc) return <FileText size={size} strokeWidth={1.6} className="shrink-0 text-[#5B5E66] dark:text-muted-foreground" />;
-  return <Paperclip size={size} strokeWidth={1.6} className="shrink-0 text-[#5B5E66] dark:text-muted-foreground" />;
+  if (isAudio)
+    return (
+      <AudioLines
+        size={size}
+        strokeWidth={1.6}
+        className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
+      />
+    );
+  if (isVideo)
+    return (
+      <Film
+        size={size}
+        strokeWidth={1.6}
+        className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
+      />
+    );
+  if (isDoc)
+    return (
+      <FileText
+        size={size}
+        strokeWidth={1.6}
+        className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
+      />
+    );
+  return (
+    <Paperclip
+      size={size}
+      strokeWidth={1.6}
+      className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
+    />
+  );
 }
 
 function formatInlineFileMeta(file: File): string {
@@ -303,7 +322,7 @@ export function InlineAttachmentLeadingChip({
               setAnchorRect(null);
               onRemove(attachment);
             }}
-            className="absolute -end-1.5 -top-1.5 grid size-4 scale-90 place-items-center rounded-full bg-[#141518] text-white opacity-0 shadow-sm transition-[opacity,transform] duration-120 ease-out hover:bg-[#26282E] focus-visible:scale-100 focus-visible:opacity-100 group-hover:scale-100 group-hover:opacity-100 dark:bg-foreground dark:text-background"
+            className="absolute -end-[5px] -top-[5px] grid size-4 scale-90 place-items-center rounded-full bg-[#141518] text-white opacity-0 shadow-sm transition-[opacity,transform] duration-120 ease-out hover:bg-[#26282E] focus-visible:scale-100 focus-visible:opacity-100 group-hover:scale-100 group-hover:opacity-100 dark:bg-foreground dark:text-background"
           >
             <X size={10} strokeWidth={2.2} />
           </button>

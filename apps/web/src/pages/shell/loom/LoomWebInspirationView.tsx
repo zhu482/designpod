@@ -440,6 +440,8 @@ export function LoomWebInspirationView({
 
   const pollTimerRef = useRef<number | null>(null);
   const lastRefreshSignalRef = useRef(refreshSignal);
+  const onRefreshingChangeRef = useRef(onRefreshingChange);
+  onRefreshingChangeRef.current = onRefreshingChange;
   const loadingMoreRef = useRef(false);
   const scrollContainerRef = useRef<HTMLElement | null>(null);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -516,11 +518,11 @@ export function LoomWebInspirationView({
         webInspirationCache.clear();
       } else if (!opts?.silent && !append) {
         const hit = webInspirationCache.get(cacheKey);
-        if (hit) {
+        if (hit && !hit.refreshing && hit.items.length > 0) {
           setData(hit);
           setItems([...hit.items]);
           setLoading(false);
-          onRefreshingChange?.(hit.refreshing);
+          onRefreshingChangeRef.current?.(false);
           return;
         }
       }
@@ -541,10 +543,14 @@ export function LoomWebInspirationView({
             ? await loomInspirationApi.refreshWebInspiration(query)
             : await loomInspirationApi.searchWebInspiration(query);
         if (!append) {
-          webInspirationCache.set(cacheKey, res);
-          if (webInspirationCache.size > 32) {
-            const oldest = webInspirationCache.keys().next().value as string | undefined;
-            if (oldest !== undefined) webInspirationCache.delete(oldest);
+          if (!res.refreshing && res.items.length > 0) {
+            webInspirationCache.set(cacheKey, res);
+            if (webInspirationCache.size > 32) {
+              const oldest = webInspirationCache.keys().next().value as string | undefined;
+              if (oldest !== undefined) webInspirationCache.delete(oldest);
+            }
+          } else {
+            webInspirationCache.delete(cacheKey);
           }
           setData(res);
           setItems([...res.items]);
@@ -619,6 +625,7 @@ export function LoomWebInspirationView({
   useEffect(() => {
     return () => {
       if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
+      onRefreshingChangeRef.current?.(false);
     };
   }, []);
 
@@ -759,7 +766,7 @@ export function LoomWebInspirationView({
             ? t`All B2B`
             : t`All Web`;
   const hasFilters = Boolean(
-    (!isBrandMode && (platform === "web" && webScope !== "all")) ||
+    (!isBrandMode && platform === "web" && webScope !== "all") ||
       (!isBrandMode && tone !== "all") ||
       (!isBrandMode && industry) ||
       category ||
@@ -984,7 +991,7 @@ export function LoomWebInspirationView({
         className="rk-scroll flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
       >
         {/* Content Masonry Waterfall */}
-        {loading && !data ? (
+        {(loading && !data) || (items.length === 0 && Boolean(data?.refreshing)) ? (
           <div className="flex flex-1 items-center justify-center py-24 text-body-sm text-muted-foreground">
             <LoaderCircle className="mr-2 size-4 animate-spin" />
             <span>
@@ -1042,7 +1049,9 @@ export function LoomWebInspirationView({
                 <span className="inline-flex items-center gap-2">
                   <LoaderCircle className="size-3.5 animate-spin" />
                   <span>
-                    {isBrandMode ? t`Loading more brand launches…` : t`Loading more web inspiration…`}
+                    {isBrandMode
+                      ? t`Loading more brand launches…`
+                      : t`Loading more web inspiration…`}
                   </span>
                 </span>
               ) : hasMore ? (
