@@ -1,6 +1,10 @@
 import { pickLoomText } from "@loom/engine";
 import { resolve } from "node:path";
 import type { LoomCanvasRecord } from "@loom/contracts/ipc";
+import {
+  computeCreationZonePlacement,
+  extractCanvasViewportHint,
+} from "@loom/contracts/canvas-layout";
 import type {
   LoomBrowserAiAction,
   LoomBrowserViewportMode,
@@ -101,17 +105,34 @@ async function upsertBrowserNodeMetaOnCanvas(
       targetId =
         targetId ||
         `basic-browser-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-      let maxRight = 140;
-      for (const n of existingNodes) {
-        const nx = typeof n.x === "number" ? n.x : 0;
-        const nw = typeof n.width === "number" ? n.width : 420;
-        if (nx + nw + 80 > maxRight) maxRight = nx + nw + 80;
-      }
+      const placement = computeCreationZonePlacement(
+        {
+          basicNodes: existingNodes,
+          images: Array.isArray(state.workbenchImages)
+            ? (state.workbenchImages as LoomCanvasRecord[])
+            : [],
+          instances: Array.isArray(state.workbenchInstances)
+            ? (state.workbenchInstances as LoomCanvasRecord[])
+            : [],
+          edges: Array.isArray(state.workbenchEdges)
+            ? (state.workbenchEdges as LoomCanvasRecord[])
+            : [],
+          organizationGroups: Array.isArray(state.workbenchOrganizationGroups)
+            ? (state.workbenchOrganizationGroups as LoomCanvasRecord[])
+            : [],
+          imageGroups: Array.isArray(state.workbenchImageGroups)
+            ? (state.workbenchImageGroups as LoomCanvasRecord[])
+            : [],
+          viewport: extractCanvasViewportHint(state.workbenchViewport),
+        },
+        { width: 640, height: 460 },
+        { artifactGroup: "browser" },
+      );
       const newNode: LoomCanvasRecord = {
         id: targetId,
         kind: "browser",
-        x: Math.min(maxRight, 1800),
-        y: 120,
+        x: placement.x,
+        y: placement.y,
         width: 640,
         height: 460,
         title: (options.title || pickLoomText(locale, "浏览器", "Browser")).slice(0, 48),
@@ -392,6 +413,48 @@ async function loomBrowserAct(ctx: RunContext, call: ToolCall) {
   }
 }
 
+function findMatchingBrowserNodeId(
+  state: LoomCanvasRecord | undefined,
+  rawSessionId: string,
+  explicitNodeId?: string,
+): string | undefined {
+  if (explicitNodeId) return explicitNodeId;
+  const nodes = Array.isArray(state?.workbenchBasicNodes)
+    ? (state.workbenchBasicNodes as LoomCanvasRecord[])
+    : [];
+  const browserNodes = nodes.filter((n) => n && typeof n === "object" && n.kind === "browser");
+  if (browserNodes.length === 0) return undefined;
+  const bySession = browserNodes.find(
+    (n) => typeof n.id === "string" && browserSessionKeyForNodeId(n.id) === rawSessionId,
+  );
+  if (bySession && typeof bySession.id === "string") return bySession.id;
+  if (rawSessionId === "collector" && browserNodes.length === 1 && typeof browserNodes[0]?.id === "string") {
+    return browserNodes[0].id;
+  }
+  return undefined;
+}
+
+async function resolveBrowserUpstreamNodeId(
+  canvasStore: ReturnType<typeof getLoomServices>["canvasStore"],
+  key: string,
+  projectId: string | undefined,
+  rawSessionId: string,
+  explicitNodeId?: string,
+): Promise<string | undefined> {
+  if (explicitNodeId) return explicitNodeId;
+  try {
+    const targetProjectId = await resolveTargetProjectId(canvasStore, key, projectId);
+    const snapshot = await canvasStore.getCanvasState(key, targetProjectId);
+    return findMatchingBrowserNodeId(
+      (snapshot.state ?? undefined) as LoomCanvasRecord | undefined,
+      rawSessionId,
+      explicitNodeId,
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
   const scoped = scopedKeyForRun(ctx);
   if (!scoped || !ctx.deps.dataDir) {
@@ -405,6 +468,9 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
 
   const locale = await resolveRunLocale(ctx);
   const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+  const sourceBrowserNodeId = addToCanvas
+    ? await resolveBrowserUpstreamNodeId(canvasStore, scoped.key, projectId, rawSessionId, nodeId)
+    : nodeId;
   const engineDataRoot = resolve(ctx.deps.dataDir, "loom-engine");
   const browser = getSharedLoomBrowserService(engineDataRoot);
   browser.setPolicyResolver((spaceId) => readWorkspaceBrowserProfiles(ctx.deps.dataDir, spaceId));
@@ -432,6 +498,7 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
           title,
           kind: "image",
           filePath: saved.path,
+          ...(sourceBrowserNodeId ? { upstreamNodeId: sourceBrowserNodeId } : {}),
           ...(dims ? { naturalWidth: dims.width, naturalHeight: dims.height } : {}),
         });
       }
@@ -463,12 +530,13 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
           title,
           kind: "text",
           content: markdown.slice(0, 8000),
+          ...(sourceBrowserNodeId ? { upstreamNodeId: sourceBrowserNodeId } : {}),
         });
       }
-      if (nodeId) {
+      if (sourceBrowserNodeId) {
         await upsertBrowserNodeMetaOnCanvas(ctx, ctx.deps.dataDir, scoped.key, {
           projectId,
-          nodeId,
+          nodeId: sourceBrowserNodeId,
           url: content.url,
           title: content.title,
           mode: "desktop",
@@ -531,6 +599,7 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
               title: label.slice(0, 40),
               kind: "image",
               filePath: saved.path,
+              ...(sourceBrowserNodeId ? { upstreamNodeId: sourceBrowserNodeId } : {}),
               ...(dims ? { naturalWidth: dims.width, naturalHeight: dims.height } : {}),
             });
             cardId = card.nodeId;

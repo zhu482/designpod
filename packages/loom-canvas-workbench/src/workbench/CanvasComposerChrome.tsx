@@ -108,6 +108,10 @@ export function CanvasComposerShell({
     <form
       {...props}
       className={`minimax-image-composer nodrag nopan nowheel${expanded ? ' is-expanded' : ''}${className ? ` ${className}` : ''}`}
+      onMouseDown={event => {
+        event.stopPropagation();
+        onMouseDown?.(event);
+      }}
       onPointerDown={event => {
         event.stopPropagation();
         onPointerDown?.(event);

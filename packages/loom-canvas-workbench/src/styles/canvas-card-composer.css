@@ -4,20 +4,28 @@
    with shared rich-inline editor surface + capability-driven variant slots.
    ========================================================================== */
 
-@supports selector(::highlight(loom-composer-selection)) {
-  .canvas-workbench [data-composer-input="true"]::selection,
-  .canvas-workbench [data-composer-input="true"] *::selection {
-    background-color: transparent;
-  }
+/* Force selectable text and reliable native selection highlight inside canvas cards
+   (beats parent .minimax-image-generator/.canvas-node { user-select: none } and
+   apps/web global transparent ::selection override). */
+.canvas-workbench .loom-card-composer [data-composer-input="true"],
+.canvas-workbench .loom-card-composer [data-composer-input="true"] * {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
 
-  ::highlight(loom-composer-selection) {
-    background-color: rgba(20, 21, 24, 0.14);
-  }
+.canvas-workbench .loom-card-composer [data-composer-input="true"]::selection,
+.canvas-workbench .loom-card-composer [data-composer-input="true"] *::selection {
+  background-color: rgba(20, 21, 24, 0.18);
+  color: inherit;
+}
 
-  :root.dark::highlight(loom-composer-selection),
-  :root[data-theme="dark"]::highlight(loom-composer-selection) {
-    background-color: rgba(245, 245, 247, 0.22);
-  }
+:root.dark .canvas-workbench .loom-card-composer [data-composer-input="true"]::selection,
+:root.dark .canvas-workbench .loom-card-composer [data-composer-input="true"] *::selection,
+:root[data-theme="dark"] .canvas-workbench .loom-card-composer [data-composer-input="true"]::selection,
+:root[data-theme="dark"] .canvas-workbench .loom-card-composer [data-composer-input="true"] *::selection {
+  background-color: rgba(245, 245, 247, 0.26);
+  color: inherit;
 }
 
 /* Override legacy minimax/video fixed dimensions cleanly with one converged surface spec */

@@ -127,4 +127,44 @@ describe("applyQueuedOp add-image layout", () => {
     expect(added!.y).toBeGreaterThan(2000);
     expect(added!.y).toBeLessThan(4200);
   });
+
+  it("keeps collected image prompts empty unless explicitly provided and links upstream browser edges", () => {
+    const state: LoomCanvasRecord = {
+      workbenchBasicNodes: [
+        { id: "basic-browser-1", kind: "browser", x: 100, y: 120, width: 640, height: 460 },
+      ],
+      workbenchImages: [],
+      workbenchInstances: [],
+      workbenchEdges: [],
+    };
+
+    const collected = applyQueuedOp(state, {
+      type: "add-image",
+      id: "collected-img-1",
+      file: "inputs/collected/courtyard.png",
+      title: "Suzhou Museum I.M. Pei courtyard的搜索结果_百度",
+      upstreamNodeId: "basic-browser-1",
+    });
+    expect(collected).not.toBeNull();
+    const collectedImages = (collected?.workbenchImages ?? []) as Array<Record<string, unknown>>;
+    expect(collectedImages).toHaveLength(1);
+    expect(collectedImages[0]?.title).toBe("Suzhou Museum I.M. Pei courtyard的搜索结果_百度");
+    expect(collectedImages[0]?.prompt).toBe("");
+    const edges = (collected?.workbenchEdges ?? []) as Array<{ source?: string; target?: string }>;
+    expect(edges).toContainEqual(
+      expect.objectContaining({ source: "basic-browser-1", target: "collected-img-1" }),
+    );
+
+    const generated = applyQueuedOp(collected!, {
+      type: "add-image",
+      id: "gen-img-1",
+      file: "outputs/gen.png",
+      title: "Architecture",
+      prompt: "Modern courtyard photography, daylight",
+    });
+    const generatedImages = (generated?.workbenchImages ?? []) as Array<Record<string, unknown>>;
+    expect(generatedImages.find((img) => img.id === "gen-img-1")?.prompt).toBe(
+      "Modern courtyard photography, daylight",
+    );
+  });
 });

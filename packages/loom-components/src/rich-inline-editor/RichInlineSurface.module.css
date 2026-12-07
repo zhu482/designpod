@@ -45,6 +45,9 @@
   scrollbar-width: none;
   -ms-overflow-style: none;
   caret-color: var(--foreground, #141518);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
 }
 
 .editor:focus,

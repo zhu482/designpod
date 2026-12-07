@@ -6,7 +6,9 @@ describe("unified canvas toast helper", () => {
   it("infers error vs success tone consistently across Chinese and English messages", () => {
     expect(inferCanvasToastTone("已复制页面链接")).toBe("success");
     expect(inferCanvasToastTone("截屏失败")).toBe("error");
+    expect(inferCanvasToastTone("生图任务暂未同步，请稍候")).toBe("error");
     expect(inferCanvasToastTone("Model unavailable")).toBe("error");
+    expect(inferCanvasToastTone("The image job is not synced yet.")).toBe("error");
     expect(inferCanvasToastTone("Saved card")).toBe("success");
   });
 

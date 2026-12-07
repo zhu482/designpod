@@ -680,6 +680,7 @@ function buildUpsertCanvasOp(
     aspectRatio?: string;
     prompt?: string;
     taskId?: string;
+    upstreamNodeId?: string;
     phase?: LoomCanvasTouchPhase;
     x?: number;
     y?: number;
@@ -725,6 +726,7 @@ function buildUpsertCanvasOp(
     ...(typeof options.y === "number" ? { y: options.y } : {}),
     ...(typeof options.width === "number" ? { width: options.width } : {}),
     ...(typeof options.height === "number" ? { height: options.height } : {}),
+    ...(options.upstreamNodeId ? { upstreamNodeId: options.upstreamNodeId } : {}),
     ...statusFields,
   };
 
@@ -832,6 +834,7 @@ export async function upsertNodeOnCanvas(
     aspectRatio?: string;
     prompt?: string;
     taskId?: string;
+    upstreamNodeId?: string;
     phase?: LoomCanvasTouchPhase;
     x?: number;
     y?: number;

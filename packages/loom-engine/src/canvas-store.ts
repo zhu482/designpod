@@ -2851,7 +2851,7 @@ export function applyQueuedOp(
       },
     );
     const titleStr = typeof rawOp.title === "string" ? rawOp.title : "";
-    const promptStr = typeof rawOp.prompt === "string" && rawOp.prompt ? rawOp.prompt : titleStr;
+    const promptStr = typeof rawOp.prompt === "string" ? rawOp.prompt : "";
     const errorText = typeof rawOp.error === "string" ? rawOp.error : undefined;
     const taskId = typeof rawOp.taskId === "string" && rawOp.taskId ? rawOp.taskId : undefined;
     const imageNode: LoomCanvasRecord = {

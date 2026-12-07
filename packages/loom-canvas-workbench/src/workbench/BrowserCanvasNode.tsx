@@ -342,13 +342,10 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
           throw new Error(payload.error || (isZh ? "浏览器导航失败" : "Browser navigation failed"));
         }
         serverUrlRef.current = payload.url || "";
-        if (
-          pinnedFrameUrlRef.current &&
-          normalizeUrlForCompare(payload.url) === normalizeUrlForCompare(pinnedFrameUrlRef.current)
-        ) {
-          pinnedFrameUrlRef.current = "";
-        }
+        // Silent background mirror must preserve the detail tab's live WebContentsView screenshot;
+        // only explicit in-card actions unpin it.
         if (options?.silentSyncOnly) return;
+        pinnedFrameUrlRef.current = "";
         setState(payload);
         if (!editingAddressRef.current) {
           setAddressDraft(formatCompactUrl(payload.url));
@@ -530,11 +527,9 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             return;
           }
           serverUrlRef.current = remote.url || "";
-          // Never overwrite a newer pinned Detail Tab URL/screenshot with a stale server session state!
-          if (
-            pinnedFrameUrlRef.current &&
-            normalizeUrlForCompare(remote.url) !== normalizeUrlForCompare(pinnedFrameUrlRef.current)
-          ) {
+          if (remote.controlMode === "ai") {
+            pinnedFrameUrlRef.current = "";
+          } else if (pinnedFrameUrlRef.current) {
             return;
           }
           setState(remote);
@@ -551,12 +546,9 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
           data?: string;
           metadata?: { deviceWidth?: number; deviceHeight?: number };
         };
-        if (
-          pinnedFrameUrlRef.current &&
-          normalizeUrlForCompare(serverUrlRef.current) !==
-            normalizeUrlForCompare(pinnedFrameUrlRef.current)
-        ) {
-          // Ignore stale server frames from old URL while Detail Tab frame is pinned
+        if (pinnedFrameUrlRef.current && controlModeRef.current !== "ai") {
+          // Keep the authenticated Detail Tab WebContentsView screenshot pinned on the card
+          // instead of letting headless server frames (e.g. login wall / 429) overwrite it.
           return;
         }
         if (msg.data) {
@@ -601,11 +593,9 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             (msg.state.controlMode && msg.state.controlMode !== "idle"))
         ) {
           serverUrlRef.current = msg.state.url || "";
-          if (
-            pinnedFrameUrlRef.current &&
-            normalizeUrlForCompare(msg.state.url) !==
-              normalizeUrlForCompare(pinnedFrameUrlRef.current)
-          ) {
+          if (msg.state.controlMode === "ai") {
+            pinnedFrameUrlRef.current = "";
+          } else if (pinnedFrameUrlRef.current) {
             return;
           }
           setState(msg.state);
@@ -643,6 +633,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
 
   const postInput = useCallback(
     (payload: Record<string, unknown>) => {
+      pinnedFrameUrlRef.current = "";
       void fetch(`/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/input`, {
         method: "POST",
         credentials: "include",

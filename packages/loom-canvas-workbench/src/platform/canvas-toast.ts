@@ -3,7 +3,7 @@ import { dispatchLoomToast } from "@loom/contracts";
 export type CanvasToastTone = "info" | "success" | "error";
 
 const ERROR_PATTERN =
-  /失败|错误|异常|未能|超时|无法|不可用|不支持|找不到|failed|error|unable|unavailable|unsupported/i;
+  /失败|错误|异常|未能|超时|无法|不可用|不支持|找不到|暂未同步|failed|error|unable|unavailable|unsupported|not synced/i;
 
 export function inferCanvasToastTone(message: string): CanvasToastTone {
   return ERROR_PATTERN.test(message) ? "error" : "success";

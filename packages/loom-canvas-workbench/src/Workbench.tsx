@@ -169,6 +169,7 @@ import {
 import {
   submitAgentTask,
   stageHostChatAttachments,
+  tagFileWithCanvasNode,
   type AgentTaskDisplay,
   type CanvasArtifactGenerationResult,
   type CanvasTextGenerationResult,
@@ -5784,8 +5785,6 @@ function FlowHome({
       history.run(() =>
         setImages((current) => [...(Array.isArray(current) ? current : []), derivative]),
       );
-      showImageToast(source.id, shell.toasts.annotatedSaved);
-      showImageToast(derivativeId, shell.labels.annotatedVersion);
     } catch (error) {
       const reason = error instanceof Error ? error : new Error(shell.errors.annotationSaveFailed);
       showImageToast(id, reason.message);
@@ -5843,7 +5842,8 @@ function FlowHome({
     const image = imagesRef.current.find((item) => item.id === id);
     if (!image) return;
     try {
-      await stageHostChatAttachments([await imageAsFile(image)]);
+      const file = tagFileWithCanvasNode(await imageAsFile(image), image.id);
+      await stageHostChatAttachments([file]);
       showImageToast(id, shell.toasts.addedToChat);
     } catch (error) {
       showImageToast(id, error instanceof Error ? error.message : shell.errors.addToChatFailed);
@@ -6026,7 +6026,6 @@ function FlowHome({
         ),
       );
     }
-    showImageToast(id, shell.toasts.newChildJob);
     void generateImageDirect(sourceInstance, nextDraft);
   }
 
@@ -6406,7 +6405,6 @@ function FlowHome({
               : item,
           ),
         );
-        appendActiveImageTask(ownerId, tracked);
         await flushCanvas();
         const response = await submitMedia({
           ...image.mediaRequest,
@@ -6430,8 +6428,9 @@ function FlowHome({
         pendingRetryTaskId = null;
         if (payload.taskId !== predictedTaskId) {
           reconcileAcceptedImageTaskId(ownerId, id, predictedTaskId, payload.taskId);
+          tracked.taskId = payload.taskId;
         }
-        showImageToast(id, x.submittedNewJob);
+        appendActiveImageTask(ownerId, tracked);
       } catch (error) {
         const message = error instanceof Error ? error.message : shell.toasts.retryFailed;
         if (pendingRetryTaskId) {
@@ -6657,10 +6656,6 @@ function FlowHome({
             }),
           );
         }
-        showImageToast(
-          existingRetryCard ? derivativeId : source.id,
-          existingRetryCard ? x.submittedNewJob : x.cutoutPendingRight,
-        );
       },
       failed: (message) => {
         setImages((current) =>
@@ -7267,8 +7262,7 @@ function FlowHome({
     if (requestLineage.markSourceCardBusy) {
       setSendingId(instance.id);
       setFeedback((current) => ({ ...current, [instance.id]: shell.toasts.imageJobQueued }));
-    } else if (requestLineage.parentImageId)
-      showImageToast(requestLineage.parentImageId, shell.toasts.newChildJob);
+    }
     let pendingAttempt: { targetId: string; taskId: string } | null = null;
     try {
       const accepted: Array<{ task: NativeMediaTask; tracked: ActiveImageTask }> = [];
@@ -7316,7 +7310,6 @@ function FlowHome({
         };
         const targetId = `img-slot-media-${predictedTaskId}`;
         pendingAttempt = { targetId, taskId: predictedTaskId };
-        appendActiveImageTask(instance.id, tracked);
         await syncImageTaskSlots(
           instance,
           nativeMediaTaskAsImageTask({ taskId: predictedTaskId, status: "queued" }, tracked),
@@ -7366,6 +7359,7 @@ function FlowHome({
           reconcileAcceptedImageTaskId(instance.id, targetId, predictedTaskId, payload.taskId);
           tracked.taskId = payload.taskId;
         }
+        appendActiveImageTask(instance.id, tracked);
         accepted.push({ task: payload, tracked });
         if (!payload.canvasDeliveryOwned)
           await syncImageTaskSlots(
@@ -7378,16 +7372,12 @@ function FlowHome({
             tracked.embedInSource,
           );
       }
-      if (requestLineage.parentImageId)
-        showImageToast(
-          requestLineage.parentImageId,
-          shell.toasts.createdCardsOnRight(accepted.length),
-        );
-      else
+      if (!requestLineage.parentImageId) {
         setFeedback((current) => ({
           ...current,
           [instance.id]: shell.toasts.submittedImagesGenerating(accepted.length),
         }));
+      }
     } catch (error) {
       const rawError = error instanceof Error ? error.message : shell.errors.unknownError;
       if (pendingAttempt) {
@@ -7559,6 +7549,9 @@ function FlowHome({
                       status: "failed",
                       error: shell.errors.jobEndedNoOutput,
                     };
+                  } else if (!tracked.startedAt || Date.now() - tracked.startedAt < 15_000) {
+                    // Task creation receipt can lag briefly behind poll start; wait silently.
+                    return;
                   } else {
                     throw new Error(shell.errors.jobNotSynced);
                   }
@@ -7658,14 +7651,17 @@ function FlowHome({
                               : shell.errors.roundFailedSeeCard),
                         ),
                       );
-                if (tracked.parentImageId) showImageToast(tracked.parentImageId, message);
-                else setFeedback((current) => ({ ...current, [instance.id]: message }));
+                if (tracked.parentImageId) {
+                  if (task.status === "failed") notifyCanvasToast(message, "error");
+                } else {
+                  setFeedback((current) => ({ ...current, [instance.id]: message }));
+                }
               }
             } catch (error) {
               if (!disposed && !(error instanceof DOMException && error.name === "AbortError")) {
                 const message =
                   error instanceof Error ? error.message : shell.errors.restoreImageJobFailed;
-                if (tracked.parentImageId) showImageToast(tracked.parentImageId, message);
+                if (tracked.parentImageId) notifyCanvasToast(message, "error");
                 else setFeedback((current) => ({ ...current, [instance.id]: message }));
               }
             } finally {
