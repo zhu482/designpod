@@ -190,11 +190,35 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
       setEditorUi(DEFAULT_WEB_UI_STATE);
 
       const displayName = webPageDisplayName(filePath, propsRef.current.locale);
+      const needsInitialInline = hasRelativeAssetRefs(initialHtml);
+      const initialInlineSeq = needsInitialInline ? ++inlineSeqRef.current : 0;
+      const resolveInitialHtml = needsInitialInline
+        ? async () => {
+            const hydrated = await inlineRelativeAssetsInHtml(initialHtml, {
+              agentId,
+              filePath,
+              ...(propsRef.current.serverId !== undefined
+                ? { serverId: propsRef.current.serverId }
+                : {}),
+              dataUrlCache: assetCacheRef.current,
+              reverseMap: reverseAssetMapRef.current,
+            });
+            if (
+              initialInlineSeq !== inlineSeqRef.current ||
+              mountedKeyRef.current !== `${agentId}::${filePath}`
+            ) {
+              return initialHtml;
+            }
+            return hydrated;
+          }
+        : undefined;
+
       handleRef.current = mountLoomWebEditor(el, {
         agentId,
         filePath,
         title: displayName,
         initialHtml,
+        ...(resolveInitialHtml ? { resolveInitialHtml } : {}),
         ...(propsRef.current.theme ? { theme: propsRef.current.theme } : {}),
         ...(propsRef.current.locale ? { locale: propsRef.current.locale } : {}),
         onSaveStateChange: (next) => setSaveState(next),
@@ -263,9 +287,8 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
           latest.onSaved?.();
         },
       });
-      void hydrateAndApplyHtml(agentId, filePath, initialHtml);
     },
-    [hydrateAndApplyHtml],
+    [],
   );
 
   React.useEffect(() => {

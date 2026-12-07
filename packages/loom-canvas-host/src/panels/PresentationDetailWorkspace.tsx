@@ -503,14 +503,19 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   }, []);
 
   const applyHydratedDeck = React.useCallback(
-    (agentId: string, filePath: string, hydratedHtml: string) => {
-      if (mountedKeyRef.current !== `${agentId}::${filePath}`) return;
+    (
+      agentId: string,
+      filePath: string,
+      hydratedHtml: string,
+      pushToEditor = true,
+    ): string | null => {
+      if (mountedKeyRef.current !== `${agentId}::${filePath}`) return null;
       const latest = propsRef.current;
       const displayName = presentationDisplayName(filePath, latest.locale);
       const parsed = cloneDeckState(
         parsePresentationDeck(hydratedHtml, displayName, latest.locale),
       );
-      if (parsed.slides.length === 0) return;
+      if (parsed.slides.length === 0) return null;
       const prevIdx = Math.max(
         0,
         workingDeckRef.current.slides.findIndex((slide) => slide.id === activeSlideIdRef.current),
@@ -524,14 +529,17 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
         hydratedDeck.slides.find((slide) => slide.id === activeSlideIdRef.current) ??
         hydratedDeck.slides[Math.min(prevIdx, hydratedDeck.slides.length - 1)] ??
         hydratedDeck.slides[0];
-      if (!targetSlide) return;
+      if (!targetSlide) return null;
       workingDeckRef.current = hydratedDeck;
       setDeck(cloneDeckState(hydratedDeck));
       activeSlideIdRef.current = targetSlide.id;
       setActiveSlideId(targetSlide.id);
       const nextDoc = buildSingleSlideDocument(hydratedDeck, targetSlide);
       activeSlideDocHtmlRef.current = nextDoc;
-      handleRef.current?.loadSlide(nextDoc);
+      if (pushToEditor) {
+        handleRef.current?.loadSlide(nextDoc);
+      }
+      return nextDoc;
     },
     [],
   );
@@ -778,12 +786,39 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       const initialSlideDoc = buildSingleSlideDocument(parsedDeck, firstSlide);
       activeSlideDocHtmlRef.current = initialSlideDoc;
       const initialRatio = getPresentationAspectRatio(parsedDeck.aspectRatio);
+      const needsInitialInline = hasRelativeAssetRefs(initialHtml);
+      const initialInlineSeq = needsInitialInline ? ++inlineSeqRef.current : 0;
+      const resolveInitialSlideHtml = needsInitialInline
+        ? async () => {
+            const hydrated = await inlineRelativeAssetsInHtml(initialHtml, {
+              agentId,
+              filePath,
+              ...(propsRef.current.serverId !== undefined
+                ? { serverId: propsRef.current.serverId }
+                : {}),
+              dataUrlCache: assetCacheRef.current,
+              reverseMap: reverseAssetMapRef.current,
+            });
+            if (
+              initialInlineSeq !== inlineSeqRef.current ||
+              mountedKeyRef.current !== `${agentId}::${filePath}` ||
+              dirtyRef.current
+            ) {
+              return activeSlideDocHtmlRef.current || initialSlideDoc;
+            }
+            if (hydrated !== initialHtml) {
+              return applyHydratedDeck(agentId, filePath, hydrated, false) ?? initialSlideDoc;
+            }
+            return initialSlideDoc;
+          }
+        : undefined;
 
       handleRef.current = mountLoomPresentationEditor(el, {
         agentId,
         filePath,
         title: displayName,
         initialSlideHtml: initialSlideDoc,
+        ...(resolveInitialSlideHtml ? { resolveInitialSlideHtml } : {}),
         slideSize: { width: initialRatio.width, height: initialRatio.height },
         ...(propsRef.current.theme ? { theme: propsRef.current.theme } : {}),
         ...(propsRef.current.locale ? { locale: propsRef.current.locale } : {}),
@@ -833,9 +868,8 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
           scheduleSave();
         },
       });
-      void hydrateAndApplyDeckHtml(agentId, filePath, initialHtml);
     },
-    [hydrateAndApplyDeckHtml, persistDeck, pickLocalImageUrl, scheduleSave, scheduleThumbSync],
+    [applyHydratedDeck, persistDeck, pickLocalImageUrl, scheduleSave, scheduleThumbSync],
   );
 
   const selectSlide = React.useCallback(

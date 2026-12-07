@@ -14,8 +14,25 @@ import { TAILWIND_DEFAULTS } from "./tailwind-defaults.js";
 export const ENGINES = Object.freeze(["3", "4"]);
 export const DEFAULT_ENGINE = "3";
 export const cleanEngine = (e) => (ENGINES.includes(String(e)) ? String(e) : DEFAULT_ENGINE);
+export const LOCAL_TAILWIND_URL = new URL("../editor/vendor/tailwindcss.js", import.meta.url).href;
 export const TAILWIND4_SRC = "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11";
 export const MAX_FILE = 60000;
+
+/** True when a `<link>` tag points to an external network origin (http/https/protocol-relative). */
+export const isExternalLinkTag = (tag) => /\bhref\s*=\s*["']?(?:https?:)?\/\//i.test(String(tag || ""));
+
+/** Rewrites Tailwind Play CDN references (or local paths) to the absolute local runtime URL so srcdoc iframes work 100% offline. */
+export function resolveLocalTailwindSrc(src) {
+    const raw = String(src || "").trim();
+    if (!raw) return LOCAL_TAILWIND_URL;
+    if (/^https?:\/\/cdn\.tailwindcss\.com(?:\/[^\s?#]*)?(?:\?.*)?$/i.test(raw)) {
+        return LOCAL_TAILWIND_URL;
+    }
+    if (/^(?:\.?\/)?windcraft\/editor\/vendor\/tailwindcss\.js(?:[?#].*)?$/i.test(raw)) {
+        return LOCAL_TAILWIND_URL;
+    }
+    return raw;
+}
 export const OFFICIAL = Object.freeze({ "@tailwindcss/typography": "typography", "@tailwindcss/forms": "forms", "@tailwindcss/container-queries": "container-queries" });
 export const BUILT_IN = Object.freeze(["tailwindcss/plugin", "tailwindcss/colors", "tailwindcss/defaultTheme"]);
 
@@ -75,11 +92,10 @@ export const kindOf = (spec) => (OFFICIAL[spec] ? "official" : BUILT_IN.includes
 /** The Tailwind CDN's own plugins the file asks for: ["typography", ...]. */
 export const officialsOf = (text) => [...new Set(requiresOf(text).filter((r) => kindOf(r.spec) === "official").map((r) => OFFICIAL[r.spec]))];
 
-/** The Tailwind script tag: the 3.4 play CDN (with the official plugins the file uses) or the v4 browser build. */
+/** The Tailwind script tag: the vendored local 3.4 play runtime (zero overseas CDN network dependency) or the v4 browser build. */
 export function tailwindTag(theme) {
     if (cleanEngine(theme && theme.engine) === "4") return `<script src="${TAILWIND4_SRC}"><\/script>`;
-    const names = [...new Set([...officialsOf((theme && theme.configJs) || TEMPLATES["3"].text), ...officialsOf((theme && theme.page && theme.page.js) || "")])];
-    return `<script src="https://cdn.tailwindcss.com${names.length ? `?plugins=${names.join(",")}` : ""}"><\/script>`;
+    return `<script src="${LOCAL_TAILWIND_URL}"><\/script>`;
 }
 
 const D = TAILWIND_DEFAULTS;

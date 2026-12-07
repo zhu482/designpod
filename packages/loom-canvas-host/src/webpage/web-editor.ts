@@ -32,6 +32,7 @@ export interface MountLoomWebEditorOptions {
   filePath: string;
   title: string;
   initialHtml: string;
+  resolveInitialHtml?: () => Promise<string>;
   theme?: "light" | "dark";
   locale?: string;
   siblingPages?: readonly LoomWebSiblingPage[];
@@ -215,6 +216,8 @@ export function mountLoomWebEditor(
 ): LoomWebEditorHandle {
   let disposed = false;
   let editorMounted = false;
+  let initSent = false;
+  let externalHtmlBeforeInit = false;
   let pendingHtml = options.initialHtml;
   let currentHtml = options.initialHtml;
   let lastSavedHtml = options.initialHtml;
@@ -225,6 +228,10 @@ export function mountLoomWebEditor(
   let dirtyPending = false;
   let versionCounter = 1;
   let currentLocale = options.locale;
+
+  const initialHtmlTask = options.resolveInitialHtml
+    ? options.resolveInitialHtml().catch(() => pendingHtml)
+    : null;
 
   container.innerHTML = "";
   const iframe = document.createElement("iframe");
@@ -323,50 +330,88 @@ export function mountLoomWebEditor(
     return undefined;
   };
 
+  const postInitToEditor = () => {
+    if (disposed || initSent) return;
+    initSent = true;
+    postToEditor({
+      t: "init",
+      theme: options.theme ?? "light",
+      locale: options.locale ?? "en",
+      tailwind: false,
+      unifiedToolbar: true,
+      ui: { panels: true, nav: true, tools: ["move", "interact", "shape", "text", "add"] },
+      hostMethods: [
+        "createComponent",
+        "updateComponent",
+        "createProject",
+        "saveLayout",
+        "saveLayoutOnExit",
+        "showDesign",
+        "openDesign",
+      ],
+      data: {
+        id: options.filePath,
+        title: options.title,
+        htmlCode: pendingHtml,
+        version: versionCounter,
+        category: "demo",
+        description: "",
+        tags: [],
+        project: { id: options.agentId, name: "Open DesignBot" },
+        categories: [
+          {
+            group: "Pages",
+            items: [{ slug: "demo", name: pickLocaleText(options.locale, "网页", "Pages") }],
+          },
+        ],
+        plane: (options.siblingPages ?? []).map((item) => ({
+          id: item.id,
+          title: item.title,
+          htmlCode: item.htmlCode,
+          kind: item.kind ?? "page",
+        })),
+      },
+    });
+  };
+
+  const applyHydratedBeforeOrAfterInit = (resolved: string) => {
+    if (disposed || externalHtmlBeforeInit || !resolved) return;
+    if (normalizeHtmlForCompare(resolved) === normalizeHtmlForCompare(currentHtml)) return;
+    pendingHtml = resolved;
+    currentHtml = resolved;
+    lastSavedHtml = resolved;
+    if (initSent && editorMounted) {
+      postToEditor({ t: "setHtml", html: resolved });
+    }
+    options.onHtmlChange?.(resolved);
+  };
+
   const onMessage = (event: MessageEvent<unknown>) => {
     if (disposed || event.source !== iframe.contentWindow) return;
     if (!isEditorBridgeMessage(event.data)) return;
     const msg = event.data;
 
     if (msg.t === "ready") {
-      postToEditor({
-        t: "init",
-        theme: options.theme ?? "light",
-        locale: options.locale ?? "en",
-        tailwind: false,
-        unifiedToolbar: true,
-        ui: { panels: true, nav: true, tools: ["move", "interact", "shape", "text", "add"] },
-        hostMethods: [
-          "createComponent",
-          "updateComponent",
-          "createProject",
-          "saveLayout",
-          "saveLayoutOnExit",
-          "showDesign",
-          "openDesign",
-        ],
-        data: {
-          id: options.filePath,
-          title: options.title,
-          htmlCode: pendingHtml,
-          version: versionCounter,
-          category: "demo",
-          description: "",
-          tags: [],
-          project: { id: options.agentId, name: "Open DesignBot" },
-          categories: [
-            {
-              group: "Pages",
-              items: [{ slug: "demo", name: pickLocaleText(options.locale, "网页", "Pages") }],
-            },
-          ],
-          plane: (options.siblingPages ?? []).map((item) => ({
-            id: item.id,
-            title: item.title,
-            htmlCode: item.htmlCode,
-            kind: item.kind ?? "page",
-          })),
-        },
+      if (!initialHtmlTask) {
+        postInitToEditor();
+        return;
+      }
+      void (async () => {
+        const resolved = await Promise.race([
+          initialHtmlTask,
+          new Promise<string>((resolve) => window.setTimeout(() => resolve(pendingHtml), 3000)),
+        ]);
+        if (disposed || initSent) return;
+        if (!externalHtmlBeforeInit && resolved && resolved !== pendingHtml) {
+          pendingHtml = resolved;
+          currentHtml = resolved;
+          lastSavedHtml = resolved;
+          options.onHtmlChange?.(resolved);
+        }
+        postInitToEditor();
+      })();
+      void initialHtmlTask.then((lateResolved) => {
+        if (initSent) applyHydratedBeforeOrAfterInit(lateResolved);
       });
       return;
     }
@@ -457,6 +502,7 @@ export function mountLoomWebEditor(
     getHtml: () => currentHtml,
     updateExternalHtml: (html: string) => {
       if (disposed) return;
+      if (!initSent) externalHtmlBeforeInit = true;
       if (normalizeHtmlForCompare(html) === normalizeHtmlForCompare(lastSavedHtml)) return;
       if (normalizeHtmlForCompare(html) === normalizeHtmlForCompare(currentHtml)) return;
       pendingHtml = html;

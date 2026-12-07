@@ -1,5 +1,5 @@
 import { themeHead } from "../../core/theme.js";
-import { tailwindTag } from "../../core/config-file.js";
+import { isExternalLinkTag, resolveLocalTailwindSrc, tailwindTag } from "../../core/config-file.js";
 import { INTERACT_MARK, INTERACT_SCRIPT } from "../../core/interactions.js";
 import { MOTION_MARK, MOTION_SCRIPT } from "../../core/animation-triggers.js";
 import { MODEL_MARK, MODEL_SCRIPT, withModelScript } from "../../core/model3d.js";
@@ -107,6 +107,33 @@ export const preflightOffScript = () =>
 /** The head markup for the theme (the font and the config), or nothing without one. */
 export const themeMarkup = () => (previewTheme ? themeHead(previewTheme) : "");
 
+/** True when the markup contains Tailwind utility class tokens. */
+export function usesTailwindClasses(markup) {
+    const tokens = [];
+    String(markup || "").replace(/\bclass\s*=\s*"([^"]*)"|\bclass\s*=\s*'([^']*)'/g, (_, a, b) => {
+        tokens.push(...(a ?? b).split(/\s+/).filter(Boolean));
+        return "";
+    });
+    return tokens.some(
+        (t) =>
+            /^(?:flex|grid|block|hidden|inline-flex|rounded)$/.test(t) ||
+            /^-?(?:p|m|px|py|pt|pr|pb|pl|mx|my|mt|mr|mb|ml|w|h|gap)-(?:\d|px|auto|full)/.test(t) ||
+            /^(?:text|bg|border)-(?:xs|sm|base|lg|xl|\d?xl|[a-z]+-\d{2,3}|black|white)$/.test(t),
+    );
+}
+
+/** Skip Tailwind runtime injection on pure custom-CSS documents that neither reference Tailwind nor use utility classes. */
+export function needsTailwindRuntime(parsed, markup, hasTheme = false) {
+    return Boolean(
+        (parsed && parsed.hasTailwindScript) ||
+            hasTheme ||
+            !parsed ||
+            !Array.isArray(parsed.styles) ||
+            parsed.styles.length === 0 ||
+            usesTailwindClasses(markup),
+    );
+}
+
 /** Builds a complete, standalone document for an iframe's srcdoc. */
 /** `still`: a design at rest (the board and the ghost), animations and transitions off; they play in Interact and Preview. */
 /** `fixedScreen`: the frame follows its content's height, so screen-sized content gets the device's screen height (screenHeightCss). */
@@ -116,12 +143,15 @@ export function buildPreviewDocument(parsed, { width, fixedScreen = false, theme
         `<meta name="viewport" content="width=${width || "device-width"}, initial-scale=1">`,
     ];
 
-    if (!parsed.hasTailwindScript) {
-        head.push(tailwindTag(theme || previewTheme));
-        if (theme || previewTheme) head.push(theme ? themeHead(theme) : themeMarkup()); // `theme`: this one page's own (the project's with the page's config over it)
+    const resolvedTheme = theme || previewTheme;
+    if (!parsed.hasTailwindScript && needsTailwindRuntime(parsed, parsed.markup, Boolean(resolvedTheme))) {
+        head.push(tailwindTag(resolvedTheme));
+        if (resolvedTheme) head.push(theme ? themeHead(theme) : themeMarkup()); // `theme`: this one page's own (the project's with the page's config over it)
         else if (parsed.styles.length > 0) head.push(preflightOffScript());
+    } else if (!parsed.hasTailwindScript && resolvedTheme) {
+        head.push(theme ? themeHead(theme) : themeMarkup());
     }
-    head.push(...parsed.links);
+    head.push(...parsed.links.filter((tag) => !isExternalLinkTag(tag)));
     parsed.styles.forEach((s) => {
         const type = s.type ? ` type="${escapeAttr(s.type)}"` : "";
         head.push(`<style${type}>${s.text.replace(/<\/style/gi, "<\\/style")}</style>`);
@@ -133,11 +163,12 @@ export function buildPreviewDocument(parsed, { width, fixedScreen = false, theme
 
     const scripts = withModelScript(parsed.scripts, parsed.markup)
         .map((s) => {
+            const src = s.src && isTailwindScript(s) ? resolveLocalTailwindSrc(s.src) : s.src;
             const attrs =
-                (s.src ? ` src="${escapeAttr(s.src)}"` : "") +
+                (src ? ` src="${escapeAttr(src)}"` : "") +
                 (s.type ? ` type="${escapeAttr(s.type)}"` : "") +
                 (s.defer ? " defer" : "");
-            return `<script${attrs}>${s.src ? "" : escapeScript(s.text)}<\/script>`;
+            return `<script${attrs}>${src ? "" : escapeScript(s.text)}<\/script>`;
         })
         .join("\n");
 

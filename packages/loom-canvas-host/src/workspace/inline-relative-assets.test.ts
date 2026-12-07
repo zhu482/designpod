@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   inlineRelativeAssetsInHtml,
+  resolveInlinableAssetTarget,
   resolveWorkspaceRelativePath,
   restoreRelativeAssetsInHtml,
 } from "./inline-relative-assets";
@@ -147,5 +148,88 @@ describe("inlineRelativeAssetsInHtml & restoreRelativeAssetsInHtml", () => {
       fetcher: fetcher as unknown as typeof fetch,
     });
     expect(result).toBe(rawHtml);
+  });
+
+  it("inlines same-origin /api/loom/files/... and loom-file://... assets and restores them losslessly", async () => {
+    const rawHtml = `<!DOCTYPE html>
+<html>
+<body>
+  <img src="/api/loom/files/agent/agent-1/outputs/images/ai-replaced.png" alt="ai">
+  <img src="/api/loom/files/personal-asset/asset-9/ver-1" alt="personal">
+  <img src="loom-file://agent/agent-1/outputs/images/electron.jpg" alt="electron">
+  <img src="/api/loom/files/agent/agent-1/../../secret.png" alt="escape">
+</body>
+</html>`;
+
+    expect(
+      resolveInlinableAssetTarget(
+        "outputs/pages/demo.html",
+        "/api/loom/files/agent/agent-1/outputs/images/ai-replaced.png",
+        "agent-1",
+      ),
+    ).toEqual({
+      cacheKey: "/api/loom/files/agent/agent-1/outputs/images/ai-replaced.png",
+      fetchUrl: "/api/loom/files/agent/agent-1/outputs/images/ai-replaced.png",
+    });
+
+    expect(
+      resolveInlinableAssetTarget(
+        "outputs/pages/demo.html",
+        "/api/loom/files/agent/agent-1/../../secret.png",
+        "agent-1",
+      ),
+    ).toBeNull();
+
+    const fetchCalls: string[] = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      fetchCalls.push(url);
+      if (url.endsWith("ai-replaced.png")) {
+        return new Response(Uint8Array.from([137, 80, 78, 71]), {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        });
+      }
+      if (url.endsWith("ver-1")) {
+        return new Response(Uint8Array.from([4, 5, 6]), {
+          status: 200,
+          headers: { "content-type": "image/webp" },
+        });
+      }
+      if (url.endsWith("electron.jpg")) {
+        return new Response(Uint8Array.from([7, 8, 9]), {
+          status: 200,
+          headers: { "content-type": "image/jpeg" },
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const reverseMap = new Map<string, string>();
+    const hydrated = await inlineRelativeAssetsInHtml(rawHtml, {
+      agentId: "agent-1",
+      filePath: "outputs/pages/demo.html",
+      reverseMap,
+      fetcher: fetcher as unknown as typeof fetch,
+    });
+
+    expect(fetchCalls).toHaveLength(3);
+    expect(hydrated).toContain(
+      'data-loom-orig-src="/api/loom/files/agent/agent-1/outputs/images/ai-replaced.png"',
+    );
+    expect(hydrated).toContain('data-loom-orig-src="/api/loom/files/personal-asset/asset-9/ver-1"');
+    expect(hydrated).toContain(
+      'data-loom-orig-src="loom-file://agent/agent-1/outputs/images/electron.jpg"',
+    );
+    expect(hydrated).toContain('src="/api/loom/files/agent/agent-1/../../secret.png"');
+
+    const restored = restoreRelativeAssetsInHtml(hydrated, reverseMap);
+    expect(restored).toContain(
+      'src="/api/loom/files/agent/agent-1/outputs/images/ai-replaced.png"',
+    );
+    expect(restored).toContain('src="/api/loom/files/personal-asset/asset-9/ver-1"');
+    expect(restored).toContain('src="loom-file://agent/agent-1/outputs/images/electron.jpg"');
+    expect(restored).not.toContain("data-loom-orig-src");
+    expect(restored).not.toContain("data:image/");
   });
 });

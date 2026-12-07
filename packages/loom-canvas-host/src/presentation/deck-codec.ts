@@ -98,7 +98,7 @@ function collectHeadMarkup(doc: Document): string {
   }
   const joined = parts.join("\n");
   if (!/tailwindcss/i.test(joined) && !/<style\b/i.test(joined)) {
-    return ['<script src="https://cdn.tailwindcss.com"></script>', joined]
+    return ['<script src="/windcraft/editor/vendor/tailwindcss.js"></script>', joined]
       .filter(Boolean)
       .join("\n");
   }
@@ -204,7 +204,7 @@ export function parsePresentationDeck(
   if (typeof DOMParser === "undefined") {
     return {
       title: resolvedFallbackTitle,
-      headMarkup: '<script src="https://cdn.tailwindcss.com"></script>',
+      headMarkup: '<script src="/windcraft/editor/vendor/tailwindcss.js"></script>',
       aspectRatio: "16:9",
       slides: [createBlankSlide(0, rawHtml, "", locale)],
     };
@@ -254,7 +254,20 @@ export function parsePresentationDeck(
       if (clone instanceof Element) {
         stripNavigationChrome(clone);
       }
-      const bodyHtml = clone instanceof Element ? clone.innerHTML.trim() : "";
+      let bodyHtml = "";
+      if (clone instanceof Element) {
+        const onlyChild = clone.children.length === 1 ? clone.firstElementChild : null;
+        const onlyChildClasses = onlyChild
+          ? (onlyChild.getAttribute("class") || "").trim().split(/\s+/).filter(Boolean)
+          : [];
+        const isSyntheticNeutralRoot =
+          Boolean(onlyChild) &&
+          onlyChild!.tagName.toLowerCase() === "div" &&
+          onlyChild!.hasAttribute("data-loom-slide-root") &&
+          !onlyChild!.getAttribute("style")?.trim() &&
+          onlyChildClasses.every((token) => token === "h-full" || token === "w-full");
+        bodyHtml = isSyntheticNeutralRoot ? onlyChild!.innerHTML.trim() : clone.innerHTML.trim();
+      }
       return {
         id: explicitId || createSlideId(index),
         title: inferSlideTitle(el, index, explicitTitle, locale),

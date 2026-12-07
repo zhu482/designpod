@@ -87,11 +87,8 @@ export function tailwindConfig(theme) {
     };
 }
 
-/** The Google Fonts stylesheet URL for the theme's font, or null for the system font. */
-export const fontUrl = (theme) => {
-    const f = normalizeTheme(theme).font;
-    return f === SYSTEM_FONT ? null : `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f).replace(/%20/g, "+")}:wght@400;500;600;700&display=swap`;
-};
+/** Returns null in pure local mode so detail previews never block on external Google Fonts CDN. */
+export const fontUrl = () => null;
 
 /** What a preview document's <head> needs after the Tailwind script: the font, the theme's settings and the project's config file. */
 export function themeHead(theme) {

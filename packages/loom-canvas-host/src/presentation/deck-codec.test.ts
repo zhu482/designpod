@@ -81,11 +81,23 @@ describe("deck-codec stage & slide style preservation", () => {
     expect(section?.classList.contains("cover")).toBe(true);
     expect(section?.querySelector("[data-loom-slide-stage]")).toBeNull();
     expect(section?.querySelectorAll("[data-loom-slide-root]")).toHaveLength(1);
-    expect(
-      section?.querySelector("[data-loom-slide-root]")?.classList.contains("loom-slide"),
-    ).toBe(false);
+    expect(section?.querySelector("[data-loom-slide-root]")?.classList.contains("loom-slide")).toBe(
+      false,
+    );
 
     const printHtml = buildPrintableDeckHtml(nextDeck, "zh-CN");
     expect(printHtml).toContain('class="loom-print-slide stage cover"');
+
+    // Re-opening a serialized deck must preserve `.stage` and slide classes on [data-loom-slide-root]
+    const reopenedDeck = parsePresentationDeck(serialized, "先别拍", "zh-CN");
+    const reopenedSingle = buildSingleSlideDocument(reopenedDeck, reopenedDeck.slides[0]!);
+    const parsedReopened = new DOMParser().parseFromString(reopenedSingle, "text/html");
+    const reopenedRoots = parsedReopened.body.querySelectorAll("[data-loom-slide-root]");
+    expect(reopenedRoots).toHaveLength(1);
+    const reopenedRoot = reopenedRoots[0]!;
+    expect(reopenedRoot.classList.contains("stage")).toBe(true);
+    expect(reopenedRoot.classList.contains("loom-slide")).toBe(true);
+    expect(reopenedRoot.classList.contains("is-active")).toBe(true);
+    expect(reopenedRoot.classList.contains("cover")).toBe(true);
   });
 });

@@ -101,7 +101,7 @@ export const DEFAULT_NEW_WEBPAGE_HTML = `<!DOCTYPE html>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>未命名网页</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/windcraft/editor/vendor/tailwindcss.js"></script>
 </head>
 <body class="bg-[#F5F5F7] text-[#141518] antialiased">
   <header class="mx-auto flex max-w-5xl items-center justify-between border-b border-[#E6E7EB]/60 px-8 py-5">
@@ -239,7 +239,7 @@ export const DEFAULT_NEW_WEBPAGE_HTML_EN = `<!DOCTYPE html>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Untitled Webpage</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/windcraft/editor/vendor/tailwindcss.js"></script>
 </head>
 <body class="bg-[#F5F5F7] text-[#141518] antialiased">
   <header class="mx-auto flex max-w-5xl items-center justify-between border-b border-[#E6E7EB]/60 px-8 py-5">

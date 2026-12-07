@@ -75,6 +75,58 @@ export function resolveWorkspaceRelativePath(
   return baseParts.length > 0 ? baseParts.join("/") : null;
 }
 
+export interface InlinableAssetTarget {
+  cacheKey: string;
+  fetchUrl: string;
+}
+
+/**
+ * Resolves workspace-relative refs (`../images/hero.png`), same-origin Loom API file paths
+ * (`/api/loom/files/...`), and `loom-file://` URLs into fetchable targets for inlining
+ * inside sandboxed `srcdoc` iframes. Rejects external URLs, data/blob URLs, anchors, and `..` escapes.
+ */
+export function resolveInlinableAssetTarget(
+  htmlFilePath: string,
+  assetRef: string,
+  agentId: string,
+  serverId?: string,
+): InlinableAssetTarget | null {
+  const trimmed = assetRef.trim();
+  if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("//")) {
+    return null;
+  }
+
+  if (trimmed.startsWith("/api/loom/files/")) {
+    const cleanPath = trimmed.split(/[?#]/, 1)[0]?.replace(/\\/g, "/") ?? "";
+    if (cleanPath.split("/").some((seg) => seg === "..")) {
+      return null;
+    }
+    return { cacheKey: trimmed, fetchUrl: trimmed };
+  }
+
+  if (/^loom-file:\/\//i.test(trimmed)) {
+    const withoutScheme = trimmed.slice("loom-file://".length);
+    const cleanRest = withoutScheme.split(/[?#]/, 1)[0]?.replace(/\\/g, "/") ?? "";
+    if (!cleanRest || cleanRest.split("/").some((seg) => seg === "..")) {
+      return null;
+    }
+    const isHttp =
+      typeof window !== "undefined" &&
+      (window.location.protocol === "http:" || window.location.protocol === "https:");
+    if (isHttp && (cleanRest.startsWith("agent/") || cleanRest.startsWith("personal-asset/"))) {
+      return { cacheKey: trimmed, fetchUrl: `/api/loom/files/${withoutScheme}` };
+    }
+    return { cacheKey: trimmed, fetchUrl: trimmed };
+  }
+
+  const relPath = resolveWorkspaceRelativePath(htmlFilePath, trimmed);
+  if (!relPath) return null;
+  return {
+    cacheKey: relPath,
+    fetchUrl: buildLoomFileUrl(agentId, relPath, serverId),
+  };
+}
+
 export function hasRelativeAssetRefs(html: string): boolean {
   if (!html) return false;
   return /(?:<(?:img|source|video)\b[^>]*(?:src|poster)\s*=|url\(\s*['"]?)/i.test(html);
@@ -113,13 +165,18 @@ export async function inlineRelativeAssetsInHtml(
   }
 
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const pendingPaths = new Map<string, string>();
+  const pendingTargets = new Map<string, InlinableAssetTarget>();
 
   const registerRef = (rawRef: string | null): void => {
-    if (!rawRef) return;
-    const rel = resolveWorkspaceRelativePath(options.filePath, rawRef);
-    if (rel && !pendingPaths.has(rawRef)) {
-      pendingPaths.set(rawRef, rel);
+    if (!rawRef || pendingTargets.has(rawRef)) return;
+    const target = resolveInlinableAssetTarget(
+      options.filePath,
+      rawRef,
+      options.agentId,
+      options.serverId,
+    );
+    if (target) {
+      pendingTargets.set(rawRef, target);
     }
   };
 
@@ -142,7 +199,7 @@ export async function inlineRelativeAssetsInHtml(
     }
   }
 
-  if (pendingPaths.size === 0) {
+  if (pendingTargets.size === 0) {
     return html;
   }
 
@@ -152,41 +209,48 @@ export async function inlineRelativeAssetsInHtml(
   }
 
   const cache = options.dataUrlCache ?? new Map<string, string>();
-  const resolvedByRel = new Map<string, string>();
+  const resolvedByKey = new Map<string, string>();
+  const uniqueTargets = new Map<string, InlinableAssetTarget>();
+  for (const target of pendingTargets.values()) {
+    if (!uniqueTargets.has(target.cacheKey)) {
+      uniqueTargets.set(target.cacheKey, target);
+    }
+  }
 
   await Promise.all(
-    Array.from(new Set(pendingPaths.values())).map(async (relPath) => {
-      const cached = cache.get(relPath);
+    Array.from(uniqueTargets.values()).map(async ({ cacheKey, fetchUrl }) => {
+      const cached = cache.get(cacheKey);
       if (cached) {
-        resolvedByRel.set(relPath, cached);
+        resolvedByKey.set(cacheKey, cached);
         return;
       }
       try {
-        const url = buildLoomFileUrl(options.agentId, relPath, options.serverId);
-        const res = await fetchImpl(url, { credentials: "include" });
+        const res = await fetchImpl(fetchUrl, { credentials: "include" });
         if (!res.ok) return;
         const bytes = new Uint8Array(await res.arrayBuffer());
         if (bytes.byteLength === 0) return;
+        const pathWithoutQuery = fetchUrl.split(/[?#]/, 1)[0] ?? cacheKey;
         const mime =
-          res.headers.get("content-type")?.split(";")[0]?.trim() || inferMimeFromPath(relPath);
+          res.headers.get("content-type")?.split(";")[0]?.trim() ||
+          inferMimeFromPath(pathWithoutQuery);
         const dataUrl = `data:${mime};base64,${bytesToBase64(bytes)}`;
-        cache.set(relPath, dataUrl);
-        resolvedByRel.set(relPath, dataUrl);
+        cache.set(cacheKey, dataUrl);
+        resolvedByKey.set(cacheKey, dataUrl);
       } catch {
         // Ignore individual asset fetch failures so the rest of the document still renders.
       }
     }),
   );
 
-  if (resolvedByRel.size === 0) {
+  if (resolvedByKey.size === 0) {
     return html;
   }
 
   let mutated = false;
   const resolveRefToDataUrl = (rawRef: string): string | null => {
-    const rel = pendingPaths.get(rawRef);
-    if (!rel) return null;
-    const dataUrl = resolvedByRel.get(rel);
+    const target = pendingTargets.get(rawRef);
+    if (!target) return null;
+    const dataUrl = resolvedByKey.get(target.cacheKey);
     if (!dataUrl) return null;
     options.reverseMap?.set(dataUrl, rawRef);
     return dataUrl;

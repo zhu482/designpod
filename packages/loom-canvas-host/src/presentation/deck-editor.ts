@@ -6,6 +6,7 @@ export interface MountLoomPresentationEditorOptions {
   filePath: string;
   title: string;
   initialSlideHtml: string;
+  resolveInitialSlideHtml?: () => Promise<string>;
   slideSize?: { width: number; height: number };
   theme?: "light" | "dark";
   locale?: string;
@@ -30,7 +31,12 @@ export interface LoomPresentationEditorHandle {
   unmount: () => void;
 }
 
-type RpcResultValue = { _id: string; version: number } | { id: string; name: string } | string | null | undefined;
+type RpcResultValue =
+  | { _id: string; version: number }
+  | { id: string; name: string }
+  | string
+  | null
+  | undefined;
 
 type HostToSlideEditorMessage =
   | {
@@ -51,7 +57,10 @@ type HostToSlideEditorMessage =
         description: string;
         tags: readonly string[];
         project: { id: string; name: string };
-        categories: ReadonlyArray<{ group: string; items: ReadonlyArray<{ slug: string; name: string }> }>;
+        categories: ReadonlyArray<{
+          group: string;
+          items: ReadonlyArray<{ slug: string; name: string }>;
+        }>;
         plane: readonly never[];
       };
     }
@@ -124,14 +133,22 @@ export function mountLoomPresentationEditor(
 ): LoomPresentationEditorHandle {
   let disposed = false;
   let editorReady = false;
+  let initSent = false;
+  let externalSlideBeforeInit = false;
   let pendingSlideHtml: string | null = options.initialSlideHtml;
   let currentSelection: LoomWebSelectionContext | null = null;
   let versionCounter = 1;
 
+  const initialSlideTask = options.resolveInitialSlideHtml
+    ? options.resolveInitialSlideHtml().catch(() => options.initialSlideHtml)
+    : null;
+
   container.innerHTML = "";
   const iframe = document.createElement("iframe");
   iframe.src = resolveWindcraftEmbedUrl();
-  iframe.title = options.title || pickLocaleText(options.locale, "幻灯片可视化编辑器", "Presentation Visual Editor");
+  iframe.title =
+    options.title ||
+    pickLocaleText(options.locale, "幻灯片可视化编辑器", "Presentation Visual Editor");
   iframe.style.width = "100%";
   iframe.style.height = "100%";
   iframe.style.border = "0";
@@ -143,44 +160,91 @@ export function mountLoomPresentationEditor(
     iframe.contentWindow.postMessage({ wc: "host", ...payload }, "*");
   };
 
+  const postInitToEditor = (bootHtml: string) => {
+    if (disposed || initSent) return;
+    initSent = true;
+    editorReady = true;
+    postToEditor({
+      t: "init",
+      mode: "presentation",
+      theme: options.theme ?? "light",
+      locale: options.locale ?? "en",
+      tailwind: false,
+      ...(options.slideSize ? { slideSize: options.slideSize } : {}),
+      ui: {
+        panels: true,
+        nav: true,
+        tools: ["move", "hand", "shape", "rect", "ellipse", "line", "arrow", "text", "add"],
+      },
+      hostMethods: [
+        "updateComponent",
+        "createProject",
+        "saveLayout",
+        "saveLayoutOnExit",
+        "showDesign",
+        "openDesign",
+        "pickImage",
+      ],
+      data: {
+        id: options.filePath,
+        title: options.title,
+        htmlCode: bootHtml,
+        version: versionCounter,
+        category: "presentation",
+        description: "",
+        tags: [],
+        project: { id: options.agentId, name: "Open DesignBot" },
+        categories: [
+          {
+            group: "Slides",
+            items: [
+              {
+                slug: "presentation",
+                name: pickLocaleText(options.locale, "幻灯片", "Slides"),
+              },
+            ],
+          },
+        ],
+        plane: [],
+      },
+    });
+  };
+
   const onMessage = (event: MessageEvent<unknown>) => {
     if (disposed || event.source !== iframe.contentWindow) return;
     if (!isEditorBridgeMessage(event.data)) return;
     const msg = event.data;
 
     if (msg.t === "ready") {
-      editorReady = true;
-      const bootHtml = pendingSlideHtml ?? options.initialSlideHtml;
-      pendingSlideHtml = null;
-      postToEditor({
-        t: "init",
-        mode: "presentation",
-        theme: options.theme ?? "light",
-        locale: options.locale ?? "en",
-        tailwind: false,
-        ...(options.slideSize ? { slideSize: options.slideSize } : {}),
-        ui: { panels: true, nav: true, tools: ["move", "hand", "shape", "rect", "ellipse", "line", "arrow", "text", "add"] },
-        hostMethods: [
-          "updateComponent",
-          "createProject",
-          "saveLayout",
-          "saveLayoutOnExit",
-          "showDesign",
-          "openDesign",
-          "pickImage",
-        ],
-        data: {
-          id: options.filePath,
-          title: options.title,
-          htmlCode: bootHtml,
-          version: versionCounter,
-          category: "presentation",
-          description: "",
-          tags: [],
-          project: { id: options.agentId, name: "Open DesignBot" },
-          categories: [{ group: "Slides", items: [{ slug: "presentation", name: pickLocaleText(options.locale, "幻灯片", "Slides") }] }],
-          plane: [],
-        },
+      if (!initialSlideTask) {
+        const bootHtml = pendingSlideHtml ?? options.initialSlideHtml;
+        pendingSlideHtml = null;
+        postInitToEditor(bootHtml);
+        return;
+      }
+      void (async () => {
+        const resolved = await Promise.race([
+          initialSlideTask,
+          new Promise<string>((resolve) =>
+            window.setTimeout(() => resolve(pendingSlideHtml ?? options.initialSlideHtml), 3000),
+          ),
+        ]);
+        if (disposed || initSent) return;
+        const bootHtml = externalSlideBeforeInit
+          ? (pendingSlideHtml ?? options.initialSlideHtml)
+          : resolved || pendingSlideHtml || options.initialSlideHtml;
+        pendingSlideHtml = null;
+        postInitToEditor(bootHtml);
+      })();
+      void initialSlideTask.then((lateResolved) => {
+        if (disposed || !initSent || externalSlideBeforeInit) return;
+        if (lateResolved && lateResolved !== options.initialSlideHtml) {
+          if (editorReady) {
+            postToEditor({ t: "loadSlide", html: lateResolved });
+          } else {
+            pendingSlideHtml = lateResolved;
+          }
+        }
       });
       return;
     }
@@ -227,7 +291,8 @@ export function mountLoomPresentationEditor(
 
     if (msg.t === "panelState") {
       const open = Boolean(msg.open);
-      const width = typeof msg.width === "number" && Number.isFinite(msg.width) ? Math.max(0, msg.width) : 0;
+      const width =
+        typeof msg.width === "number" && Number.isFinite(msg.width) ? Math.max(0, msg.width) : 0;
       options.onPanelLayoutChange?.({ open, width: open ? width || 288 : 0 });
       return;
     }
@@ -273,6 +338,7 @@ export function mountLoomPresentationEditor(
   return {
     loadSlide: (slideHtml: string) => {
       if (disposed) return;
+      if (!initSent) externalSlideBeforeInit = true;
       if (!editorReady) {
         pendingSlideHtml = slideHtml;
         return;

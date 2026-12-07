@@ -12,7 +12,7 @@ import { editorHtml } from "./template.js";
 import { localHost, savedDesign } from "./local-host.js";
 
 const here = (path) => new URL(path, import.meta.url).href;
-const TAILWIND = "https://cdn.tailwindcss.com";
+const TAILWIND = here("./vendor/tailwindcss.js");
 let mounted = false;
 
 /** The page itself never zooms or scales: only the canvas does. A pinch, Ctrl/Cmd + scroll and Ctrl/Cmd + = / - / 0 stay out of the browser's zoom. */
@@ -51,7 +51,8 @@ export async function mountEditor(root, { host, data = {}, back = null, tailwind
     keepPageUnzoomed();
     const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: here("./styles.css") });
     const themeLink = Object.assign(document.createElement("link"), { rel: "stylesheet", href: here("./loom-theme.css") });
-    const jobs = [load(link).then(() => loadOptional(themeLink, 4000))];
+    // Append synchronously in cascade order so both stylesheets fetch in parallel.
+    const jobs = [load(link), loadOptional(themeLink, 4000)];
     if (tailwind && !window.tailwind) jobs.push(loadOptional(Object.assign(document.createElement("script"), { src: TAILWIND })));
     await Promise.all(jobs);
     if (!root.style.height && root.parentElement === document.body) root.style.height = "100vh"; // an editor that is the page; one in a container takes the container's height
