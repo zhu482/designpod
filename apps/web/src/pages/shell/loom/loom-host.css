@@ -914,7 +914,7 @@
 }
 
 .rk-loom-detail-pane .loom-bs-doc-mount {
-  padding-bottom: 136px;
+  padding-bottom: 0;
 }
 
 :root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-pdf-scroll {

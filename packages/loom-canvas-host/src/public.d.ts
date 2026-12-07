@@ -951,6 +951,12 @@ export interface LoomDocumentDetailWorkspaceProps {
   onReveal?: (() => void) | undefined;
   onStageText: (text: string) => void;
   onSaved?: (() => void) | undefined;
+  onRegisterFlushSave?: ((flush: (() => Promise<void>) | null) => void) | undefined;
+  listWorkspaceDocs?: (() => Promise<Array<{ path: string; title: string }>>) | undefined;
+  onCreateLinkedDoc?:
+    | ((input: { title: string; markdown: string }) => Promise<{ path: string; title: string } | null>)
+    | undefined;
+  onOpenLinkedDoc?: ((filePath: string) => Promise<void> | void) | undefined;
   toast?: LoomPanelToastAdapter | undefined;
 }
 

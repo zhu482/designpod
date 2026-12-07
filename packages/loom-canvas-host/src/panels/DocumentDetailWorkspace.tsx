@@ -34,6 +34,11 @@ export interface LoomDocumentDetailWorkspaceProps {
   onStageText: (text: string) => void;
   onSaved?: (() => void) | undefined;
   onRegisterFlushSave?: ((flush: (() => Promise<void>) | null) => void) | undefined;
+  listWorkspaceDocs?: (() => Promise<Array<{ path: string; title: string }>>) | undefined;
+  onCreateLinkedDoc?:
+    | ((input: { title: string; markdown: string }) => Promise<{ path: string; title: string } | null>)
+    | undefined;
+  onOpenLinkedDoc?: ((filePath: string) => Promise<void> | void) | undefined;
   toast?: LoomPanelToastAdapter | undefined;
 }
 
@@ -282,8 +287,15 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
   const rawMode = props.rawMode ?? internalRawMode;
   const toggleRawMode = () => {
     const next = !rawMode;
-    setInternalRawMode(next);
-    props.onRawModeChange?.(next);
+    if (next) {
+      void (handleRef.current?.flushSave() ?? Promise.resolve()).finally(() => {
+        setInternalRawMode(true);
+        propsRef.current.onRawModeChange?.(true);
+      });
+      return;
+    }
+    setInternalRawMode(false);
+    props.onRawModeChange?.(false);
   };
 
   const mountRef = React.useRef<HTMLDivElement | null>(null);
@@ -317,6 +329,16 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
       initialMarkdown,
       locale: propsRef.current.locale,
       resolveAssetUrl: (relPath) => buildLoomFileUrl(agentId, relPath, propsRef.current.serverId),
+      listWorkspaceDocs: propsRef.current.listWorkspaceDocs
+        ? () => propsRef.current.listWorkspaceDocs?.() ?? Promise.resolve([])
+        : undefined,
+      onCreateLinkedDoc:
+        !propsRef.current.readOnly && propsRef.current.onCreateLinkedDoc
+          ? (input) => propsRef.current.onCreateLinkedDoc?.(input) ?? Promise.resolve(null)
+          : undefined,
+      onOpenLinkedDoc: propsRef.current.onOpenLinkedDoc
+        ? (targetPath) => propsRef.current.onOpenLinkedDoc?.(targetPath)
+        : undefined,
       onWriteBase64File: async (assetPath, base64) => {
         const latest = propsRef.current;
         if (latest.readOnly || !latest.fileSyncPort.writeBase64File) return;
@@ -337,6 +359,7 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
           throw new Error("read-only");
         }
         setCopyValue(markdown);
+        lastAppliedInitialMarkdownRef.current = markdown;
         lastSelfWriteAtRef.current = Date.now();
         await latest.fileSyncPort.writeFile({
           agentId,
@@ -386,6 +409,7 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
       getLastSelfWriteAt: () => lastSelfWriteAtRef.current,
       getCurrentContent: () => copyValueRef.current,
       onExternalContent: (nextMarkdown) => {
+        lastAppliedInitialMarkdownRef.current = nextMarkdown;
         setCopyValue(nextMarkdown);
         void handleRef.current?.updateExternalMarkdown(nextMarkdown);
         if (typeof window !== "undefined") {

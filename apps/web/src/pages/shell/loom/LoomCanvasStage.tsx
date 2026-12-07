@@ -41,7 +41,11 @@ import {
 } from "@loom/canvas-workbench";
 import type { CanvasTableData } from "@loom/contracts";
 import { isBinarySpreadsheetFile, isSpreadsheetFile } from "@loom/contracts";
-import type { LoomPersonalAsset, LoomPersonalAssetAnalysisKind } from "@loom/contracts/ipc";
+import type {
+  LoomPersonalAsset,
+  LoomPersonalAssetAnalysisKind,
+  LoomPersonalAssetKind,
+} from "@loom/contracts/ipc";
 import {
   classifyLibraryModality,
   classifyLibrarySubkind,
@@ -117,6 +121,7 @@ import type {
 } from "../composer/chat-composer-area";
 import { ChatTopBarLeftSlot } from "../shell-topbar-context";
 import type { LibraryItem } from "./LoomLibraryDetailModal";
+import type { LoomLibrarySaveDraftRequest } from "./LoomLibrarySaveDraftModal";
 
 const LoomDocumentDetailWorkspace = lazy(() =>
   import("@loom/canvas-host/panels/document").then((m) => ({
@@ -156,6 +161,11 @@ const LoomBrowserDetailWorkspace = lazy(() =>
 const LoomLibraryDetailModal = lazy(() =>
   import("./LoomLibraryDetailModal").then((m) => ({
     default: m.LoomLibraryDetailModal,
+  })),
+);
+const LoomLibrarySaveDraftModal = lazy(() =>
+  import("./LoomLibrarySaveDraftModal").then((m) => ({
+    default: m.LoomLibrarySaveDraftModal,
   })),
 );
 
@@ -1151,6 +1161,15 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   const workflowPickerLoadedRef = useRef(false);
   const [figmaModalOpen, setFigmaModalOpen] = useState(false);
   const [inspectedAsset, setInspectedAsset] = useState<LoomPersonalAsset | null>(null);
+  const [pendingSaveDraft, setPendingSaveDraft] = useState<LoomLibrarySaveDraftRequest | null>(null);
+  const pendingSaveDraftRef = useRef<LoomLibrarySaveDraftRequest | null>(null);
+  pendingSaveDraftRef.current = pendingSaveDraft;
+  const handleCloseSaveDraft = useCallback((saved: boolean) => {
+    const activeDraft = pendingSaveDraftRef.current;
+    pendingSaveDraftRef.current = null;
+    setPendingSaveDraft(null);
+    activeDraft?.resolve?.(saved);
+  }, []);
   const filesDrawerOpenRef = useRef(false);
   const closeAllHudMenus = useCallback(() => setOpenMenu("none"), []);
   const toggleSettingsMenu = useCallback(
@@ -1201,13 +1220,92 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     return () => window.removeEventListener("loom:open-library-inspector", onOpenInspector);
   }, []);
 
+  // Listen for canvas card / project file / collector "save to library" draft requests
+  useEffect(() => {
+    const onOpenSaveDraft = (event: Event) => {
+      if (!isActive) return;
+      if (!(event instanceof CustomEvent) || typeof event.detail !== "object" || event.detail === null) {
+        return;
+      }
+      const detail = event.detail as {
+        agentId?: unknown;
+        handled?: boolean;
+        draft?: {
+          name?: unknown;
+          filename?: unknown;
+          kind?: unknown;
+          mime?: unknown;
+          size?: unknown;
+          sourcePath?: unknown;
+          nodeId?: unknown;
+          text?: unknown;
+          url?: unknown;
+          previewUrl?: unknown;
+        };
+        resolve?: (saved: boolean) => void;
+        reject?: (error: Error) => void;
+      };
+      const targetAgent =
+        typeof detail.agentId === "string" && detail.agentId ? detail.agentId : agentId;
+      if (targetAgent && agentId && targetAgent !== agentId) return;
+      const d = detail.draft;
+      if (!d || typeof d.name !== "string" || typeof d.kind !== "string") return;
+
+      detail.handled = true;
+      let settled = false;
+      const settle = (saved: boolean) => {
+        if (settled) return;
+        settled = true;
+        detail.resolve?.(saved);
+      };
+
+      const prevDraft = pendingSaveDraftRef.current;
+      if (prevDraft) {
+        prevDraft.resolve?.(false);
+      }
+
+      const nextRequest: LoomLibrarySaveDraftRequest = {
+        draftId: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        agentId: targetAgent || agentId,
+        draft: {
+          name: d.name,
+          filename: typeof d.filename === "string" && d.filename ? d.filename : d.name,
+          kind: d.kind as LoomPersonalAssetKind,
+          mime: typeof d.mime === "string" && d.mime ? d.mime : "application/octet-stream",
+          ...(typeof d.size === "number" ? { size: d.size } : {}),
+          ...(typeof d.sourcePath === "string" && d.sourcePath ? { sourcePath: d.sourcePath } : {}),
+          ...(typeof d.nodeId === "string" && d.nodeId ? { nodeId: d.nodeId } : {}),
+          ...(typeof d.text === "string" ? { text: d.text } : {}),
+          ...(typeof d.url === "string" && d.url ? { url: d.url } : {}),
+          ...(typeof d.previewUrl === "string" && d.previewUrl ? { previewUrl: d.previewUrl } : {}),
+        },
+        resolve: settle,
+        reject: detail.reject,
+      };
+      pendingSaveDraftRef.current = nextRequest;
+      setPendingSaveDraft(nextRequest);
+    };
+    window.addEventListener("loom:open-library-save-draft", onOpenSaveDraft);
+    return () => {
+      window.removeEventListener("loom:open-library-save-draft", onOpenSaveDraft);
+      const stale = pendingSaveDraftRef.current;
+      if (stale) {
+        pendingSaveDraftRef.current = null;
+        setPendingSaveDraft(null);
+        stale.resolve?.(false);
+      }
+    };
+  }, [agentId, isActive]);
+
   // Hide any native collector WebContentsView when a modal or detail overlay covers the canvas
   useEffect(() => {
-    const overlayOpen = Boolean(inspectedAsset || figmaModalOpen || activeTabPath);
+    const overlayOpen = Boolean(
+      inspectedAsset || pendingSaveDraft || figmaModalOpen || activeTabPath,
+    );
     window.dispatchEvent(
       new CustomEvent("loom:inspector-visibility-changed", { detail: { open: overlayOpen } }),
     );
-  }, [activeTabPath, figmaModalOpen, inspectedAsset]);
+  }, [activeTabPath, figmaModalOpen, inspectedAsset, pendingSaveDraft]);
 
   const botsById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
 
@@ -2486,6 +2584,83 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     onProjectsMutatedRef.current?.();
   }, []);
 
+  const handleListWorkspaceDocs = useCallback(async () => {
+    try {
+      const entries = await backend.listFiles(agentId);
+      const mdEntries = entries.filter((entry) => {
+        const normalized = entry.path.replace(/\\/g, "/");
+        if (normalized.startsWith(".loom/") || normalized.includes("/.loom/")) return false;
+        return /\.(md|markdown)$/i.test(normalized);
+      });
+      const openByPath = new Map(openTabsRef.current.map((tab) => [tab.path, tab]));
+      const docs = await Promise.all(
+        mdEntries.slice(0, 40).map(async (entry) => {
+          const openTab = openByPath.get(entry.path);
+          if (openTab?.name) {
+            return { path: entry.path, title: openTab.name };
+          }
+          const initialName = friendlyTabName(entry.path, "", "document");
+          if (initialName && !INTERNAL_CARD_STEM_RE.test(initialName) && !entry.path.startsWith("canvas-basic-text-")) {
+            return { path: entry.path, title: initialName };
+          }
+          try {
+            const read = await backend.readTextFile(agentId, entry.path);
+            return {
+              path: entry.path,
+              title: friendlyTabName(entry.path, read.content, "document"),
+            };
+          } catch {
+            return { path: entry.path, title: initialName };
+          }
+        }),
+      );
+      return docs;
+    } catch {
+      return [];
+    }
+  }, [agentId, backend]);
+
+  const handleCreateLinkedDoc = useCallback(
+    async (input: { title: string; markdown: string }) => {
+      const cleanTitle = input.title.trim() || t`Untitled Document`;
+      const safeStem = cleanTitle.replace(/[\\/:*?"<>|]/g, "-").trim() || "Untitled";
+      const existingPaths = new Set(
+        (await backend.listFiles(agentId).catch(() => [])).map((e) => e.path.toLowerCase()),
+      );
+      let candidate = `${safeStem}.md`;
+      let suffix = 2;
+      while (existingPaths.has(candidate.toLowerCase())) {
+        candidate = `${safeStem} ${suffix}.md`;
+        suffix += 1;
+      }
+      await backend.writeFile({
+        agentId,
+        path: candidate,
+        text: input.markdown,
+      });
+      emitLoomCanvasEvent("loom:canvas-tool-action", {
+        action: "add-linked-file-node",
+        kind: "text",
+        filePath: candidate,
+        title: cleanTitle,
+        initialText: input.markdown,
+      });
+      onProjectsMutatedRef.current?.();
+      return { path: candidate, title: cleanTitle };
+    },
+    [agentId, backend, t],
+  );
+
+  const handleOpenLinkedDoc = useCallback(
+    async (filePath: string) => {
+      await handleOpenArtifact({
+        kind: "project-file",
+        path: filePath,
+      });
+    },
+    [handleOpenArtifact],
+  );
+
   const handleActiveRawModeChange = useCallback(
     (raw: boolean) => {
       if (!activeTabPath) return;
@@ -2907,6 +3082,9 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     onStageText={handleStageText}
                     onSaved={handleEditorSaved}
                     onRegisterFlushSave={handleRegisterDetailFlushSave}
+                    listWorkspaceDocs={handleListWorkspaceDocs}
+                    onCreateLinkedDoc={handleCreateLinkedDoc}
+                    onOpenLinkedDoc={handleOpenLinkedDoc}
                     toast={toastAdapter}
                   />
                 ) : activeTab.kind === "reasoning" ? (
@@ -3086,7 +3264,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                   activeTab.kind !== "image" &&
                   activeTab.kind !== "table" &&
                   activeTab.kind !== "browser" ? (
-                  <div className="rk-scroll flex-1 overflow-auto px-6 py-8">
+                  <div className="rk-scroll flex-1 overflow-auto px-6 pt-8 pb-48">
                     <pre className="mx-auto w-full max-w-3xl whitespace-pre-wrap rounded-2xl border border-black/[0.08] bg-background p-5 font-mono text-xs leading-relaxed text-foreground dark:border-border dark:bg-muted/40">
                       {activeTab.content}
                     </pre>
@@ -3184,6 +3362,12 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
               );
             }}
           />
+        </Suspense>
+      ) : null}
+
+      {pendingSaveDraft ? (
+        <Suspense fallback={null}>
+          <LoomLibrarySaveDraftModal request={pendingSaveDraft} onClose={handleCloseSaveDraft} />
         </Suspense>
       ) : null}
 
