@@ -104,21 +104,24 @@ export function developmentIconFile(platform: NodeJS.Platform) {
   return platform === "darwin" ? "icon-macos.png" : "icon.png";
 }
 
-/** The local boot splash window matches the OS appearance to avoid flashing white in dark mode. */
+/** The local boot splash window matches app bounds & OS appearance so launch transitions seamlessly. */
 export function setupWindowOptions(
   platform: NodeJS.Platform,
   workArea: WorkArea,
   systemUsesDarkColors = false,
+  savedBounds: SavedWindowBounds | null = null,
 ) {
-  const width = Math.min(880, workArea.width);
-  const height = Math.min(600, workArea.height);
+  const base = browserWindowOptions(platform, workArea);
+  const width = savedBounds && !savedBounds.fullScreen ? savedBounds.width : base.width;
+  const height = savedBounds && !savedBounds.fullScreen ? savedBounds.height : base.height;
   return {
+    ...base,
     width,
     height,
+    ...(savedBounds && !savedBounds.fullScreen ? { x: savedBounds.x, y: savedBounds.y } : {}),
     minWidth: Math.min(480, width),
     minHeight: Math.min(520, height),
     backgroundColor: systemWindowBackground(systemUsesDarkColors),
-    ...windowChrome(platform),
   };
 }
 

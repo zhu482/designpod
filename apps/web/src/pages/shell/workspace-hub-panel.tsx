@@ -181,7 +181,7 @@ export function WorkspaceHubPanel({
       </div>
 
       {/* Scrollable Hub Body */}
-      <div className="rk-scroll flex-1 overflow-y-auto px-5 pb-4">
+      <div className="rk-scroll flex-1 overflow-y-auto px-5 pt-3 pb-4">
         {/* Assistant Profile Summary */}
         <div className="flex items-center gap-3.5">
           <div className="relative shrink-0">

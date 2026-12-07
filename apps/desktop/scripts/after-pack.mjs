@@ -16,5 +16,10 @@ export default async function afterPack(context) {
   const appName = `${context.packager.appInfo.productFilename}.app`;
   const targetDir = path.join(context.appOutDir, appName, "Contents", "Resources", "odb-server");
   await rm(targetDir, { recursive: true, force: true });
-  execFileSync("cp", ["-a", sourceDir, targetDir], { stdio: "inherit" });
+  try {
+    // APFS clonefile (`-c`) copies ~80k files with symlinks intact in seconds when on the same volume.
+    execFileSync("cp", ["-ac", sourceDir, targetDir], { stdio: "inherit" });
+  } catch {
+    execFileSync("cp", ["-a", sourceDir, targetDir], { stdio: "inherit" });
+  }
 }

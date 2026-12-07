@@ -701,6 +701,12 @@ function savedWindowBounds() {
     screen.getAllDisplays().map((display) => display.workArea),
   );
 }
+export function readSavedWindowBounds(): SavedWindowBounds | null {
+  if (typeof app.getPath !== "function" || typeof screen.getAllDisplays !== "function") {
+    return null;
+  }
+  return savedWindowBounds();
+}
 function currentWindowBounds(win: BrowserWindow): SavedWindowBounds {
   return { ...win.getNormalBounds(), maximized: win.isMaximized(), fullScreen: win.isFullScreen() };
 }
@@ -734,24 +740,41 @@ function rememberWindowBounds(win: BrowserWindow) {
   });
   win.once("closed", () => clearTimeout(timer));
 }
-export function createWindow(url: string, partition: string | null) {
+export function createWindow(
+  url: string,
+  partition: string | null,
+  options?: {
+    deferShow?: boolean;
+    fallbackBounds?: { x: number; y: number; width: number; height: number } | null;
+  },
+) {
   markOnce("rk:main:window-create-start");
   const icon = windowIcon();
   // A window being replaced may have moved within the save delay; record it so this one opens there.
   if (desktop.mainWindow && !desktop.mainWindow.isDestroyed()) saveWindowBounds(desktop.mainWindow);
   const saved = savedWindowBounds();
+  const deferShow = options?.deferShow === true;
+  const fallback = saved === null ? options?.fallbackBounds : null;
   const win = new BrowserWindow({
     ...browserWindowOptions(process.platform, screen.getPrimaryDisplay().workAreaSize),
+    ...(deferShow ? { show: false } : {}),
     backgroundColor: appWindowBackground(lastPaintedBackground(), nativeTheme.shouldUseDarkColors),
-    ...(saved === null
-      ? {}
-      : {
+    ...(saved !== null
+      ? {
           x: saved.x,
           y: saved.y,
           width: saved.width,
           height: saved.height,
-          fullscreen: saved.fullScreen,
-        }),
+          ...(deferShow ? {} : { fullscreen: saved.fullScreen }),
+        }
+      : fallback
+        ? {
+            x: fallback.x,
+            y: fallback.y,
+            width: fallback.width,
+            height: fallback.height,
+          }
+        : {}),
     ...(icon ? { icon } : {}),
     webPreferences: {
       preload: path.join(import.meta.dirname, "preload.cjs"),
@@ -765,7 +788,7 @@ export function createWindow(url: string, partition: string | null) {
       ...(pageAppsSupported() ? { additionalArguments: [PAGE_APPS_ARGUMENT] } : {}),
     },
   });
-  if (saved?.maximized === true && !saved.fullScreen) win.maximize();
+  if (!deferShow && saved?.maximized === true && !saved.fullScreen) win.maximize();
   // The page names its background in its theme-color meta tag, including an appearance picked
   // in settings; the window keeps it for resizes and opens in it next time.
   win.webContents.on("did-change-theme-color", (_event, color) => {
@@ -904,7 +927,17 @@ export function createWindow(url: string, partition: string | null) {
   markOnce("rk:main:window-created");
   if (win.isVisible()) markOnce("rk:main:window-shown");
   win.once("show", () => markOnce("rk:main:window-shown"));
-  win.once("ready-to-show", () => markOnce("rk:main:ready-to-show"));
+  let markReadyToShow: (() => void) | undefined;
+  const readyToShow = win.isVisible()
+    ? Promise.resolve()
+    : new Promise<void>((resolve) => {
+        markReadyToShow = resolve;
+      });
+  win.once("ready-to-show", () => {
+    markOnce("rk:main:ready-to-show");
+    markReadyToShow?.();
+  });
+  win.once("closed", () => markReadyToShow?.());
   win.webContents.once("dom-ready", () => markOnce("rk:main:dom-ready"));
   win.webContents.once("did-finish-load", () => markOnce("rk:main:did-finish-load"));
   win.webContents.once("did-stop-loading", () => markOnce("rk:main:did-stop-loading"));
@@ -925,7 +958,18 @@ export function createWindow(url: string, partition: string | null) {
     setTimeout(() => void desktop.desktopUpdater.check(false), LAUNCH_CHECK_DELAY_MS).unref();
     setInterval(() => void desktop.desktopUpdater.check(false), 60 * 60 * 1_000).unref();
   }
-  return { loaded, win };
+  const reveal = async () => {
+    if (win.isDestroyed()) return;
+    if (!win.isVisible()) {
+      await Promise.race([readyToShow, new Promise<void>((resolve) => setTimeout(resolve, 150))]);
+      if (win.isDestroyed()) return;
+      if (saved?.fullScreen === true) win.setFullScreen(true);
+      else if (saved?.maximized === true) win.maximize();
+      win.show();
+    }
+    win.focus();
+  };
+  return { loaded, win, reveal };
 }
 export async function probeDocument(url: string): Promise<ServerUnavailable | null> {
   // Test/dev harnesses may load data: or file: documents; only probe real servers.

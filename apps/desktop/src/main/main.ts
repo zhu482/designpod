@@ -414,7 +414,14 @@ async function openAppOnce(targetUrl: string, switching: boolean) {
       target.partition,
       desktop.currentSetup?.mode === "new",
     );
-    const created = createWindow(targetUrl, target.partition);
+    const setupWin =
+      desktop.setupWindow && !desktop.setupWindow.isDestroyed() ? desktop.setupWindow : null;
+    const fallbackBounds = setupWin ? setupWin.getNormalBounds() : null;
+    // Render the app window hidden while the splash stays up so the page never flashes blank white.
+    const created = createWindow(targetUrl, target.partition, {
+      deferShow: true,
+      fallbackBounds,
+    });
     win = created.win;
     // Kept until the caller commits (after setup.json is written) or the switch is abandoned.
     desktop.replacedAppWindow =
@@ -437,6 +444,7 @@ async function openAppOnce(targetUrl: string, switching: boolean) {
     desktop.currentTargetUrl = targetUrl;
     activateDesktopMonitoring(targetUrl, target.value);
     desktop.setupError = null;
+    await created.reveal();
     if (desktop.replacedAppWindow !== null && !desktop.replacedAppWindow.isDestroyed())
       desktop.replacedAppWindow.hide();
     return true;

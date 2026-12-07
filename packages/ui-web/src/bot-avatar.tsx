@@ -113,24 +113,24 @@ export const BotAvatar = memo(function BotAvatar({
         </div>
         {isWorking ? (
           <svg
-            className="odb-bot-avatar-ring odb-bot-avatar-ring-working absolute pointer-events-none"
+            className="odb-bot-avatar-ring odb-bot-avatar-ring-working pointer-events-none absolute overflow-visible"
             style={{
-              inset: -4,
-              width: size + 8,
-              height: size + 8,
+              inset: -5,
+              width: size + 10,
+              height: size + 10,
             }}
-            viewBox="0 0 48 48"
+            viewBox="0 0 56 56"
             fill="none"
             aria-hidden="true"
           >
             <circle
-              cx="24"
-              cy="24"
-              r="22"
+              cx="28"
+              cy="28"
+              r="24"
               className="stroke-status-working"
-              strokeWidth="3.2"
+              strokeWidth="3"
               strokeLinecap="round"
-              strokeDasharray="45 80"
+              strokeDasharray="52 96"
             />
           </svg>
         ) : null}
@@ -197,24 +197,24 @@ function CroodlesAvatar({
       </div>
       {isWorking ? (
         <svg
-          className="odb-bot-avatar-ring odb-bot-avatar-ring-working absolute pointer-events-none"
+          className="odb-bot-avatar-ring odb-bot-avatar-ring-working pointer-events-none absolute overflow-visible"
           style={{
-            inset: -4,
-            width: size + 8,
-            height: size + 8,
+            inset: -5,
+            width: size + 10,
+            height: size + 10,
           }}
-          viewBox="0 0 48 48"
+          viewBox="0 0 56 56"
           fill="none"
           aria-hidden="true"
         >
           <circle
-            cx="24"
-            cy="24"
-            r="22"
+            cx="28"
+            cy="28"
+            r="24"
             className="stroke-status-working"
-            strokeWidth="3.2"
+            strokeWidth="3"
             strokeLinecap="round"
-            strokeDasharray="45 80"
+            strokeDasharray="52 96"
           />
         </svg>
       ) : null}

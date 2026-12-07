@@ -10,7 +10,7 @@ import { handleIpc } from "../ipc/ipc.js";
 import { dockerDownloadUrl, isDesktopSetupLink } from "../this-computer/docker-cli.js";
 import type { LeftBehindStop } from "../this-computer/stop-local-stack.js";
 import type { createAppOpener } from "../windows/app-opener.js";
-import { markOnce, windowIcon } from "../windows/app-window.js";
+import { markOnce, readSavedWindowBounds, windowIcon } from "../windows/app-window.js";
 import { setupWindowOptions } from "../windows/window-options.js";
 import { managedLocalOpenUrl, parseSetupInput, ODB_CLOUD_URL } from "./setup-config.js";
 import { writeSetup } from "./setup-store.js";
@@ -75,12 +75,15 @@ async function drainAll(stops: Set<Promise<unknown>>): Promise<void> {
 
 function createSetupWindow() {
   const icon = windowIcon();
+  const savedBounds = readSavedWindowBounds();
   const win = new BrowserWindow({
     ...setupWindowOptions(
       process.platform,
       screen.getPrimaryDisplay().workAreaSize,
-      nativeTheme.shouldUseDarkColors,
+      nativeTheme?.shouldUseDarkColors ?? false,
+      savedBounds,
     ),
+    show: false,
     ...(icon ? { icon } : {}),
     webPreferences: {
       preload: path.join(import.meta.dirname, "setup-preload.cjs"),
@@ -93,7 +96,22 @@ function createSetupWindow() {
   });
   desktop.setupWindow = win;
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  let revealed = false;
+  const revealSetup = () => {
+    if (revealed || win.isDestroyed() || desktop.setupWindow !== win) return;
+    revealed = true;
+    win.show();
+    win.focus();
+  };
+  const fallbackShowTimer = setTimeout(revealSetup, 300);
+  fallbackShowTimer.unref?.();
+  // Register ready-to-show before closed so single-listener test mocks preserve the closed handler.
+  win.once("ready-to-show", () => {
+    clearTimeout(fallbackShowTimer);
+    revealSetup();
+  });
   win.once("closed", () => {
+    clearTimeout(fallbackShowTimer);
     if (desktop.setupWindow === win) desktop.setupWindow = null;
     // Closing setup without saving restores a connected session (Change Server cancel).
     restoreAppWindowAfterSetup();
@@ -107,16 +125,20 @@ export function showSetupWindow(error: string | null = null) {
   desktop.setupError = error;
 
   let win: BrowserWindow;
+  let created = false;
   if (desktop.setupWindow !== null && !desktop.setupWindow.isDestroyed()) {
     // A save the page is awaiting answers with the error itself; reloading would drop what was typed.
     if (error !== null && !setupSaveInProgress) desktop.setupWindow.reload();
     win = desktop.setupWindow;
   } else {
     win = createSetupWindow();
+    created = true;
   }
   if (desktop.mainWindow !== null && !desktop.mainWindow.isDestroyed()) desktop.mainWindow.hide();
-  win.show();
-  win.focus();
+  if (!created) {
+    win.show();
+    win.focus();
+  }
   return win;
 }
 function restoreAppWindowAfterSetup() {

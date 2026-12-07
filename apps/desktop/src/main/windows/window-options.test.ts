@@ -87,11 +87,23 @@ describe("setup window chrome", () => {
     }
   });
 
-  it("opens smaller than the app window and stays usable when resized down", () => {
+  it("matches default app window size and restores saved bounds so launch never jumps", () => {
     const setup = setupWindowOptions("win32", laptop);
-    expect(setup.width).toBeLessThan(browserWindowOptions("win32", laptop).width);
+    const appOpts = browserWindowOptions("win32", laptop);
+    expect(setup.width).toBe(appOpts.width);
+    expect(setup.height).toBe(appOpts.height);
     expect(setup.minWidth).toBeLessThanOrEqual(setup.width);
     expect(setup.minHeight).toBeLessThanOrEqual(setup.height);
+
+    const restored = setupWindowOptions("darwin", laptop, false, {
+      x: 120,
+      y: 80,
+      width: 1100,
+      height: 760,
+      maximized: false,
+      fullScreen: false,
+    });
+    expect(restored).toMatchObject({ x: 120, y: 80, width: 1100, height: 760 });
   });
 });
 
