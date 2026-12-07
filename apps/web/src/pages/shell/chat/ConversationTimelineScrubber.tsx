@@ -227,8 +227,8 @@ export const ConversationTimelineScrubber = memo(function ConversationTimelineSc
             const showGroupSpacer = index > 0 && index === firstTurnIndex;
 
             if (node.kind === "cluster") {
-              const width = isHovered ? 3.5 : 2;
-              const height = isHovered ? node.pillHeight + 2 : node.pillHeight;
+              const width = isHovered ? 3.5 : 2.5;
+              const height = isHovered ? node.pillHeight + 3 : node.pillHeight + 2;
               const turnCount = node.turns.length;
               return (
                 <div key={node.id} className="contents">
@@ -269,7 +269,7 @@ export const ConversationTimelineScrubber = memo(function ConversationTimelineSc
             const isActive =
               node.turn.id === activeTurnId ||
               (activeTurnId === null && node.turn.turnIndex === node.turn.totalTurns);
-            const size = isHovered ? 5.5 : isActive ? 4 : 3;
+            const size = isHovered ? 6 : isActive ? 5 : 4;
             const { turnIndex, totalTurns } = node.turn;
 
             return (

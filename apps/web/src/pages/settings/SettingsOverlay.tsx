@@ -538,7 +538,7 @@ export function SettingsOverlay({
             />
           </div>
 
-          <div className="rk-scroll flex min-h-0 flex-row gap-1 md:flex-1 md:flex-col md:overflow-y-auto md:pe-0.5">
+          <div className="loom-no-scrollbar flex min-h-0 flex-row gap-1 md:flex-1 md:flex-col md:overflow-y-auto md:pe-0.5">
             {trimmedSearch ? (
               filteredSearchItems.length > 0 ? (
                 filteredSearchItems.map(renderNavButton)
