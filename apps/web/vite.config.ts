@@ -5,6 +5,10 @@ import {
   COMPUTER_SCREEN_PREFIX,
   COMPUTER_SCREEN_RUNTIME_PATH,
   contentSecurityPolicyFor,
+  HTML_VIEWER_PATH,
+  MCP_APP_VIEWER_PATH,
+  OPENCUT_EDITOR_PREFIX,
+  WINDCRAFT_EDITOR_PREFIX,
 } from "@opendesignbot/contracts/content-security-policy";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
@@ -59,6 +63,9 @@ export default defineConfig(({ command, mode }) => {
       ],
     },
     build: {
+      // Emit a single CSS bundle in deterministic entry order so lazy routes and component
+      // `.module.css` files cannot reorder or split host overrides across chunks.
+      cssCodeSplit: false,
       sourcemap: true,
       rolldownOptions: {
         output: {
@@ -74,6 +81,10 @@ export default defineConfig(({ command, mode }) => {
             // config only lands in time when it ships inside Zod's own chunk.
             groups: [
               { name: "zod", test: /[\\/]node_modules[\\/]zod[\\/]|[\\/]src[\\/]zod-config\.ts$/ },
+              {
+                name: "styles-foundation",
+                test: /[\\/]apps[\\/]web[\\/]src[\\/](?:styles-foundation\.ts|styles\.css)$/,
+              },
             ],
           },
         },
@@ -108,13 +119,19 @@ export default defineConfig(({ command, mode }) => {
         configureServer(server) {
           server.middlewares.use((req, res, next) => {
             const pathname = req.url?.split("?", 1)[0] ?? "/";
-            if (pathname.startsWith(COMPUTER_SCREEN_PREFIX)) {
-              res.setHeader(
-                "content-security-policy",
-                contentSecurityPolicyFor(pathname, appPolicy, wuyingScreenPolicy)!,
-              );
-              if (pathname !== COMPUTER_SCREEN_RUNTIME_PATH)
+            const isEmbeddedSurface =
+              pathname.startsWith(COMPUTER_SCREEN_PREFIX) ||
+              pathname.startsWith(WINDCRAFT_EDITOR_PREFIX) ||
+              pathname.startsWith(OPENCUT_EDITOR_PREFIX) ||
+              pathname === HTML_VIEWER_PATH ||
+              pathname === MCP_APP_VIEWER_PATH;
+            if (isEmbeddedSurface) {
+              const policy = contentSecurityPolicyFor(pathname, appPolicy, wuyingScreenPolicy);
+              if (policy) res.setHeader("content-security-policy", policy);
+              if (pathname !== COMPUTER_SCREEN_RUNTIME_PATH) {
                 res.setHeader("x-frame-options", "SAMEORIGIN");
+              }
+              res.setHeader("x-content-type-options", "nosniff");
             }
             const asset = Object.hasOwn(wuyingScreenAssets, pathname)
               ? wuyingScreenAssets[pathname]

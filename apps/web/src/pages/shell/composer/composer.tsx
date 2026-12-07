@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { onLoomCanvasEvent } from "@loom/canvas-workbench";
+import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import { useTimeout } from "@opendesignbot/chat-ui/hooks";
 import type { AgentSkillCatalogEntry, ThreadMessage } from "@opendesignbot/contracts";
 import type { ComposerMention, ComposerMentionRange, SlashActionId } from "@opendesignbot/core";

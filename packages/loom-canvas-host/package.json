@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.tsx",
     "./canvas": "./src/canvas-entry.tsx",
+    "./styles": "./src/styles.ts",
     "./workspace": "./src/workspace/index.ts",
     "./html-thumbnail": "./src/html-thumbnail.tsx",
     "./browser-inspiration": "./src/browser-inspiration/index.ts",

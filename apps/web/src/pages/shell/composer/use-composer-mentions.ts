@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { onLoomCanvasEvent } from "@loom/canvas-workbench";
+import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import type {
   Bot,
   Connection,

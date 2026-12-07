@@ -1,4 +1,6 @@
 'use client';
+import '@loom/workbench-ui/styles.css';
+import './canvas-workbench.css';
 import { ClipEditorHostContext, type ClipEditorHost } from './platform/clip-editor-host';
 
 /**
@@ -43,9 +45,6 @@ import type { CanvasImageGenerationLaunchRequest } from './workbench/image-gener
 import type { CanvasPresentationGenerationLaunchRequest } from './workbench/presentation-generation-launch';
 import type { CanvasArtifactLaunchRequest } from './workbench/canvas-artifact';
 import type { CanvasNodeCreationRequest } from './workbench/canvas-node-catalog';
-
-import './canvas-workbench.css';
-import '@loom/workbench-ui/styles.css';
 
 import { CanvasLocaleProvider } from './platform/canvas-locale';
 import { resolveCanvasLocale } from './locales/node-catalog';

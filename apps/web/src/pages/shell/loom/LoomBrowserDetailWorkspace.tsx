@@ -1,6 +1,6 @@
 import { t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
+import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import type { DesignSystemAsset } from "@loom/contracts/design-system";
 import { Checkbox, humanizeUiError, InlineFieldError, OptionSelect } from "@opendesignbot/ui-web";
 import {

@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { onLoomCanvasEvent } from "@loom/canvas-workbench";
+import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import { buildPresentationScopedPrompt } from "@loom/canvas-host/panels/presentation";
 import { buildWebPageScopedPrompt } from "@loom/canvas-host/panels/webpage";
 import type { AgentSkillCatalogEntry, Bot, Group, ThreadSnapshot } from "@opendesignbot/contracts";

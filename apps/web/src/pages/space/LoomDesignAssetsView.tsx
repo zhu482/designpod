@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@loom/canvas-workbench";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import type {
   DesignSystemAsset,
   DesignSystemAssetSummary,

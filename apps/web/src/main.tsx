@@ -1,6 +1,9 @@
 import "./zod-config";
 import "./monitoring-bootstrap";
-import { LOOM_TOAST_EVENT, type LoomToastDetail } from "@loom/contracts";
+// Canonical CSS foundation layer MUST stay before `App` so base + Tailwind + canvas foundation precede CSS modules.
+import "./styles-foundation";
+import type { LoomToastDetail } from "@loom/contracts";
+import { LOOM_TOAST_EVENT } from "@loom/contracts";
 import { rememberSignupAttribution } from "@opendesignbot/core/signup-attribution";
 import {
   BotAvatarActivityProvider,
@@ -27,7 +30,8 @@ import { applyUiAppearance, watchSystemAppearance } from "./lib/preferences/ui-a
 import { queryClient } from "./lib/query/query";
 import { registerServiceWorker } from "./pwa/register";
 import { lockStandaloneZoom } from "./pwa/standalone";
-import "./styles.css";
+// Host override layer MUST stay after `App` so host overrides beat canvas base and component CSS modules.
+import "./pages/shell/loom/loom-host.css";
 
 markOnce("rk:renderer:module-evaluated");
 installPreloadRecovery();

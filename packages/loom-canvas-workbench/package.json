@@ -6,6 +6,7 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./events": "./src/platform/canvas-event-bus.ts",
     "./styles.css": "./src/canvas-workbench.css"
   },
   "scripts": {

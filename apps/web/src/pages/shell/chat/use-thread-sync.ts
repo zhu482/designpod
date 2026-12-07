@@ -1,4 +1,4 @@
-import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
+import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import type {
   AppBootstrap,
   Bot,

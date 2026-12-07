@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
+import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import { useTimeout } from "@opendesignbot/chat-ui/hooks";
 import type { MessageBlock, Routine } from "@opendesignbot/contracts";
 import { isIdentityConfirmationRequired } from "@opendesignbot/contracts";

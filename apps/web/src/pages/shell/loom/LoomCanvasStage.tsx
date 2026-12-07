@@ -1,6 +1,3 @@
-import "@loom/brand/tokens.css";
-import "@loom/components/styles.css";
-import "./loom-host.css";
 import { CanvasCollabPresence } from "./CanvasCollabPresence";
 import type {
   LoomAgentTaskDisplay,

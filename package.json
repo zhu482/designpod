@@ -40,7 +40,8 @@
     "bench:page-browser": "tsx packages/testkit/src/cli/page-browser-bench.ts",
     "perf:web-chat": "tsx packages/testkit/src/performance/web-chat-performance.ts",
     "intl:extract": "lingui extract --clean",
-    "intl:compile": "lingui compile"
+    "intl:compile": "lingui compile",
+    "verify:desktop-parity": "tsx scripts/verify-desktop-parity.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",

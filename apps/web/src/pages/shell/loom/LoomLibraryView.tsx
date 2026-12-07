@@ -2,7 +2,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg, t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { StaticHtmlThumb } from "@loom/canvas-host/workspace";
-import { onLoomCanvasEvent } from "@loom/canvas-workbench";
+import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,

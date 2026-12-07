@@ -14,7 +14,7 @@ import type {
   LoomVideoWorkspacePort,
   LoomWorkspaceFileSyncPort,
 } from "@loom/canvas-host";
-import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
+import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import type {
   DesignSystemAsset,
   DesignSystemExportBundle,

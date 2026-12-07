@@ -3,7 +3,7 @@ import { i18n } from "@lingui/core";
 import { msg, t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { StaticHtmlThumb } from "@loom/canvas-host/html-thumbnail";
-import { onLoomCanvasEvent } from "@loom/canvas-workbench";
+import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import {
   type CanonicalCanvasCardKind,
   normalizeCanvasCardKind,

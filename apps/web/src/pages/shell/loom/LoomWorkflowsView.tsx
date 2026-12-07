@@ -77,7 +77,6 @@ import { ShellTopBarSlot } from "../shell-topbar-context";
 import { normalizeConditionRoutes } from "./LoomWorkflowConditionCard";
 import type { LoomWorkflowBotOption, LoomWorkflowFlowNodeData } from "./LoomWorkflowNodeCard";
 import { getWorkflowNodeWidth, LoomWorkflowFlowNode } from "./LoomWorkflowNodeCard";
-import "./loom-host.css";
 
 interface LoomWorkflowsViewProps {
   agentId?: string;
