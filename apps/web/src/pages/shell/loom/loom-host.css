@@ -198,6 +198,29 @@
   backdrop-filter: none !important;
 }
 
+/* Merge the queued-message tray seamlessly into the unified floating composer shell */
+.rk-canvas-floating-composer--docked [data-testid="composer-queue-tray"] {
+  margin-inline: 0 !important;
+  border-top: 0 !important;
+  border-inline: 0 !important;
+  border-bottom: 1px solid rgba(20, 21, 24, 0.06) !important;
+  border-radius: 23px 23px 0 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+.dark .rk-canvas-floating-composer--docked [data-testid="composer-queue-tray"] {
+  border-bottom-color: var(--border) !important;
+}
+
+.rk-canvas-floating-composer--expanded [data-testid="composer-queue-tray"] {
+  border-radius: 0 !important;
+}
+
+.rk-canvas-floating-composer--right-card [data-testid="composer-queue-tray"] {
+  border-radius: 17px 17px 0 0 !important;
+}
+
 /* Compact transcript spacing inside the 620px canvas mini-chat window (focus capsule floats above composer, no blank bottom reserve) */
 .rk-canvas-mini-transcript {
   contain: layout paint style;

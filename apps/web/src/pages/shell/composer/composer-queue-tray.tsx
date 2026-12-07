@@ -59,7 +59,7 @@ export function ComposerQueueTray({
     <section
       data-testid="composer-queue-tray"
       aria-label={t`Queued messages`}
-      className="mx-3 overflow-hidden rounded-t-[16px] border border-b-0 border-[#E6E7EB]/85 bg-[#F5F5F7]/95 shadow-[0_-4px_16px_rgba(20,21,24,0.06)] backdrop-blur-md transition-colors duration-150 dark:border-border/80 dark:bg-muted/95"
+      className="mx-5 overflow-hidden rounded-t-[16px] border border-b-0 border-[#E6E7EB]/85 bg-[#F5F5F7]/95 shadow-[0_-4px_16px_rgba(20,21,24,0.06)] backdrop-blur-md transition-colors duration-150 dark:border-border/80 dark:bg-muted/95"
     >
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <div className="flex min-w-0 flex-1 items-center gap-2">
