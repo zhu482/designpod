@@ -22706,3 +22706,17 @@ msgstr "Zoom in: {0}"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Zoom out"
 msgstr "Zoom out"
+
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+msgctxt "composer-model-mode"
+msgid "Chat"
+msgstr "Chat"
+
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+msgctxt "composer-model-mode"
+msgid "Image"
+msgstr "Image"
+
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+msgid "Model type"
+msgstr "Model type"

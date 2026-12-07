@@ -360,4 +360,52 @@ describe("ChatModelPicker", () => {
       "Model 4.5 (OpenRouter)",
     ]);
   });
+
+  it("renders a custom headerSlot and resets search and provider tab when resetKey changes", () => {
+    const multiChoices: ChatModelChoice[] = [
+      ...choices(10).slice(1),
+      {
+        key: "anthropic::claude-sonnet-5",
+        label: "Claude Sonnet 5 (Anthropic)",
+        provider: "anthropic",
+        providerLabel: "Anthropic",
+        modelLabel: "Claude Sonnet 5",
+        modelId: "claude-sonnet-5",
+      },
+    ];
+    const renderMode = (mode: string) =>
+      act(() =>
+        root.render(
+          <ChatModelPicker
+            compact
+            choices={multiChoices}
+            value="openrouter::vendor/model-1a"
+            onChange={onChange}
+            open
+            resetKey={mode}
+            headerSlot={<div data-testid="custom-header">{mode}</div>}
+          />,
+        ),
+      );
+
+    renderMode("chat");
+    expect(document.querySelector('[data-testid="custom-header"]')?.textContent).toBe("chat");
+    const anthropicTab = document.querySelector<HTMLButtonElement>(
+      '[data-testid="chat-model-provider-rail"] button[aria-label="Anthropic"]',
+    )!;
+    act(() => anthropicTab.click());
+    expect(anthropicTab.getAttribute("aria-selected")).toBe("true");
+    search("Claude");
+    expect(options()).toHaveLength(1);
+
+    renderMode("image");
+    expect(document.querySelector('[data-testid="custom-header"]')?.textContent).toBe("image");
+    expect(
+      document.querySelector<HTMLInputElement>('input[aria-label="Search models"]')?.value,
+    ).toBe("");
+    const openrouterTab = document.querySelector<HTMLButtonElement>(
+      '[data-testid="chat-model-provider-rail"] button[aria-label="OpenRouter"]',
+    )!;
+    expect(openrouterTab.getAttribute("aria-selected")).toBe("true");
+  });
 });

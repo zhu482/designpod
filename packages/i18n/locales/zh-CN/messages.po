@@ -22762,3 +22762,17 @@ msgstr "通用邀请链接（不限邮箱）"
 #: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
 msgid "Share an invite link so teammates can join {0}."
 msgstr "分享邀请链接，同事打开即可加入 {0}。"
+
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+msgctxt "composer-model-mode"
+msgid "Chat"
+msgstr "对话"
+
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+msgctxt "composer-model-mode"
+msgid "Image"
+msgstr "生图"
+
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+msgid "Model type"
+msgstr "模型类型"

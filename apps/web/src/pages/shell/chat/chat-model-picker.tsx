@@ -17,6 +17,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Spinner,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -26,7 +27,6 @@ import {
   ChevronDown as ChevronDownIcon,
   ChevronRight as ChevronRightIcon,
   Plus as PlusIcon,
-  Search as SearchIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMemo, useRef, useState } from "react";
@@ -55,6 +55,12 @@ export function ChatModelPicker({
   hint,
   keyShortcuts,
   providerTabMeta,
+  headerSlot,
+  resetKey,
+  loading = false,
+  emptyStateText,
+  emptyConnectLabel,
+  providerIconKind = "provider",
 }: {
   id?: string;
   choices: readonly ChatModelChoice[];
@@ -81,6 +87,18 @@ export function ChatModelPicker({
   hint?: ReactNode;
   /** The compact button's shortcuts, in `aria-keyshortcuts` form. */
   keyShortcuts?: string;
+  /** Optional top-left header replacement in compact mode (e.g. Chat / Image mode switcher). */
+  headerSlot?: ReactNode;
+  /** Resets search, expanded sections, and active provider tab when this key changes. */
+  resetKey?: string;
+  /** Shows a loading spinner instead of empty/connect state while options load. */
+  loading?: boolean;
+  /** Optional message shown above the connect button when no providers are available. */
+  emptyStateText?: string;
+  /** Custom label for the empty-state connect CTA. */
+  emptyConnectLabel?: string;
+  /** Fallback icon category passed to ProviderBrandIcon for non-CLI providers in the rail. */
+  providerIconKind?: "provider" | "media";
   /** Optional compact provider tab badge (e.g. quota micro-ring) and hover detail card. */
   providerTabMeta?: (section: {
     key: string;
@@ -118,9 +136,17 @@ export function ChatModelPicker({
     return [owning, ...providerOnly.slice(0, owningIndex), ...providerOnly.slice(owningIndex + 1)];
   }, [allProviderSections, value]);
   const [activeProviderKey, setActiveProviderKey] = useState<string>("__auto__");
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
   const railButtonRefs = useRef(new Map<string, HTMLButtonElement>());
   const selected = choices.find((choice) => choice.key === value);
   const model = selectedLabel ?? selected?.label ?? t`Choose a model`;
+
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
+    if (query) setQuery("");
+    if (expanded.size) setExpanded(new Set());
+    if (activeProviderKey !== "__auto__") setActiveProviderKey("__auto__");
+  }
 
   // A list closed by its owner (a keyboard shortcut) starts unfiltered next time too.
   if (!open && query) setQuery("");
@@ -209,7 +235,7 @@ export function ChatModelPicker({
         >
           {compact ? (
             <div className="flex max-h-[min(480px,var(--available-height))] flex-col overflow-hidden">
-              {allProviderSections.length > 0 || showSearch || onConnect ? (
+              {allProviderSections.length > 0 || showSearch || onConnect || headerSlot ? (
                 <div className="shrink-0 border-b border-border/50 px-4 pt-3.5 pb-2.5">
                   {(() => {
                     const activeSection = railSections.find((s) => s.key === resolvedProviderKey);
@@ -224,16 +250,20 @@ export function ChatModelPicker({
                         );
                     return (
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate text-body font-semibold tracking-tight text-foreground">
-                            {headingTitle}
-                          </span>
-                          {choices.length > 0 ? (
-                            <span className="shrink-0 rounded-full bg-muted/80 px-2 py-0.5 text-caption font-medium text-muted-foreground tabular-nums">
-                              {displayedCount}
+                        {headerSlot ? (
+                          headerSlot
+                        ) : (
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate text-body font-semibold tracking-tight text-foreground">
+                              {headingTitle}
                             </span>
-                          ) : null}
-                        </div>
+                            {choices.length > 0 ? (
+                              <span className="shrink-0 rounded-full bg-muted/80 px-2 py-0.5 text-caption font-medium text-muted-foreground tabular-nums">
+                                {displayedCount}
+                              </span>
+                            ) : null}
+                          </div>
+                        )}
                         <div className="flex shrink-0 items-center gap-1.5">
                           {showSearch ? (
                             <ListSearchInput
@@ -367,7 +397,7 @@ export function ChatModelPicker({
                                 kind={
                                   rawProvider.endsWith("-cli") || rawProvider === "claude-code"
                                     ? "cli"
-                                    : "provider"
+                                    : providerIconKind
                                 }
                               />
                             ) : providerMark ? (
@@ -417,8 +447,12 @@ export function ChatModelPicker({
                 aria-label={t`Available models`}
                 className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2.5 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
-                {displayedSections.length === 0 ? (
-                  railSections.length === 0 && onConnect ? null : (
+                {loading ? (
+                  <div className="flex items-center justify-center py-8 text-muted-foreground">
+                    <Spinner className="size-4" />
+                  </div>
+                ) : displayedSections.length === 0 ? (
+                  railSections.length === 0 && onConnect && !query.trim() ? null : (
                     <div className="py-6 text-center text-label text-muted-foreground">
                       <Trans>No matching models</Trans>
                     </div>
@@ -503,21 +537,28 @@ export function ChatModelPicker({
                     </div>
                   ))
                 )}
-                {railSections.length === 0 && onConnect && !query.trim() ? (
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={false}
-                    aria-label={t`Connect a model`}
-                    onClick={() => {
-                      openChange(false);
-                      onConnect();
-                    }}
-                    className="flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-dashed border-border/70 px-3.5 py-2 text-body-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-                  >
-                    <PlusIcon aria-hidden="true" className="size-3.5 shrink-0" />
-                    <span>{t`Connect a model`}</span>
-                  </button>
+                {!loading && railSections.length === 0 && onConnect && !query.trim() ? (
+                  <div className="flex flex-col items-center gap-2 py-2">
+                    {emptyStateText ? (
+                      <p className="text-center text-label text-muted-foreground">
+                        {emptyStateText}
+                      </p>
+                    ) : null}
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      aria-label={emptyConnectLabel ?? t`Connect a model`}
+                      onClick={() => {
+                        openChange(false);
+                        onConnect();
+                      }}
+                      className="flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-dashed border-border/70 px-3.5 py-2 text-body-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                    >
+                      <PlusIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                      <span>{emptyConnectLabel ?? t`Connect a model`}</span>
+                    </button>
+                  </div>
                 ) : null}
               </div>
 

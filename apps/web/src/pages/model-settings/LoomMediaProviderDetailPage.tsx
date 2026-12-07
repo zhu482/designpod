@@ -1,4 +1,4 @@
-import { msg, t as coreT } from "@lingui/core/macro";
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { formatCleanModelLabel } from "@loom/components";
 import type {
@@ -8,7 +8,6 @@ import type {
   LoomMediaModelSpec,
   LoomMediaModelsResult,
   LoomMediaProviderId,
-  LoomMediaProviderSpec,
   LoomMediaTestResult,
 } from "@loom/contracts/ipc";
 import { Button, FailureStateCard, humanizeUiError, Spinner, toast } from "@opendesignbot/ui-web";
@@ -18,48 +17,11 @@ import { useConfirm } from "../../components/ConfirmDialog";
 import { ProviderBrandIcon } from "../../components/models/ProviderBrandIcon";
 import { SettingsPageHeader } from "../../components/settings/SettingsPageHeader";
 import { loomMediaApi } from "../../lib/loom/loom-api-client";
+import type { MediaProviderStatusInfo } from "../../lib/loom/media-model-options";
+import { resolveMediaProviderStatus } from "../../lib/loom/media-model-options";
 
-export interface MediaProviderStatusInfo {
-  readonly ready: boolean;
-  readonly statusLabel: string;
-  readonly detailText?: string;
-}
-
-export function resolveMediaProviderStatus(
-  spec: LoomMediaProviderSpec,
-  config: LoomMediaConfigSnapshot,
-): MediaProviderStatusInfo {
-  const view = config.providers[spec.id];
-  if (spec.transport === "cli") {
-    const cli =
-      spec.id === "codex"
-        ? config.cliStatus.codex
-        : spec.id === "grok-cli"
-          ? config.cliStatus.grok
-          : undefined;
-    const ready = Boolean(cli?.available || view?.configured);
-    const version = cli?.version ?? view?.cliVersion;
-    const message = cli?.message ?? view?.cliMessage;
-    return {
-      ready,
-      statusLabel: ready
-        ? version
-          ? coreT`Ready · ${version}`
-          : coreT`Ready`
-        : coreT`Not ready`,
-      ...(message ? { detailText: message } : {}),
-    };
-  }
-  const ready = Boolean(view?.configured);
-  return {
-    ready,
-    statusLabel: ready
-      ? view?.maskedKey
-        ? coreT`Configured · ${view.maskedKey}`
-        : coreT`Configured`
-      : coreT`Not configured`,
-  };
-}
+export type { MediaProviderStatusInfo };
+export { resolveMediaProviderStatus };
 
 const CAPABILITY_LABELS: Record<string, ReturnType<typeof msg>> = {
   t2i: msg`Text to Image`,

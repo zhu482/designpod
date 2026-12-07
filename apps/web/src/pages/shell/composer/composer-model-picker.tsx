@@ -1,19 +1,27 @@
-import { t as coreT } from "@lingui/core/macro";
+import { t as coreT, msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { formatCleanModelLabel } from "@loom/components";
+import type { LoomMediaConfigSnapshot, LoomMediaModelsResult } from "@loom/contracts/ipc";
 import type { Bot, ThinkingLevel } from "@opendesignbot/contracts";
 import { canonicalPiProviderId, planUsagePercent } from "@opendesignbot/contracts";
+import type { ChatModelChoice } from "@opendesignbot/core";
 import { botModelPick, botModelState, formatTimeUntil, modelOptionKey } from "@opendesignbot/core";
 import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
 import { thinkingLevelLabel } from "@opendesignbot/i18n/thinking-level";
 import { Kbd, toast } from "@opendesignbot/ui-web";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
-import { loomCliProvidersApi } from "../../../lib/loom/loom-api-client";
+import { loomCliProvidersApi, loomMediaApi } from "../../../lib/loom/loom-api-client";
+import { LOOM_QUERY_KEYS } from "../../../lib/loom/loom-query-keys";
+import { collectReadyModelsForSurface } from "../../../lib/loom/media-model-options";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
 import { errorText } from "../../../lib/query/user-error";
 import { ChatModelPicker } from "../chat/chat-model-picker";
 import { chordKeys, chordLabel, isApplePlatform } from "../shell-shortcuts";
+
+const MODE_TAB_CHAT = msg({ message: "Chat", context: "composer-model-mode" });
+const MODE_TAB_IMAGE = msg({ message: "Image", context: "composer-model-mode" });
 
 /** Local ACP CLI providers that benefit from silent background pre-warming. */
 const ACP_PREWARM_PROVIDERS = new Set([
@@ -60,8 +68,13 @@ export function ComposerModelPicker({
 }) {
   const { t, i18n } = useLingui();
   const queries = useSpaceQueries();
+  const queryClient = useQueryClient();
   const [localOpen, setLocalOpen] = useState(false);
+  const [pickerMode, setPickerMode] = useState<"chat" | "image">("chat");
   const isOpen = open ?? localOpen;
+  if (!isOpen && pickerMode !== "chat") {
+    setPickerMode("chat");
+  }
   const credentials = useQuery(queries.models.credentials.queryOptions()).data;
   const catalog = useQuery(queries.models.list.queryOptions()).data;
   const me = useQuery(queries.me.queryOptions()).data;
@@ -71,6 +84,56 @@ export function ComposerModelPicker({
     enabled: isOpen,
     staleTime: 60_000,
   }).data;
+  const mediaCatalogQuery = useQuery({
+    queryKey: LOOM_QUERY_KEYS.workspaceMediaCatalog,
+    enabled: isOpen,
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async () => {
+      const [models, config] = await Promise.all([
+        loomMediaApi.getModels(),
+        loomMediaApi.getConfig(false),
+      ]);
+      return { models, config };
+    },
+  });
+  const mediaCatalog = mediaCatalogQuery.data;
+
+  const readyImageOptions = useMemo(
+    () =>
+      mediaCatalog
+        ? collectReadyModelsForSurface("image", mediaCatalog.models, mediaCatalog.config)
+        : [],
+    [mediaCatalog],
+  );
+
+  const imageChoices = useMemo<ChatModelChoice[]>(() => {
+    const cleanCountsByProvider = new Map<string, Map<string, number>>();
+    for (const entry of readyImageOptions) {
+      const clean = formatCleanModelLabel(entry.model.label);
+      let providerCounts = cleanCountsByProvider.get(entry.model.provider);
+      if (!providerCounts) {
+        providerCounts = new Map<string, number>();
+        cleanCountsByProvider.set(entry.model.provider, providerCounts);
+      }
+      providerCounts.set(clean, (providerCounts.get(clean) ?? 0) + 1);
+    }
+    return readyImageOptions.map((entry) => {
+      const clean = formatCleanModelLabel(entry.model.label);
+      const duplicate = (cleanCountsByProvider.get(entry.model.provider)?.get(clean) ?? 0) > 1;
+      const title = duplicate ? entry.model.label : clean;
+      return {
+        key: entry.model.id,
+        label: `${title} (${entry.providerLabel})`,
+        title,
+        provider: entry.model.provider,
+        providerLabel: entry.providerLabel,
+        modelId: entry.model.id,
+        modelLabel: title,
+        preserveModelOrder: true,
+      };
+    });
+  }, [readyImageOptions]);
 
   const planByProvider = useMemo(() => {
     const map = new Map<string, (typeof plans)[number]>();
@@ -118,6 +181,18 @@ export function ComposerModelPicker({
       client.bots.update({ botId: bot.id, thinkingLevel: level }),
     stale: [queries.bots.list.key()],
     onSaved,
+    onFailed,
+  });
+  const saveImageModel = useSave<string | null, LoomMediaConfigSnapshot>({
+    save: (nextModelId) => loomMediaApi.saveConfig({ defaultImageModel: nextModelId }),
+    stale: [LOOM_QUERY_KEYS.workspaceMediaCatalog],
+    onSaved: (updated) => {
+      queryClient.setQueryData(
+        LOOM_QUERY_KEYS.workspaceMediaCatalog,
+        (prev: { models: LoomMediaModelsResult; config: LoomMediaConfigSnapshot } | undefined) =>
+          prev ? { ...prev, config: updated } : prev,
+      );
+    },
     onFailed,
   });
 
@@ -199,7 +274,7 @@ export function ComposerModelPicker({
   // The level in use: the saved one, or the model's default while none is saved.
   const level = thinking ?? defaultThinkingLevel;
   const shownThinking = thinkingLevels.length ? thinkingLevelLabel(level) : undefined;
-  const busy = disabled || saveModel.pending || saveThinking.pending;
+  const busy = disabled || saveModel.pending || saveThinking.pending || saveImageModel.pending;
   // A pick made mid-save would be dropped, so the key opens the list only when a click could.
   saving.current = busy;
   // Steps from the level in use (the default's when none is saved) to the next, wrapping. Landing
@@ -220,174 +295,239 @@ export function ComposerModelPicker({
   const apple = isApplePlatform();
   const modelKeys = chordKeys({ apple }, "M", true);
   const thinkingKeys = chordKeys({ apple }, "E", true);
+
+  const isImageMode = pickerMode === "image";
+  const savedDefaultImageModel = mediaCatalog?.config.defaultImageModel?.trim() || null;
+  const effectiveDefaultImageModel = saveImageModel.pending
+    ? (saveImageModel.input ?? null)
+    : savedDefaultImageModel;
+  const shownImageKey = effectiveDefaultImageModel ?? "";
+  const selectedImageChoice = effectiveDefaultImageModel
+    ? imageChoices.find((choice) => choice.key === effectiveDefaultImageModel)
+    : undefined;
+
+  const modeSwitcher = (
+    <div
+      role="tablist"
+      aria-label={t`Model type`}
+      data-testid="composer-model-mode-tabs"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-muted p-0.5"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={!isImageMode}
+        data-testid="composer-model-mode-chat"
+        onClick={() => setPickerMode("chat")}
+        className={`inline-flex cursor-pointer items-center rounded-full px-2.5 py-1 text-label font-medium transition-colors duration-120 ${
+          !isImageMode
+            ? "bg-primary text-primary-foreground shadow-xs"
+            : "text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        {i18n._(MODE_TAB_CHAT)}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={isImageMode}
+        data-testid="composer-model-mode-image"
+        onClick={() => setPickerMode("image")}
+        className={`inline-flex cursor-pointer items-center rounded-full px-2.5 py-1 text-label font-medium transition-colors duration-120 ${
+          isImageMode
+            ? "bg-primary text-primary-foreground shadow-xs"
+            : "text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        {i18n._(MODE_TAB_IMAGE)}
+      </button>
+    </div>
+  );
+
+  const chatProviderTabMeta = ({
+    heading,
+    provider,
+    modelCount,
+    isActive,
+  }: {
+    key: string;
+    heading: string;
+    provider: string;
+    modelCount: number;
+    isActive: boolean;
+  }) => {
+    if (!provider) return null;
+    const canonicalProvider = canonicalPiProviderId(provider);
+    const shortLabel = compactProviderLabel(heading, canonicalProvider);
+    const providerStats = usageByProvider.get(canonicalProvider);
+    const providerSharePct =
+      providerStats && (providerStats.tokens > 0 || providerStats.calls > 0)
+        ? totalUsageTokens > 0
+          ? providerStats.tokens > 0
+            ? Math.round((providerStats.tokens / totalUsageTokens) * 100)
+            : 14
+          : Math.round((providerStats.calls / Math.max(1, totalUsageCalls)) * 100)
+        : 0;
+    const matchedPlan =
+      planByProvider.get(canonicalProvider) ??
+      plans.find((plan) => heading.toLowerCase().includes(plan.name.toLowerCase()));
+    const planUsed = matchedPlan ? planUsagePercent([matchedPlan]) : null;
+    const planRemaining =
+      planUsed !== null ? Math.max(0, Math.min(100, Math.round(100 - planUsed))) : null;
+    const microRingFill =
+      planRemaining !== null
+        ? Math.max(6, planRemaining)
+        : providerSharePct > 0
+          ? Math.max(14, providerSharePct)
+          : 0;
+    const microRingTone = isActive
+      ? "stroke-primary-foreground"
+      : planRemaining !== null
+        ? planRemaining <= 15
+          ? "stroke-rose-500"
+          : planRemaining <= 35
+            ? "stroke-amber-500"
+            : "stroke-emerald-500"
+        : "stroke-foreground/65";
+    const cred = credentials.find(
+      (entry) => canonicalPiProviderId(entry.provider) === canonicalProvider,
+    );
+    const kindTag = channelKindTag(canonicalProvider, cred?.authKind, Boolean(matchedPlan));
+    const hasUsage = Boolean(
+      providerStats && (providerStats.tokens > 0 || providerStats.calls > 0),
+    );
+    const usageSummary =
+      hasUsage && providerStats
+        ? (providerStats.tokens > 0
+            ? formatCompactTokens(providerStats.tokens)
+            : t`${providerStats.calls} calls`) +
+          (providerStats.costUsd > 0 ? ` · $${providerStats.costUsd.toFixed(2)}` : "")
+        : matchedPlan
+          ? t`No calls yet`
+          : t`No calls yet · ${modelCount} models`;
+
+    return {
+      badge: (
+        <svg
+          data-testid={`composer-provider-ring-${provider}`}
+          viewBox="0 0 16 16"
+          className="size-[13px] shrink-0 -rotate-90"
+          fill="none"
+          aria-hidden="true"
+        >
+          <circle
+            cx="8"
+            cy="8"
+            r="6"
+            strokeWidth="2.2"
+            className={isActive ? "stroke-primary-foreground/25" : "stroke-muted-foreground/25"}
+          />
+          {microRingFill > 0 ? (
+            <circle
+              cx="8"
+              cy="8"
+              r="6"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              pathLength={100}
+              strokeDasharray={`${microRingFill} 100`}
+              className={microRingTone}
+            />
+          ) : null}
+        </svg>
+      ),
+      tooltip: (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <ProviderBrandIcon
+                providerId={provider}
+                name={heading}
+                size="sm"
+                kind={provider.endsWith("-cli") || provider === "claude-code" ? "cli" : "provider"}
+              />
+              <span className="truncate text-label font-semibold text-foreground">
+                {shortLabel}
+              </span>
+              {matchedPlan?.label && matchedPlan.label !== shortLabel ? (
+                <span className="truncate text-caption text-muted-foreground">
+                  {matchedPlan.label}
+                </span>
+              ) : null}
+            </div>
+            <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
+              {kindTag === "subscription" ? t`Plan` : kindTag}
+            </span>
+          </div>
+          {matchedPlan ? (
+            <div className="space-y-1.5">
+              {matchedPlan.windows.map((win) => {
+                const rem = Math.max(0, Math.min(100, Math.round(100 - win.usedPercent)));
+                const reset = formatTimeUntil(win.resetsAt, i18n?.locale ?? "en");
+                const fillColor =
+                  rem <= 15 ? "bg-rose-500" : rem <= 35 ? "bg-amber-500" : "bg-emerald-500";
+                const textColor =
+                  rem <= 15
+                    ? "text-rose-600 dark:text-rose-400"
+                    : rem <= 35
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-emerald-600 dark:text-emerald-400";
+                return (
+                  <div key={win.period} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-caption">
+                      <span className="text-muted-foreground">{periodLabelFor(win.period)}</span>
+                      <span className={`font-semibold tabular-nums ${textColor}`}>
+                        {t`${rem}% left`}
+                      </span>
+                    </div>
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={`h-full rounded-full ${fillColor}`}
+                        style={{ width: `${rem}%` }}
+                      />
+                    </div>
+                    {reset ? (
+                      <div className="text-caption tabular-nums text-muted-foreground">
+                        {t`Resets in ${reset}`}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+          <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-1.5 text-caption">
+            <span className="text-muted-foreground">{t`Last 7d usage`}</span>
+            <span className="font-medium tabular-nums text-foreground">{usageSummary}</span>
+          </div>
+        </>
+      ),
+    };
+  };
+
   return (
     <ChatModelPicker
       compact
-      choices={choices}
-      value={shownKey}
-      // The button names the model alone; the list keeps each row's full name.
+      headerSlot={modeSwitcher}
+      resetKey={pickerMode}
+      choices={isImageMode ? imageChoices : choices}
+      value={isImageMode ? shownImageKey : shownKey}
+      loading={isImageMode && mediaCatalogQuery.isLoading && !mediaCatalog}
+      providerIconKind={isImageMode ? "media" : "provider"}
+      emptyStateText={isImageMode ? t`No ready engines` : undefined}
+      emptyConnectLabel={isImageMode ? t`Connect or manage providers` : undefined}
+      // The button names the chat model alone; the list keeps each row's full name.
       selectedLabel={selectedName}
       mark={selectedMark}
       detail={shownThinking}
       disabled={busy}
       open={open}
       onOpenChange={(next) => {
+        if (!next) setPickerMode("chat");
         setLocalOpen(next);
         onOpenChange?.(next);
       }}
-      providerTabMeta={({ heading, provider, modelCount, isActive }) => {
-        if (!provider) return null;
-        const canonicalProvider = canonicalPiProviderId(provider);
-        const shortLabel = compactProviderLabel(heading, canonicalProvider);
-        const providerStats = usageByProvider.get(canonicalProvider);
-        const providerSharePct =
-          providerStats && (providerStats.tokens > 0 || providerStats.calls > 0)
-            ? totalUsageTokens > 0
-              ? providerStats.tokens > 0
-                ? Math.round((providerStats.tokens / totalUsageTokens) * 100)
-                : 14
-              : Math.round((providerStats.calls / Math.max(1, totalUsageCalls)) * 100)
-            : 0;
-        const matchedPlan =
-          planByProvider.get(canonicalProvider) ??
-          plans.find((plan) => heading.toLowerCase().includes(plan.name.toLowerCase()));
-        const planUsed = matchedPlan ? planUsagePercent([matchedPlan]) : null;
-        const planRemaining =
-          planUsed !== null ? Math.max(0, Math.min(100, Math.round(100 - planUsed))) : null;
-        const microRingFill =
-          planRemaining !== null
-            ? Math.max(6, planRemaining)
-            : providerSharePct > 0
-              ? Math.max(14, providerSharePct)
-              : 0;
-        const microRingTone = isActive
-          ? "stroke-primary-foreground"
-          : planRemaining !== null
-            ? planRemaining <= 15
-              ? "stroke-rose-500"
-              : planRemaining <= 35
-                ? "stroke-amber-500"
-                : "stroke-emerald-500"
-            : "stroke-foreground/65";
-        const cred = credentials.find(
-          (entry) => canonicalPiProviderId(entry.provider) === canonicalProvider,
-        );
-        const kindTag = channelKindTag(canonicalProvider, cred?.authKind, Boolean(matchedPlan));
-        const hasUsage = Boolean(
-          providerStats && (providerStats.tokens > 0 || providerStats.calls > 0),
-        );
-        const usageSummary =
-          hasUsage && providerStats
-            ? (providerStats.tokens > 0
-                ? formatCompactTokens(providerStats.tokens)
-                : t`${providerStats.calls} calls`) +
-              (providerStats.costUsd > 0 ? ` · $${providerStats.costUsd.toFixed(2)}` : "")
-            : matchedPlan
-              ? t`No calls yet`
-              : t`No calls yet · ${modelCount} models`;
-
-        return {
-          badge: (
-            <svg
-              data-testid={`composer-provider-ring-${provider}`}
-              viewBox="0 0 16 16"
-              className="size-[13px] shrink-0 -rotate-90"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle
-                cx="8"
-                cy="8"
-                r="6"
-                strokeWidth="2.2"
-                className={isActive ? "stroke-primary-foreground/25" : "stroke-muted-foreground/25"}
-              />
-              {microRingFill > 0 ? (
-                <circle
-                  cx="8"
-                  cy="8"
-                  r="6"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  pathLength={100}
-                  strokeDasharray={`${microRingFill} 100`}
-                  className={microRingTone}
-                />
-              ) : null}
-            </svg>
-          ),
-          tooltip: (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <ProviderBrandIcon
-                    providerId={provider}
-                    name={heading}
-                    size="sm"
-                    kind={
-                      provider.endsWith("-cli") || provider === "claude-code" ? "cli" : "provider"
-                    }
-                  />
-                  <span className="truncate text-label font-semibold text-foreground">
-                    {shortLabel}
-                  </span>
-                  {matchedPlan?.label && matchedPlan.label !== shortLabel ? (
-                    <span className="truncate text-caption text-muted-foreground">
-                      {matchedPlan.label}
-                    </span>
-                  ) : null}
-                </div>
-                <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
-                  {kindTag === "subscription" ? t`Plan` : kindTag}
-                </span>
-              </div>
-              {matchedPlan ? (
-                <div className="space-y-1.5">
-                  {matchedPlan.windows.map((win) => {
-                    const rem = Math.max(0, Math.min(100, Math.round(100 - win.usedPercent)));
-                    const reset = formatTimeUntil(win.resetsAt, i18n?.locale ?? "en");
-                    const fillColor =
-                      rem <= 15 ? "bg-rose-500" : rem <= 35 ? "bg-amber-500" : "bg-emerald-500";
-                    const textColor =
-                      rem <= 15
-                        ? "text-rose-600 dark:text-rose-400"
-                        : rem <= 35
-                          ? "text-amber-600 dark:text-amber-400"
-                          : "text-emerald-600 dark:text-emerald-400";
-                    return (
-                      <div key={win.period} className="space-y-1">
-                        <div className="flex items-center justify-between gap-2 text-caption">
-                          <span className="text-muted-foreground">
-                            {periodLabelFor(win.period)}
-                          </span>
-                          <span className={`font-semibold tabular-nums ${textColor}`}>
-                            {t`${rem}% left`}
-                          </span>
-                        </div>
-                        <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
-                          <div
-                            className={`h-full rounded-full ${fillColor}`}
-                            style={{ width: `${rem}%` }}
-                          />
-                        </div>
-                        {reset ? (
-                          <div className="text-caption tabular-nums text-muted-foreground">
-                            {t`Resets in ${reset}`}
-                          </div>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : null}
-              <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-1.5 text-caption">
-                <span className="text-muted-foreground">{t`Last 7d usage`}</span>
-                <span className="font-medium tabular-nums text-foreground">{usageSummary}</span>
-              </div>
-            </>
-          ),
-        };
-      }}
+      providerTabMeta={isImageMode ? undefined : chatProviderTabMeta}
       keyShortcuts={apple ? "Meta+Shift+M" : "Control+Shift+M"}
       hint={
         <>
@@ -402,35 +542,86 @@ export function ComposerModelPicker({
         </>
       }
       onChange={(key) => {
+        if (isImageMode) {
+          if (!saveImageModel.pending && key && key !== effectiveDefaultImageModel) {
+            saveImageModel.run(key);
+          }
+          return;
+        }
         const saved = savedModelKey(key);
         if (saved !== selectedModelKey) saveModel.run(saved);
       }}
       // A model with thinking levels keeps the panel open, so its level can be set next.
       // Always expose onConnect so users can add/switch platforms (Codex, Claude, etc.) from the top bar.
       onConnect={onConnect}
-      staysOpen={(key) =>
-        botModelState({
-          credentials,
-          catalog: catalog.map(localizeModelEntry),
-          me,
-          modelKey: key,
-        }).thinkingLevels.length > 0
-      }
+      staysOpen={(key) => {
+        if (isImageMode) return true;
+        return (
+          botModelState({
+            credentials,
+            catalog: catalog.map(localizeModelEntry),
+            me,
+            modelKey: key,
+          }).thinkingLevels.length > 0
+        );
+      }}
       aside={
-        thinkingLevels.length
-          ? () => (
-              <ThinkingLevelProgressControl
-                levels={thinkingLevels}
-                value={level}
-                disabled={saveModel.pending}
-                label={t`Thinking`}
-                onSelect={(option) => {
-                  const saved = savedThinkingLevel(option);
-                  if (saved !== thinking) saveThinking.run(saved);
-                }}
-              />
-            )
-          : undefined
+        isImageMode
+          ? readyImageOptions.length > 0
+            ? () => (
+                <div
+                  data-testid="composer-image-default-bar"
+                  className="flex items-center justify-between gap-2"
+                >
+                  <span className="shrink-0 text-label font-medium text-muted-foreground">
+                    {t`Default image model`}
+                  </span>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    {effectiveDefaultImageModel ? (
+                      <>
+                        <span
+                          data-testid="composer-image-default-label"
+                          className="truncate text-label font-semibold text-foreground"
+                        >
+                          {selectedImageChoice?.title ??
+                            formatCleanModelLabel(effectiveDefaultImageModel)}
+                        </span>
+                        <button
+                          type="button"
+                          data-testid="composer-image-reset-auto"
+                          disabled={busy || saveImageModel.pending}
+                          onClick={() => saveImageModel.run(null)}
+                          className="shrink-0 cursor-pointer rounded-full border border-border/70 bg-card/80 px-2 py-0.5 text-caption font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {t`Auto`}
+                        </button>
+                      </>
+                    ) : (
+                      <span
+                        data-testid="composer-image-default-label"
+                        className="text-label font-medium text-foreground"
+                      >
+                        {t`Auto`}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )
+            : undefined
+          : thinkingLevels.length
+            ? () => (
+                <ThinkingLevelProgressControl
+                  levels={thinkingLevels}
+                  value={level}
+                  disabled={saveModel.pending}
+                  label={t`Thinking`}
+                  onSelect={(option) => {
+                    const saved = savedThinkingLevel(option);
+                    if (saved !== thinking) saveThinking.run(saved);
+                  }}
+                />
+              )
+            : undefined
       }
     />
   );

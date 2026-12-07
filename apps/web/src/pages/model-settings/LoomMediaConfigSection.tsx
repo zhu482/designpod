@@ -1,9 +1,8 @@
-import { msg, t as coreT } from "@lingui/core/macro";
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type {
   LoomMediaConfigSaveInput,
   LoomMediaConfigSnapshot,
-  LoomMediaModelSpec,
   LoomMediaModelsResult,
   LoomMediaProviderId,
   LoomMediaProviderSpec,
@@ -21,19 +20,21 @@ import { useCallback, useEffect, useState } from "react";
 import { ProviderBrandIcon } from "../../components/models/ProviderBrandIcon";
 import { SettingsGroup } from "../../components/settings/SettingsRows";
 import { loomMediaApi } from "../../lib/loom/loom-api-client";
+import type {
+  LoomMediaModalityTab,
+  LoomMediaReadyCounts,
+  ReadyMediaModelOption,
+} from "../../lib/loom/media-model-options";
 import {
-  LoomMediaProviderDetailPage,
+  collectReadyModelsForSurface,
+  computeMediaReadyCounts,
   resolveMediaProviderStatus,
-} from "./LoomMediaProviderDetailPage";
+} from "../../lib/loom/media-model-options";
+import { LoomMediaProviderDetailPage } from "./LoomMediaProviderDetailPage";
 import { MediaModelRoleList } from "./MediaModelRoleList";
 
-export type LoomMediaModalityTab = "image" | "video" | "music";
-
-export interface LoomMediaReadyCounts {
-  readonly image: number;
-  readonly video: number;
-  readonly music: number;
-}
+export type { LoomMediaModalityTab, LoomMediaReadyCounts, ReadyMediaModelOption };
+export { collectReadyModelsForSurface, computeMediaReadyCounts };
 
 const MEDIA_CAPABILITY_LABELS: Readonly<Record<string, ReturnType<typeof msg>>> = {
   image: msg`Image`,
@@ -49,80 +50,6 @@ function isCustomOrGatewayMediaProvider(provider: LoomMediaProviderSpec): boolea
     provider.id === "midjourney" ||
     provider.id === "suno"
   );
-}
-
-export function computeMediaReadyCounts(
-  providers: readonly LoomMediaProviderSpec[],
-  config: LoomMediaConfigSnapshot,
-): LoomMediaReadyCounts {
-  let image = 0;
-  let video = 0;
-  let music = 0;
-  for (const spec of providers) {
-    if (!resolveMediaProviderStatus(spec, config).ready) continue;
-    const caps = spec.capabilities ?? [];
-    if (caps.includes("image")) image += 1;
-    if (caps.includes("video")) video += 1;
-    if (caps.includes("music")) music += 1;
-  }
-  return { image, video, music };
-}
-
-export interface ReadyMediaModelOption {
-  readonly model: LoomMediaModelSpec;
-  readonly providerLabel: string;
-}
-
-export function collectReadyModelsForSurface(
-  surface: LoomMediaModalityTab,
-  models: LoomMediaModelsResult,
-  config: LoomMediaConfigSnapshot,
-): ReadyMediaModelOption[] {
-  const providerById = new Map<LoomMediaProviderId, LoomMediaProviderSpec>();
-  const readyProviderIds = new Set<LoomMediaProviderId>();
-  for (const spec of models.providers) {
-    providerById.set(spec.id, spec);
-    if (resolveMediaProviderStatus(spec, config).ready) {
-      readyProviderIds.add(spec.id);
-    }
-  }
-
-  const catalogList =
-    surface === "image" ? models.image : surface === "video" ? models.video : (models.music ?? []);
-  const options: ReadyMediaModelOption[] = [];
-  const seenIds = new Set<string>();
-
-  for (const model of catalogList) {
-    if (!readyProviderIds.has(model.provider) || seenIds.has(model.id)) continue;
-    seenIds.add(model.id);
-    options.push({
-      model,
-      providerLabel:
-        providerById.get(model.provider)?.label ??
-        (model.transport === "cli" ? "CLI" : model.provider),
-    });
-  }
-
-  // Include user-specified custom models on ready custom/gateway providers when not yet in catalog.
-  for (const spec of models.providers) {
-    if (!readyProviderIds.has(spec.id) || !(spec.capabilities ?? []).includes(surface)) continue;
-    const customId = config.providers[spec.id]?.model?.trim();
-    if (!customId || seenIds.has(customId)) continue;
-    seenIds.add(customId);
-    options.push({
-      model: {
-        id: customId,
-        label: customId,
-        hint: coreT`${spec.label} custom model`,
-        provider: spec.id,
-        transport: spec.transport,
-        caps: surface === "music" ? ["t2m"] : surface === "video" ? ["t2v"] : ["t2i"],
-      },
-      providerLabel: spec.label,
-    });
-  }
-
-  return options;
 }
 
 function MediaProviderListGroup({
@@ -173,7 +100,9 @@ function MediaProviderListGroup({
                           key={cap}
                           className="shrink-0 rounded-full bg-muted/80 px-2 py-0.5 text-caption font-medium text-muted-foreground"
                         >
-                          {MEDIA_CAPABILITY_LABELS[cap] ? i18n._(MEDIA_CAPABILITY_LABELS[cap]) : cap}
+                          {MEDIA_CAPABILITY_LABELS[cap]
+                            ? i18n._(MEDIA_CAPABILITY_LABELS[cap])
+                            : cap}
                         </span>
                       ))}
                     </div>
@@ -236,27 +165,30 @@ export function LoomMediaConfigSection({
   const [error, setError] = useState<string | null>(null);
   const [standaloneDetailId, setStandaloneDetailId] = useState<LoomMediaProviderId | null>(null);
 
-  const load = useCallback(async (refreshCli = false) => {
-    if (refreshCli) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-    setError(null);
-    try {
-      const [m, c] = await Promise.all([
-        loomMediaApi.getModels(),
-        loomMediaApi.getConfig(refreshCli),
-      ]);
-      setModels(m);
-      setConfig(c);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t`Failed to load media model configuration`);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [t]);
+  const load = useCallback(
+    async (refreshCli = false) => {
+      if (refreshCli) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setError(null);
+      try {
+        const [m, c] = await Promise.all([
+          loomMediaApi.getModels(),
+          loomMediaApi.getConfig(refreshCli),
+        ]);
+        setModels(m);
+        setConfig(c);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t`Failed to load media model configuration`);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [t],
+  );
 
   useEffect(() => {
     void load(false);
@@ -433,7 +365,10 @@ export function LoomMediaConfigSection({
               )
             }
             onChangeFallbacks={(nextFallbacks) =>
-              void savePatch({ fallbackImageModels: nextFallbacks }, t`Updated image fallback models`)
+              void savePatch(
+                { fallbackImageModels: nextFallbacks },
+                t`Updated image fallback models`,
+              )
             }
           />
         ) : null}
@@ -458,7 +393,10 @@ export function LoomMediaConfigSection({
               )
             }
             onChangeFallbacks={(nextFallbacks) =>
-              void savePatch({ fallbackVideoModels: nextFallbacks }, t`Updated video fallback models`)
+              void savePatch(
+                { fallbackVideoModels: nextFallbacks },
+                t`Updated video fallback models`,
+              )
             }
           />
         ) : null}
@@ -483,7 +421,10 @@ export function LoomMediaConfigSection({
               )
             }
             onChangeFallbacks={(nextFallbacks) =>
-              void savePatch({ fallbackMusicModels: nextFallbacks }, t`Updated music fallback models`)
+              void savePatch(
+                { fallbackMusicModels: nextFallbacks },
+                t`Updated music fallback models`,
+              )
             }
           />
         ) : null}
