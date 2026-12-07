@@ -60,6 +60,7 @@ import { useEventListener } from "../../../lib/use-event-listener";
 import type { ImportSetupTarget } from "../bots/import-setup-card";
 import { isEditableTarget } from "../shell-shortcuts";
 import { TimeSeparator, UnreadDivider } from "./chat-context";
+import { ConversationTimelineScrubber } from "./ConversationTimelineScrubber";
 import type { GalleryImage } from "./image-gallery";
 import { galleryImageKey, ImageGalleryProvider } from "./image-gallery";
 import { MessageView } from "./message-view";
@@ -120,6 +121,7 @@ export const Transcript = memo(function Transcript({
   onReleaseComputer,
   onOpenImportSetup,
   onOpenAgentImport,
+  showTimelineScrubber = false,
   rpc,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -180,6 +182,8 @@ export const Transcript = memo(function Transcript({
   ) => Promise<void>;
   onOpenImportSetup?: (target: ImportSetupTarget) => void;
   onOpenAgentImport?: () => void;
+  /** Shows the whisper-quiet left timeline scrubber (Chat mode only). */
+  showTimelineScrubber?: boolean;
   rpc: ReturnType<typeof createSpaceRpc>;
 }) {
   const { t } = useLingui();
@@ -719,7 +723,7 @@ export const Transcript = memo(function Transcript({
               following.current = false;
             }
           }}
-          className={`rk-scroll isolate flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto scroll-pt-(--chat-top-clearance) scroll-pb-16 pt-(--chat-top-clearance) pb-18 md:pb-20 ${TRANSCRIPT_CONTENT_PADDING}`}
+          className={`loom-no-scrollbar isolate flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto scroll-pt-(--chat-top-clearance) scroll-pb-16 pt-(--chat-top-clearance) pb-18 md:pb-20 ${TRANSCRIPT_CONTENT_PADDING}`}
           style={
             userBubble
               ? ({
@@ -914,6 +918,13 @@ export const Transcript = memo(function Transcript({
       >
         <ArrowDown className="size-4" />
       </Button>
+      {showTimelineScrubber ? (
+        <ConversationTimelineScrubber
+          messages={messages}
+          scrollRef={scrollRef}
+          onJumpToMessage={onJumpToMessage}
+        />
+      ) : null}
     </div>
   );
 });

@@ -22935,3 +22935,19 @@ msgstr "修改、润色、扩写或针对这篇文档提问…"
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "Reset layout"
 msgstr "重置节点布局"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "Conversation timeline"
+msgstr "对话时间轴"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "{turnCount} earlier turns"
+msgstr "{turnCount} 轮较早对话"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "Turn {turnIndex} of {totalTurns}"
+msgstr "第 {turnIndex} / {totalTurns} 轮"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "{rangeText} · {turnCount} turns"
+msgstr "{rangeText} · {turnCount} 轮"

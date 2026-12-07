@@ -1043,7 +1043,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     [active, bootstrapMe?.phoneCallsEnabled, callBot, inGroup],
   );
 
-  const renderSharedTranscript = (scrollRef: RefObject<HTMLDivElement | null>) => (
+  const renderSharedTranscript = (
+    scrollRef: RefObject<HTMLDivElement | null>,
+    options?: { showTimelineScrubber?: boolean },
+  ) => (
     <Transcript
       key={activeSnapshot?.threadId}
       meId={userId}
@@ -1079,6 +1082,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       onReleaseComputer={computerControls.onReleaseComputer}
       onOpenImportSetup={openImportSetup}
       onOpenAgentImport={openAgentImport}
+      showTimelineScrubber={options?.showTimelineScrubber ?? false}
       rpc={rpc}
     />
   );
@@ -2586,7 +2590,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                         </Button>
                       </div>
                     ) : (
-                      renderSharedTranscript(thread.messageScroll)
+                      renderSharedTranscript(thread.messageScroll, { showTimelineScrubber: true })
                     )}
                   </div>
                 </div>

@@ -22879,3 +22879,19 @@ msgstr "Edit, polish, expand, or ask about this document…"
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "Reset layout"
 msgstr "Reset layout"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "Conversation timeline"
+msgstr "Conversation timeline"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "{turnCount} earlier turns"
+msgstr "{turnCount} earlier turns"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "Turn {turnIndex} of {totalTurns}"
+msgstr "Turn {turnIndex} of {totalTurns}"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "{rangeText} · {turnCount} turns"
+msgstr "{rangeText} · {turnCount} turns"

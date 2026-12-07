@@ -377,3 +377,41 @@ aside *::-webkit-scrollbar,
   width: 0 !important;
   height: 0 !important;
 }
+
+/* Whisper-quiet Chat mode conversation timeline scrubber */
+.loom-chat-scrubber-rail {
+  opacity: 0.42;
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.loom-chat-scrubber-hit:hover .loom-chat-scrubber-rail,
+.loom-chat-scrubber-hit[data-open="true"] .loom-chat-scrubber-rail {
+  opacity: 1;
+}
+
+.loom-chat-scrubber-tick {
+  background: color-mix(in srgb, var(--foreground) 15%, transparent);
+  transition:
+    width 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease;
+}
+
+.loom-chat-scrubber-tick[data-active="true"] {
+  background: color-mix(in srgb, var(--foreground) 44%, transparent);
+}
+
+.loom-chat-scrubber-tick[data-neighbor="true"] {
+  background: color-mix(in srgb, var(--foreground) 34%, transparent);
+}
+
+.loom-chat-scrubber-tick[data-hovered="true"] {
+  background: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loom-chat-scrubber-rail,
+  .loom-chat-scrubber-tick {
+    transition: none;
+  }
+}
